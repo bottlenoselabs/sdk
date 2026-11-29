@@ -25,7 +25,7 @@ public partial class Application
 
         _current = application;
 
-        bottlenoselabs.Interop.SDL.Initialize();
+        Interop.Initialize();
 
         application.Platform = GetNativePlatform();
         SDL_SetLogPriorities(SDL_LogPriority.SDL_LOG_PRIORITY_DEBUG);

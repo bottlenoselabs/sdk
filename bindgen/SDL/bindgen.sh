@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generates the C# bindings for SDL (src/cs/production/SDL.Interop/Generated) from the headers in the ext/SDL submodule, with the
+# Generates the C# bindings for SDL (src/cs/production/SDL/Interop/Generated) from the headers in the ext/SDL submodule, with the
 # c2ffi and c2cs tools pinned in dotnet-tools.json.
 #
 # Usage: bindgen/SDL/bindgen.sh <step>
@@ -70,8 +70,20 @@ case "${1:-}" in
         ;;
     generate)
         require_file ./ffi-x/cross-platform.json "the merge step"
+        generated="$root/src/cs/production/SDL/Interop/Generated"
+        rm -f "$generated"/*.g.cs
         dotnet tool run c2cs generate --config ./config-generate-cs.json
-        require_file "$root/src/cs/production/SDL.Interop/Generated/SDL.g.cs" "c2cs generate"
+        require_file "$generated/Interop.g.cs" "c2cs generate"
+
+        # c2cs always puts its runtime helpers (CBool, CString, ...) in the namespace Interop.Runtime, which every library
+        # generated with c2cs would share; move them into this library's namespace. bottlenoselabs.SDL.Interop is the class with
+        # the bindings, so it can't also be a namespace. See https://github.com/bottlenoselabs/c2cs/issues/200
+        sed -i.bak -E 's/^(namespace|using) Interop\.Runtime;/\1 bottlenoselabs.SDL.Runtime;/' "$generated"/*.g.cs
+        rm -f "$generated"/*.g.cs.bak
+        if grep -q "Interop\.Runtime" "$generated"/*.g.cs; then
+            echo "bindgen.sh: the generated code still refers to Interop.Runtime" >&2
+            exit 1
+        fi
         ;;
     *)
         echo "Usage: bindgen/SDL/bindgen.sh extract|merge|generate" >&2

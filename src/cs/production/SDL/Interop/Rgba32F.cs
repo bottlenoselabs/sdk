@@ -3,11 +3,8 @@
 
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using System.Numerics;
-using System.Runtime.InteropServices;
-using JetBrains.Annotations;
 
-namespace bottlenoselabs.Interop;
+namespace bottlenoselabs.SDL;
 
 /// <inheritdoc />
 /// <summary>

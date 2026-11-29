@@ -1,6 +1,8 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using Microsoft.Extensions.Logging.Abstractions;
+
 namespace bottlenoselabs.SDL;
 
 #pragma warning disable CA1815
@@ -12,8 +14,9 @@ namespace bottlenoselabs.SDL;
 public sealed class ApplicationOptions : BaseOptions
 {
     /// <summary>
-    ///     Gets or sets the <see cref="ILoggerFactory" /> instance used for creating loggers. If <c>null</c>, a console
-    ///     logger factory is used with minimum log level of <see cref="LogLevel.Warning" />.
+    ///     Gets or sets the <see cref="ILoggerFactory" /> instance used for creating loggers. If <c>null</c>, nothing is
+    ///     logged: pass a factory with a logging provider, such as the console one from the
+    ///     <c>Microsoft.Extensions.Logging.Console</c> package, to see SDL's warnings and errors.
     /// </summary>
     public ILoggerFactory? LoggerFactory { get; set; }
 
@@ -27,11 +30,7 @@ public sealed class ApplicationOptions : BaseOptions
     public ApplicationOptions(INativeAllocator? allocator = null)
         : base(allocator)
     {
-        LoggerFactory ??= Microsoft.Extensions.Logging.LoggerFactory.Create(builder =>
-        {
-            builder.AddConsole();
-            builder.SetMinimumLevel(LogLevel.Warning);
-        });
+        LoggerFactory ??= NullLoggerFactory.Instance;
     }
 
     /// <inheritdoc />

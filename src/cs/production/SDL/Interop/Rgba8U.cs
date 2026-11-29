@@ -3,9 +3,8 @@
 
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using JetBrains.Annotations;
 
-namespace bottlenoselabs.Interop;
+namespace bottlenoselabs.SDL;
 
 /// <inheritdoc />
 /// <summary>

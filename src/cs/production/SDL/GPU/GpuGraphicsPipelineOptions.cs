@@ -94,7 +94,9 @@ public class GpuGraphicsPipelineOptions : BaseOptions
     ///     from one or more vertex buffers and mapped into the per-vertex stage of the graphics pipeline.
     /// </summary>
     /// <typeparam name="TVertex">The type of vertex.</typeparam>
-    /// <exception cref="ArgumentException"><typeparamref name="TVertex" /> has no fields.</exception>
+    /// <exception cref="ArgumentException">
+    ///     <typeparamref name="TVertex" /> has no fields, or doesn't use the default sequential layout.
+    /// </exception>
     public unsafe void SetVertexAttributes<TVertex>()
         where TVertex : unmanaged
     {
@@ -111,30 +113,49 @@ public class GpuGraphicsPipelineOptions : BaseOptions
         var vertexAttributes = Allocator.AllocateArray<SDL_GPUVertexAttribute>(vertexFields.Length);
         vertexInputState.VertexAttributesArrayPointer = (IntPtr)vertexAttributes;
 
+        // The offsets follow C's layout rules for the supported field types, as for a struct with sequential layout (the default),
+        // instead of Marshal.OffsetOf: that uses runtime marshalling, which games disable
+        var offset = 0;
+        var maximumAlignment = 1;
         for (var i = 0; i < vertexFields.Length; i++)
         {
             var vertexField = vertexFields[i];
             ref var vertexAttribute = ref vertexAttributes[i];
             vertexAttribute.location = (uint)i;
 
+            int size;
+            int alignment;
             if (vertexField.FieldType == typeof(Vector2))
             {
                 vertexAttribute.format = SDL_GPUVertexElementFormat.SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2;
+                (size, alignment) = (sizeof(Vector2), sizeof(float));
             }
             else if (vertexField.FieldType == typeof(Vector3))
             {
                 vertexAttribute.format = SDL_GPUVertexElementFormat.SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3;
+                (size, alignment) = (sizeof(Vector3), sizeof(float));
             }
             else if (vertexField.FieldType == typeof(Rgba8U))
             {
                 vertexAttribute.format = SDL_GPUVertexElementFormat.SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4_NORM;
+                (size, alignment) = (sizeof(Rgba8U), sizeof(byte));
             }
             else
             {
                 throw new NotImplementedException();
             }
 
-            vertexAttribute.offset = (uint)Marshal.OffsetOf(vertexType, vertexField.Name);
+            offset = (offset + alignment - 1) / alignment * alignment;
+            vertexAttribute.offset = (uint)offset;
+            offset += size;
+            maximumAlignment = Math.Max(maximumAlignment, alignment);
+        }
+
+        var vertexSize = (offset + maximumAlignment - 1) / maximumAlignment * maximumAlignment;
+        if (vertexSize != sizeof(TVertex))
+        {
+            throw new ArgumentException(
+                $"Vertex type {vertexType.Name} is {sizeof(TVertex)} bytes instead of {vertexSize}: its fields must use the default sequential layout, with no explicit offsets or packing.");
         }
     }
 

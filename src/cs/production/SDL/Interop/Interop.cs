@@ -2,13 +2,11 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Reflection;
-using System.Runtime.InteropServices;
 
 // ReSharper disable once CheckNamespace
-namespace bottlenoselabs.Interop;
+namespace bottlenoselabs.SDL;
 
-// ReSharper disable once InconsistentNaming
-public static partial class SDL
+public static partial class Interop
 {
     private static bool _isInitialized;
 

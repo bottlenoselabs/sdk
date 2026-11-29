@@ -1,25 +1,44 @@
-<!-- Package bottlenoselabs.SDL: an idiomatic C# API over SDL ("safe" API), built on bottlenoselabs.SDL.Interop -->
+<!--
+  Package bottlenoselabs.SDL: C# for SDL 3. The idiomatic API ("safe" API) is in the bottlenoselabs.SDL namespace; the bindings
+  ("unsafe" API), 1:1 with SDL's C API, are the bottlenoselabs.SDL.Interop class. Interop/Generated/ is written by
+  bindgen/SDL/bindgen.sh from the ext/SDL headers; don't edit it by hand. Depends on bottlenoselabs.SDL.Native for the native library.
+-->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>bottlenoselabs.SDL</RootNamespace>
     <IsPackable>true</IsPackable>
-    <PackageDescription>An idiomatic C# API for SDL 3 ("safe" API): windows, input, 2D rendering, and the SDL GPU API. Built on bottlenoselabs.SDL.Interop.</PackageDescription>
-    <PackageTags>SDL;SDL3;game;gpu;windowing;input</PackageTags>
+    <PackageDescription>C# for SDL 3: an idiomatic API ("safe" API) for windows, input, 2D rendering and the SDL GPU API, and bindings ("unsafe" API) that match SDL's C API 1:1, generated from SDL's headers with c2cs. Native library: bottlenoselabs.SDL.Native.</PackageDescription>
+    <PackageTags>SDL;SDL3;game;gpu;windowing;input;bindings;interop</PackageTags>
   </PropertyGroup>
 
+  <!-- Generated code: written by c2cs, so not held to this repository's code style or documentation rules -->
   <ItemGroup>
-    <ProjectReference Include="../SDL.Interop/SDL.Interop.csproj" />
+    <Compile Update="Interop/Generated/**/*.cs">
+      <Link>Interop/Generated/%(RecursiveDir)%(Filename)%(Extension)</Link>
+    </Compile>
   </ItemGroup>
 
+  <!-- The native library, so the bottlenoselabs.SDL package depends on bottlenoselabs.SDL.Native. A plain reference: NuGet leaves out
+       references with ReferenceOutputAssembly="false" from the dependencies. SDL.Native's own assembly is empty and its package
+       doesn't include it -->
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="11.0.0" />
+    <ProjectReference Include="../SDL.Native/SDL.Native.csproj" />
+  </ItemGroup>
+
+  <!-- Logging uses Microsoft.Extensions.Logging.Abstractions, part of .NET itself since .NET 11, so no package for it; which logging
+       provider to use (console, file, ...) is the application's choice -->
+  <ItemGroup>
     <PackageReference Include="JetBrains.Annotations" Version="2026.2.0" PrivateAssets="all" />
   </ItemGroup>
 
+  <!-- Partial types split across files -->
   <ItemGroup>
     <Compile Update="Application.Static.cs" DependentUpon="Application.cs" />
+    <Compile Update="Interop/Rgba8U.Colors.cs" DependentUpon="Rgba8U.cs" />
+    <Compile Update="Interop/Rgba32F.Colors.cs" DependentUpon="Rgba32F.cs" />
+    <Compile Update="Interop/Rgb8U.Colors.cs" DependentUpon="Rgb8U.cs" />
   </ItemGroup>
 
 </Project>
