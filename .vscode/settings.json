@@ -1,0 +1,4 @@
+{
+  // Open the repository's solution, so the projects load with the .NET SDK pinned in global.json
+  "dotnet.defaultSolution": "src/cs/bottlenoselabs.Sdk.slnx"
+}
