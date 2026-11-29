@@ -1,37 +1,40 @@
 # bottlenoselabs/sdk
 
-The foundation for C# development at [Bottlenose Labs](https://github.com/bottlenoselabs): MSBuild SDKs, project templates, and reusable GitHub Actions workflows. Open source under the [MIT license](LICENSE).
+Software development kits (SDKs) for C# projects at [Bottlenose Labs](https://github.com/bottlenoselabs).
 
-Change one line in your project file to get modern C# defaults, strict code analysis, and native compilation for Release builds:
+## Why?
+
+Configures your `.csproj` with settings and libraries. Any setting can still be overridden.
+
+- **Debug for prototyping, Release for shipping.** Release compiles to native code with NativeAOT.
+- **Strict code analysis.** Every .NET analyzer rule, nullable reference types, and warnings as errors.
+- **Games that ship.** SDL, an assets folder, icons, and a Windows `.exe`, macOS `.app` or Linux AppImage.
+- **Web apps.** A WebAssembly front end with MudBlazor, and a NativeAOT back end with problems shown in Debug, not at publish time.
+
+## SDKs
+
+Use one in your `.csproj`:
 
 ```xml
 <Project Sdk="bottlenoselabs.Sdk.GameApp" />
 ```
 
-| Package | For | Wraps |
+| SDK | For | Wraps |
 | --- | --- | --- |
-| `bottlenoselabs.Sdk` | Libraries, console apps, tools | `Microsoft.NET.Sdk` |
-| `bottlenoselabs.Sdk.WebApp` | ASP.NET Core web apps | `Microsoft.NET.Sdk.Web` |
-| `bottlenoselabs.Sdk.GameApp` | Games | `Microsoft.NET.Sdk` |
-| `bottlenoselabs.Templates` | `dotnet new` templates for new repositories | |
-| `bottlenoselabs.SDL` | [SDL 3](https://github.com/libsdl-org/SDL) for C#: an idiomatic API and 1:1 bindings. Every game gets it | |
-| `bottlenoselabs.SDL.Native` | SDL's native library for Windows, macOS and Linux | |
+| `bottlenoselabs.Sdk` | Libraries, CLIs, tools | `Microsoft.NET.Sdk` |
+| `bottlenoselabs.Sdk.WebApp` | Web apps using WebAssembly | `Microsoft.NET.Sdk.BlazorWebAssembly` |
+| `bottlenoselabs.Sdk.WebApi` | Web APIs using ASP.NET Core | `Microsoft.NET.Sdk.Web` |
+| `bottlenoselabs.Sdk.GameApp` | Games using SDL | `Microsoft.NET.Sdk` |
 
-> [!NOTE]
-> The packages are in pre-release. Find the latest version on [Releases](https://github.com/bottlenoselabs/sdk/releases) and use it for `<version>` below: pre-release versions must be named explicitly.
-
-## What you get
-
-- **Debug for prototyping, Release for shipping.** Debug builds use the JIT for fast iteration. Release publishes compile to native code with NativeAOT: instant startup, no JIT, and no IL to decompile.
-- **Strict code analysis.** Every .NET analyzer rule, consistent code style, nullable reference types, and warnings as errors.
-- **Games that ship.** An assets folder, an icon for every platform, and `dotnet publish` output in each platform's own format: a Windows `.exe`, a macOS `.app` and a Linux AppImage.
-- **Web apps ready for NativeAOT.** Minimal APIs and source generators set up so problems show up in Debug, not at publish time.
-- **CI in a few lines.** Reusable workflows that build on Windows, macOS and Linux, publish games for each platform, and release packages to NuGet.org.
+| Library | What it is | Added by |
+| --- | --- | --- |
+| `bottlenoselabs.SDL` | [SDL 3](https://github.com/libsdl-org/SDL) for C#: an idiomatic API and 1:1 bindings | `bottlenoselabs.Sdk.GameApp` |
+| `bottlenoselabs.SDL.Native` | SDL's native library for Windows, macOS and Linux | `bottlenoselabs.SDL` |
 
 ## Quick start
 
 ```bash
-dotnet new install bottlenoselabs.Templates@<version>
+dotnet new install bottlenoselabs.Templates
 dotnet new bl-game --name MyGame        # or bl-webapp, bl-lib
 cd MyGame
 git init
@@ -40,11 +43,9 @@ dotnet run --project ./src/cs/MyGame
 
 ## Documentation
 
-| Guide | What's in it |
-| --- | --- |
-| [Getting started](docs/getting-started.md) | Templates, adding an SDK to an existing project, Debug and Release |
-| [Games](docs/games.md) | Assets, icons, publishing for Windows, macOS and Linux |
-| [Web apps](docs/web-apps.md) | Writing ASP.NET Core code that works with NativeAOT |
-| [Workflows](docs/workflows.md) | The reusable GitHub Actions workflows and releasing to NuGet.org |
-| [Reference](docs/reference.md) | Every property the SDKs set, and how to change it |
-| [Contributing](CONTRIBUTING.md) | How the SDKs work, testing, and releasing |
+1. [Getting started](docs/getting-started.md): templates, and adding an SDK to an existing project.
+2. [Games](docs/games.md): SDL, assets, icons, and publishing for Windows, macOS and Linux.
+3. [Web apps](docs/web-apps.md): ASP.NET Core code that works with NativeAOT.
+4. [Workflows](docs/workflows.md): the reusable GitHub Actions workflows and releasing to NuGet.org.
+5. [Reference](docs/reference.md): every property the SDKs set, and how to change it.
+6. [Contributing](CONTRIBUTING.md): how the SDKs work, testing, and releasing.
