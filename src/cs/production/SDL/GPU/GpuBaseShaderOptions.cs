@@ -50,7 +50,7 @@ public abstract class GpuBaseShaderOptions : BaseOptions
     ///     <c>false</c>.
     /// </returns>
     /// <exception cref="InvalidOperationException"><paramref name="file" /> has no data.</exception>
-    public virtual bool TrySetFromFile(File file)
+    public virtual bool TrySetFromFile(NativeFile file)
     {
         if (!file.HasData)
         {

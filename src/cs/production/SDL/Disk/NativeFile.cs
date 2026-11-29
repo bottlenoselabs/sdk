@@ -7,7 +7,7 @@ namespace bottlenoselabs.SDL;
 ///     Represents a file using SDL.
 /// </summary>
 [PublicAPI]
-public unsafe class File : Poolable<File>
+public unsafe class NativeFile : Poolable<NativeFile>
 {
     private string? _filePath;
     private IntPtr _dataPointer;
@@ -16,9 +16,9 @@ public unsafe class File : Poolable<File>
     private bool _hasData;
 
     /// <summary>
-    ///     Gets the <see cref="FileSystem" /> instance associated with the file.
+    ///     Gets the <see cref="NativeFileSystem" /> instance associated with the file.
     /// </summary>
-    public FileSystem FileSystem { get; }
+    public NativeFileSystem FileSystem { get; }
 
     /// <summary>
     ///     Gets the file path of the file.
@@ -40,7 +40,7 @@ public unsafe class File : Poolable<File>
     /// </summary>
     public int Size => _dataSize;
 
-    internal File(FileSystem fileSystem)
+    internal NativeFile(NativeFileSystem fileSystem)
     {
         FileSystem = fileSystem;
     }

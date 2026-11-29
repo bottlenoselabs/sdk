@@ -7,7 +7,7 @@ using static bottlenoselabs.SDL.Interop;
 
 // Reads an asset from next to the executable, to check that the SDK copied the Assets folder
 var assetFilePath = Path.Combine(AppContext.BaseDirectory, "Assets", "Text", "hello.txt");
-Console.WriteLine(System.IO.File.ReadAllText(assetFilePath).Trim());
+Console.WriteLine(File.ReadAllText(assetFilePath).Trim());
 
 // Runs SDL, to check that the SDK brought in the bindings and the native library: opens a window, draws a few frames, and exits.
 // Set SDL_VIDEODRIVER=dummy to run without a display, as CI does
