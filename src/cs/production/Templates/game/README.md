@@ -8,6 +8,10 @@ A C# game on [`bottlenoselabs.Sdk.GameApp`](https://github.com/bottlenoselabs/sd
 dotnet run --project ./src/cs/MyGame
 ```
 
+A window opens with a square bouncing around; press Escape or close the window to quit. The game is in `src/cs/MyGame/Game.cs`.
+
+The game uses [SDL](https://github.com/libsdl-org/SDL) through the `bottlenoselabs.SDL` package, which the SDK adds: see [Games](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#sdl).
+
 Debug builds use the JIT for fast iteration. Put assets (images, sounds, shaders) in `src/cs/MyGame/Assets/`; they are copied next to the executable.
 
 ## Publish

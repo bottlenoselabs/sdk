@@ -24,4 +24,23 @@
           Pack="true" PackagePath="content/" Visible="false" />
   </ItemGroup>
 
+  <!-- The package's own version, for packages the SDK references implicitly (bottlenoselabs.SDL for games): they're
+       released together with the same version. Written when packing, so the version given to `dotnet pack` is used -->
+  <Target Name="_PackSdkVersionFile" BeforeTargets="_GetPackageFiles">
+    <PropertyGroup>
+      <_SdkVersionFilePath>$(IntermediateOutputPath)Version.props</_SdkVersionFilePath>
+      <_SdkVersionFileContent><![CDATA[<Project>
+  <!-- Written by bottlenoselabs/sdk when packing this package -->
+  <PropertyGroup>
+    <BottlenoseLabsSdkVersion>$(PackageVersion)</BottlenoseLabsSdkVersion>
+  </PropertyGroup>
+</Project>
+]]></_SdkVersionFileContent>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_SdkVersionFilePath)" Lines="$(_SdkVersionFileContent)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <None Include="$(_SdkVersionFilePath)" Pack="true" PackagePath="content/Version.props" Visible="false" />
+    </ItemGroup>
+  </Target>
+
 </Project>

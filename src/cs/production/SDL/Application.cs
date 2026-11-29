@@ -32,9 +32,9 @@ public abstract unsafe partial class Application : Disposable
     public Platform Platform { get; internal set; }
 
     /// <summary>
-    ///     Gets the <see cref="bottlenoselabs.SDL.FileSystem" /> of the application.
+    ///     Gets the <see cref="NativeFileSystem" /> of the application.
     /// </summary>
-    public FileSystem FileSystem { get; }
+    public NativeFileSystem FileSystem { get; }
 
     /// <summary>
     ///     Gets the current rendered frames per second (FPS).
@@ -54,7 +54,7 @@ public abstract unsafe partial class Application : Disposable
 
         Logger = _loggerFactory.CreateLogger<Application>();
         Error.LoggerNativeFunction = _loggerFactory.CreateLogger("Interop");
-        FileSystem = new FileSystem(_loggerFactory.CreateLogger<FileSystem>());
+        FileSystem = new NativeFileSystem(_loggerFactory.CreateLogger<NativeFileSystem>());
     }
 
     /// <summary>

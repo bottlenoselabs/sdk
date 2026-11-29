@@ -145,6 +145,7 @@ Wraps `Microsoft.NET.Sdk`. See [Games](games.md).
 | `TargetFramework` | `net<version>` from the .NET SDK in `global.json`, when the project sets none |
 | `InvariantGlobalization` | `true` |
 | `GameAssetsDirectory` | `Assets`. Copied next to the executable on build and publish |
+| `SdlPackageVersion` | The SDK's own version: the version of the `bottlenoselabs.SDL` package every game references |
 | `GameAppIcon` | `icon.png` next to the project, or a neutral game controller icon |
 | `ApplicationManifest` | A Windows manifest: per-monitor DPI awareness, long paths, UTF-8 |
 | `IsEnabledPlatformPackaging` | `true`: publishing makes `MyGame.app` on macOS and `MyGame.AppDir` on Linux |

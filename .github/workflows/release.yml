@@ -25,11 +25,13 @@ jobs:
 
   build-job:
     name: "Build"
+    needs: [sdl-native-job]
     uses: "./.github/workflows/cs-build.yml"
     with:
       path: "./src/cs"
       test: false
-      script: "./src/cs/tests/Consumers/test.sh"
+      download-artifacts: "sdl-native-*"
+      script: "./ext/sdl-native-artifacts.sh ./artifacts-download && ./src/cs/tests/Consumers/test.sh"
 
   sdl-native-job:
     name: "SDL native"
@@ -57,11 +59,7 @@ jobs:
 
       - name: "Put SDL native libraries in lib/"
         shell: bash
-        run: |
-          for folder in lib-download/sdl-native-*; do
-            rid="${folder#lib-download/sdl-native-}"
-            mkdir -p "lib/$rid" && cp -v "$folder"/* "lib/$rid/"
-          done
+        run: ./ext/sdl-native-artifacts.sh ./lib-download
 
       - name: "Release"
         uses: "./.github/actions/cs-release"

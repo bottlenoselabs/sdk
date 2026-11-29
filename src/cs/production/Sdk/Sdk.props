@@ -1,5 +1,8 @@
 <Project>
 
+  <!-- The SDK package's version (BottlenoseLabsSdkVersion), written when it's packed; not there when the SDK is used from this repository -->
+  <Import Project="$(MSBuildThisFileDirectory)Version.props" Condition=" Exists('$(MSBuildThisFileDirectory)Version.props') " />
+
   <!-- Git repository root: the closest directory above that has a `.git` folder (normal clone) or a `.git` file (worktree or submodule) -->
   <PropertyGroup>
     <_GitFolderRepositoryPath>$([MSBuild]::GetDirectoryNameOfFileAbove($(MSBuildProjectDirectory), .git/HEAD))</_GitFolderRepositoryPath>

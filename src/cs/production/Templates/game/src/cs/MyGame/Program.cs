@@ -1,3 +1,8 @@
 // Start here. Files you put in the Assets folder next to this file are copied next to the executable.
-// To open a window and draw, use SDL through https://github.com/bottlenoselabs/SDL3-cs.
-Console.WriteLine("Hello from MyGame.");
+using Microsoft.Extensions.Logging;
+using MyGame;
+
+using var loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
+using var options = new bottlenoselabs.SDL.ApplicationOptions { LoggerFactory = loggerFactory };
+using var game = new Game(options);
+game.Run();

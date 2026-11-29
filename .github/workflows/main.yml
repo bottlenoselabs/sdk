@@ -19,20 +19,25 @@ jobs:
 
   build-job:
     name: "Build"
+    # The consumer games run SDL, so they need the native libraries
+    needs: [sdl-native-job]
     uses: "./.github/workflows/cs-build.yml"
     with:
       path: "./src/cs"
       # No test projects; the consumer script packs the SDK and checks it
       test: false
-      script: "./src/cs/tests/Consumers/test.sh"
+      download-artifacts: "sdl-native-*"
+      script: "./ext/sdl-native-artifacts.sh ./artifacts-download && ./src/cs/tests/Consumers/test.sh"
 
   game-publish-job:
     name: "Game publish"
+    needs: [sdl-native-job]
     uses: "./.github/workflows/cs-game-publish.yml"
     with:
       project: "./src/cs/tests/Consumers/GameApp/GameApp.csproj"
-      # The game consumer uses the SDK from the local folder feed, so pack it first
-      pre-publish-script: "dotnet pack ./src/cs --nologo --verbosity minimal --configuration Release"
+      # The game consumer uses the SDK and SDL from the local folder feed, so pack them first, with the native SDL libraries
+      download-artifacts: "sdl-native-*"
+      pre-publish-script: "./ext/sdl-native-artifacts.sh ./artifacts-download && dotnet pack ./src/cs --nologo --verbosity minimal --configuration Release"
       retention-days: 1
 
   game-publish-check-job:
@@ -50,10 +55,13 @@ jobs:
 
       - name: "Run"
         shell: bash
+        env:
+          # The test game opens an SDL window and draws a few frames; the dummy video driver needs no display
+          SDL_VIDEODRIVER: "dummy"
         run: |
           mkdir game && tar -xzf ./download/GameApp-linux-x64.tar.gz -C game
           ls -la game
-          # The test game only prints a line, so it runs without a display; no FUSE on runners, so extract and run
+          # No FUSE on runners, so extract and run
           ./game/GameApp.AppImage --appimage-extract-and-run
 
   release-dry-run-job:
@@ -77,7 +85,7 @@ jobs:
         env:
           VERSION: ${{ steps.release.outputs.version }}
         run: |
-          for id in bottlenoselabs.Sdk bottlenoselabs.Sdk.WebApp bottlenoselabs.Sdk.GameApp bottlenoselabs.Templates; do
+          for id in bottlenoselabs.Sdk bottlenoselabs.Sdk.WebApp bottlenoselabs.Sdk.GameApp bottlenoselabs.Templates bottlenoselabs.SDL bottlenoselabs.SDL.Native; do
             test -f "./nupkg/$id.$VERSION.nupkg" || { echo "Missing ./nupkg/$id.$VERSION.nupkg" >&2; exit 1; }
           done
 
@@ -109,11 +117,7 @@ jobs:
       - name: "Pack and check"
         shell: bash
         run: |
-          # Artifacts download as lib-download/sdl-native-<rid>/<file>; the package projects read lib/<rid>/<file>
-          for folder in lib-download/sdl-native-*; do
-            rid="${folder#lib-download/sdl-native-}"
-            mkdir -p "lib/$rid" && cp -v "$folder"/* "lib/$rid/"
-          done
+          ./ext/sdl-native-artifacts.sh ./lib-download
           dotnet pack src/cs/production/SDL.Native --nologo --verbosity minimal --configuration Release -p:RequireSdlNativeLibraries=true
           package="$(ls nupkg/bottlenoselabs.SDL.Native.*.nupkg)"
           for pair in win-x64:SDL3.dll win-arm64:SDL3.dll osx-x64:libSDL3.dylib osx-arm64:libSDL3.dylib linux-x64:libSDL3.so linux-arm64:libSDL3.so; do

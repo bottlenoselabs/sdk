@@ -7,6 +7,17 @@ cd "$(dirname "$0")"
 # Reused MSBuild nodes cache SDK files in memory, so a re-packed SDK could be ignored
 export MSBUILDDISABLENODEREUSE=1
 
+# Games use SDL, so the packed bottlenoselabs.SDL.Native needs this computer's native library in lib/<runtime identifier>/
+# shellcheck source=src/bash/host-rid.sh
+source ../../../bash/host-rid.sh
+if ! compgen -G "../../../../lib/$HOST_RID/*SDL3.*" > /dev/null; then
+    echo "No native SDL library for $HOST_RID in lib/$HOST_RID/. Build it with: ext/build-sdl.sh (CI downloads it from the SDL native workflow)" >&2
+    exit 1
+fi
+
+# The games run SDL without a display: a window and a renderer that draw to memory
+export SDL_VIDEODRIVER=dummy
+
 rm -rf ../../../../nupkg .packages artifacts
 dotnet pack --disable-build-servers ../.. --nologo --configuration Release
 
@@ -102,7 +113,7 @@ for pair in bl-game:TestGame bl-webapp:TestWebApp bl-lib:TestLibrary; do
   </packageSources>
   <packageSourceMapping>
     <packageSource key="local">
-      <package pattern="bottlenoselabs.Sdk*" />
+      <package pattern="bottlenoselabs.*" />
     </packageSource>
     <packageSource key="nuget.org">
       <package pattern="*" />
@@ -114,9 +125,9 @@ for pair in bl-game:TestGame bl-webapp:TestWebApp bl-lib:TestLibrary; do
 </configuration>
 EOF
 
-    # The new repository must not claim to be Bottlenose Labs' work. It may only name the SDK packages, this repository and SDL3-cs
+    # The new repository must not claim to be Bottlenose Labs' work. It may only name the SDK and SDL packages and this repository
     leaks="$(grep -rniE "bottlenose" "$repo" --exclude=nuget.config \
-        | grep -viE "bottlenoselabs\.Sdk|bottlenoselabs/sdk|bottlenoselabs/SDL3-cs" || true)"
+        | grep -viE "bottlenoselabs\.Sdk|bottlenoselabs\.SDL|bottlenoselabs/sdk" || true)"
     if [[ -n "$leaks" ]]; then
         echo "The $template template generates Bottlenose Labs identity:" >&2
         echo "$leaks" >&2
@@ -127,7 +138,19 @@ EOF
     (cd "$repo" && dotnet build --disable-build-servers ./src/cs --nologo --configuration Release)
 done
 
-# The game template publishes and runs
+# The game template publishes and runs. Its game runs until its window is closed, so check that it's still running after a few
+# seconds (it opened its window and is drawing frames), then stop it
 (cd "$work/TestGame" && dotnet publish --disable-build-servers ./src/cs/TestGame --nologo --output "$work/TestGame-publish")
 check_game_package "$work/TestGame-publish" TestGame
-"$(published_executable "$work/TestGame-publish" TestGame)"
+"$(published_executable "$work/TestGame-publish" TestGame)" &
+game_pid=$!
+sleep 5
+if ! kill -0 "$game_pid" 2> /dev/null; then
+    status=0
+    wait "$game_pid" || status=$?
+    echo "The bl-game template's game exited after less than 5 seconds, with exit code $status" >&2
+    exit 1
+fi
+kill "$game_pid"
+wait "$game_pid" 2> /dev/null || true
+echo "The bl-game template's game ran for 5 seconds."

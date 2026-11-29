@@ -8,7 +8,55 @@ A game project can be a single line:
 <Project Sdk="bottlenoselabs.Sdk.GameApp" />
 ```
 
-The SDK picks the output type, the target framework (the .NET version of the SDK in `global.json`), the assets folder, the icon and the platform packaging. Every setting below can be changed in the project file.
+The SDK picks the output type, the target framework (the .NET version of the SDK in `global.json`), the assets folder, the icon and the platform packaging, and adds [SDL](#sdl). Every setting below can be changed in the project file.
+
+## SDL
+
+Every game gets [SDL 3](https://github.com/libsdl-org/SDL), for windows, input, audio, 2D rendering and the GPU, through the `bottlenoselabs.SDL` package. It brings SDL's native library for Windows, macOS and Linux (x64 and Arm64), and publishing puts the right one next to the game.
+
+`bottlenoselabs.SDL` has two layers:
+
+- **An idiomatic C# API** in the `bottlenoselabs.SDL` namespace. Derive from `Application` and override `OnStart`, `OnUpdate`, `OnDraw` and the input methods:
+
+  ```csharp
+  using bottlenoselabs.SDL;
+
+  using var game = new Game();
+  game.Run();
+
+  sealed class Game : Application
+  {
+      private Window _window = null!;
+
+      protected override void OnStart()
+      {
+          using var options = new WindowOptions { Title = "My game", IsEnabledCreateRenderer = true };
+          _window = CreateWindow(options);
+      }
+
+      protected override void OnDraw(TimeSpan deltaTime)
+      {
+          var renderer = _window.Renderer!;
+          renderer.DrawColor = Rgba8U.CornflowerBlue;
+          renderer.Clear();
+          renderer.Present();
+      }
+  }
+  ```
+
+- **The bindings**, 1:1 with SDL's C API, for anything the idiomatic API doesn't cover. They're the static class `bottlenoselabs.SDL.Interop`, so use them with `using static`:
+
+  ```csharp
+  using static bottlenoselabs.SDL.Interop;
+
+  var version = SDL_GetVersion();
+  ```
+
+Nothing is logged unless you give `ApplicationOptions` a `LoggerFactory`. The [`bl-game` template](getting-started.md) logs to the console with the `Microsoft.Extensions.Logging.Console` package.
+
+The `bottlenoselabs.SDL` version is the SDK's own, since they're released together. To use another, set `SdlPackageVersion`.
+
+To run a game without a display, for example in CI, set the environment variable `SDL_VIDEODRIVER` to `dummy`: windows and rendering work, but draw to memory.
 
 ## Assets
 
@@ -126,7 +174,7 @@ Games often call C libraries such as SDL. The SDK turns off runtime marshalling 
 
 To turn runtime marshalling back on, set `IsEnabledRuntimeMarshalling` to `true`.
 
-For SDL in C#, see [SDL3-cs](https://github.com/bottlenoselabs/SDL3-cs). Two planned improvements are tracked here: [adding SDL with one property](https://github.com/bottlenoselabs/sdk/issues/4), and [compiling shaders as part of the build](https://github.com/bottlenoselabs/sdk/issues/5).
+SDL's bindings already work this way. A planned improvement is tracked here: [compiling shaders as part of the build](https://github.com/bottlenoselabs/sdk/issues/5).
 
 ## Other defaults
 

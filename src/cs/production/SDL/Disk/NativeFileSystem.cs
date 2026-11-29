@@ -10,19 +10,19 @@ namespace bottlenoselabs.SDL;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         It's recommended to use <see cref="FileSystem" /> instead of .NET's APIs for IO because
-///         <see cref="FileSystem" /> uses SDL internally which is guaranteed to be work across SDL platforms.
+///         It's recommended to use <see cref="NativeFileSystem" /> instead of .NET's APIs for IO because
+///         <see cref="NativeFileSystem" /> uses SDL internally which is guaranteed to be work across SDL platforms.
 ///     </para>
 /// </remarks>
-public sealed unsafe class FileSystem : Disposable
+public sealed unsafe class NativeFileSystem : Disposable
 {
     private readonly ArenaNativeAllocator _filePathAllocator;
-    private readonly Pool<File> _poolFile;
+    private readonly Pool<NativeFile> _poolFile;
 
-    internal FileSystem(ILogger<FileSystem> logger)
+    internal NativeFileSystem(ILogger<NativeFileSystem> logger)
     {
         _filePathAllocator = new ArenaNativeAllocator(1024);
-        _poolFile = new Pool<File>(logger, () => new File(this), "Files");
+        _poolFile = new Pool<NativeFile>(logger, () => new NativeFile(this), "Files");
     }
 
     /// <summary>
@@ -41,7 +41,7 @@ public sealed unsafe class FileSystem : Disposable
     /// </remarks>
     public bool TryLoadFile(
         string filePath,
-        out File file)
+        out NativeFile file)
     {
         var fullFilePath = GetFullFilePath(filePath);
 
