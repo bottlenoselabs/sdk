@@ -7,7 +7,7 @@
   ],
   "identity": "bottlenoselabs.Templates.GameApp",
   "name": "Game (bottlenoselabs.Sdk.GameApp)",
-  "description": "A repository for a C# game on bottlenoselabs.Sdk.GameApp: NativeAOT in Release, an Assets folder, and CI that publishes the game per platform.",
+  "description": "A repository for a C# game on bottlenoselabs.Sdk.GameApp: a window with SDL, NativeAOT in Release, an Assets folder, and CI that publishes the game per platform.",
   "shortName": "bl-game",
   "sourceName": "MyGame",
   "preferNameDirectory": true,

@@ -21,6 +21,7 @@
     <ItemGroup>
       <_DisableRuntimeMarshalling Include="@(AssemblyAttribute)" Condition=" '%(Identity)' == 'System.Runtime.CompilerServices.DisableRuntimeMarshallingAttribute' " />
       <_ExcludeFromCodeCoverage Include="@(AssemblyAttribute)" Condition=" '%(Identity)' == 'System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage' " />
+      <_SdlPackageReference Include="@(PackageReference)" Condition=" '%(Identity)' == 'bottlenoselabs.SDL' " />
     </ItemGroup>
 
     <!-- Which SDK -->
@@ -71,6 +72,11 @@
     <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.GameApp' AND '@(_DisableRuntimeMarshalling)' == '' " Text="Game runtime marshalling is not disabled." />
     <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.GameApp' AND '$(CopyOutputSymbolsToPublishDirectory)' != 'false' " Text="Game CopyOutputSymbolsToPublishDirectory is '$(CopyOutputSymbolsToPublishDirectory)', expected 'false'." />
     <Error Condition=" '$(BottlenoseLabsSdkName)' != 'bottlenoselabs.Sdk.GameApp' AND '@(_DisableRuntimeMarshalling)' != '' " Text="Runtime marshalling is disabled outside bottlenoselabs.Sdk.GameApp." />
+
+    <!-- SDL: every game, with the SDK's own version, and only games -->
+    <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.GameApp' AND '@(_SdlPackageReference->'%(Version)')' != '$(BottlenoseLabsSdkVersion)' " Text="Game references bottlenoselabs.SDL '@(_SdlPackageReference->'%(Version)')', expected the SDK's version '$(BottlenoseLabsSdkVersion)'." />
+    <Error Condition=" '$(BottlenoseLabsSdkVersion)' == '' " Text="BottlenoseLabsSdkVersion is empty; the packed SDK should set it." />
+    <Error Condition=" '$(BottlenoseLabsSdkName)' != 'bottlenoselabs.Sdk.GameApp' AND '@(_SdlPackageReference)' != '' " Text="bottlenoselabs.SDL is referenced outside bottlenoselabs.Sdk.GameApp." />
 
     <Message Importance="high" Text="$(BottlenoseLabsSdkName) checks passed ($(MSBuildProjectName), Configuration='$(Configuration)', IsEnabledCodeCoverage='$(IsEnabledCodeCoverage)')." />
   </Target>

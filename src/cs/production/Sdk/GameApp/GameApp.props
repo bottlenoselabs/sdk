@@ -25,6 +25,13 @@
     <ApplicationManifest>$(_BottlenoseLabsSdkContentDirectoryPath)/GameApp/Packaging/app.manifest</ApplicationManifest>
   </PropertyGroup>
 
+  <!-- SDL (https://github.com/libsdl-org/SDL) for windows, input, audio, 2D rendering and the GPU: every game references the bottlenoselabs.SDL
+       package, which brings the native library for every platform. Its version is the SDK's own, since they're released together; set
+       `SdlPackageVersion` to use another -->
+  <PropertyGroup>
+    <SdlPackageVersion>$(BottlenoseLabsSdkVersion)</SdlPackageVersion>
+  </PropertyGroup>
+
   <!-- Publish: ship the game, not the developer files -->
   <PropertyGroup>
     <PublishDocumentationFile>false</PublishDocumentationFile>

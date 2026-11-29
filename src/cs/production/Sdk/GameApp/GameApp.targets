@@ -10,6 +10,15 @@
     </None>
   </ItemGroup>
 
+  <!-- SDL: implicit, like the packages Microsoft.NET.Sdk adds, so central package management leaves it alone -->
+  <ItemGroup>
+    <PackageReference Include="bottlenoselabs.SDL" Version="$(SdlPackageVersion)" IsImplicitlyDefined="true" />
+  </ItemGroup>
+
+  <Target Name="_CheckSdlPackageVersion" BeforeTargets="CollectPackageReferences" Condition=" '$(SdlPackageVersion)' == '' ">
+    <Error Text="SdlPackageVersion is empty. The bottlenoselabs.Sdk.GameApp package sets it to its own version; set it in the project to use the SDK from source." />
+  </Target>
+
   <!-- Runtime marshalling off: P/Invoke calls into native libraries (such as SDL) pass blittable types straight through, with no hidden conversions or allocations.
        Set `IsEnabledRuntimeMarshalling` to `true` to turn it back on. -->
   <ItemGroup Condition=" '$(IsEnabledRuntimeMarshalling)' != 'true' ">

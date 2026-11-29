@@ -1,6 +1,65 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using bottlenoselabs.SDL;
+using bottlenoselabs.SDL.Runtime;
+using static bottlenoselabs.SDL.Interop;
+
 // Reads an asset from next to the executable, to check that the SDK copied the Assets folder
 var assetFilePath = Path.Combine(AppContext.BaseDirectory, "Assets", "Text", "hello.txt");
-Console.WriteLine(File.ReadAllText(assetFilePath).Trim());
+Console.WriteLine(System.IO.File.ReadAllText(assetFilePath).Trim());
+
+// Runs SDL, to check that the SDK brought in the bindings and the native library: opens a window, draws a few frames, and exits.
+// Set SDL_VIDEODRIVER=dummy to run without a display, as CI does
+using var game = new TestGame();
+game.Run();
+if (game.FramesDrawn != TestGame.FramesToDraw)
+{
+    Console.Error.WriteLine($"Drew {game.FramesDrawn} frames instead of {TestGame.FramesToDraw}.");
+    return 1;
+}
+
+return 0;
+
+/// <summary>
+///     Opens a window, draws <see cref="FramesToDraw" /> frames, and exits.
+/// </summary>
+internal sealed class TestGame : Application
+{
+    public const int FramesToDraw = 10;
+
+    private Window _window = null!;
+
+    public int FramesDrawn { get; private set; }
+
+    protected override void OnStart()
+    {
+        using var options = new WindowOptions { Title = "GameApp", IsEnabledCreateRenderer = true };
+        _window = CreateWindow(options);
+
+        var version = SDL_GetVersion();
+        var videoDriver = CString.ToString(SDL_GetCurrentVideoDriver());
+        Console.WriteLine(
+            $"SDL {version / 1000000}.{version / 1000 % 1000}.{version % 1000}, video driver '{videoDriver}'.");
+    }
+
+    protected override void OnDraw(TimeSpan deltaTime)
+    {
+        var renderer = _window.Renderer!;
+        renderer.DrawColor = Rgba8U.CornflowerBlue;
+        renderer.Clear();
+        renderer.Present();
+
+        FramesDrawn++;
+        if (FramesDrawn == FramesToDraw)
+        {
+            Exit();
+        }
+    }
+
+    protected override void OnExit()
+    {
+        _window.Dispose();
+        Console.WriteLine($"Drew {FramesDrawn} frames.");
+    }
+}

@@ -14,6 +14,8 @@ Change one line in your project file to get modern C# defaults, strict code anal
 | `bottlenoselabs.Sdk.WebApp` | ASP.NET Core web apps | `Microsoft.NET.Sdk.Web` |
 | `bottlenoselabs.Sdk.GameApp` | Games | `Microsoft.NET.Sdk` |
 | `bottlenoselabs.Templates` | `dotnet new` templates for new repositories | |
+| `bottlenoselabs.SDL` | [SDL 3](https://github.com/libsdl-org/SDL) for C#: an idiomatic API and 1:1 bindings. Every game gets it | |
+| `bottlenoselabs.SDL.Native` | SDL's native library for Windows, macOS and Linux | |
 
 > [!NOTE]
 > The packages are in pre-release. Find the latest version on [Releases](https://github.com/bottlenoselabs/sdk/releases) and use it for `<version>` below: pre-release versions must be named explicitly.
