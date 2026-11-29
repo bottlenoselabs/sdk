@@ -1,0 +1,12 @@
+<!-- The front end: bottlenoselabs.Sdk.WebApp wraps Microsoft.NET.Sdk.BlazorWebAssembly and adds MudBlazor; see https://github.com/bottlenoselabs/sdk -->
+<Project Sdk="bottlenoselabs.Sdk.WebApp">
+
+  <PropertyGroup>
+    <TargetFramework>DOTNET_TARGET_FRAMEWORK</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../MyWebApp.Contracts/MyWebApp.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

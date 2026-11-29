@@ -1,3 +1,5 @@
 <Solution>
-  <Project Path="MyWebApp/MyWebApp.csproj" />
+  <Project Path="MyWebApp.Api/MyWebApp.Api.csproj" />
+  <Project Path="MyWebApp.Contracts/MyWebApp.Contracts.csproj" />
+  <Project Path="MyWebApp.Web/MyWebApp.Web.csproj" />
 </Solution>

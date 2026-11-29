@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <PackageDescription>The MSBuild SDK for C# web apps at Bottlenose Labs: Blazor WebAssembly front ends with MudBlazor. Wraps Microsoft.NET.Sdk.BlazorWebAssembly.</PackageDescription>
+  </PropertyGroup>
+
+  <Import Project="../SdkPackage.targets" />
+
+</Project>

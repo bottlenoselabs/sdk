@@ -1,0 +1,10 @@
+@page "/"
+
+<MudContainer MaxWidth="MaxWidth.Small">
+    <MudText Typo="Typo.h4">Hello from the web app consumer project.</MudText>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => _count++)">Clicked @_count times</MudButton>
+</MudContainer>
+
+@code {
+    private int _count;
+}

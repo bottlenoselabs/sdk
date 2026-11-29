@@ -1,4 +1,4 @@
-<Project Sdk="bottlenoselabs.Sdk.WebApp">
+<Project Sdk="bottlenoselabs.Sdk.WebApi">
 
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>

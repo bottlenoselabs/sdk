@@ -2,7 +2,7 @@
 
   <!-- Shared SDK content: content/ inside the NuGet package, or production/Sdk/ in this repository -->
   <PropertyGroup>
-    <BottlenoseLabsSdkName>bottlenoselabs.Sdk.WebApp</BottlenoseLabsSdkName>
+    <BottlenoseLabsSdkName>bottlenoselabs.Sdk.WebApi</BottlenoseLabsSdkName>
     <_BottlenoseLabsSdkContentDirectoryPath Condition="Exists('$(MSBuildThisFileDirectory)../content/Sdk.props')">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../content'))</_BottlenoseLabsSdkContentDirectoryPath>
     <_BottlenoseLabsSdkContentDirectoryPath Condition=" '$(_BottlenoseLabsSdkContentDirectoryPath)' == '' ">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../Sdk'))</_BottlenoseLabsSdkContentDirectoryPath>
   </PropertyGroup>

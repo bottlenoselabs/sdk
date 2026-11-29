@@ -4,5 +4,5 @@
 // Minimal API with the slim builder: the NativeAOT-compatible way to write an ASP.NET Core app
 var builder = WebApplication.CreateSlimBuilder(args);
 var app = builder.Build();
-app.MapGet("/", () => "Hello from the web consumer project.");
+app.MapGet("/", () => "Hello from the web API consumer project.");
 app.Run();

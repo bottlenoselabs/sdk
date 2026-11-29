@@ -21,13 +21,25 @@ export SDL_VIDEODRIVER=dummy
 rm -rf ../../../../nupkg .packages artifacts
 dotnet pack --disable-build-servers ../.. --nologo --configuration Release
 
-for project in Console WebApp GameApp; do
+for project in Console WebApi WebApp GameApp; do
     # Debug, with code coverage turned off to check the opt-out
     dotnet build --disable-build-servers "$project" --nologo --configuration Debug -p:IsEnabledCodeCoverage=false
 
     # Release: publish with NativeAOT
     dotnet publish --disable-build-servers "$project" --nologo --configuration Release
 done
+
+# The published web app is static files for the browser: index.html with its placeholders filled in, and the trimmed app as WebAssembly
+webapp="$(echo artifacts/publish/WebApp/release*/wwwroot)"
+for file in "$webapp/index.html" "$webapp/_content/MudBlazor/MudBlazor.min.css"; do
+    [[ -f "$file" ]] || { echo "Missing in the published web app: $file" >&2; exit 1; }
+done
+compgen -G "$webapp/_framework/dotnet.native*.wasm" > /dev/null || { echo "No WebAssembly runtime in $webapp/_framework" >&2; exit 1; }
+if grep -q "#\[\.{fingerprint}\]" "$webapp/index.html"; then
+    echo "The published web app's index.html still has the #[.{fingerprint}] placeholder" >&2
+    exit 1
+fi
+echo "Published web app: $webapp"
 
 # The published game has no debug symbols or documentation files
 leftovers="$(find artifacts/publish/GameApp \( -name "*.pdb" -o -name "*.dbg" -o -name "*.dSYM" -o -name "*.xml" \) -print)"
@@ -83,13 +95,14 @@ check_game_package() {
     esac
 }
 
-# Run the native executables; a non-zero exit code fails the script. The web app is not run, since it would not exit.
+# Run the native executables; a non-zero exit code fails the script. The web API is not run, since it would not exit.
 check_game_package artifacts/publish/GameApp/release* GameApp assets
 "$(published_executable artifacts/publish/Console/release* Console)"
 "$(published_executable artifacts/publish/GameApp/release* GameApp)"
 
 # Templates: create a repository from each one, outside this repository like a real new repository, and build it against the packed SDKs
-work="$(mktemp -d)"
+# The real path: on macOS the temporary folder is under /var, a link to /private/var, and a project reached by both paths confuses the web SDKs
+work="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$work"' EXIT
 # The generated nuget.config needs a native path on Windows (Git Bash `pwd -W`)
 feed="$(cd ../../../../nupkg && (pwd -W 2>/dev/null || pwd))"

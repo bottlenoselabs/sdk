@@ -1,0 +1,13 @@
+<Project>
+
+  <!-- Imported by bottlenoselabs.Sdk.WebApp last, after Microsoft.NET.Sdk.BlazorWebAssembly's targets -->
+
+  <!-- Blazor WebAssembly, with the version of the .NET runtime being built for, and MudBlazor. Implicit, like the packages Microsoft.NET.Sdk adds,
+       so central package management leaves them alone. The development server only serves the app for `dotnet run`, so it's not a dependency -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="$(BundledNETCoreAppPackageVersion)" IsImplicitlyDefined="true" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="$(BundledNETCoreAppPackageVersion)" IsImplicitlyDefined="true" PrivateAssets="all" />
+    <PackageReference Include="MudBlazor" Version="$(MudBlazorPackageVersion)" IsImplicitlyDefined="true" />
+  </ItemGroup>
+
+</Project>

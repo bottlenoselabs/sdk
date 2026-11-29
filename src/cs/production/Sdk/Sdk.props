@@ -18,6 +18,9 @@
   <PropertyGroup>
     <UseArtifactsOutput>true</UseArtifactsOutput>
     <ArtifactsPath>$(_BottlenoseLabsRootPath)/artifacts</ArtifactsPath>
+    <!-- Outside a Git repository the output is inside the project folder, so keep it out of the project's own files, as bin/ and obj/ are
+         (web projects would otherwise pick up their own build output as content) -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);artifacts/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <!-- MSBuild project settings -->

@@ -3,11 +3,13 @@
   "author": "Bottlenose Labs",
   "classifications": [
     "Web",
+    "Blazor",
+    "WebAssembly",
     "WebAPI"
   ],
   "identity": "bottlenoselabs.Templates.WebApp",
-  "name": "Web app (bottlenoselabs.Sdk.WebApp)",
-  "description": "A repository for a C# ASP.NET Core minimal-API web app on bottlenoselabs.Sdk.WebApp, compiled with NativeAOT in Release.",
+  "name": "Web app (bottlenoselabs.Sdk.WebApp and WebApi)",
+  "description": "A repository for a C# web app: a Blazor WebAssembly front end with MudBlazor on bottlenoselabs.Sdk.WebApp, and an ASP.NET Core minimal API on bottlenoselabs.Sdk.WebApi, compiled with NativeAOT in Release.",
   "shortName": "bl-webapp",
   "sourceName": "MyWebApp",
   "preferNameDirectory": true,

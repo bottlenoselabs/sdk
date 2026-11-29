@@ -21,7 +21,7 @@ You can build and run in Debug without the linker; it is only needed for NativeA
 The quickest start. Each template creates a whole repository: the project, `global.json`, `.gitignore`, `.editorconfig`, a README, and GitHub Actions workflows.
 
 ```bash
-dotnet new install bottlenoselabs.Templates@<version>
+dotnet new install bottlenoselabs.Templates
 dotnet new bl-game --name MyGame
 cd MyGame
 git init
@@ -31,7 +31,7 @@ dotnet run --project ./src/cs/MyGame
 | Template | Creates |
 | --- | --- |
 | `bl-game` | A game on `bottlenoselabs.Sdk.GameApp`. CI builds it, then publishes it for Windows, macOS and Linux |
-| `bl-webapp` | A minimal-API web app on `bottlenoselabs.Sdk.WebApp`, ready for NativeAOT |
+| `bl-webapp` | A web app: a Blazor WebAssembly front end with MudBlazor on `bottlenoselabs.Sdk.WebApp`, and an ASP.NET Core back end on `bottlenoselabs.Sdk.WebApi`, ready for NativeAOT |
 | `bl-lib` | A library on `bottlenoselabs.Sdk`, with a workflow that releases it to NuGet.org |
 
 Run `git init` before the first build. The SDK puts all build output in an `artifacts/` folder at the Git repository root; outside a Git repository it falls back to a folder next to each project.
@@ -50,6 +50,7 @@ The new repository pins the SDK and the reusable workflows to the same release t
      },
      "msbuild-sdks": {
        "bottlenoselabs.Sdk": "<version>",
+       "bottlenoselabs.Sdk.WebApi": "<version>",
        "bottlenoselabs.Sdk.WebApp": "<version>",
        "bottlenoselabs.Sdk.GameApp": "<version>"
      }
@@ -61,7 +62,8 @@ The new repository pins the SDK and the reusable workflows to the same release t
    | If the project is | Replace | With |
    | --- | --- | --- |
    | A library, console app or tool | `Microsoft.NET.Sdk` | `bottlenoselabs.Sdk` |
-   | An ASP.NET Core web app | `Microsoft.NET.Sdk.Web` | `bottlenoselabs.Sdk.WebApp` |
+   | An ASP.NET Core back end | `Microsoft.NET.Sdk.Web` | `bottlenoselabs.Sdk.WebApi` |
+   | A Blazor WebAssembly front end | `Microsoft.NET.Sdk.BlazorWebAssembly` | `bottlenoselabs.Sdk.WebApp` |
    | A game | `Microsoft.NET.Sdk` | `bottlenoselabs.Sdk.GameApp` |
 
    ```xml

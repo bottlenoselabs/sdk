@@ -5,8 +5,9 @@ MSBuild SDKs, project templates, and reusable GitHub Actions workflows for C#: m
 | Package | For | Wraps |
 | --- | --- | --- |
 | `bottlenoselabs.Sdk` | Libraries, console apps, tools | `Microsoft.NET.Sdk` |
-| `bottlenoselabs.Sdk.WebApp` | ASP.NET Core web apps | `Microsoft.NET.Sdk.Web` |
-| `bottlenoselabs.Sdk.GameApp` | Games: assets, icons, and `.exe`, `.app` and AppImage output | `Microsoft.NET.Sdk` |
+| `bottlenoselabs.Sdk.WebApi` | ASP.NET Core back ends and APIs | `Microsoft.NET.Sdk.Web` |
+| `bottlenoselabs.Sdk.WebApp` | Blazor WebAssembly front ends, with MudBlazor | `Microsoft.NET.Sdk.BlazorWebAssembly` |
+| `bottlenoselabs.Sdk.GameApp` | Games with SDL: assets, icons, and `.exe`, `.app` and AppImage output | `Microsoft.NET.Sdk` |
 | `bottlenoselabs.Templates` | `dotnet new` templates: `bl-game`, `bl-webapp`, `bl-lib` | |
 
 ## Use
@@ -30,7 +31,7 @@ Then use it in your project file:
 Or start a new repository from a template:
 
 ```bash
-dotnet new install bottlenoselabs.Templates@<version>
+dotnet new install bottlenoselabs.Templates
 dotnet new bl-game --name MyGame
 ```
 
