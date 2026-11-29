@@ -23,7 +23,7 @@ dotnet_diagnostic.IDE0055.severity = warning
 
 ## Every SDK
 
-These apply to `bottlenoselabs.Sdk`, `bottlenoselabs.Sdk.WebApp` and `bottlenoselabs.Sdk.GameApp`.
+These apply to `bottlenoselabs.Sdk`, `bottlenoselabs.Sdk.WebApi`, `bottlenoselabs.Sdk.WebApp` and `bottlenoselabs.Sdk.GameApp`.
 
 ### Output
 
@@ -127,13 +127,24 @@ file_header_template = Copyright (c) Acme Inc. All rights reserved.
 | `PackageIdPrefix` | Not set. Set it, for example to `acme.`, to make every package ID that isn't set explicitly `acme.<AssemblyName>` |
 | `RepositoryType` | `git` |
 
-## bottlenoselabs.Sdk.WebApp
+## bottlenoselabs.Sdk.WebApi
 
-Wraps `Microsoft.NET.Sdk.Web`. See [Web apps](web-apps.md).
+Wraps `Microsoft.NET.Sdk.Web`. See [Web apps](web-apps.md#the-back-end-bottlenoselabssdkwebapi).
 
 | Property | Default |
 | --- | --- |
 | `EnableRequestDelegateGenerator`, `EnableConfigurationBindingGenerator` | `true` in every configuration, so minimal APIs and configuration binding pass the NativeAOT analyzers in Debug too |
+
+## bottlenoselabs.Sdk.WebApp
+
+Wraps `Microsoft.NET.Sdk.BlazorWebAssembly`. See [Web apps](web-apps.md#the-front-end-bottlenoselabssdkwebapp).
+
+| Property | Default |
+| --- | --- |
+| `PublishAot` | Not set: WebAssembly apps can't use NativeAOT. Release publishes are trimmed instead (Blazor's default) |
+| `EnableAotAnalyzer`, `EnableTrimAnalyzer` | Not set: Blazor's default, which hides trimming warnings, because the Razor compiler's code for framework components such as `Router` reports false ones |
+| `MudBlazorPackageVersion` | The version of the `MudBlazor` package every web app references |
+| `OverrideHtmlAssetPlaceholders` | `true`: placeholders in `wwwroot/index.html` are filled in on build |
 
 ## bottlenoselabs.Sdk.GameApp
 

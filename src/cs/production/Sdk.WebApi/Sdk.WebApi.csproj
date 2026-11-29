@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <PackageDescription>The MSBuild SDK for C# web APIs and back ends (ASP.NET Core) at Bottlenose Labs, compiled with NativeAOT in Release. Wraps Microsoft.NET.Sdk.Web.</PackageDescription>
+  </PropertyGroup>
+
+  <Import Project="../SdkPackage.targets" />
+
+</Project>

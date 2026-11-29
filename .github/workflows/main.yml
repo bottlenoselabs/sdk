@@ -85,7 +85,7 @@ jobs:
         env:
           VERSION: ${{ steps.release.outputs.version }}
         run: |
-          for id in bottlenoselabs.Sdk bottlenoselabs.Sdk.WebApp bottlenoselabs.Sdk.GameApp bottlenoselabs.Templates bottlenoselabs.SDL bottlenoselabs.SDL.Native; do
+          for id in bottlenoselabs.Sdk bottlenoselabs.Sdk.WebApi bottlenoselabs.Sdk.WebApp bottlenoselabs.Sdk.GameApp bottlenoselabs.Templates bottlenoselabs.SDL bottlenoselabs.SDL.Native; do
             test -f "./nupkg/$id.$VERSION.nupkg" || { echo "Missing ./nupkg/$id.$VERSION.nupkg" >&2; exit 1; }
           done
 

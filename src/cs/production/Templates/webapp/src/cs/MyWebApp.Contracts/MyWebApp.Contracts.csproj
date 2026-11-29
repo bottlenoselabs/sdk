@@ -1,4 +1,5 @@
-<Project Sdk="bottlenoselabs.Sdk.WebApp">
+<!-- Types the API and the web app share -->
+<Project Sdk="bottlenoselabs.Sdk">
 
   <PropertyGroup>
     <TargetFramework>DOTNET_TARGET_FRAMEWORK</TargetFramework>

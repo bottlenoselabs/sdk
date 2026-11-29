@@ -1,0 +1,16 @@
+<Project>
+
+  <!-- Imported by bottlenoselabs.Sdk.WebApp before the project file; the project can override any of it -->
+
+  <!-- MudBlazor (https://mudblazor.com) for components and theming: every web app references it. Set `MudBlazorPackageVersion` to use another version -->
+  <PropertyGroup>
+    <MudBlazorPackageVersion>9.14.0</MudBlazorPackageVersion>
+  </PropertyGroup>
+
+  <!-- wwwroot/index.html can use placeholders such as #[.{fingerprint}] and <ImportMap />, which publishing fills in, so browsers cache each file
+       until it changes -->
+  <PropertyGroup>
+    <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+  </PropertyGroup>
+
+</Project>

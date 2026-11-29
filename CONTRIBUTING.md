@@ -23,13 +23,15 @@ src/cs/
       Sdk.props          Imported before the project file
       Sdk.targets        Imported after Microsoft.NET.Sdk's targets
       CodeAnalysis/      Analyzers and code style rules
-      Compilation/       NativeAOT for Release
+      Compilation/       NativeAOT for Release (trimming for WebAssembly)
       GameApp/           Game settings and platform packaging (used by Sdk.GameApp only)
+      WebApp/            Blazor WebAssembly and MudBlazor (used by Sdk.WebApp only)
       NuGet/             Package defaults
       Sdk/               The entry points MSBuild imports for bottlenoselabs.Sdk
+    Sdk.WebApi/Sdk/      The entry points for bottlenoselabs.Sdk.WebApi
     Sdk.WebApp/Sdk/      The entry points for bottlenoselabs.Sdk.WebApp
     Sdk.GameApp/Sdk/     The entry points for bottlenoselabs.Sdk.GameApp
-    SdkPackage.targets   How the three SDK packages are packed
+    SdkPackage.targets   How the SDK packages are packed
     SDL/                 bottlenoselabs.SDL: the idiomatic C# API for SDL ("safe" API)
       Interop/           The bindings ("unsafe" API), 1:1 with SDL's C API; Generated/ is written by bindgen
     SDL.Native/          bottlenoselabs.SDL.Native: the native SDL library for every platform
@@ -119,4 +121,4 @@ git add ext/SDL
 
 ## Releasing
 
-Releases are published to NuGet.org by the **Release** workflow (`release.yml`), run by hand from the Actions tab on `main`. It uses NuGet trusted publishing; the policy on NuGet.org names `release.yml`. It packs the three SDKs and the templates with one version (by default today's date, for example `2026.11.27`), pushes them to NuGet.org, and creates a GitHub release with the tag `v<version>`. Other repositories pin the reusable workflows to that tag.
+Releases are published to NuGet.org by the **Release** workflow (`release.yml`), run by hand from the Actions tab on `main`. It uses NuGet trusted publishing; the policy on NuGet.org names `release.yml`. It packs the SDKs, SDL and the templates with one version (by default today's date, for example `2026.11.27`), pushes them to NuGet.org, and creates a GitHub release with the tag `v<version>`. Other repositories pin the reusable workflows to that tag.

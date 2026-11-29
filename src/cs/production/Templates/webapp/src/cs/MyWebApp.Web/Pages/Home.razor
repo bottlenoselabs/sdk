@@ -1,0 +1,27 @@
+@page "/"
+@inject HttpClient Http
+
+<PageTitle>MyWebApp</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Small" Class="mt-8">
+    <MudText Typo="Typo.h3" GutterBottom="true">MyWebApp</MudText>
+    <MudText Class="mb-4">@_message</MudText>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="GetGreetingAsync">Ask the API</MudButton>
+</MudContainer>
+
+@code {
+    private string _message = "Press the button to call MyWebApp.Api.";
+
+    private async Task GetGreetingAsync()
+    {
+        try
+        {
+            var greeting = await Http.GetFromJsonAsync(new Uri("api/greeting", UriKind.Relative), ContractsJsonContext.Default.Greeting);
+            _message = greeting?.Message ?? "The API returned nothing.";
+        }
+        catch (HttpRequestException e)
+        {
+            _message = $"Couldn't reach the API; is MyWebApp.Api running? ({e.Message})";
+        }
+    }
+}
