@@ -82,9 +82,19 @@ public class GpuGraphicsPipelineOptions : BaseOptions
     /// <param name="swapchain">The swapchain.</param>
     public void SetRenderTargetColor(GpuSwapchain swapchain)
     {
+        SetRenderTargetColor(swapchain.TextureFormat);
+    }
+
+    /// <summary>
+    ///     Sets one color render target, of <paramref name="format" />, for drawing into a texture of that format instead of a
+    ///     window's swapchain.
+    /// </summary>
+    /// <param name="format">The format of the texture the pipeline draws into.</param>
+    public void SetRenderTargetColor(GpuTextureFormat format)
+    {
         var colorRenderTarget = new GpuGraphicsPipelineColorRenderTargetDescription
         {
-            Format = swapchain.TextureFormat
+            Format = format
         };
         ColorRenderTargets = [colorRenderTarget];
     }

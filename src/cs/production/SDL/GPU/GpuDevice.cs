@@ -9,7 +9,7 @@ namespace bottlenoselabs.SDL;
 ///     Represents a context for rendering 3D graphics and running computations.
 /// </summary>
 [PublicAPI]
-public sealed unsafe class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
+public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
 {
     internal readonly Pool<GpuRenderPass> PoolRenderPass;
     internal readonly Pool<GpuComputePass> PoolComputePass;
@@ -80,7 +80,8 @@ public sealed unsafe class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
                     break;
                 case Platform.macOS:
                 case Platform.iOS:
-                    shaderFormats |= GpuShaderFormats.MetalLib;
+                    // MSL: the Metal source that Assetyard cooks
+                    shaderFormats |= GpuShaderFormats.MSL | GpuShaderFormats.MetalLib;
                     break;
                 case Platform.Linux:
                 case Platform.Android:
@@ -427,15 +428,19 @@ public sealed unsafe class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
             targetInfo.has_depth_stencil_target = options.IsEnabledDepthStencilRenderTarget;
         }
 
+        // A copy, so the pipeline can be created again when its shaders are hot reloaded
+        var description = new GpuGraphicsPipelineDescription(in info);
         var handle = SDL_CreateGPUGraphicsPipeline(HandleTyped, &info);
         if (handle == null)
         {
-            Error.NativeFunctionFailed(nameof(SDL_CreateGPUShader));
+            description.Dispose();
+            Error.NativeFunctionFailed(nameof(SDL_CreateGPUGraphicsPipeline));
             pipeline = null;
             return false;
         }
 
-        pipeline = new GpuGraphicsPipeline(this, handle);
+        pipeline = new GpuGraphicsPipeline(this, handle, description, options.VertexShader, options.FragmentShader);
+        _pipelines.Add(pipeline);
         return true;
     }
 

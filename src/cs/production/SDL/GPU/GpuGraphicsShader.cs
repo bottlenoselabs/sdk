@@ -4,50 +4,56 @@
 namespace bottlenoselabs.SDL;
 
 /// <summary>
-///     Represents a developer programmable graphics program used in the vertex stage or fragment stage of the
-///     graphics pipeline that transforms large amounts of data in parallel.
+///     A vertex or fragment shader, for creating a <see cref="GpuGraphicsPipeline" />.
 /// </summary>
-/// <remarks>
-///     <para>
-///         A vertex shader takes in vertex data (vertices) as input and transforms each vertex as output in parallel.
-///         Vertices represent points with attributes such as a position, a color, a normal vector, or texture
-///         coordinates (or other developer specified). These vertices form lines or triangles creating the building
-///         blocks for modeling any 2D or 3D geometry.
-///     </para>
-///     <para>
-///         A fragment shader takes transformed information from the vertex shader and the hardware rasterization
-///         process as input and outputs a fragment: a color value for each rasterized pixel in parallel. When
-///         multi-sampling is enabled, the output is multiple fragments (pixels). When multi-sampling is disabled,
-///         the output is a single fragment (pixel).
-///     </para>
-/// </remarks>
 [PublicAPI]
 public sealed unsafe class GpuGraphicsShader : GpuResource<SDL_GPUShader>
 {
     /// <summary>
-    ///     Gets the <see cref="GpuShaderFormats " /> of the graphics shader.
+    ///     Gets the format of the shader's code.
     /// </summary>
     public GpuShaderFormats Format { get; private set; }
 
     /// <summary>
-    ///     Gets the <see cref="GpuGraphicsShaderStage" /> of the graphics shader.
+    ///     Gets the shader's stage.
     /// </summary>
     public GpuGraphicsShaderStage Stage { get; private set; }
+
+    /// <summary>
+    ///     Gets the asset the shader was loaded from with <see cref="GpuDevice.TryLoadGraphicsShader(string, out GpuGraphicsShader?)" />,
+    ///     such as <c>Shaders/Sprite.frag</c>; otherwise, <c>null</c>. With hot reload, such a shader is reloaded when its asset is
+    ///     cooked again, and the pipelines created with it are created again.
+    /// </summary>
+    public string? AssetName { get; }
 
     internal GpuGraphicsShader(
         GpuDevice device,
         SDL_GPUShader* handle,
         GpuShaderFormats format,
-        GpuGraphicsShaderStage stage)
+        GpuGraphicsShaderStage stage,
+        string? assetName = null)
         : base(device, handle)
     {
         Format = format;
         Stage = stage;
+        AssetName = assetName;
+    }
+
+    /// <summary>
+    ///     Replaces the shader with a reloaded one. Pipelines created with the old one keep working until they're created again:
+    ///     SDL doesn't need a shader after creating a pipeline with it.
+    /// </summary>
+    internal void ReplaceHandle(SDL_GPUShader* handle)
+    {
+        SDL_ReleaseGPUShader(Device.HandleTyped, HandleTyped);
+        HandleTyped = handle;
+        Handle = (IntPtr)handle;
     }
 
     /// <inheritdoc />
     protected override void Dispose(bool isDisposing)
     {
+        Device.UntrackAsset(this);
         SDL_ReleaseGPUShader(Device.HandleTyped, HandleTyped);
         base.Dispose(isDisposing);
     }
