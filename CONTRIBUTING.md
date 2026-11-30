@@ -92,7 +92,7 @@ The script:
 
 When you add or change a setting, add a check for it to `Directory.Build.targets`.
 
-CI runs the script on Windows, Linux and macOS for every pull request, publishes the game consumer with `cs-game-publish.yml`, and runs the Linux AppImage it produces.
+CI runs the script on Windows and Linux for every pull request, and on macOS too after a merge to `main`: macOS runners are scarce on GitHub's free plan and pull requests could wait for one for a long time. It also publishes the game consumer with `cs-game-publish.yml` (also for macOS only on `main`) and runs the Linux AppImage it produces. If a macOS job on `main` is cancelled because no runner picked it up, rerun the failed jobs later.
 
 To lint workflows, use [actionlint](https://github.com/rhysd/actionlint).
 
