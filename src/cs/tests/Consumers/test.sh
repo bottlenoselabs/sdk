@@ -41,6 +41,25 @@ if grep -q "#\[\.{fingerprint}\]" "$webapp/index.html"; then
 fi
 echo "Published web app: $webapp"
 
+# The game's assets, in Debug and in the publish folder: Assets/Cooked's contents in Assets/ itself, other files as they are,
+# and never Assets/Raw
+# In the publish folder, Assets is inside the macOS .app or the Linux AppDir
+published_assets="$(find artifacts/publish/GameApp -type d -name Assets | head -n 1)"
+for assets in "$(echo artifacts/bin/GameApp/debug*/Assets)" "$published_assets"; do
+    for file in Text/hello.txt Text/cooked.txt; do
+        [[ -f "$assets/$file" ]] || { echo "Missing $assets/$file" >&2; exit 1; }
+    done
+    for folder in Raw Cooked; do
+        [[ ! -e "$assets/$folder" ]] || { echo "$assets/$folder should not be copied" >&2; exit 1; }
+    done
+done
+
+# Debug loads assets from the project's Assets/Cooked, with hot reload
+debug_output="$(artifacts/bin/GameApp/debug*/GameApp)"
+grep -q "Assets: $(pwd -P)/GameApp/Assets/Cooked, hot reload: True" <<< "$debug_output" ||
+    { echo "The Debug game should load assets from GameApp/Assets/Cooked with hot reload:" >&2; echo "$debug_output" >&2; exit 1; }
+grep -q "Hello from a cooked asset." <<< "$debug_output" || { echo "The Debug game didn't read its cooked asset" >&2; exit 1; }
+
 # Checks that a publish folder has no debug symbols or documentation files
 check_no_developer_files() {
     local folder="$1"
@@ -104,7 +123,11 @@ check_game_package() {
 # Run the native executables; a non-zero exit code fails the script. The web API is not run, since it would not exit.
 check_game_package artifacts/publish/GameApp/release* GameApp assets
 "$(published_executable artifacts/publish/Console/release* Console)"
-"$(published_executable artifacts/publish/GameApp/release* GameApp)"
+release_output="$("$(published_executable artifacts/publish/GameApp/release* GameApp)")"
+echo "$release_output"
+# Release loads assets from next to the executable, without hot reload
+grep -q "hot reload: False" <<< "$release_output" || { echo "The Release game should not reload assets" >&2; exit 1; }
+grep -q "Hello from a cooked asset." <<< "$release_output" || { echo "The Release game didn't read its cooked asset" >&2; exit 1; }
 
 # Templates: create a repository from each one, outside this repository like a real new repository, and build it against the packed SDKs
 # The real path: on macOS the temporary folder is under /var, a link to /private/var, and a project reached by both paths confuses the web SDKs
@@ -146,7 +169,7 @@ EOF
 
     # The new repository must not claim to be Bottlenose Labs' work. It may only name the SDK and SDL packages and this repository
     leaks="$(grep -rniE "bottlenose" "$repo" --exclude=nuget.config \
-        | grep -viE "bottlenoselabs\.Sdk|bottlenoselabs\.SDL|bottlenoselabs/sdk" || true)"
+        | grep -viE "bottlenoselabs\.Sdk|bottlenoselabs\.SDL|bottlenoselabs\.Assetyard|bottlenoselabs/sdk" || true)"
     if [[ -n "$leaks" ]]; then
         echo "The $template template generates Bottlenose Labs identity:" >&2
         echo "$leaks" >&2
@@ -161,10 +184,19 @@ done
 (cd "$work/TestWebApp" && dotnet publish --disable-build-servers ./src/cs/TestWebApp.Api --nologo --output "$work/TestWebApp.Api-publish")
 check_no_developer_files "$work/TestWebApp.Api-publish"
 
+# The game template's Assetyard, pinned in .config/dotnet-tools.json, restores from the local feed and cooks a raw asset, which ends
+# up in the published game. DOTNET_CLI_HOME: the .NET CLI remembers, per user, the first path it saw for each local tool version,
+# and earlier runs of this script used other temporary folders
+mkdir -p "$work/TestGame/src/cs/TestGame/Assets/Raw/Text"
+echo "Hello from a raw asset." > "$work/TestGame/src/cs/TestGame/Assets/Raw/Text/raw.txt"
+(cd "$work/TestGame" && export DOTNET_CLI_HOME="$work/cli-home" && dotnet tool restore && dotnet assetyard cook)
+[[ -f "$work/TestGame/src/cs/TestGame/Assets/Cooked/Text/raw.txt" ]] || { echo "The bl-game template's Assetyard didn't cook Assets/Raw" >&2; exit 1; }
+
 # The game template publishes and runs. Its game runs until its window is closed, so check that it's still running after a few
 # seconds (it opened its window and is drawing frames), then stop it
 (cd "$work/TestGame" && dotnet publish --disable-build-servers ./src/cs/TestGame --nologo --output "$work/TestGame-publish")
-check_game_package "$work/TestGame-publish" TestGame
+check_game_package "$work/TestGame-publish" TestGame assets
+[[ -n "$(find "$work/TestGame-publish" -path "*/Assets/Text/raw.txt")" ]] || { echo "The bl-game template's cooked asset isn't in the published game" >&2; exit 1; }
 "$(published_executable "$work/TestGame-publish" TestGame)" &
 game_pid=$!
 sleep 5

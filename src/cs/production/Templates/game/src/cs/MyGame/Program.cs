@@ -1,4 +1,4 @@
-// Start here. Files you put in the Assets folder next to this file are copied next to the executable.
+// Start here. Put the game's assets in Assets/Raw next to this file: Assetyard cooks them into Assets/Cooked (see README.md).
 using Microsoft.Extensions.Logging;
 using MyGame;
 

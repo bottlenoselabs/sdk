@@ -7,3 +7,6 @@
 .vs/
 *.user
 .DS_Store
+
+# Assets that Assetyard cooks from Assets/Raw (`dotnet assetyard cook`)
+Assets/Cooked/

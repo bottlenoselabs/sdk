@@ -157,7 +157,7 @@ Wraps `Microsoft.NET.Sdk`. See [Games](games.md).
 | `OutputType` | `Exe` in Debug; `WinExe` in Release, so no console window opens on Windows |
 | `TargetFramework` | `net<version>` from the .NET SDK in `global.json`, when the project sets none |
 | `InvariantGlobalization` | `true` |
-| `GameAssetsDirectory` | `Assets`. Copied next to the executable on build and publish |
+| `GameAssetsDirectory` | `Assets`. Copied next to the executable, as `Assets/`, on build and publish: its `Cooked` folder's contents, and its other files, but never its `Raw` folder. Debug builds record its `Cooked` folder's path, for hot reload |
 | `SdlPackageVersion` | The SDK's own version: the version of the `bottlenoselabs.SDL` package every game references |
 | `GameAppIcon` | `icon.png` next to the project, or a neutral game controller icon |
 | `ApplicationManifest` | A Windows manifest: per-monitor DPI awareness, long paths, UTF-8 |

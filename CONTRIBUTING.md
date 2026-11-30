@@ -39,7 +39,7 @@ src/cs/
     SDL.Native/          bottlenoselabs.SDL.Native: the native SDL library for every platform
     Templates/           bottlenoselabs.Templates: the bl-game, bl-webapp and bl-lib templates
     Assetyard/           bottlenoselabs.Assetyard: the .NET tool that cooks a game's assets, such as shaders
-  games/Paddles/         A small game for trying out the GameApp SDK and SDL from source
+  games/                 Small games for trying out the GameApp SDK and SDL from source: Paddles, and Lava for shader hot reload
   tests/Consumers/       Test projects that use the packed SDKs, and test.sh
   tests/Assetyard/       Raw assets for Assetyard to cook, and test.sh, which installs the packed tool and runs it
 docs/                    Documentation
@@ -115,6 +115,14 @@ The left paddle is W and S; the right is the arrow keys, or the computer until s
 `--frames <count>` lets the computer play both sides for that many frames, then prints the score and quits: CI runs it for 600 frames with `SDL_VIDEODRIVER=dummy`. Add `--screenshot <file.bmp>` to save the last frame.
 
 Its project file imports `production/Sdk.GameApp/Sdk/` by path instead of `<Project Sdk="...">`. `games/Directory.Build.props` and `Directory.Build.targets` swap the SDL package for project references and copy the native library from `lib/`.
+
+`src/cs/games/Lava` draws one shader over its window with SDL's GPU API, for trying Assetyard and hot reload. It needs a GPU, so CI only builds it and cooks its shaders:
+
+```bash
+ext/build-shadercross.sh                                                # Once: SDL_shadercross, in lib/shadercross/
+dotnet run --project src/cs/production/Assetyard -- watch src/cs/games/Lava
+dotnet run --project src/cs/games/Lava                                  # In another terminal; then edit Assets/Raw/Shaders/
+```
 
 ## SDL
 

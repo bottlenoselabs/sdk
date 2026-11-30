@@ -12,7 +12,9 @@
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
 
-  <!-- Assets: every file under this folder (relative to the project) is copied next to the executable, on build and on publish -->
+  <!-- Assets: the folder (relative to the project) that's copied next to the executable, as Assets/, on build and on publish.
+       Its Raw folder has the files Assetyard cooks into its Cooked folder: Raw is never copied, and Cooked's contents are copied
+       into Assets/ itself. Other files in it are copied as they are -->
   <PropertyGroup>
     <GameAssetsDirectory>Assets</GameAssetsDirectory>
   </PropertyGroup>

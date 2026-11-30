@@ -22,3 +22,6 @@
 # SDL bindgen intermediate files (bindgen/SDL/bindgen.sh)
 /bindgen/*/ffi/
 /bindgen/*/ffi-x/
+
+# Assets Assetyard cooks for this repository's games, from their Assets/Raw
+/src/cs/games/*/Assets/Cooked/
