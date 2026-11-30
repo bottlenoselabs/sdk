@@ -185,8 +185,9 @@ jobs:
           esac
           TOOL="$RUNNER_TEMP/appimagetool"
           RUNTIME="$RUNNER_TEMP/appimage-runtime"
-          curl --fail --silent --show-error --location --output "$TOOL" "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-$ARCH.AppImage"
-          curl --fail --silent --show-error --location --output "$RUNTIME" "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-$ARCH"
+          # GitHub's release downloads sometimes fail for a moment, even with non-standard status codes: retry on any error
+          curl --fail --silent --show-error --location --retry 3 --retry-all-errors --output "$TOOL" "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-$ARCH.AppImage"
+          curl --fail --silent --show-error --location --retry 3 --retry-all-errors --output "$RUNTIME" "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-$ARCH"
           echo "$TOOL_SHA256  $TOOL" | sha256sum --check --strict
           echo "$RUNTIME_SHA256  $RUNTIME" | sha256sum --check --strict
           chmod +x "$TOOL"
