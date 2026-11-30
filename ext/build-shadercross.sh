@@ -7,8 +7,9 @@
 #   win-x64, win-arm64, osx, linux-x64 or linux-arm64. Defaults to this computer's. `osx` is one universal build for Apple Silicon
 #   and Intel Macs. Each operating system can only build for itself; Windows can build for both x64 and Arm64.
 #
-# DirectXShaderCompiler (DXC): Microsoft's prebuilt binaries on Windows and Linux x64. Microsoft doesn't publish any for macOS or
-# Linux Arm64, so there DXC is built from source, which takes a long time (more than 10 minutes on a fast computer).
+# DirectXShaderCompiler (DXC): Microsoft's prebuilt binaries on Windows. Elsewhere DXC is built from source, which takes a long
+# time (more than 10 minutes on a fast computer): Microsoft publishes none for macOS or Linux Arm64, and its Linux x64 build needs
+# glibc 2.38, newer than the Ubuntu 22.04 this repository builds Linux on so the tool runs on older distributions too.
 #
 # Needs: the submodules of ext/SDL and ext/SDL_shadercross (see the error message below), CMake, and a
 # C/C++ compiler: Visual Studio (Windows), Xcode command line tools (macOS), or GCC (Linux). On Linux, also patchelf.
@@ -33,8 +34,8 @@ fi
 
 # Built from source or downloaded: see the comment at the top
 case "$platform" in
-    win-x64 | win-arm64 | linux-x64) vendored=OFF ;;
-    osx | linux-arm64) vendored=ON ;;
+    win-x64 | win-arm64) vendored=OFF ;;
+    osx | linux-x64 | linux-arm64) vendored=ON ;;
     *) echo "Unsupported platform: $platform (expected win-x64, win-arm64, osx, linux-x64 or linux-arm64)" >&2; exit 1 ;;
 esac
 
@@ -83,11 +84,7 @@ shadercross_flags=()
 if [[ "$vendored" == "OFF" ]]; then
     echo "== Downloading DirectXShaderCompiler"
     # Into ext/SDL_shadercross/external/DirectXShaderCompiler-binaries, which SDL_shadercross looks in, and git ignores
-    case "$platform" in
-        win-*) system_name=Windows ;;
-        linux-*) system_name=Linux ;;
-    esac
-    cmake -D CMAKE_SYSTEM_NAME="$system_name" -P "$source_dir/build-scripts/download-prebuilt-DirectXShaderCompiler.cmake"
+    cmake -D CMAKE_SYSTEM_NAME=Windows -P "$source_dir/build-scripts/download-prebuilt-DirectXShaderCompiler.cmake"
 
     echo "== Building SPIRV-Cross"
     cmake -S "$source_dir/external/SPIRV-Cross" -B "$build_dir/SPIRV-Cross" -D CMAKE_INSTALL_PREFIX="$prefix" "${cmake_flags[@]}" \
@@ -148,24 +145,19 @@ case "$platform" in
         ;;
     linux-*)
         cp -f "$prefix/bin/shadercross" "$output_dir/"
-        dxc_lib_dir="$prefix/lib"
-        [[ "$vendored" == "OFF" ]] && dxc_lib_dir="$dxc_dir/linux/lib"
         queue=("$output_dir/shadercross")
         while ((${#queue[@]} > 0)); do
             file="${queue[0]}"
             queue=("${queue[@]:1}")
             while read -r name; do
                 [[ -e "$output_dir/$name" ]] && continue
-                for directory in "$prefix/lib" "$dxc_lib_dir"; do
-                    if [[ -e "$directory/$name" ]]; then
-                        cp -fL "$directory/$name" "$output_dir/$name"
-                        queue+=("$output_dir/$name")
-                        break
-                    fi
-                done
+                if [[ -e "$prefix/lib/$name" ]]; then
+                    cp -fL "$prefix/lib/$name" "$output_dir/$name"
+                    queue+=("$output_dir/$name")
+                fi
             done < <(readelf -d "$file" | awk '/\(NEEDED\)/ { gsub(/[\[\]]/, "", $5); print $5 }')
         done
-        [[ -e "$output_dir/libdxil.so" ]] || cp -fL "$dxc_lib_dir/libdxil.so" "$output_dir/"
+        [[ -e "$output_dir/libdxil.so" ]] || cp -fL "$prefix/lib/libdxil.so" "$output_dir/"
         for file in "$output_dir"/*; do
             # shellcheck disable=SC2016 # $ORIGIN is for the dynamic loader, not the shell
             patchelf --set-rpath '$ORIGIN' "$file"
