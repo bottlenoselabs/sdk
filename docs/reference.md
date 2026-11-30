@@ -134,6 +134,8 @@ Wraps `Microsoft.NET.Sdk.Web`. See [Web apps](web-apps.md#the-back-end-bottlenos
 | Property | Default |
 | --- | --- |
 | `EnableRequestDelegateGenerator`, `EnableConfigurationBindingGenerator` | `true` in every configuration, so minimal APIs and configuration binding pass the NativeAOT analyzers in Debug too |
+| `IsEnabledPublishDebugSymbols` | Not set: debug symbols are left out of the published web API. Set to `true` to publish them |
+| `PublishDocumentationFile`, `PublishReferencesDocumentationFiles` | `false` |
 
 ## bottlenoselabs.Sdk.WebApp
 

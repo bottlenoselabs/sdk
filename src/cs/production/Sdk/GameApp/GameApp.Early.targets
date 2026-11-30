@@ -12,11 +12,4 @@
     <OutputType>WinExe</OutputType>
   </PropertyGroup>
 
-  <!-- Debug symbols: kept out of the published game so it is harder to reverse engineer. They stay in the build output for crash analysis.
-       Set `IsEnabledPublishDebugSymbols` to `true` to publish them (.pdb on Windows, .dSYM on macOS, .dbg on Linux). -->
-  <PropertyGroup Condition=" '$(IsEnabledPublishDebugSymbols)' != 'true' ">
-    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
-    <StripSymbols>true</StripSymbols>
-  </PropertyGroup>
-
 </Project>

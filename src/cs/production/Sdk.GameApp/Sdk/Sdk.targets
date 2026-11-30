@@ -2,6 +2,7 @@
 
   <!-- Wrapped Sdk: our early targets need the project file but must come before Microsoft.NET.Sdk -->
   <Import Project="$(_BottlenoseLabsSdkContentDirectoryPath)/GameApp/GameApp.Early.targets" />
+  <Import Project="$(_BottlenoseLabsSdkContentDirectoryPath)/Publish/Publish.Early.targets" />
   <Import Project="$(_BottlenoseLabsSdkContentDirectoryPath)/Compilation/Compilation.targets" />
 
   <!-- Then Microsoft.NET.Sdk, then our targets come last -->
