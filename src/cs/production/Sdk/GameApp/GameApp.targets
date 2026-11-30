@@ -10,12 +10,13 @@
     </None>
   </ItemGroup>
 
-  <!-- SDL: implicit, like the packages Microsoft.NET.Sdk adds, so central package management leaves it alone -->
-  <ItemGroup>
+  <!-- SDL: implicit, like the packages Microsoft.NET.Sdk adds, so central package management leaves it alone. The bottlenoselabs/sdk
+       repository's own games use SDL from source instead (src/cs/games/Directory.Build.targets) -->
+  <ItemGroup Condition=" '$(_BottlenoseLabsUseSdlFromSource)' != 'true' ">
     <PackageReference Include="bottlenoselabs.SDL" Version="$(SdlPackageVersion)" IsImplicitlyDefined="true" />
   </ItemGroup>
 
-  <Target Name="_CheckSdlPackageVersion" BeforeTargets="CollectPackageReferences" Condition=" '$(SdlPackageVersion)' == '' ">
+  <Target Name="_CheckSdlPackageVersion" BeforeTargets="CollectPackageReferences" Condition=" '$(SdlPackageVersion)' == '' AND '$(_BottlenoseLabsUseSdlFromSource)' != 'true' ">
     <Error Text="SdlPackageVersion is empty. The bottlenoselabs.Sdk.GameApp package sets it to its own version; set it in the project to use the SDK from source." />
   </Target>
 

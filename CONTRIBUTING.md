@@ -36,6 +36,7 @@ src/cs/
       Interop/           The bindings ("unsafe" API), 1:1 with SDL's C API; Generated/ is written by bindgen
     SDL.Native/          bottlenoselabs.SDL.Native: the native SDL library for every platform
     Templates/           bottlenoselabs.Templates: the bl-game, bl-webapp and bl-lib templates
+  games/Paddles/         A small game for trying out the GameApp SDK and SDL from source
   tests/Consumers/       Test projects that use the packed SDKs, and test.sh
 docs/                    Documentation
 ```
@@ -95,6 +96,21 @@ When you add or change a setting, add a check for it to `Directory.Build.targets
 CI runs the script on Windows and Linux for every pull request, and on macOS too after a merge to `main`: macOS runners are scarce on GitHub's free plan and pull requests could wait for one for a long time. It also publishes the game consumer with `cs-game-publish.yml` (also for macOS only on `main`) and runs the Linux AppImage it produces. If a macOS job on `main` is cancelled because no runner picked it up, rerun the failed jobs later.
 
 To lint workflows, use [actionlint](https://github.com/rhysd/actionlint).
+
+### Trying changes in a game
+
+`src/cs/games/Paddles` is a small game: two paddles and a ball. It uses `bottlenoselabs.Sdk.GameApp` and SDL from source, not from packages, so changes to either show up the next time you run it, without packing:
+
+```bash
+ext/build-sdl.sh                          # Once: the native SDL library for this computer, in lib/
+dotnet run --project src/cs/games/Paddles
+```
+
+The left paddle is W and S; the right is the arrow keys, or the computer until someone presses one. Space serves and Escape quits.
+
+`--frames <count>` lets the computer play both sides for that many frames, then prints the score and quits: CI runs it for 600 frames with `SDL_VIDEODRIVER=dummy`. Add `--screenshot <file.bmp>` to save the last frame.
+
+Its project file imports `production/Sdk.GameApp/Sdk/` by path instead of `<Project Sdk="...">`. `games/Directory.Build.props` and `Directory.Build.targets` swap the SDL package for project references and copy the native library from `lib/`.
 
 ## SDL
 

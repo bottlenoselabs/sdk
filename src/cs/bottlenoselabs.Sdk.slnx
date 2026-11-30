@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/games/">
+    <Project Path="games/Paddles/Paddles.csproj" />
+  </Folder>
   <Folder Name="/production/">
     <Project Path="production/Sdk/Sdk.csproj" />
     <Project Path="production/Sdk.GameApp/Sdk.GameApp.csproj" />
