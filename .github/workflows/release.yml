@@ -23,39 +23,44 @@ concurrency:
 
 jobs:
 
-  build-job:
-    name: "Build"
-    needs: [sdl-native-job]
-    uses: "./.github/workflows/cs-build.yml"
-    with:
-      path: "./src/cs"
-      test: false
-      download-artifacts: "sdl-native-*"
-      script: "./ext/sdl-native-artifacts.sh ./artifacts-download && ./src/cs/tests/Consumers/test.sh"
-
-  sdl-native-job:
-    name: "SDL native"
-    uses: "./.github/workflows/sdl-native.yml"
-
   release-job:
     name: "Release"
-    needs: [build-job, sdl-native-job]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # The job is in this file, so the NuGet.org trusted publishing policy names `release.yml`
     permissions:
       contents: write # Create the tag and GitHub release
       id-token: write # NuGet trusted publishing (OIDC)
+      actions: read # Find the Main workflow's run and download its artifacts
     steps:
 
       - name: "Clone Git repository"
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: "Find the Main workflow's passing run for this commit"
+        # The Main workflow already built and tested this commit on Windows, macOS and Linux, so the release doesn't do it again
+        id: main-run
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          RUN_ID="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow main.yml --branch main --commit "$COMMIT" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+          if [[ -z "$RUN_ID" ]]; then
+            echo "::error::The Main workflow hasn't passed for $COMMIT on main. Wait for it to finish, or rerun its failed jobs, then release again"
+            exit 1
+          fi
+          echo "Main workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID"
+          echo "RUN_ID=$RUN_ID" >> "$GITHUB_OUTPUT"
+
       - name: "Download SDL native libraries"
+        # The ones the Main workflow tested
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: "sdl-native-*"
           path: "./lib-download"
+          run-id: ${{ steps.main-run.outputs.RUN_ID }}
+          github-token: ${{ github.token }}
 
       - name: "Put SDL native libraries in lib/"
         shell: bash
