@@ -56,7 +56,8 @@ done
 
 # Debug loads assets from the project's Assets/Cooked, with hot reload
 debug_output="$(artifacts/bin/GameApp/debug*/GameApp)"
-grep -q "Assets: $(pwd -P)/GameApp/Assets/Cooked, hot reload: True" <<< "$debug_output" ||
+# The path in Windows' form on Windows (D:\a\...), so only its end is checked
+grep -qE 'Assets: .*GameApp[/\\]Assets[/\\]Cooked, hot reload: True' <<< "$debug_output" ||
     { echo "The Debug game should load assets from GameApp/Assets/Cooked with hot reload:" >&2; echo "$debug_output" >&2; exit 1; }
 grep -q "Hello from a cooked asset." <<< "$debug_output" || { echo "The Debug game didn't read its cooked asset" >&2; exit 1; }
 
