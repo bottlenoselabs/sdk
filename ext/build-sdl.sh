@@ -41,6 +41,10 @@ case "$rid" in
     *) echo "Unsupported runtime identifier: $rid" >&2; exit 1 ;;
 esac
 
+# One compile job per CPU core. `--parallel` without a number lets Make start as many as it can at once, which for a large project
+# such as DirectXShaderCompiler means hundreds of compilers and runs the computer out of memory. Set BUILD_JOBS to use fewer
+jobs="${BUILD_JOBS:-$(getconf _NPROCESSORS_ONLN 2> /dev/null || echo "${NUMBER_OF_PROCESSORS:-4}")}"
+
 build_dir="$root/ext/.build/SDL-$rid"
 install_dir="$build_dir/install"
 output_dir="$root/lib/$rid"
@@ -57,7 +61,7 @@ cmake -S "$source_dir" -B "$build_dir" \
     -D SDL_TESTS=OFF \
     -D SDL_EXAMPLES=OFF \
     "${platform_flags[@]}"
-cmake --build "$build_dir" --config Release --parallel
+cmake --build "$build_dir" --config Release --parallel "$jobs"
 cmake --install "$build_dir" --config Release
 
 # Copy the library under the name .NET looks for with [LibraryImport("SDL3")]

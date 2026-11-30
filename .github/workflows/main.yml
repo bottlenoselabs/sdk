@@ -99,6 +99,11 @@ jobs:
     name: "SDL native"
     uses: "./.github/workflows/sdl-native.yml"
 
+  # The shader compiler for bottlenoselabs.Sdk.GameApp; cached like SDL, so it's only built when ext/SDL_shadercross changes
+  shadercross-native-job:
+    name: "SDL_shadercross native"
+    uses: "./.github/workflows/shadercross-native.yml"
+
   sdl-package-job:
     name: "SDL native package"
     needs: [sdl-native-job]
