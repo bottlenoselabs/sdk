@@ -4,39 +4,66 @@
 namespace bottlenoselabs.SDL;
 
 /// <summary>
-///     Represents the stages (steps) that a GPU performs in-order to convert 2D or 3D geometry into either: pixels that
-///     are displayed to the screen or texels written to an off-screen render-target.
+///     A graphics pipeline: shaders, vertex layout and render state, for drawing in a <see cref="GpuRenderPass" />.
 /// </summary>
 /// <remarks>
-///     <para>
-///         Some stages are programmed using shaders, others have fixed or configurable behavior. The five main stages
-///         of the pipeline in-order include: the per-vertex shading stage, the rasterization stage, depth-test stage,
-///         stencil-test stage, and the per-fragment (per-pixel) shading stage. The per-vertex shading stage and
-///         per-fragment (per-pixel) shading stage are programmable. The rasterization stage, depth-test stage, and
-///         stencil-test stages are fixed but configurable. Remaining other stages are hidden from the perspective of
-///         the developer as they are fixed and non-configurable.
-///     </para>
-///     <para>
-///         To create a <see cref="GpuGraphicsPipeline" />, call <see cref="GpuDevice.TryCreateGraphicsPipeline" /> with the
-///         specified <see cref="GpuGraphicsPipelineOptions" /> struct.
-///     </para>
-///     <para>
-///         To activate a <see cref="GpuGraphicsPipeline" /> for rendering, and by consequence deactivate any other
-///         active <see cref="GpuGraphicsPipeline" />, call <see cref="GpuRenderPass.BindPipeline" />.
-///     </para>
+///     With hot reload, when <see cref="VertexShader" /> or <see cref="FragmentShader" /> was loaded from an asset and the asset is
+///     cooked again, the pipeline is created again with the reloaded shaders. This object stays the same, so code that holds it
+///     draws with the new shaders from the next frame.
 /// </remarks>
 [PublicAPI]
 public sealed unsafe class GpuGraphicsPipeline : GpuResource<SDL_GPUGraphicsPipeline>
 {
-    internal GpuGraphicsPipeline(GpuDevice device, SDL_GPUGraphicsPipeline* handle)
+    private readonly GpuGraphicsPipelineDescription _description;
+
+    /// <summary>
+    ///     Gets the vertex shader the pipeline was created with.
+    /// </summary>
+    public GpuGraphicsShader VertexShader { get; }
+
+    /// <summary>
+    ///     Gets the fragment shader the pipeline was created with.
+    /// </summary>
+    public GpuGraphicsShader FragmentShader { get; }
+
+    internal GpuGraphicsPipeline(
+        GpuDevice device,
+        SDL_GPUGraphicsPipeline* handle,
+        GpuGraphicsPipelineDescription description,
+        GpuGraphicsShader vertexShader,
+        GpuGraphicsShader fragmentShader)
         : base(device, handle)
     {
+        _description = description;
+        VertexShader = vertexShader;
+        FragmentShader = fragmentShader;
+    }
+
+    /// <summary>
+    ///     Creates the pipeline again with the current shaders. On failure, keeps the old pipeline and returns <c>false</c>.
+    /// </summary>
+    internal bool TryRebuild()
+    {
+        var info = _description.WithShaders(VertexShader.HandleTyped, FragmentShader.HandleTyped);
+        var handle = SDL_CreateGPUGraphicsPipeline(Device.HandleTyped, &info);
+        if (handle == null)
+        {
+            return false;
+        }
+
+        // SDL keeps the old pipeline until the GPU no longer uses it
+        SDL_ReleaseGPUGraphicsPipeline(Device.HandleTyped, HandleTyped);
+        HandleTyped = handle;
+        Handle = (IntPtr)handle;
+        return true;
     }
 
     /// <inheritdoc />
     protected override void Dispose(bool isDisposing)
     {
+        Device.UntrackPipeline(this);
         SDL_ReleaseGPUGraphicsPipeline(Device.HandleTyped, HandleTyped);
+        _description.Dispose();
         base.Dispose(isDisposing);
     }
 }

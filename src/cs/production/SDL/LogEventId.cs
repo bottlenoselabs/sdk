@@ -8,6 +8,13 @@ internal static class LogEventId
     public const int NativeFunctionFailed = 0;
     public const int NativeLog = 1;
 
+    public const int AssetsWatching = 20;
+    public const int AssetsWatchFailed = 21;
+    public const int ShaderReloaded = 22;
+    public const int ShaderReloadFailed = 23;
+    public const int PipelineRebuildFailed = 24;
+    public const int ShaderLoadFailed = 25;
+
     public const int PoolDisposed = 10;
     public const int PoolObjectCreated = 11;
     public const int PoolObjectLeased = 12;

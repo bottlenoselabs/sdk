@@ -16,6 +16,7 @@ public abstract unsafe partial class Application : Disposable
     private TimeSpan _frameCounterAccumulatedTime;
 
     private readonly ILoggerFactory _loggerFactory;
+    private readonly List<GpuDevice> _gpuDevices = [];
     private readonly LogLevel _sdlLogLevel;
 
     private readonly Dictionary<IntPtr, string> _keyNamesByPointer = new();
@@ -38,6 +39,11 @@ public abstract unsafe partial class Application : Disposable
     public NativeFileSystem FileSystem { get; }
 
     /// <summary>
+    ///     Gets the application's cooked assets: where they are, and whether they're reloaded when they change.
+    /// </summary>
+    public Assets Assets { get; }
+
+    /// <summary>
     ///     Gets the current rendered frames per second (FPS).
     /// </summary>
     public int FramesPerSecond { get; private set; }
@@ -57,6 +63,7 @@ public abstract unsafe partial class Application : Disposable
         Logger = _loggerFactory.CreateLogger<Application>();
         Error.LoggerNativeFunction = _loggerFactory.CreateLogger("Interop");
         FileSystem = new NativeFileSystem(_loggerFactory.CreateLogger<NativeFileSystem>());
+        Assets = new Assets(_loggerFactory.CreateLogger<Assets>(), options);
     }
 
     /// <summary>
@@ -120,13 +127,17 @@ public abstract unsafe partial class Application : Disposable
     public GpuDevice CreateGpuDevice(GpuDeviceOptions? options = null)
     {
         var logger = _loggerFactory.CreateLogger<GpuDevice>();
-        return new GpuDevice(logger, options);
+        var device = new GpuDevice(logger, options);
+        // Tracked for hot reload: shaders loaded from assets are reloaded on each device
+        _gpuDevices.Add(device);
+        return device;
     }
 
     /// <inheritdoc />
     protected override void Dispose(bool isDisposing)
     {
         Exit();
+        Assets.Dispose();
     }
 
     /// <summary>
@@ -201,12 +212,50 @@ public abstract unsafe partial class Application : Disposable
     }
 
     /// <summary>
+    ///     Called at the start of a frame for each cooked asset file that changed, when <see cref="SDL.Assets.IsHotReloadEnabled" />
+    ///     is on, after shaders loaded from assets were reloaded. Override it to reload other assets.
+    /// </summary>
+    /// <param name="path">
+    ///     The file's path relative to <see cref="SDL.Assets.Directory" />, with forward slashes, such as
+    ///     <c>Textures/Player.png</c>.
+    /// </param>
+    protected virtual void OnAssetChanged(string path)
+    {
+    }
+
+    /// <summary>
     ///     Called when the application determines it is time to draw a frame. This is where your application would
     ///     perform rendering.
     /// </summary>
     /// <param name="deltaTime">The time passed since the last call to <see cref="OnDraw" />.</param>
     protected virtual void OnDraw(TimeSpan deltaTime)
     {
+    }
+
+    // Hot reload, at the start of a frame, on the main thread: shaders loaded from assets on each GPU device, then the game's own
+    private void ReloadChangedAssets()
+    {
+        if (!Assets.IsHotReloadEnabled)
+        {
+            return;
+        }
+
+        var changes = Assets.TakeChanges();
+        if (changes.Count == 0)
+        {
+            return;
+        }
+
+        _gpuDevices.RemoveAll(device => device.IsDisposed);
+        foreach (var device in _gpuDevices)
+        {
+            device.ReloadAssets(changes);
+        }
+
+        foreach (var path in changes)
+        {
+            OnAssetChanged(path);
+        }
     }
 
     private void Loop()
@@ -222,6 +271,7 @@ public abstract unsafe partial class Application : Disposable
     private void Tick()
     {
         PollEvents();
+        ReloadChangedAssets();
         var deltaTime = AdvanceTime();
         OnUpdate(deltaTime);
 
