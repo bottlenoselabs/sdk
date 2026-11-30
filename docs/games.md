@@ -54,6 +54,8 @@ Every game gets [SDL 3](https://github.com/libsdl-org/SDL), for windows, input, 
 
 Nothing is logged unless you give `ApplicationOptions` a `LoggerFactory`. The [`bl-game` template](getting-started.md) logs to the console with the `Microsoft.Extensions.Logging.Console` package.
 
+SDL's own messages go to the same loggers, named after SDL's log categories: `SDL.Video`, `SDL.Render`, `SDL.Input`, and so on. By default only its warnings and errors are logged. To see more, such as which video and render backends SDL chose, set `SdlLogLevel` on `ApplicationOptions` (for example to `LogLevel.Debug`) and let your logger show that level too. SDL's `SDL_LOGGING` environment variable, for example `SDL_LOGGING='*=info'`, wins over `SdlLogLevel` when set.
+
 The `bottlenoselabs.SDL` version is the SDK's own, since they're released together. To use another, set `SdlPackageVersion`.
 
 To run a game without a display, for example in CI, set the environment variable `SDL_VIDEODRIVER` to `dummy`: windows and rendering work, but draw to memory.
