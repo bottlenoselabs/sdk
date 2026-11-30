@@ -28,7 +28,7 @@ public partial class Application
         Interop.Initialize();
 
         application.Platform = GetNativePlatform();
-        SDL_SetLogPriorities(SDL_LogPriority.SDL_LOG_PRIORITY_DEBUG);
+        NativeLog.Initialize(application._loggerFactory, application._sdlLogLevel);
     }
 
     private static Platform GetNativePlatform()

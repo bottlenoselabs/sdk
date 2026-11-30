@@ -6,6 +6,7 @@ namespace bottlenoselabs.SDL;
 internal static class LogEventId
 {
     public const int NativeFunctionFailed = 0;
+    public const int NativeLog = 1;
 
     public const int PoolDisposed = 10;
     public const int PoolObjectCreated = 11;

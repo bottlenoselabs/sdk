@@ -21,6 +21,14 @@ public sealed class ApplicationOptions : BaseOptions
     public ILoggerFactory? LoggerFactory { get; set; }
 
     /// <summary>
+    ///     Gets or sets the least severe of SDL's own log messages to log, through loggers named <c>SDL.&lt;category&gt;</c>,
+    ///     such as <c>SDL.Video</c>. Defaults to <see cref="LogLevel.Warning" />: SDL's warnings and errors.
+    ///     <see cref="LogLevel.Debug" /> shows what SDL does as it starts, such as which video and render backends it chose.
+    ///     The <c>SDL_LOGGING</c> environment variable, SDL's own setting, wins over this one when it's set.
+    /// </summary>
+    public LogLevel SdlLogLevel { get; set; } = LogLevel.Warning;
+
+    /// <summary>
     ///     Initializes a new instance of the <see cref="ApplicationOptions" /> class.
     /// </summary>
     /// <param name="allocator">

@@ -16,6 +16,7 @@ public abstract unsafe partial class Application : Disposable
     private TimeSpan _frameCounterAccumulatedTime;
 
     private readonly ILoggerFactory _loggerFactory;
+    private readonly LogLevel _sdlLogLevel;
 
     private readonly Dictionary<IntPtr, string> _keyNamesByPointer = new();
 
@@ -51,6 +52,7 @@ public abstract unsafe partial class Application : Disposable
         using var defaultOptions = options == null ? new ApplicationOptions() : null;
         options ??= defaultOptions!;
         _loggerFactory = options.LoggerFactory!;
+        _sdlLogLevel = options.SdlLogLevel;
 
         Logger = _loggerFactory.CreateLogger<Application>();
         Error.LoggerNativeFunction = _loggerFactory.CreateLogger("Interop");
