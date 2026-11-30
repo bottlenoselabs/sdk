@@ -1,5 +1,5 @@
 <Solution>
   <Project Path="MyWebApp.Api/MyWebApp.Api.csproj" />
-  <Project Path="MyWebApp.Contracts/MyWebApp.Contracts.csproj" />
+  <Project Path="MyWebApp.Shared/MyWebApp.Shared.csproj" />
   <Project Path="MyWebApp.Web/MyWebApp.Web.csproj" />
 </Solution>

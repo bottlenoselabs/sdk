@@ -7,7 +7,7 @@ A web app is two projects, each on its own SDK:
 | The front end | `bottlenoselabs.Sdk.WebApp` | `Microsoft.NET.Sdk.BlazorWebAssembly` | In the browser, as WebAssembly |
 | The back end | `bottlenoselabs.Sdk.WebApi` | `Microsoft.NET.Sdk.Web` | On a server, as a native executable |
 
-Types both use, such as requests and responses, go in a third project on `bottlenoselabs.Sdk`, which both reference. The `bl-webapp` template creates all three: `MyWebApp.Web`, `MyWebApp.Api` and `MyWebApp.Contracts`.
+Types both use, such as requests and responses, go in a third project on `bottlenoselabs.Sdk`, which both reference. The `bl-webapp` template creates all three: `MyWebApp.Web`, `MyWebApp.Api` and `MyWebApp.Shared`.
 
 Both SDKs add the [settings every Bottlenose Labs SDK has](reference.md).
 
@@ -87,24 +87,24 @@ Every type that goes between the front end and the back end as JSON needs a line
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace MyWebApp.Contracts;
+namespace MyWebApp.Shared;
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(Greeting))]
-public sealed partial class ContractsJsonContext : JsonSerializerContext;
+public sealed partial class SharedJsonContext : JsonSerializerContext;
 ```
 
 The back end registers it once in `Program.cs`:
 
 ```csharp
 builder.Services.ConfigureHttpJsonOptions(options =>
-    options.SerializerOptions.TypeInfoResolverChain.Insert(0, ContractsJsonContext.Default));
+    options.SerializerOptions.TypeInfoResolverChain.Insert(0, SharedJsonContext.Default));
 ```
 
 The front end passes it when it calls the back end:
 
 ```csharp
-var greeting = await Http.GetFromJsonAsync(new Uri("api/greeting", UriKind.Relative), ContractsJsonContext.Default.Greeting);
+var greeting = await Http.GetFromJsonAsync(new Uri("api/greeting", UriKind.Relative), SharedJsonContext.Default.Greeting);
 ```
 
 ## Calling the back end from the front end
