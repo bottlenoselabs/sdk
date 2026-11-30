@@ -30,7 +30,8 @@ jobs:
       # No test projects; the consumer script packs the SDK and checks it
       test: false
       download-artifacts: "sdl-native-*"
-      script: "./ext/sdl-native-artifacts.sh ./artifacts-download && ./src/cs/tests/Consumers/test.sh"
+      # Then play Paddles (src/cs/games) for 600 frames with SDL from source, without a display
+      script: "./ext/sdl-native-artifacts.sh ./artifacts-download && ./src/cs/tests/Consumers/test.sh && SDL_VIDEODRIVER=dummy dotnet run --project ./src/cs/games/Paddles --configuration Debug -- --frames 600"
 
   game-publish-job:
     name: "Game publish"

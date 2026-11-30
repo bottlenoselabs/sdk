@@ -1,0 +1,26 @@
+<Project>
+
+  <!-- SDL from source: the SDL project, and the native library that ext/build-sdl.sh builds into lib/<runtime identifier>/ -->
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../production/SDL/SDL.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <_SdlNativeLibraryDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../lib'))</_SdlNativeLibraryDirectory>
+  </PropertyGroup>
+
+  <!-- In a target, because the runtime identifier (the one being published for, or this computer's) is only known by then -->
+  <Target Name="_CopySdlNativeLibraryFromSource" BeforeTargets="AssignTargetPaths">
+    <PropertyGroup>
+      <_SdlNativeRuntimeIdentifier>$(RuntimeIdentifier)</_SdlNativeRuntimeIdentifier>
+      <_SdlNativeRuntimeIdentifier Condition=" '$(_SdlNativeRuntimeIdentifier)' == '' ">$(NETCoreSdkRuntimeIdentifier)</_SdlNativeRuntimeIdentifier>
+    </PropertyGroup>
+    <ItemGroup>
+      <_SdlNativeLibraryFromSource Include="$(_SdlNativeLibraryDirectory)/$(_SdlNativeRuntimeIdentifier)/*SDL3*" />
+      <None Include="@(_SdlNativeLibraryFromSource)" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+    <!-- A message, not a warning: CI builds before it downloads the native libraries, and warnings are errors -->
+    <Message Condition=" '@(_SdlNativeLibraryFromSource)' == '' " Importance="high" Text="$(MSBuildProjectName): no native SDL library in lib/$(_SdlNativeRuntimeIdentifier)/, so the game won't start. Build it with: ext/build-sdl.sh $(_SdlNativeRuntimeIdentifier)" />
+  </Target>
+
+</Project>
