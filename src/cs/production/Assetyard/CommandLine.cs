@@ -1,0 +1,76 @@
+// Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
+
+namespace bottlenoselabs.Assetyard;
+
+/// <summary>
+///     Reads the command line and runs the command: <c>cook</c> or <c>watch</c>.
+/// </summary>
+internal static class CommandLine
+{
+    public const int ExitSuccess = 0;
+    public const int ExitAssetsFailed = 1;
+    public const int ExitUsage = 2;
+
+    private const string Usage = """
+        Assetyard cooks a game's assets: from the files you edit, in Assets/Raw, to the files the game loads, in Assets/Cooked.
+
+        Usage:
+          assetyard cook [folder]     Cook every asset once
+          assetyard watch [folder]    Cook every asset, then each one again when its raw file changes, until Ctrl+C
+
+        Assets/Raw is next to a game's .csproj; Assets/Cooked gets the same folders and file names. [folder] is the project's
+        folder, or any folder above it: every Assets/Raw inside is cooked. It defaults to the current folder.
+
+        Assets:
+          Shaders     HLSL files named <name>.vert.hlsl, <name>.frag.hlsl or <name>.comp.hlsl, cooked to <name>.<stage>.spv
+                      (Vulkan), .msl (Metal), .dxil (Direct3D 12) and .json (the resource counts SDL needs). Other .hlsl and
+                      .hlsli files can be included with #include, by a path relative to the shader; changing one cooks every
+                      shader in its Assets/Raw again.
+          Any other   Copied as it is.
+        """;
+
+    public static int Run(string[] args)
+    {
+        if (args.Length is < 1 or > 2 || args[0] is "-h" or "--help" or "help")
+        {
+            Console.WriteLine(Usage);
+            return args.Length == 1 && args[0] is "-h" or "--help" or "help" ? ExitSuccess : ExitUsage;
+        }
+
+        if (args[0] is not ("cook" or "watch"))
+        {
+            Log.Error($"Unknown command: {args[0]}");
+            Console.WriteLine(Usage);
+            return ExitUsage;
+        }
+
+        var folder = Path.GetFullPath(args.Length == 2 ? args[1] : Directory.GetCurrentDirectory());
+        if (!Directory.Exists(folder))
+        {
+            Log.Error($"No such folder: {folder}");
+            return ExitUsage;
+        }
+
+        var projects = AssetProject.FindAll(folder);
+        if (projects.Count == 0)
+        {
+            Log.Error($"No {AssetProject.AssetsFolderName}/{AssetProject.RawFolderName} folder in {folder} or below it.");
+            return ExitUsage;
+        }
+
+        var shaderCross = ShaderCross.Find();
+        if (shaderCross == null)
+        {
+            return ExitAssetsFailed;
+        }
+
+        if (args[0] == "watch")
+        {
+            Watcher.Run(projects, shaderCross);
+            return ExitSuccess;
+        }
+
+        return Cooker.CookAll(projects, shaderCross) ? ExitSuccess : ExitAssetsFailed;
+    }
+}

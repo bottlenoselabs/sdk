@@ -1,0 +1,138 @@
+// Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
+
+namespace bottlenoselabs.Assetyard;
+
+/// <summary>
+///     Cooks assets from Assets/Raw into Assets/Cooked: shaders with <see cref="ShaderCooker" />, and every other file copied as it
+///     is, so Assets/Cooked always has everything the game loads.
+/// </summary>
+internal static class Cooker
+{
+    /// <summary>
+    ///     Cooked files are written with this extension, then renamed, so a running game never reads a half-written file.
+    /// </summary>
+    public const string TemporaryExtension = ".assetyard-tmp";
+
+    /// <summary>
+    ///     Cooks every asset of <paramref name="projects" />, and returns whether they all cooked.
+    /// </summary>
+    public static bool CookAll(IReadOnlyList<AssetProject> projects, ShaderCross shaderCross)
+    {
+        var cookedCount = 0;
+        var failedCount = 0;
+        foreach (var project in projects)
+        {
+            var rawFiles = Directory.EnumerateFiles(project.RawPath, "*", SearchOption.AllDirectories)
+                .Where(path => !IsInHiddenFolder(project, path))
+                .ToList();
+            // Each shader runs SDL_shadercross once per cooked format; several at once keep the computer busy
+            Parallel.ForEach(rawFiles, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, rawPath =>
+            {
+                var result = Cook(project, rawPath, shaderCross);
+                if (result == true)
+                {
+                    Interlocked.Increment(ref cookedCount);
+                }
+                else if (result == false)
+                {
+                    Interlocked.Increment(ref failedCount);
+                }
+            });
+        }
+
+        if (failedCount == 0)
+        {
+            Log.Info($"Cooked {cookedCount} asset(s).");
+            return true;
+        }
+
+        Log.Error($"Cooked {cookedCount} asset(s); {failedCount} failed.");
+        return false;
+    }
+
+    /// <summary>
+    ///     Cooks every shader of <paramref name="project" />, after an include they may use changed.
+    /// </summary>
+    public static void CookShaders(AssetProject project, ShaderCross shaderCross)
+    {
+        var shaders = Directory.EnumerateFiles(project.RawPath, "*", SearchOption.AllDirectories)
+            .Where(path => ShaderCooker.IsShader(path) && !IsInHiddenFolder(project, path));
+        Parallel.ForEach(shaders, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, shader =>
+            ShaderCooker.Cook(project, shader, shaderCross));
+    }
+
+    /// <summary>
+    ///     Cooks one raw file. Returns true when it cooked, false when it failed, and null when there was nothing to do: an
+    ///     include, a hidden file, or a copy that's already up to date.
+    /// </summary>
+    public static bool? Cook(AssetProject project, string rawPath, ShaderCross shaderCross)
+    {
+        if (AssetProject.IsHidden(rawPath) || ShaderCooker.IsInclude(rawPath))
+        {
+            return null;
+        }
+
+        if (ShaderCooker.IsShader(rawPath))
+        {
+            return ShaderCooker.Cook(project, rawPath, shaderCross);
+        }
+
+        return Copy(project, rawPath) ? true : null;
+    }
+
+    /// <summary>
+    ///     Deletes what a raw file or folder was cooked into, after it was deleted or renamed.
+    /// </summary>
+    public static void DeleteCooked(AssetProject project, string rawPath)
+    {
+        if (AssetProject.IsHidden(rawPath))
+        {
+            return;
+        }
+
+        if (ShaderCooker.IsShader(rawPath))
+        {
+            ShaderCooker.DeleteCooked(project, rawPath);
+            return;
+        }
+
+        var cookedPath = project.GetCookedPath(rawPath);
+        if (File.Exists(cookedPath))
+        {
+            File.Delete(cookedPath);
+            Log.Info($"{project.Relative(rawPath)}: deleted, so its cooked file was too");
+        }
+        else if (Directory.Exists(cookedPath))
+        {
+            Directory.Delete(cookedPath, recursive: true);
+            Log.Info($"{project.Relative(rawPath)}: deleted, so its cooked folder was too");
+        }
+    }
+
+    // Files with no cooker yet, such as images and sounds, are copied as they are. Skipped when the cooked copy has the same size
+    // and time as the raw file, so starting assetyard watch doesn't make a running game reload every one
+    private static bool Copy(AssetProject project, string rawPath)
+    {
+        var cookedPath = project.GetCookedPath(rawPath);
+        var raw = new FileInfo(rawPath);
+        var cooked = new FileInfo(cookedPath);
+        if (cooked.Exists && cooked.Length == raw.Length && cooked.LastWriteTimeUtc == raw.LastWriteTimeUtc)
+        {
+            return false;
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(cookedPath)!);
+        var temporaryPath = cookedPath + TemporaryExtension;
+        File.Copy(rawPath, temporaryPath, overwrite: true);
+        File.SetLastWriteTimeUtc(temporaryPath, raw.LastWriteTimeUtc);
+        File.Move(temporaryPath, cookedPath, overwrite: true);
+        Log.Info($"{project.Relative(rawPath)} -> {project.Relative(cookedPath)}");
+        return true;
+    }
+
+    private static bool IsInHiddenFolder(AssetProject project, string path)
+    {
+        return Path.GetRelativePath(project.RawPath, path).Split(Path.DirectorySeparatorChar).Any(part => part.StartsWith('.', StringComparison.Ordinal));
+    }
+}
