@@ -4,18 +4,27 @@ Cooks a game's assets: from the files you edit, in `Assets/Raw`, to the files th
 
 ## Install
 
-As a local tool in your game's repository:
+On your computer, to run it as `assetyard`:
+
+```bash
+dotnet tool install --global bottlenoselabs.Assetyard
+```
+
+In a game's repository, to pin the version the game uses, for a fresh clone and CI:
 
 ```bash
 dotnet new tool-manifest     # once per repository
 dotnet tool install bottlenoselabs.Assetyard
+dotnet tool restore          # on a fresh clone or in CI
 ```
+
+A repository's pinned version runs as `dotnet assetyard`.
 
 ## Use
 
 ```bash
-dotnet assetyard cook     # cook every asset once, for example before dotnet publish
-dotnet assetyard watch    # cook every asset, then each one again when you save it, until Ctrl+C
+assetyard cook     # cook every asset once, for example before dotnet publish
+assetyard watch    # cook every asset, then each one again when you save it, until Ctrl+C
 ```
 
 Put the files you edit in `Assets/Raw/`, next to your game's `.csproj`. They're cooked into `Assets/Cooked/`, with the same folders and file names. Commit `Assets/Raw`, and add `Assets/Cooked/` to `.gitignore`. Run it from the repository's root or the project's folder: it cooks every `Assets/Raw` it finds.
