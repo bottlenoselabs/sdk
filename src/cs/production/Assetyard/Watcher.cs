@@ -6,17 +6,17 @@ using System.Runtime.InteropServices;
 namespace bottlenoselabs.Assetyard;
 
 /// <summary>
-///     Builds every asset, then each one again when its source changes, until Ctrl+C. A running game in Debug reloads what
+///     Cooks every asset, then each one again when its raw file changes, until Ctrl+C. A running game in Debug reloads what
 ///     changed.
 /// </summary>
 internal static class Watcher
 {
-    // Editors often save with several file events in a row; build once they stop
+    // Editors often save with several file events in a row; cook once they stop
     private static readonly TimeSpan QuietTime = TimeSpan.FromMilliseconds(200);
 
     public static void Run(IReadOnlyList<AssetProject> projects, ShaderCross shaderCross)
     {
-        Builder.BuildAll(projects, shaderCross);
+        Cooker.CookAll(projects, shaderCross);
 
         // Stop on Ctrl+C (SIGINT), and on SIGTERM, which terminals and tools use to stop a process
         using var stop = new ManualResetEventSlim();
@@ -34,7 +34,7 @@ internal static class Watcher
         {
             foreach (var project in projects)
             {
-                var watcher = new FileSystemWatcher(project.SourcesPath)
+                var watcher = new FileSystemWatcher(project.RawPath)
                 {
                     IncludeSubdirectories = true,
                     NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.DirectoryName
@@ -47,10 +47,10 @@ internal static class Watcher
                     changes.Add(project, e.OldFullPath);
                     changes.Add(project, e.FullPath);
                 };
-                watcher.Error += (_, e) => Log.Error($"Watching {project.SourcesPath} failed: {e.GetException().Message}");
+                watcher.Error += (_, e) => Log.Error($"Watching {project.RawPath} failed: {e.GetException().Message}");
                 watcher.EnableRaisingEvents = true;
                 watchers.Add(watcher);
-                Log.Info($"Watching {project.SourcesPath}");
+                Log.Info($"Watching {project.RawPath}");
             }
 
             Log.Info("Press Ctrl+C to stop.");
@@ -59,7 +59,7 @@ internal static class Watcher
                 var batch = changes.TakeIfQuiet(QuietTime);
                 if (batch != null)
                 {
-                    Build(batch, shaderCross);
+                    Cook(batch, shaderCross);
                 }
             }
         }
@@ -72,29 +72,33 @@ internal static class Watcher
         }
     }
 
-    private static void Build(List<(AssetProject Project, string Path)> batch, ShaderCross shaderCross)
+    private static void Cook(List<(AssetProject Project, string Path)> batch, ShaderCross shaderCross)
     {
-        // A changed include can be used by any shader in its project: rebuild them all, once
-        var projectsToRebuild = batch.Where(change => ShaderBuilder.IsInclude(change.Path)).Select(change => change.Project).Distinct().ToList();
-        foreach (var project in projectsToRebuild)
-        {
-            Builder.BuildAll([project], shaderCross);
-        }
-
         foreach (var (project, path) in batch.DistinctBy(change => change.Path))
         {
-            if (projectsToRebuild.Contains(project) || !ShaderBuilder.IsShader(path))
+            if (Directory.Exists(path))
             {
-                continue;
+                // A folder that was added or moved in: cook what's in it
+                foreach (var file in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
+                {
+                    Cooker.Cook(project, file, shaderCross);
+                }
             }
-
-            if (File.Exists(path))
+            else if (File.Exists(path))
             {
-                ShaderBuilder.Build(project, path, shaderCross);
+                if (ShaderCooker.IsInclude(path))
+                {
+                    // Any shader in the project can include it
+                    Cooker.CookShaders(project, shaderCross);
+                }
+                else
+                {
+                    Cooker.Cook(project, path, shaderCross);
+                }
             }
             else
             {
-                ShaderBuilder.DeleteOutputs(project, path);
+                Cooker.DeleteCooked(project, path);
             }
         }
     }

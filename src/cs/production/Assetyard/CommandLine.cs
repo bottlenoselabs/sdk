@@ -4,7 +4,7 @@
 namespace bottlenoselabs.Assetyard;
 
 /// <summary>
-///     Reads the command line and runs the command: <c>build</c> or <c>watch</c>.
+///     Reads the command line and runs the command: <c>cook</c> or <c>watch</c>.
 /// </summary>
 internal static class CommandLine
 {
@@ -13,21 +13,21 @@ internal static class CommandLine
     public const int ExitUsage = 2;
 
     private const string Usage = """
-        Assetyard builds a game's assets from their sources.
+        Assetyard cooks a game's assets: from the files you edit, in Assets/Raw, to the files the game loads, in Assets/Cooked.
 
         Usage:
-          assetyard build [folder]    Build every asset once
-          assetyard watch [folder]    Build every asset, then each one again when its source changes, until Ctrl+C
+          assetyard cook [folder]     Cook every asset once
+          assetyard watch [folder]    Cook every asset, then each one again when its raw file changes, until Ctrl+C
 
-        Asset sources are in an AssetSources folder next to a game's .csproj, and are built into the Assets folder next to it,
-        keeping their subfolders. [folder] is that project folder, or any folder above it: every AssetSources folder inside is
-        built. It defaults to the current folder.
+        Assets/Raw is next to a game's .csproj; Assets/Cooked gets the same folders and file names. [folder] is the project's
+        folder, or any folder above it: every Assets/Raw inside is cooked. It defaults to the current folder.
 
         Assets:
-          Shaders    HLSL files named <name>.vert.hlsl, <name>.frag.hlsl or <name>.comp.hlsl, built to <name>.<stage>.spv
-                     (Vulkan), .msl (Metal), .dxil (Direct3D 12) and .json (the resource counts SDL needs). Other .hlsl and
-                     .hlsli files can be included with #include, by a path relative to the shader (or to the including file);
-                     changing one rebuilds every shader in its AssetSources folder.
+          Shaders     HLSL files named <name>.vert.hlsl, <name>.frag.hlsl or <name>.comp.hlsl, cooked to <name>.<stage>.spv
+                      (Vulkan), .msl (Metal), .dxil (Direct3D 12) and .json (the resource counts SDL needs). Other .hlsl and
+                      .hlsli files can be included with #include, by a path relative to the shader; changing one cooks every
+                      shader in its Assets/Raw again.
+          Any other   Copied as it is.
         """;
 
     public static int Run(string[] args)
@@ -36,6 +36,13 @@ internal static class CommandLine
         {
             Console.WriteLine(Usage);
             return args.Length == 1 && args[0] is "-h" or "--help" or "help" ? ExitSuccess : ExitUsage;
+        }
+
+        if (args[0] is not ("cook" or "watch"))
+        {
+            Log.Error($"Unknown command: {args[0]}");
+            Console.WriteLine(Usage);
+            return ExitUsage;
         }
 
         var folder = Path.GetFullPath(args.Length == 2 ? args[1] : Directory.GetCurrentDirectory());
@@ -48,7 +55,7 @@ internal static class CommandLine
         var projects = AssetProject.FindAll(folder);
         if (projects.Count == 0)
         {
-            Log.Error($"No {AssetProject.SourcesFolderName} folder in {folder} or below it.");
+            Log.Error($"No {AssetProject.AssetsFolderName}/{AssetProject.RawFolderName} folder in {folder} or below it.");
             return ExitUsage;
         }
 
@@ -58,17 +65,12 @@ internal static class CommandLine
             return ExitAssetsFailed;
         }
 
-        switch (args[0])
+        if (args[0] == "watch")
         {
-            case "build":
-                return Builder.BuildAll(projects, shaderCross) ? ExitSuccess : ExitAssetsFailed;
-            case "watch":
-                Watcher.Run(projects, shaderCross);
-                return ExitSuccess;
-            default:
-                Log.Error($"Unknown command: {args[0]}");
-                Console.WriteLine(Usage);
-                return ExitUsage;
+            Watcher.Run(projects, shaderCross);
+            return ExitSuccess;
         }
+
+        return Cooker.CookAll(projects, shaderCross) ? ExitSuccess : ExitAssetsFailed;
     }
 }

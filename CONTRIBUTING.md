@@ -38,10 +38,10 @@ src/cs/
       Interop/           The bindings ("unsafe" API), 1:1 with SDL's C API; Generated/ is written by bindgen
     SDL.Native/          bottlenoselabs.SDL.Native: the native SDL library for every platform
     Templates/           bottlenoselabs.Templates: the bl-game, bl-webapp and bl-lib templates
-    Assetyard/           bottlenoselabs.Assetyard: the .NET tool that builds a game's assets, such as shaders
+    Assetyard/           bottlenoselabs.Assetyard: the .NET tool that cooks a game's assets, such as shaders
   games/Paddles/         A small game for trying out the GameApp SDK and SDL from source
   tests/Consumers/       Test projects that use the packed SDKs, and test.sh
-  tests/Assetyard/       Shaders for Assetyard to build, and test.sh, which installs the packed tool and runs it
+  tests/Assetyard/       Raw assets for Assetyard to cook, and test.sh, which installs the packed tool and runs it
 docs/                    Documentation
 ```
 
@@ -142,11 +142,11 @@ git add ext/SDL
 
 ## Assetyard
 
-`src/cs/production/Assetyard` is a .NET tool that builds a game's assets from their sources: `assetyard build` once, or `assetyard watch` while the game runs. Shaders are the first kind of asset; it compiles them with SDL_shadercross (see below). Its README explains how games use it.
+`src/cs/production/Assetyard` is a .NET tool that cooks a game's assets, from `Assets/Raw` into `Assets/Cooked` with the same folders and file names: `assetyard cook` once, or `assetyard watch` while the game runs. Shaders are the first kind of asset; it compiles them with SDL_shadercross (see below). Files with nothing to cook are copied as they are. Its README explains how games use it.
 
 It's packed as one package per platform, plus a small one that points to them, so `dotnet tool install` downloads only the user's platform. Each platform package carries that platform's SDL_shadercross from `lib/shadercross/`, in `shadercross/` next to the tool. The packages are framework-dependent, so all six pack on any computer: a local pack only has SDL_shadercross for the platforms in `lib/shadercross/`, and releases set `RequireShaderCrossTools` to fail unless every package has its own.
 
-To try it from source, build it and run `dotnet artifacts/bin/Assetyard/debug/Assetyard.dll build <folder>`. To try it as users install it, pack it and run `src/cs/tests/Assetyard/test.sh`, which CI also runs for Linux x64:
+To try it from source, build it and run `dotnet artifacts/bin/Assetyard/debug/Assetyard.dll cook <folder>`. To try it as users install it, pack it and run `src/cs/tests/Assetyard/test.sh`, which CI also runs for Linux x64:
 
 ```bash
 ext/build-shadercross.sh                          # Once: SDL_shadercross for this computer, in lib/shadercross/

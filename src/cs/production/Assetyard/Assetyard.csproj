@@ -1,6 +1,6 @@
 <!--
-  Package bottlenoselabs.Assetyard: a .NET tool that builds a game's assets from their sources: `assetyard build` once, or
-  `assetyard watch` while the game runs. Shaders are the first kind of asset: HLSL is compiled to SPIR-V, MSL and DXIL with
+  Package bottlenoselabs.Assetyard: a .NET tool that cooks a game's assets, from Assets/Raw into Assets/Cooked: `assetyard cook`
+  once, or `assetyard watch` while the game runs. Shaders are the first kind of asset: HLSL is compiled to SPIR-V, MSL and DXIL with
   SDL_shadercross, which each platform package carries for its own platform, from lib/shadercross/<platform>/
   (ext/build-shadercross.sh).
 
@@ -24,7 +24,7 @@
          LLVM's University of Illinois/NCSA license (DirectXShaderCompiler) -->
     <PackageLicenseExpression>MIT AND Zlib AND Apache-2.0 AND NCSA</PackageLicenseExpression>
     <PackageTags>assets;game;shaders;HLSL;SPIR-V;MSL;DXIL;SDL;hot-reload</PackageTags>
-    <PackageDescription>Builds a game's assets from their sources, once or while the game runs. Shaders first: HLSL to SPIR-V, MSL and DXIL for SDL's GPU API, with SDL_shadercross. Run `dotnet assetyard watch` next to a game for hot reload.</PackageDescription>
+    <PackageDescription>Cooks a game's assets, from Assets/Raw into Assets/Cooked, once or while the game runs. Shaders first: HLSL to SPIR-V, MSL and DXIL for SDL's GPU API, with SDL_shadercross. Run `dotnet assetyard watch` next to a game for hot reload.</PackageDescription>
     <!-- This package's own readme, not the repository's -->
     <_UseRepositoryPackageReadme>false</_UseRepositoryPackageReadme>
     <_ShaderCrossDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../lib/shadercross'))</_ShaderCrossDirectory>

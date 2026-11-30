@@ -7,22 +7,20 @@ using System.Text.RegularExpressions;
 namespace bottlenoselabs.Assetyard;
 
 /// <summary>
-///     Builds HLSL shaders: <c>&lt;name&gt;.&lt;stage&gt;.hlsl</c> to <c>.spv</c> (Vulkan), <c>.msl</c> (Metal), <c>.dxil</c>
+///     Cooks HLSL shaders: <c>&lt;name&gt;.&lt;stage&gt;.hlsl</c> to <c>.spv</c> (Vulkan), <c>.msl</c> (Metal), <c>.dxil</c>
 ///     (Direct3D 12), and <c>.json</c>, the resource counts SDL needs to create the shader.
 /// </summary>
-internal static partial class ShaderBuilder
+internal static partial class ShaderCooker
 {
-    public const string SourceExtension = ".hlsl";
-    public const string IncludeExtension = ".hlsli";
+    private const string ShaderExtension = ".hlsl";
+    private const string IncludeExtension = ".hlsli";
 
     // Written in this order: the .json last, so when it changes, the other three are already in place
     private static readonly (string Extension, string Format)[] Outputs =
         [(".spv", "SPIRV"), (".msl", "MSL"), (".dxil", "DXIL"), (".json", "JSON")];
 
-    private const string TemporaryExtension = ".assetyard-tmp";
-
     /// <summary>
-    ///     Gets whether <paramref name="path" /> is a shader Assetyard builds: an .hlsl file named after its stage.
+    ///     Gets whether <paramref name="path" /> is a shader: an .hlsl file named after its stage.
     /// </summary>
     public static bool IsShader(string path)
     {
@@ -30,88 +28,86 @@ internal static partial class ShaderBuilder
     }
 
     /// <summary>
-    ///     Gets whether <paramref name="path" /> is HLSL that a shader might include: an .hlsli file, or an .hlsl file not named
-    ///     after a stage.
+    ///     Gets whether <paramref name="path" /> is HLSL that shaders include, so it isn't cooked itself: an .hlsli file, or an
+    ///     .hlsl file not named after a stage.
     /// </summary>
     public static bool IsInclude(string path)
     {
-        return !IsHidden(path) &&
+        return !AssetProject.IsHidden(path) &&
                (path.EndsWith(IncludeExtension, StringComparison.OrdinalIgnoreCase) ||
-                (path.EndsWith(SourceExtension, StringComparison.OrdinalIgnoreCase) && !IsShader(path)));
-    }
-
-    // Editors and tools save through hidden temporary files, such as .Sprite.frag.hlsl.swp or .!31993!Sprite.frag.hlsl
-    private static bool IsHidden(string path)
-    {
-        return Path.GetFileName(path).StartsWith('.', StringComparison.Ordinal);
+                (path.EndsWith(ShaderExtension, StringComparison.OrdinalIgnoreCase) && !IsShader(path)));
     }
 
     /// <summary>
-    ///     Builds a shader. On an error, logs it and leaves the shader's previous outputs as they were.
+    ///     Cooks a shader. On an error, logs it and leaves the shader's previous cooked files as they were.
     /// </summary>
-    public static bool Build(AssetProject project, string sourcePath, ShaderCross shaderCross)
+    public static bool Cook(AssetProject project, string rawPath, ShaderCross shaderCross)
     {
-        var stage = GetStage(sourcePath)!;
-        var outputBase = OutputBase(project, sourcePath);
-        Directory.CreateDirectory(Path.GetDirectoryName(outputBase)!);
+        var stage = GetStage(rawPath)!;
+        var cookedBase = CookedBase(project, rawPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(cookedBase)!);
 
         foreach (var (extension, format) in Outputs)
         {
             string[] arguments =
             [
-                sourcePath,
+                rawPath,
                 "--source", "HLSL",
                 "--dest", format,
                 "--stage", stage,
                 "--entrypoint", "main",
                 // SDL_shadercross takes one include folder, and gives the compiler the source without its path: the shader's own
                 // folder, so #include paths are relative to the shader, as in C
-                "--include", Path.GetDirectoryName(sourcePath)!,
-                "--output", outputBase + extension + TemporaryExtension
+                "--include", Path.GetDirectoryName(rawPath)!,
+                "--output", cookedBase + extension + Cooker.TemporaryExtension
             ];
             var (isSuccess, errors) = shaderCross.Run(arguments);
             if (!isSuccess)
             {
-                DeleteTemporaryFiles(outputBase);
-                Log.Error($"{RelativeSource(project, sourcePath)}: failed\n{CleanErrors(errors, sourcePath)}");
+                foreach (var (temporaryExtension, _) in Outputs)
+                {
+                    File.Delete(cookedBase + temporaryExtension + Cooker.TemporaryExtension);
+                }
+
+                Log.Error($"{project.Relative(rawPath)}: failed\n{CleanErrors(errors, rawPath)}");
                 return false;
             }
         }
 
         foreach (var (extension, _) in Outputs)
         {
-            File.Move(outputBase + extension + TemporaryExtension, outputBase + extension, overwrite: true);
+            File.Move(cookedBase + extension + Cooker.TemporaryExtension, cookedBase + extension, overwrite: true);
         }
 
-        Log.Info($"{RelativeSource(project, sourcePath)} -> {Path.GetRelativePath(project.OutputPath, outputBase)}.spv, .msl, .dxil, .json");
+        Log.Info($"{project.Relative(rawPath)} -> {project.Relative(cookedBase)}.spv, .msl, .dxil, .json");
         return true;
     }
 
     /// <summary>
-    ///     Deletes what a shader was built to, after its source was deleted or renamed.
+    ///     Deletes a shader's cooked files, after its raw file was deleted or renamed.
     /// </summary>
-    public static void DeleteOutputs(AssetProject project, string sourcePath)
+    public static void DeleteCooked(AssetProject project, string rawPath)
     {
-        var outputBase = OutputBase(project, sourcePath);
+        var cookedBase = CookedBase(project, rawPath);
         var deletedCount = 0;
         foreach (var (extension, _) in Outputs)
         {
-            if (File.Exists(outputBase + extension))
+            if (File.Exists(cookedBase + extension))
             {
-                File.Delete(outputBase + extension);
+                File.Delete(cookedBase + extension);
                 deletedCount++;
             }
         }
 
         if (deletedCount > 0)
         {
-            Log.Info($"{RelativeSource(project, sourcePath)}: deleted, so its outputs were too");
+            Log.Info($"{project.Relative(rawPath)}: deleted, so its cooked files were too");
         }
     }
 
     private static string? GetStage(string path)
     {
-        if (!path.EndsWith(SourceExtension, StringComparison.OrdinalIgnoreCase) || IsHidden(path))
+        if (!path.EndsWith(ShaderExtension, StringComparison.OrdinalIgnoreCase) || AssetProject.IsHidden(path))
         {
             return null;
         }
@@ -126,29 +122,16 @@ internal static partial class ShaderBuilder
         };
     }
 
-    // Assets/Shaders/Sprite.frag for AssetSources/Shaders/Sprite.frag.hlsl
-    private static string OutputBase(AssetProject project, string sourcePath)
+    // Assets/Cooked/Shaders/Sprite.frag for Assets/Raw/Shaders/Sprite.frag.hlsl
+    private static string CookedBase(AssetProject project, string rawPath)
     {
-        var output = project.GetOutputPath(sourcePath);
-        return output[..^SourceExtension.Length];
-    }
-
-    private static string RelativeSource(AssetProject project, string sourcePath)
-    {
-        return Path.GetRelativePath(Path.GetDirectoryName(project.SourcesPath)!, sourcePath);
-    }
-
-    private static void DeleteTemporaryFiles(string outputBase)
-    {
-        foreach (var (extension, _) in Outputs)
-        {
-            File.Delete(outputBase + extension + TemporaryExtension);
-        }
+        var cooked = project.GetCookedPath(rawPath);
+        return cooked[..^ShaderExtension.Length];
     }
 
     // SDL_shadercross logs through SDL: on macOS each line starts with a date, time and process, and the compiler calls the
     // source "hlsl.hlsl". Keep the compiler's message, with the real path, so editors and terminals link to the file and line
-    private static string CleanErrors(string errors, string sourcePath)
+    private static string CleanErrors(string errors, string rawPath)
     {
         var builder = new StringBuilder();
         foreach (var rawLine in errors.Split('\n'))
@@ -158,7 +141,7 @@ internal static partial class ShaderBuilder
             var compilerMessage = line.IndexOf("hlsl.hlsl:", StringComparison.Ordinal);
             if (compilerMessage >= 0)
             {
-                line = sourcePath + line[(compilerMessage + "hlsl.hlsl".Length)..];
+                line = rawPath + line[(compilerMessage + "hlsl.hlsl".Length)..];
             }
 
             if (!string.IsNullOrWhiteSpace(line))
