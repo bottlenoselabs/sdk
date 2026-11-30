@@ -2,3 +2,7 @@
 	path = ext/SDL
 	url = https://github.com/libsdl-org/SDL
 	shallow = true
+[submodule "ext/SDL_shadercross"]
+	path = ext/SDL_shadercross
+	url = https://github.com/libsdl-org/SDL_shadercross
+	shallow = true

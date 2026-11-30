@@ -1,0 +1,263 @@
+# Builds the SDL_shadercross command line tool for every platform from the ext/SDL_shadercross submodule, with
+# ext/build-shadercross.sh, checks it with ext/test-shadercross.sh, and uploads each as an artifact named
+# `shadercross-native-<platform>` holding lib/shadercross/<platform>/. Used by this repository's main workflow.
+#
+# Each platform is cached on its own, by the SDL_shadercross and SDL commits and the build script, so a run only builds the
+# platforms that aren't cached, and each build is saved as soon as it passes, even if another platform fails. Builds are slow:
+# DirectXShaderCompiler is built from source for macOS (about 40 minutes) and Linux.
+#
+# The caches are only saved and restored on Linux runners: a cached platform needs no Windows or macOS runner, which are scarcer.
+
+name: "SDL_shadercross native"
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+
+  # Which platforms are cached, and the build matrices for the ones that aren't
+  lookup-job:
+    name: "SDL_shadercross: look up the cache"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # List the repository's caches
+    outputs:
+      keys: ${{ steps.lookup.outputs.KEYS }}
+      cached: ${{ steps.lookup.outputs.CACHED }}
+      missing: ${{ steps.lookup.outputs.MISSING }}
+      build: ${{ steps.lookup.outputs.BUILD }}
+      linux-build: ${{ steps.lookup.outputs.LINUX_BUILD }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+
+      - name: "Clone Git repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: "Look up"
+        id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_SCRIPT_HASH: ${{ hashFiles('ext/build-shadercross.sh') }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          # The commits the submodules are pinned to, read without cloning them. Linux is built on Ubuntu 22.04 (see linux-build-job)
+          SHADERCROSS_COMMIT="$(git ls-tree HEAD ext/SDL_shadercross | awk '{ print $3 }')"
+          SDL_COMMIT="$(git ls-tree HEAD ext/SDL | awk '{ print $3 }')"
+
+          keys='{}'; cached='[]'; missing='[]'; build='[]'; linux_build='[]'
+          for platform in win-x64 win-arm64 osx linux-x64 linux-arm64; do
+            key="shadercross-native-$platform-ubuntu22.04-$SHADERCROSS_COMMIT-$SDL_COMMIT-$BUILD_SCRIPT_HASH"
+            keys="$(jq -c --arg p "$platform" --arg k "$key" '. + {($p): $k}' <<< "$keys")"
+            # A run can restore caches saved on its own branch or on the default branch
+            found=""
+            for ref in "$GITHUB_REF" "refs/heads/$DEFAULT_BRANCH"; do
+              found="$(gh api "repos/$GITHUB_REPOSITORY/actions/caches?key=$key&ref=$ref" --jq ".actions_caches[] | select(.key == \"$key\") | .id" | head -n 1)"
+              [[ -n "$found" ]] && break
+            done
+            if [[ -n "$found" ]]; then
+              echo "$platform: cached ($key)"
+              cached="$(jq -c --arg p "$platform" '. + [$p]' <<< "$cached")"
+            else
+              echo "$platform: not cached, will build ($key)"
+              missing="$(jq -c --arg p "$platform" '. + [$p]' <<< "$missing")"
+              # Where it builds: the runner, and the SDL_shadercross submodules it needs (Windows uses Microsoft's prebuilt DXC)
+              case "$platform" in
+                win-*) runner=windows-latest; submodules=external/SPIRV-Cross ;;
+                osx) runner=macos-latest; submodules=--recursive ;;
+                linux-x64) runner=ubuntu-latest; submodules=--recursive ;;
+                linux-arm64) runner=ubuntu-24.04-arm; submodules=--recursive ;;
+              esac
+              entry="$(jq -nc --arg p "$platform" --arg os "$runner" --arg s "$submodules" '{platform: $p, os: $os, submodules: $s}')"
+              if [[ "$platform" == linux-* ]]; then
+                linux_build="$(jq -c --argjson e "$entry" '. + [$e]' <<< "$linux_build")"
+              else
+                build="$(jq -c --argjson e "$entry" '. + [$e]' <<< "$build")"
+              fi
+            fi
+          done
+
+          {
+            echo "KEYS=$keys"
+            echo "CACHED=$cached"
+            echo "MISSING=$missing"
+            echo "BUILD=$build"
+            echo "LINUX_BUILD=$linux_build"
+          } >> "$GITHUB_OUTPUT"
+
+  # Cached platforms: from the cache to an artifact
+  cached-job:
+    name: "SDL_shadercross: from the cache"
+    needs: [lookup-job]
+    if: ${{ needs.lookup-job.outputs.cached != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(needs.lookup-job.outputs.cached) }}
+    steps:
+
+      - name: "Restore"
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: "lib/shadercross/${{ matrix.platform }}"
+          key: ${{ fromJSON(needs.lookup-job.outputs.keys)[matrix.platform] }}
+          fail-on-cache-miss: true
+
+      - name: "Upload"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: "shadercross-native-${{ matrix.platform }}"
+          path: "lib/shadercross/${{ matrix.platform }}"
+          if-no-files-found: error
+
+  # Windows and macOS platforms that aren't cached; Linux is built in linux-build-job
+  build-job:
+    name: "SDL_shadercross: build"
+    needs: [lookup-job]
+    if: ${{ needs.lookup-job.outputs.build != '[]' }}
+    runs-on: ${{ matrix.os }}
+    # macOS builds DirectXShaderCompiler from source, for both Apple Silicon and Intel
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.lookup-job.outputs.build) }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+
+      - name: "Clone Git repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: "Clone SDL and SDL_shadercross"
+        env:
+          SUBMODULES: ${{ matrix.submodules }}
+        run: |
+          git submodule update --init --depth 1 ext/SDL ext/SDL_shadercross
+          # shellcheck disable=SC2086 # SUBMODULES is either a path or --recursive
+          git -C ext/SDL_shadercross submodule update --init --depth 1 $SUBMODULES
+
+      - name: "Build"
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: ./ext/build-shadercross.sh "$PLATFORM"
+
+      - name: "Test"
+        # An Arm64 Windows build can't run on an x64 runner
+        if: ${{ matrix.platform != 'win-arm64' }}
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: ./ext/test-shadercross.sh "$PLATFORM"
+
+      - name: "Upload"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: "shadercross-native-${{ matrix.platform }}"
+          path: "lib/shadercross/${{ matrix.platform }}"
+          if-no-files-found: error
+
+  # Linux platforms that aren't cached
+  linux-build-job:
+    name: "SDL_shadercross: build on Linux"
+    needs: [lookup-job]
+    if: ${{ needs.lookup-job.outputs.linux-build != '[]' }}
+    runs-on: ${{ matrix.os }}
+    # Built on an old distribution so the tool runs on newer ones, like sdl-native.yml
+    container: "ubuntu:22.04"
+    # Builds DirectXShaderCompiler from source
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.lookup-job.outputs.linux-build) }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+
+      - name: "Install build dependencies"
+        # Git for the submodules; Python for building DirectXShaderCompiler; patchelf for the folder's library paths
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends git ca-certificates build-essential cmake \
+            python3 patchelf
+
+      - name: "Clone Git repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: "Clone SDL and SDL_shadercross"
+        env:
+          SUBMODULES: ${{ matrix.submodules }}
+        run: |
+          # The container runs as root, but the workspace belongs to the runner's user
+          git config --global --add safe.directory '*'
+          git submodule update --init --depth 1 ext/SDL ext/SDL_shadercross
+          # shellcheck disable=SC2086 # SUBMODULES is either a path or --recursive
+          git -C ext/SDL_shadercross submodule update --init --depth 1 $SUBMODULES
+
+      - name: "Build"
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: ./ext/build-shadercross.sh "$PLATFORM"
+
+      - name: "Test"
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: ./ext/test-shadercross.sh "$PLATFORM"
+
+      - name: "Check glibc"
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          # The newest glibc symbol version any file needs; it must not exceed Ubuntu 22.04's, like sdl-native.yml
+          NEWEST="$(cat lib/shadercross/"$PLATFORM"/shadercross lib/shadercross/"$PLATFORM"/*.so* | grep -aoE 'GLIBC_2\.[0-9]+(\.[0-9]+)?' | sort -uV | tail -n 1)"
+          echo "lib/shadercross/$PLATFORM needs up to $NEWEST"
+          if [[ "$(printf '%s\n' "$NEWEST" GLIBC_2.35 | sort -V | tail -n 1)" != "GLIBC_2.35" ]]; then
+            echo "::error::lib/shadercross/$PLATFORM needs $NEWEST, newer than glibc 2.35; it won't run on older Linux distributions"
+            exit 1
+          fi
+
+      - name: "Upload"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: "shadercross-native-${{ matrix.platform }}"
+          path: "lib/shadercross/${{ matrix.platform }}"
+          if-no-files-found: error
+
+  # Each platform that was built and passed, saved on its own, from Linux, even if another platform failed
+  save-job:
+    name: "SDL_shadercross: save to the cache"
+    needs: [lookup-job, build-job, linux-build-job]
+    if: ${{ always() && needs.lookup-job.result == 'success' && needs.lookup-job.outputs.missing != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(needs.lookup-job.outputs.missing) }}
+    steps:
+
+      - name: "Download"
+        id: download
+        # Missing when this platform's build failed: then there's nothing to save
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: "shadercross-native-${{ matrix.platform }}"
+          path: "lib/shadercross/${{ matrix.platform }}"
+
+      - name: "Save"
+        if: ${{ steps.download.outcome == 'success' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: "lib/shadercross/${{ matrix.platform }}"
+          key: ${{ fromJSON(needs.lookup-job.outputs.keys)[matrix.platform] }}

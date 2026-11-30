@@ -15,6 +15,8 @@ bindgen/SDL/             Generates the SDL C# bindings (bindgen.sh, with c2ffi a
 ext/
   SDL/                   SDL's C source, a Git submodule pinned to an SDL release
   build-sdl.sh           Builds the native SDL library into lib/<runtime identifier>/
+  SDL_shadercross/       SDL_shadercross's source, a Git submodule: the shader compiler games use when they build
+  build-shadercross.sh   Builds the SDL_shadercross tool into lib/shadercross/<platform>/; test-shadercross.sh checks it
 src/bash/
   host-rid.sh            This computer's .NET runtime identifier (HOST_RID), for other scripts to source
 src/cs/
@@ -135,6 +137,18 @@ git -C ext/SDL fetch --depth 1 origin tag release-<version>
 git -C ext/SDL checkout release-<version>
 git add ext/SDL
 ```
+
+## SDL_shadercross
+
+[SDL_shadercross](https://github.com/libsdl-org/SDL_shadercross) compiles HLSL shaders to the formats SDL's GPU API needs: SPIR-V (Vulkan), MSL (Metal) and DXIL (Direct3D 12). It also writes a JSON file per shader with the resource counts SDL needs to create it. It's in the `ext/SDL_shadercross` submodule, pinned to a commit, because it has no releases.
+
+Build its command line tool for your computer with `ext/build-shadercross.sh`, and check it with `ext/test-shadercross.sh`. It writes `lib/shadercross/<platform>/`: the tool and the libraries it loads, set up to find each other in that folder. `osx` is one universal build for Apple Silicon and Intel Macs. You need CMake and a C/C++ compiler; on Linux, also patchelf. The script prints the submodule commands it needs.
+
+The slow part is DirectXShaderCompiler (DXC), which it uses for HLSL. On Windows the script downloads Microsoft's prebuilt DXC. On macOS and Linux it builds DXC from source: more than 10 minutes on a fast computer, and much longer on a CI runner. Microsoft publishes no DXC for macOS or Linux Arm64, and its Linux x64 build needs glibc 2.38, newer than the Ubuntu 22.04 that CI builds Linux on so the tool also runs on older distributions.
+
+In CI, `.github/workflows/shadercross-native.yml` builds all five platforms. Unlike SDL, each platform is cached on its own, by the SDL_shadercross and SDL commits and the build script: a run only builds the platforms that aren't cached, and saves each one that passes, even when another fails. The macOS build takes about 40 minutes, so it's worth not repeating.
+
+SDL_shadercross has the same policy as SDL: no generative AI in contributions to it. Don't change `ext/SDL_shadercross`, and don't send it changes made with AI tools.
 
 ## Releasing
 
