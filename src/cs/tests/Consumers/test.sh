@@ -41,15 +41,19 @@ if grep -q "#\[\.{fingerprint}\]" "$webapp/index.html"; then
 fi
 echo "Published web app: $webapp"
 
-# The published game and web API have no debug symbols or documentation files
-for project in GameApp WebApi; do
-    leftovers="$(find "artifacts/publish/$project" \( -name "*.pdb" -o -name "*.dbg" -o -name "*.dSYM" -o -name "*.xml" \) -print)"
+# Checks that a publish folder has no debug symbols or documentation files
+check_no_developer_files() {
+    local folder="$1"
+    local leftovers
+    leftovers="$(find "$folder" \( -name "*.pdb" -o -name "*.dbg" -o -name "*.dSYM" -o -name "*.xml" \) -print)"
     if [[ -n "$leftovers" ]]; then
-        echo "The published $project should not contain:" >&2
+        echo "The publish folder $folder should not contain:" >&2
         echo "$leftovers" >&2
         exit 1
     fi
-done
+}
+check_no_developer_files artifacts/publish/GameApp
+check_no_developer_files artifacts/publish/WebApi
 
 # Finds the executable a publish folder starts the game with: the .app bundle on macOS, the AppDir launcher on Linux,
 # or the executable itself (Windows, and the console project). Only looks at the top level, since symbol folders such as
@@ -152,6 +156,10 @@ EOF
     (cd "$repo" && dotnet build --disable-build-servers ./src/cs --nologo --configuration Debug)
     (cd "$repo" && dotnet build --disable-build-servers ./src/cs --nologo --configuration Release)
 done
+
+# The web app template's back end publishes without developer files, including those of the shared project it references
+(cd "$work/TestWebApp" && dotnet publish --disable-build-servers ./src/cs/TestWebApp.Api --nologo --output "$work/TestWebApp.Api-publish")
+check_no_developer_files "$work/TestWebApp.Api-publish"
 
 # The game template publishes and runs. Its game runs until its window is closed, so check that it's still running after a few
 # seconds (it opened its window and is drawing frames), then stop it

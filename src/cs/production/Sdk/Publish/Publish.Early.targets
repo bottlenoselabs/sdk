@@ -7,6 +7,8 @@
        Set `IsEnabledPublishDebugSymbols` to `true` to publish them (.pdb on Windows, .dSYM on macOS, .dbg on Linux) -->
   <PropertyGroup Condition=" '$(IsEnabledPublishDebugSymbols)' != 'true' ">
     <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+    <!-- Also the symbols of referenced projects, such as a shared library -->
+    <PublishReferencesSymbols>false</PublishReferencesSymbols>
     <StripSymbols>true</StripSymbols>
   </PropertyGroup>
 
