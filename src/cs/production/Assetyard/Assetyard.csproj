@@ -1,0 +1,56 @@
+<!--
+  Package bottlenoselabs.Assetyard: a .NET tool that builds a game's assets from their sources: `assetyard build` once, or
+  `assetyard watch` while the game runs. Shaders are the first kind of asset: HLSL is compiled to SPIR-V, MSL and DXIL with
+  SDL_shadercross, which each platform package carries for its own platform, from lib/shadercross/<platform>/
+  (ext/build-shadercross.sh).
+
+  One package per platform, plus a small one that points to them: `dotnet tool install` downloads only this computer's. They're
+  framework-dependent, so all six can be packed on any computer; every .NET SDK has the runtime the tool needs.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>bottlenoselabs.Assetyard</RootNamespace>
+    <IsPackable>true</IsPackable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>assetyard</ToolCommandName>
+    <RuntimeIdentifiers>win-x64;win-arm64;osx-x64;osx-arm64;linux-x64;linux-arm64</RuntimeIdentifiers>
+    <SelfContained>false</SelfContained>
+    <!-- The tool's SDL_shadercross .dll files are in tools/, not lib/ -->
+    <NoWarn>$(NoWarn);NU5100</NoWarn>
+    <!-- Assetyard: MIT, like this repository. The SDL_shadercross it carries: zlib (SDL_shadercross, SDL), Apache 2.0 (SPIRV-Cross),
+         LLVM's University of Illinois/NCSA license (DirectXShaderCompiler) -->
+    <PackageLicenseExpression>MIT AND Zlib AND Apache-2.0 AND NCSA</PackageLicenseExpression>
+    <PackageTags>assets;game;shaders;HLSL;SPIR-V;MSL;DXIL;SDL;hot-reload</PackageTags>
+    <PackageDescription>Builds a game's assets from their sources, once or while the game runs. Shaders first: HLSL to SPIR-V, MSL and DXIL for SDL's GPU API, with SDL_shadercross. Run `dotnet assetyard watch` next to a game for hot reload.</PackageDescription>
+    <!-- This package's own readme, not the repository's -->
+    <_UseRepositoryPackageReadme>false</_UseRepositoryPackageReadme>
+    <_ShaderCrossDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../lib/shadercross'))</_ShaderCrossDirectory>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="README.md" />
+  </ItemGroup>
+
+  <!-- SDL_shadercross for the platform being built or packed (this computer's for a plain build), in shadercross/ next to the tool.
+       In a target, because the runtime identifier is only known by then -->
+  <Target Name="_AddShaderCross" BeforeTargets="AssignTargetPaths">
+    <PropertyGroup>
+      <_ShaderCrossRuntimeIdentifier>$(RuntimeIdentifier)</_ShaderCrossRuntimeIdentifier>
+      <_ShaderCrossRuntimeIdentifier Condition=" '$(_ShaderCrossRuntimeIdentifier)' == '' ">$(NETCoreSdkRuntimeIdentifier)</_ShaderCrossRuntimeIdentifier>
+      <!-- One universal build for both Mac architectures -->
+      <_ShaderCrossPlatform>$(_ShaderCrossRuntimeIdentifier)</_ShaderCrossPlatform>
+      <_ShaderCrossPlatform Condition=" $(_ShaderCrossRuntimeIdentifier.StartsWith('osx-')) ">osx</_ShaderCrossPlatform>
+    </PropertyGroup>
+    <ItemGroup>
+      <_ShaderCrossFile Include="$(_ShaderCrossDirectory)/$(_ShaderCrossPlatform)/**/*" />
+      <None Include="@(_ShaderCrossFile)" Link="shadercross/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+    <!-- Releases set RequireShaderCrossTools, so no platform package goes out without its SDL_shadercross -->
+    <Error Condition=" '@(_ShaderCrossFile)' == '' AND '$(RequireShaderCrossTools)' == 'true' " Text="No SDL_shadercross in lib/shadercross/$(_ShaderCrossPlatform)/ for $(_ShaderCrossRuntimeIdentifier). Build it with ext/build-shadercross.sh $(_ShaderCrossPlatform) on its operating system." />
+    <Message Condition=" '@(_ShaderCrossFile)' == '' " Importance="high" Text="$(MSBuildProjectName): no SDL_shadercross in lib/shadercross/$(_ShaderCrossPlatform)/, so Assetyard for $(_ShaderCrossRuntimeIdentifier) can't compile shaders. Build it with: ext/build-shadercross.sh $(_ShaderCrossPlatform)" />
+  </Target>
+
+</Project>
