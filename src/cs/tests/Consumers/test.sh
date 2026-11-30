@@ -41,13 +41,15 @@ if grep -q "#\[\.{fingerprint}\]" "$webapp/index.html"; then
 fi
 echo "Published web app: $webapp"
 
-# The published game has no debug symbols or documentation files
-leftovers="$(find artifacts/publish/GameApp \( -name "*.pdb" -o -name "*.dbg" -o -name "*.dSYM" -o -name "*.xml" \) -print)"
-if [[ -n "$leftovers" ]]; then
-    echo "The published game should not contain:" >&2
-    echo "$leftovers" >&2
-    exit 1
-fi
+# The published game and web API have no debug symbols or documentation files
+for project in GameApp WebApi; do
+    leftovers="$(find "artifacts/publish/$project" \( -name "*.pdb" -o -name "*.dbg" -o -name "*.dSYM" -o -name "*.xml" \) -print)"
+    if [[ -n "$leftovers" ]]; then
+        echo "The published $project should not contain:" >&2
+        echo "$leftovers" >&2
+        exit 1
+    fi
+done
 
 # Finds the executable a publish folder starts the game with: the .app bundle on macOS, the AppDir launcher on Linux,
 # or the executable itself (Windows, and the console project). Only looks at the top level, since symbol folders such as

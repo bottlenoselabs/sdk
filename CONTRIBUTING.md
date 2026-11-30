@@ -55,7 +55,8 @@ flowchart TB
     C --> P["Your .csproj"]
     P --> D
     subgraph targets ["Sdk/Sdk.targets: after the project file"]
-        D["content/GameApp/GameApp.Early.targets<br/>(GameApp only)"] --> E["content/Compilation/Compilation.targets"]
+        D["content/GameApp/GameApp.Early.targets<br/>(GameApp only)"] --> D2["content/Publish/Publish.Early.targets<br/>(GameApp and WebApi)"]
+        D2 --> E["content/Compilation/Compilation.targets"]
         E --> F["Microsoft.NET.Sdk targets"]
         F --> G["content/Sdk.targets"]
         G --> H["content/GameApp/GameApp.targets<br/>(GameApp only)"]
@@ -67,7 +68,7 @@ Where a setting goes depends on what it needs:
 | Put it in | When the setting | Example |
 | --- | --- | --- |
 | `*.props` | Is a plain default the project can override | `Nullable`, `InvariantGlobalization` |
-| `Compilation.targets`, `GameApp.Early.targets` | Depends on the project file (`OutputType`, `Configuration`), and Microsoft's targets must see it | `PublishAot` for executables in Release |
+| `Compilation.targets`, `GameApp.Early.targets`, `Publish.Early.targets` | Depends on the project file (`OutputType`, `Configuration`), and Microsoft's targets must see it | `PublishAot` for executables in Release |
 | `Sdk.targets`, `GameApp.targets` | Needs everything Microsoft's targets computed, or adds targets and items | Copying assets, packaging after publish |
 
 In the early targets, only set a property when it's empty (`Condition=" '$(PublishAot)' == '' "`), so the project's own value still wins.

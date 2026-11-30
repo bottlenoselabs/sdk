@@ -1,6 +1,7 @@
 <Project>
 
   <!-- Wrapped Sdk: our early targets need the project file but must come before Microsoft.NET.Sdk.Web -->
+  <Import Project="$(_BottlenoseLabsSdkContentDirectoryPath)/Publish/Publish.Early.targets" />
   <Import Project="$(_BottlenoseLabsSdkContentDirectoryPath)/Compilation/Compilation.targets" />
 
   <!-- Then Microsoft.NET.Sdk.Web, then our targets come last -->

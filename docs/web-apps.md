@@ -79,6 +79,8 @@ dotnet publish ./src/cs/MyWebApp.Api --runtime linux-x64
 
 Publish on the operating system you deploy to: NativeAOT can't build a Linux executable on Windows or macOS. For a container, publish inside a Linux build image, or in CI on a Linux runner.
 
+The publish folder has only what the server runs: debug symbols (`.pdb`, `.dSYM`, `.dbg`) and documentation files (`.xml`) are left out, and the executable is stripped. The symbols stay in `artifacts/bin/` for reading crash reports. To publish them anyway, set `IsEnabledPublishDebugSymbols` to `true`.
+
 ## JSON shared by both
 
 Every type that goes between the front end and the back end as JSON needs a line in a `JsonSerializerContext`, so the serializer is generated at build time instead of using reflection: the back end has no reflection with NativeAOT, and the front end is trimmed. Put it in the shared project:

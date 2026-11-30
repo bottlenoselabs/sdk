@@ -32,10 +32,4 @@
     <SdlPackageVersion>$(BottlenoseLabsSdkVersion)</SdlPackageVersion>
   </PropertyGroup>
 
-  <!-- Publish: ship the game, not the developer files -->
-  <PropertyGroup>
-    <PublishDocumentationFile>false</PublishDocumentationFile>
-    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
-  </PropertyGroup>
-
 </Project>
