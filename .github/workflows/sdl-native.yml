@@ -63,7 +63,9 @@ jobs:
 
   # On a cache miss: build each platform on its own operating system
   build-job:
-    name: "SDL: ${{ matrix.rid }}"
+    # No matrix values in the name: skipped jobs (on a cache hit) would show them unexpanded. When it runs, GitHub adds them, as in
+    # "SDL: build (win-x64, windows-latest)"
+    name: "SDL: build"
     needs: [cached-job]
     if: ${{ needs.cached-job.outputs.hit != 'true' }}
     # Windows and macOS; Linux is built in linux-build-job
@@ -101,7 +103,7 @@ jobs:
           if-no-files-found: error
 
   linux-build-job:
-    name: "SDL: ${{ matrix.rid }}"
+    name: "SDL: build on Linux"
     needs: [cached-job]
     if: ${{ needs.cached-job.outputs.hit != 'true' }}
     runs-on: ${{ matrix.os }}
