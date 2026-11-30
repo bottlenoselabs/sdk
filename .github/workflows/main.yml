@@ -103,6 +103,9 @@ jobs:
   shadercross-native-job:
     name: "SDL_shadercross native"
     uses: "./.github/workflows/shadercross-native.yml"
+    permissions:
+      contents: read
+      actions: read # It lists the repository's caches, to build only the platforms that aren't cached
 
   sdl-package-job:
     name: "SDL native package"

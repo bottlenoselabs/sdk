@@ -146,7 +146,7 @@ Build its command line tool for your computer with `ext/build-shadercross.sh`, a
 
 The slow part is DirectXShaderCompiler (DXC), which it uses for HLSL. On Windows the script downloads Microsoft's prebuilt DXC. On macOS and Linux it builds DXC from source: more than 10 minutes on a fast computer, and much longer on a CI runner. Microsoft publishes no DXC for macOS or Linux Arm64, and its Linux x64 build needs glibc 2.38, newer than the Ubuntu 22.04 that CI builds Linux on so the tool also runs on older distributions.
 
-In CI, `.github/workflows/shadercross-native.yml` builds all five platforms and caches them like SDL, by the SDL_shadercross and SDL commits and the build script, so it only rebuilds when one of them changes.
+In CI, `.github/workflows/shadercross-native.yml` builds all five platforms. Unlike SDL, each platform is cached on its own, by the SDL_shadercross and SDL commits and the build script: a run only builds the platforms that aren't cached, and saves each one that passes, even when another fails. The macOS build takes about 40 minutes, so it's worth not repeating.
 
 SDL_shadercross has the same policy as SDL: no generative AI in contributions to it. Don't change `ext/SDL_shadercross`, and don't send it changes made with AI tools.
 
