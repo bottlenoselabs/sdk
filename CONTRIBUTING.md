@@ -37,6 +37,7 @@ src/cs/
     SDL/                 bottlenoselabs.SDL: the idiomatic C# API for SDL ("safe" API)
       Interop/           The bindings ("unsafe" API), 1:1 with SDL's C API; Generated/ is written by bindgen
     SDL.Native/          bottlenoselabs.SDL.Native: the native SDL library for every platform
+    SDL.ShaderCross/     bottlenoselabs.SDL.ShaderCross: the SDL_shadercross tool for every platform, for building shaders
     Templates/           bottlenoselabs.Templates: the bl-game, bl-webapp and bl-lib templates
   games/Paddles/         A small game for trying out the GameApp SDK and SDL from source
   tests/Consumers/       Test projects that use the packed SDKs, and test.sh
@@ -145,6 +146,8 @@ git add ext/SDL
 Build its command line tool for your computer with `ext/build-shadercross.sh`, and check it with `ext/test-shadercross.sh`. It writes `lib/shadercross/<platform>/`: the tool and the libraries it loads, set up to find each other in that folder. `osx` is one universal build for Apple Silicon and Intel Macs. You need CMake and a C/C++ compiler; on Linux, also patchelf. The script prints the submodule commands it needs.
 
 The slow part is DirectXShaderCompiler (DXC), which it uses for HLSL. On Windows the script downloads Microsoft's prebuilt DXC. On macOS and Linux it builds DXC from source: more than 10 minutes on a fast computer, and much longer on a CI runner. Microsoft publishes no DXC for macOS or Linux Arm64, and its Linux x64 build needs glibc 2.38, newer than the Ubuntu 22.04 that CI builds Linux on so the tool also runs on older distributions.
+
+`src/cs/production/SDL.ShaderCross` packs `lib/shadercross/` into the `bottlenoselabs.SDL.ShaderCross` package, as `tools/<platform>/`, so projects that compile shaders don't need to build SDL_shadercross themselves. The package's `build/bottlenoselabs.SDL.ShaderCross.targets` sets `SdlShaderCrossPath` to this computer's tool, and its `SdlShaderCrossPrepare` target makes the tool executable, since NuGet may not keep that permission. Platforms you haven't built are left out of a local package; releases set `RequireShaderCrossTools` and fail unless all five are there.
 
 In CI, `.github/workflows/shadercross-native.yml` builds all five platforms. Unlike SDL, each platform is cached on its own, by the SDL_shadercross and SDL commits and the build script: a run only builds the platforms that aren't cached, and saves each one that passes, even when another fails. The macOS build takes about 40 minutes, so it's worth not repeating.
 

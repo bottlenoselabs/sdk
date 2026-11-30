@@ -1,0 +1,67 @@
+<!--
+  Package bottlenoselabs.SDL.ShaderCross: the SDL_shadercross command line tool for every platform, at tools/<platform>/, with
+  build/bottlenoselabs.SDL.ShaderCross.targets, which tells the projects that reference the package where this computer's tool is.
+  bottlenoselabs.Sdk.GameApp uses it to compile shaders when a game builds; it's never part of a published game.
+  Built by ext/build-shadercross.sh into lib/shadercross/<platform>/.
+
+  Platforms missing from lib/shadercross/ are left out (a computer can only build its own platform), even all of them: the package
+  always packs. Set RequireShaderCrossTools to true, as releases do, to fail unless all five are there.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <DebugType>none</DebugType>
+    <!-- A build tool: projects that reference it don't pass it on to theirs -->
+    <DevelopmentDependency>true</DevelopmentDependency>
+    <!-- No lib/ folder, on purpose; the tool's .dll files are in tools/, not lib/ -->
+    <NoWarn>$(NoWarn);NU5128;NU5100</NoWarn>
+    <!-- SDL_shadercross and SDL: zlib. SPIRV-Cross: Apache 2.0. DirectXShaderCompiler: LLVM's University of Illinois/NCSA license -->
+    <PackageLicenseExpression>Zlib AND Apache-2.0 AND NCSA</PackageLicenseExpression>
+    <PackageTags>SDL;SDL3;shaders;HLSL;SPIR-V;MSL;DXIL;shadercross</PackageTags>
+    <!-- This package's own readme, not the repository's -->
+    <_UseRepositoryPackageReadme>false</_UseRepositoryPackageReadme>
+    <_ToolsDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../lib/shadercross'))</_ToolsDirectory>
+    <IsPackable>true</IsPackable>
+    <PackageDescription>The SDL_shadercross command line tool for Windows, macOS and Linux, which compiles HLSL shaders to SPIR-V, MSL and DXIL for SDL's GPU API. A build tool: bottlenoselabs.Sdk.GameApp uses it to compile shaders when a game builds. Built from https://github.com/libsdl-org/SDL_shadercross by https://github.com/bottlenoselabs/sdk.</PackageDescription>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ShaderCrossTool Include="win-x64" ToolFileName="shadercross.exe" />
+    <ShaderCrossTool Include="win-arm64" ToolFileName="shadercross.exe" />
+    <ShaderCrossTool Include="osx" ToolFileName="shadercross" />
+    <ShaderCrossTool Include="linux-x64" ToolFileName="shadercross" />
+    <ShaderCrossTool Include="linux-arm64" ToolFileName="shadercross" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="README.md" />
+    <None Include="$(MSBuildThisFileDirectory)build/bottlenoselabs.SDL.ShaderCross.targets" Pack="true" PackagePath="build/" />
+  </ItemGroup>
+
+  <!-- Which platforms are built; in a target, because item conditions on file paths aren't allowed during evaluation -->
+  <Target Name="_FindShaderCrossTools">
+    <ItemGroup>
+      <_ShaderCrossToolFile Include="@(ShaderCrossTool->'$(_ToolsDirectory)/%(Identity)/%(ToolFileName)')" Platform="%(Identity)" />
+      <_ShaderCrossToolFileFound Include="@(_ShaderCrossToolFile)" Condition=" Exists('%(Identity)') " />
+      <_ShaderCrossToolFileMissing Include="@(_ShaderCrossToolFile)" Condition=" !Exists('%(Identity)') " />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="_PackShaderCrossTools" BeforeTargets="_GetPackageFiles" DependsOnTargets="_FindShaderCrossTools">
+    <Error Condition=" '$(RequireShaderCrossTools)' == 'true' AND '@(_ShaderCrossToolFileMissing)' != '' " Text="Missing SDL_shadercross tools: @(_ShaderCrossToolFileMissing->'%(Platform)', ', '). Build each with ext/build-shadercross.sh &lt;platform&gt; on its operating system." />
+    <Message Condition=" '@(_ShaderCrossToolFileMissing)' != '' " Importance="high" Text="$(MSBuildProjectName): packing without @(_ShaderCrossToolFileMissing->'%(Platform)', ', '), which aren't built in lib/shadercross/" />
+    <!-- Each built platform's whole folder: the tool, the libraries it loads, and their licenses. NuGet adds each file's subfolder
+         (licenses/) to PackagePath itself -->
+    <ItemGroup>
+      <_ShaderCrossToolDirectory Include="@(_ShaderCrossToolFileFound->'$(_ToolsDirectory)/%(Platform)')" />
+      <_ShaderCrossToolDirectoryFile Include="%(_ShaderCrossToolDirectory.Identity)/**/*" Platform="%(_ShaderCrossToolDirectory.Platform)" />
+      <None Include="@(_ShaderCrossToolDirectoryFile)" Pack="true" PackagePath="tools/%(_ShaderCrossToolDirectoryFile.Platform)/" />
+    </ItemGroup>
+  </Target>
+
+</Project>

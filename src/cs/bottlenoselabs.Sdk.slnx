@@ -9,6 +9,7 @@
     <Project Path="production/Sdk.WebApp/Sdk.WebApp.csproj" />
     <Project Path="production/SDL/SDL.csproj" />
     <Project Path="production/SDL.Native/SDL.Native.csproj" />
+    <Project Path="production/SDL.ShaderCross/SDL.ShaderCross.csproj" />
     <Project Path="production/Templates/Templates.csproj" />
   </Folder>
 </Solution>

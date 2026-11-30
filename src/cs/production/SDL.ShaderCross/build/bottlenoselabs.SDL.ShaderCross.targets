@@ -1,0 +1,24 @@
+<Project>
+
+  <!-- From the bottlenoselabs.SDL.ShaderCross package: where this computer's SDL_shadercross tool is.
+       bottlenoselabs.Sdk.GameApp runs it to compile shaders. -->
+
+  <PropertyGroup>
+    <_SdlShaderCrossArchitecture>$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant())</_SdlShaderCrossArchitecture>
+    <!-- osx is one universal build, for Apple Silicon and Intel Macs -->
+    <SdlShaderCrossPlatform Condition=" '$(SdlShaderCrossPlatform)' == '' AND $([MSBuild]::IsOSPlatform('OSX')) ">osx</SdlShaderCrossPlatform>
+    <SdlShaderCrossPlatform Condition=" '$(SdlShaderCrossPlatform)' == '' AND $([MSBuild]::IsOSPlatform('Windows')) ">win-$(_SdlShaderCrossArchitecture)</SdlShaderCrossPlatform>
+    <SdlShaderCrossPlatform Condition=" '$(SdlShaderCrossPlatform)' == '' AND $([MSBuild]::IsOSPlatform('Linux')) ">linux-$(_SdlShaderCrossArchitecture)</SdlShaderCrossPlatform>
+    <SdlShaderCrossDirectory Condition=" '$(SdlShaderCrossDirectory)' == '' ">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../tools/$(SdlShaderCrossPlatform)'))</SdlShaderCrossDirectory>
+    <SdlShaderCrossPath Condition=" '$(SdlShaderCrossPath)' == '' AND $([MSBuild]::IsOSPlatform('Windows')) ">$(SdlShaderCrossDirectory)/shadercross.exe</SdlShaderCrossPath>
+    <SdlShaderCrossPath Condition=" '$(SdlShaderCrossPath)' == '' ">$(SdlShaderCrossDirectory)/shadercross</SdlShaderCrossPath>
+  </PropertyGroup>
+
+  <!-- Run before using SdlShaderCrossPath: fails clearly if this computer's platform isn't in the package, and makes the tool
+       executable, since NuGet doesn't keep that permission when it extracts a package -->
+  <Target Name="SdlShaderCrossPrepare">
+    <Error Condition=" !Exists('$(SdlShaderCrossPath)') " Text="bottlenoselabs.SDL.ShaderCross has no SDL_shadercross tool for this computer ($(SdlShaderCrossPlatform)). Its platforms are win-x64, win-arm64, osx, linux-x64 and linux-arm64." />
+    <Exec Condition=" !$([MSBuild]::IsOSPlatform('Windows')) " Command="chmod +x &quot;$(SdlShaderCrossPath)&quot;" StandardOutputImportance="low" />
+  </Target>
+
+</Project>

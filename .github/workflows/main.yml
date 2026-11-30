@@ -91,7 +91,7 @@ jobs:
         env:
           VERSION: ${{ steps.release.outputs.version }}
         run: |
-          for id in bottlenoselabs.Sdk bottlenoselabs.Sdk.WebApi bottlenoselabs.Sdk.WebApp bottlenoselabs.Sdk.GameApp bottlenoselabs.Templates bottlenoselabs.SDL bottlenoselabs.SDL.Native; do
+          for id in bottlenoselabs.Sdk bottlenoselabs.Sdk.WebApi bottlenoselabs.Sdk.WebApp bottlenoselabs.Sdk.GameApp bottlenoselabs.Templates bottlenoselabs.SDL bottlenoselabs.SDL.Native bottlenoselabs.SDL.ShaderCross; do
             test -f "./nupkg/$id.$VERSION.nupkg" || { echo "Missing ./nupkg/$id.$VERSION.nupkg" >&2; exit 1; }
           done
 
@@ -141,3 +141,48 @@ jobs:
             echo "$package: runtimes/$rid/native/$file"
           done
           unzip -p "$package" "*.nuspec" | grep -q '<license type="expression">Zlib</license>' || { echo "$package should have the Zlib license" >&2; exit 1; }
+
+  shadercross-package-job:
+    name: "SDL_shadercross package"
+    needs: [shadercross-native-job]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+
+      - name: "Clone Git repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: "Setup .NET"
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: "Download the tools"
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "shadercross-native-*"
+          path: "./tools-download"
+
+      - name: "Pack and check"
+        shell: bash
+        run: |
+          ./ext/shadercross-native-artifacts.sh ./tools-download
+          dotnet pack src/cs/production/SDL.ShaderCross --nologo --verbosity minimal --configuration Release -p:RequireShaderCrossTools=true
+          package="$(ls nupkg/bottlenoselabs.SDL.ShaderCross.*.nupkg)"
+          files="$(unzip -Z1 "$package")"
+          for path in tools/win-x64/shadercross.exe tools/win-arm64/shadercross.exe tools/osx/shadercross tools/linux-x64/shadercross \
+            tools/linux-arm64/shadercross build/bottlenoselabs.SDL.ShaderCross.targets; do
+            grep -qx "$path" <<< "$files" || { echo "$package is missing $path" >&2; exit 1; }
+            echo "$package: $path"
+          done
+          for platform in win-x64 win-arm64 osx linux-x64 linux-arm64; do
+            [[ "$(grep -c "^tools/$platform/licenses/" <<< "$files")" == "4" ]] || { echo "$package: tools/$platform/licenses/ should have 4 licenses" >&2; exit 1; }
+          done
+          unzip -p "$package" "*.nuspec" | grep -q '<license type="expression">Zlib AND Apache-2.0 AND NCSA</license>' || { echo "$package has the wrong license expression" >&2; exit 1; }
+          echo "Size: $(du -h "$package" | cut -f1)"
+
+          # The Linux x64 tool, as extracted from the package, compiles shaders
+          rm -rf lib/shadercross && mkdir -p lib/shadercross
+          unzip -q "$package" "tools/linux-x64/*" -d ./package-extract
+          mv ./package-extract/tools/linux-x64 lib/shadercross/linux-x64
+          ./ext/test-shadercross.sh linux-x64
