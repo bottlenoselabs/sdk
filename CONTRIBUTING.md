@@ -106,7 +106,7 @@ git submodule update --init --depth 1 ext/SDL
 
 Build the native library for your computer with `ext/build-sdl.sh`. It writes `lib/<runtime identifier>/` (for example `lib/osx-arm64/libSDL3.dylib`), which `SDL.Native` packs as `runtimes/<runtime identifier>/native/`. Platforms you haven't built are left out of a local package. You need CMake and a C compiler; on Linux, also [SDL's development packages](https://wiki.libsdl.org/SDL3/README-linux).
 
-In CI, `.github/workflows/sdl-native.yml` builds all six platforms. Each build is cached by the SDL commit and the build script, so SDL is only rebuilt when one of them changes. Jobs that pack SDL download those builds and put them in `lib/` with `ext/sdl-native-artifacts.sh`.
+In CI, `.github/workflows/sdl-native.yml` builds all six platforms. The six builds are cached together by the SDL commit and the build script, so SDL is only rebuilt when one of them changes. The cache is saved and restored on Linux, so a cache hit doesn't wait for a Windows or macOS runner. Jobs that pack SDL download those builds and put them in `lib/` with `ext/sdl-native-artifacts.sh`.
 
 Every game references `bottlenoselabs.SDL`, so `src/cs/tests/Consumers/test.sh` needs your computer's SDL library in `lib/`: run `ext/build-sdl.sh` once first. The test games run SDL with its dummy video driver, so no window opens.
 
@@ -122,4 +122,4 @@ git add ext/SDL
 
 ## Releasing
 
-Releases are published to NuGet.org by the **Release** workflow (`release.yml`), run by hand from the Actions tab on `main`. It uses NuGet trusted publishing; the policy on NuGet.org names `release.yml`. It packs the SDKs, SDL and the templates with one version (by default today's date, for example `2026.11.27`), pushes them to NuGet.org, and creates a GitHub release with the tag `v<version>`. Other repositories pin the reusable workflows to that tag.
+Releases are published to NuGet.org by the **Release** workflow (`release.yml`), run by hand from the Actions tab on `main`. It uses NuGet trusted publishing; the policy on NuGet.org names `release.yml`. It doesn't build or test again: it checks that the **Main** workflow passed for the same commit on `main`, and packs with the native SDL libraries from that run. Wait for Main to pass before you release. It packs the SDKs, SDL and the templates with one version (by default today's date, for example `2026.11.27`), pushes them to NuGet.org, and creates a GitHub release with the tag `v<version>`. Other repositories pin the reusable workflows to that tag.
