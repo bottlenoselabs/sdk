@@ -24,6 +24,9 @@ jobs:
     uses: "./.github/workflows/cs-build.yml"
     with:
       path: "./src/cs"
+      # macOS runners are scarce on GitHub's free plan and can wait for a long time, so pull requests build on Windows and Linux.
+      # Pushes to main build on macOS too
+      runs-on: ${{ github.event_name == 'pull_request' && '["windows-latest", "ubuntu-latest"]' || '["windows-latest", "ubuntu-latest", "macos-latest"]' }}
       # No test projects; the consumer script packs the SDK and checks it
       test: false
       download-artifacts: "sdl-native-*"
@@ -35,6 +38,8 @@ jobs:
     uses: "./.github/workflows/cs-game-publish.yml"
     with:
       project: "./src/cs/tests/Consumers/GameApp/GameApp.csproj"
+      # Like the build: no macOS for pull requests
+      runtime-identifiers: ${{ github.event_name == 'pull_request' && '["win-x64", "linux-x64"]' || '["win-x64", "osx-arm64", "linux-x64"]' }}
       # The game consumer uses the SDK and SDL from the local folder feed, so pack them first, with the native SDL libraries
       download-artifacts: "sdl-native-*"
       pre-publish-script: "./ext/sdl-native-artifacts.sh ./artifacts-download && dotnet pack ./src/cs --nologo --verbosity minimal --configuration Release"
