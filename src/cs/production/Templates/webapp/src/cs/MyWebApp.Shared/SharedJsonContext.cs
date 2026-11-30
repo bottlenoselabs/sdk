@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace MyWebApp.Contracts;
+namespace MyWebApp.Shared;
 
 /// <summary>
 ///     Source-generated JSON for every type the API and the web app exchange, so neither needs reflection: the API is compiled with
@@ -9,4 +9,4 @@ namespace MyWebApp.Contracts;
 /// </summary>
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(Greeting))]
-public sealed partial class ContractsJsonContext : JsonSerializerContext;
+public sealed partial class SharedJsonContext : JsonSerializerContext;

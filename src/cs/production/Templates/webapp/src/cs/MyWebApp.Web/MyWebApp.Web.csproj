@@ -6,7 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../MyWebApp.Contracts/MyWebApp.Contracts.csproj" />
+    <ProjectReference Include="../MyWebApp.Shared/MyWebApp.Shared.csproj" />
   </ItemGroup>
 
 </Project>

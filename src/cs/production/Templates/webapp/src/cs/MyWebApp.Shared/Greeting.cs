@@ -1,4 +1,4 @@
-namespace MyWebApp.Contracts;
+namespace MyWebApp.Shared;
 
 /// <summary>
 ///     A greeting from the API.

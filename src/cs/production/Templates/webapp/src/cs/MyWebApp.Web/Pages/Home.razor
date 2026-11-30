@@ -16,7 +16,7 @@
     {
         try
         {
-            var greeting = await Http.GetFromJsonAsync(new Uri("api/greeting", UriKind.Relative), ContractsJsonContext.Default.Greeting);
+            var greeting = await Http.GetFromJsonAsync(new Uri("api/greeting", UriKind.Relative), SharedJsonContext.Default.Greeting);
             _message = greeting?.Message ?? "The API returned nothing.";
         }
         catch (HttpRequestException e)

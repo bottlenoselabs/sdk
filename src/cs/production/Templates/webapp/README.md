@@ -6,7 +6,7 @@ A C# web app: a [Blazor WebAssembly](https://learn.microsoft.com/aspnet/core/bla
 | --- | --- |
 | `MyWebApp.Web` | The front end. Runs in the browser as WebAssembly |
 | `MyWebApp.Api` | The back end. An ASP.NET Core minimal API |
-| `MyWebApp.Contracts` | Types both share, and their JSON |
+| `MyWebApp.Shared` | Types both share, and their JSON |
 
 ## Develop
 
@@ -26,4 +26,4 @@ dotnet publish ./src/cs/MyWebApp.Web                         # static files in w
 dotnet publish ./src/cs/MyWebApp.Api --runtime linux-x64     # one native executable
 ```
 
-The web app is trimmed, so it downloads only the code it uses. The API is compiled to native code with NativeAOT. Both need source-generated JSON: add each type they exchange to `ContractsJsonContext`. In the API, use minimal APIs: MVC, Razor Pages and most of Entity Framework Core are not NativeAOT-compatible.
+The web app is trimmed, so it downloads only the code it uses. The API is compiled to native code with NativeAOT. Both need source-generated JSON: add each type they exchange to `SharedJsonContext`. In the API, use minimal APIs: MVC, Razor Pages and most of Entity Framework Core are not NativeAOT-compatible.
