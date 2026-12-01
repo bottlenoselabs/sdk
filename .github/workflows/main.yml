@@ -31,8 +31,8 @@ jobs:
       # macOS runners are scarce on GitHub's free plan and can wait for a long time, so pull requests build on Windows and Linux.
       # Pushes to main build on macOS too
       runs-on: ${{ github.event_name == 'pull_request' && '["windows-latest", "ubuntu-latest"]' || '["windows-latest", "ubuntu-latest", "macos-latest"]' }}
-      # No test projects; the consumer script packs the SDK and checks it
-      test: false
+      # Unit tests (src/cs/tests/SDL.Tests); the consumer script then packs the SDK and checks it
+      test: true
       # SDL for the games, and SDL_shadercross for Assetyard
       download-artifacts: "*-native-*"
       script: |

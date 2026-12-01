@@ -9,13 +9,13 @@ using static bottlenoselabs.SDL.Interop;
 var assetFilePath = Path.Combine(AppContext.BaseDirectory, "Assets", "Text", "hello.txt");
 Console.WriteLine(File.ReadAllText(assetFilePath).Trim());
 
-// A vertex layout read from a vertex type's fields: in the NativeAOT publish, the trimmer must keep them
+// A vertex layout from [GpuVertex]: the package's source generator must run, and NativeAOT must keep what it generated
 using (var pipelineOptions = new GpuGraphicsPipelineOptions())
 {
     pipelineOptions.SetVertexAttributes<TestVertex>();
     if (pipelineOptions.VertexInputState.VertexAttributeCount != 2)
     {
-        Console.Error.WriteLine($"SetVertexAttributes found {pipelineOptions.VertexInputState.VertexAttributeCount} fields in TestVertex instead of 2.");
+        Console.Error.WriteLine($"SetVertexAttributes found {pipelineOptions.VertexInputState.VertexAttributeCount} vertex elements in TestVertex instead of 2.");
         return 1;
     }
 
@@ -86,7 +86,8 @@ internal sealed class TestGame : Application
 /// <summary>
 ///     A vertex with a position and a color, for checking <see cref="GpuGraphicsPipelineOptions.SetVertexAttributes{TVertex}" />.
 /// </summary>
-internal readonly struct TestVertex(System.Numerics.Vector3 position, Rgba8U color)
+[GpuVertex]
+internal readonly partial struct TestVertex(System.Numerics.Vector3 position, Rgba8U color)
 {
     public readonly System.Numerics.Vector3 Position = position;
     public readonly Rgba8U Color = color;

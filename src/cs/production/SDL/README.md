@@ -28,6 +28,24 @@ It picks the format for the GPU driver (`.msl` for Metal, `.dxil` for Direct3D 1
 
 The cooked assets are in `Application.Assets.Directory`: the `Assets` folder next to the game, or `ApplicationOptions.AssetsDirectory`. With hot reload on (`ApplicationOptions.IsEnabledAssetHotReload`, or by default when a Debug build of a game reads the project's `Assets/Cooked` folder), a shader cooked again while the game runs, for example by `assetyard watch`, is reloaded at the start of the next frame, and the pipelines created with it are created again. Code that holds a `GpuGraphicsPipeline` keeps the same object and draws with the new shader. If the new shader or pipeline fails, the old one stays in use and the error is logged. Override `Application.OnAssetChanged` to reload other kinds of assets.
 
+## Vertex types
+
+Describe a vertex with a `partial` struct and `[GpuVertex]`. At compile time, the package's source generator makes it implement `IGpuVertex`: one vertex element per field, in order, so the first field is shader location 0 (`TEXCOORD0` in HLSL). `SetVertexAttributes` reads that layout, with no reflection, so it works with NativeAOT:
+
+```csharp
+[GpuVertex]
+internal partial struct Vertex
+{
+    public Vector3 Position;   // location 0, float3
+    public Rgba8U Color;       // location 1, 4 bytes read as 0 to 1
+}
+
+pipelineOptions.SetVertexAttributes<Vertex>();
+pipelineOptions.SetVertexBufferDescription<Vertex>();
+```
+
+Fields can be `float`, `int`, `uint`, `Vector2`, `Vector3`, `Vector4`, `Rgba8U` or `Rgba32F`. Other field types, auto-properties and structs that aren't `partial` are compile errors (`BLSDL0001` to `BLSDL0005`).
+
 ## Logging
 
 Logging goes through `Microsoft.Extensions.Logging`. Nothing is logged unless you set `ApplicationOptions.LoggerFactory`, for example to a console logger from the `Microsoft.Extensions.Logging.Console` package.

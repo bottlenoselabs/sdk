@@ -29,6 +29,20 @@
     <ProjectReference Include="../SDL.Native/SDL.Native.csproj" />
   </ItemGroup>
 
+  <!-- The source generators, inside this package at analyzers/dotnet/cs, so projects that use SDL get them: [GpuVertex]. Built
+       first, but not referenced: SDL itself doesn't use them, and the package doesn't depend on them -->
+  <ItemGroup>
+    <ProjectReference Include="../SDL.Generators/SDL.Generators.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
+  <Target Name="_PackSdlGenerators" BeforeTargets="_GetPackageFiles">
+    <MSBuild Projects="../SDL.Generators/SDL.Generators.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_SdlGeneratorsAssembly" />
+    </MSBuild>
+    <ItemGroup>
+      <None Include="@(_SdlGeneratorsAssembly)" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    </ItemGroup>
+  </Target>
+
   <!-- Logging uses Microsoft.Extensions.Logging.Abstractions, part of .NET itself since .NET 11, so no package for it; which logging
        provider to use (console, file, ...) is the application's choice -->
   <ItemGroup>
