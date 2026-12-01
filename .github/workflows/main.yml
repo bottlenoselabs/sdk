@@ -4,6 +4,10 @@ on:
   workflow_dispatch:
   pull_request:
     types: [assigned, opened, synchronize, reopened]
+    # Changes to docs only don't need CI. Pushes to main always run it: a release needs main's run to have passed for its commit
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
   push:
     branches:
       - "main"
@@ -29,11 +33,24 @@ jobs:
       runs-on: ${{ github.event_name == 'pull_request' && '["windows-latest", "ubuntu-latest"]' || '["windows-latest", "ubuntu-latest", "macos-latest"]' }}
       # No test projects; the consumer script packs the SDK and checks it
       test: false
-      # SDL for the games, and SDL_shadercross for Assetyard, which the bl-game template's test cooks assets with
+      # SDL for the games, and SDL_shadercross for Assetyard
       download-artifacts: "*-native-*"
-      # Then play Paddles (src/cs/games) for 600 frames with SDL from source, without a display, and cook the games' assets with
-      # Assetyard from source (the GPU games, such as Lava, need a GPU to run)
-      script: "./ext/sdl-native-artifacts.sh ./artifacts-download && ./ext/shadercross-native-artifacts.sh ./artifacts-download && ./src/cs/tests/Consumers/test.sh && SDL_VIDEODRIVER=dummy dotnet run --project ./src/cs/games/Paddles --configuration Debug -- --frames 600 && dotnet run --project ./src/cs/production/Assetyard -- cook ./src/cs/games"
+      script: |
+        ./ext/sdl-native-artifacts.sh ./artifacts-download
+        ./ext/shadercross-native-artifacts.sh ./artifacts-download
+
+        # Windows and macOS only run what depends on the operating system: the console, web API and game consumers (NativeAOT,
+        # platform packaging, native libraries). The web app and the templates are the same everywhere, so only Linux runs them
+        if [[ "$RUNNER_OS" == Linux ]]; then export TEST_SCOPE=all; else export TEST_SCOPE=platform; fi
+        ./src/cs/tests/Consumers/test.sh
+
+        # Assetyard as users install it, with this operating system's SDL_shadercross
+        ./src/cs/tests/Assetyard/test.sh
+
+        # Paddles (src/cs/games) for 600 frames with SDL from source, without a display, and the games' assets cooked with Assetyard
+        # from source (the GPU games, such as Lava, need a GPU to run)
+        SDL_VIDEODRIVER=dummy dotnet run --project ./src/cs/games/Paddles --configuration Debug -- --frames 600
+        dotnet run --project ./src/cs/production/Assetyard -- cook ./src/cs/games
 
   game-publish-job:
     name: "Game publish"
@@ -41,8 +58,9 @@ jobs:
     uses: "./.github/workflows/cs-game-publish.yml"
     with:
       project: "./src/cs/tests/Consumers/GameApp/GameApp.csproj"
-      # Like the build: no macOS for pull requests
-      runtime-identifiers: ${{ github.event_name == 'pull_request' && '["win-x64", "linux-x64"]' || '["win-x64", "osx-arm64", "linux-x64"]' }}
+      # Linux only: the consumer tests already publish and check the game on Windows, macOS and Linux; this job checks the reusable
+      # workflow itself, and Linux has its one step of its own, the AppImage
+      runtime-identifiers: '["linux-x64"]'
       # The game consumer uses the SDK and SDL from the local folder feed, so pack them first, with the native SDL libraries
       download-artifacts: "sdl-native-*"
       pre-publish-script: "./ext/sdl-native-artifacts.sh ./artifacts-download && dotnet pack ./src/cs --nologo --verbosity minimal --configuration Release"

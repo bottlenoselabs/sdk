@@ -32,7 +32,6 @@ jobs:
     outputs:
       keys: ${{ steps.lookup.outputs.KEYS }}
       assets: ${{ steps.lookup.outputs.ASSETS }}
-      combined-key: ${{ steps.lookup.outputs.COMBINED_KEY }}
       found: ${{ steps.lookup.outputs.FOUND }}
       missing: ${{ steps.lookup.outputs.MISSING }}
       build: ${{ steps.lookup.outputs.BUILD }}
@@ -66,12 +65,6 @@ jobs:
             return 1
           }
 
-          # Before each platform had its own cache, all six were cached together. Read once more, to put them into the store
-          # without building them again; it can go once the store has this SDL commit
-          combined_key="sdl-native-all-ubuntu22.04-$SDL_COMMIT-$BUILD_SCRIPT_HASH"
-          is_combined_cached=false
-          is_cached "$combined_key" && is_combined_cached=true
-
           keys='{}'; assets='{}'; found='[]'; missing='[]'; build='[]'; linux_build='[]'
           for rid in win-x64 win-arm64 osx-x64 osx-arm64 linux-x64 linux-arm64; do
             key="sdl-native-$rid-ubuntu22.04-$SDL_COMMIT-$BUILD_SCRIPT_HASH"
@@ -83,8 +76,6 @@ jobs:
               source=store
             elif is_cached "$key"; then
               source=cache
-            elif [[ "$is_combined_cached" == true ]]; then
-              source=combined-cache
             fi
             if [[ -n "$source" ]]; then
               echo "$rid: from the $source ($asset, $key)"
@@ -104,7 +95,6 @@ jobs:
           {
             echo "KEYS=$keys"
             echo "ASSETS=$assets"
-            echo "COMBINED_KEY=$combined_key"
             echo "FOUND=$found"
             echo "MISSING=$missing"
             echo "BUILD=$build"
@@ -146,14 +136,6 @@ jobs:
         with:
           path: "lib/${{ matrix.rid }}"
           key: ${{ fromJSON(needs.lookup-job.outputs.keys)[matrix.rid] }}
-          fail-on-cache-miss: true
-
-      - name: "From the combined cache"
-        if: ${{ matrix.source == 'combined-cache' }}
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: "lib"
-          key: ${{ needs.lookup-job.outputs.combined-key }}
           fail-on-cache-miss: true
 
       - name: "Upload"

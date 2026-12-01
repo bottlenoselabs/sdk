@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 # Packs the SDKs and templates into the local folder feed (/nupkg), builds one consumer project per SDK against them,
 # then creates a repository from each template and builds it. Directory.Build.targets checks the SDK's properties after each consumer build.
+#
+# TEST_SCOPE: `all` (the default) runs everything. `platform` only runs what depends on this computer's operating system: the
+# console, web API and game consumers (NativeAOT, platform packaging, native libraries). It skips the WebAssembly web app and the
+# templates, whose output is the same on every operating system; CI runs those on Linux only.
 set -euo pipefail
+test_scope="${TEST_SCOPE:-all}"
 cd "$(dirname "$0")"
 
 # Reused MSBuild nodes cache SDK files in memory, so a re-packed SDK could be ignored
@@ -21,7 +26,9 @@ export SDL_VIDEODRIVER=dummy
 rm -rf ../../../../nupkg .packages artifacts
 dotnet pack --disable-build-servers ../.. --nologo --configuration Release
 
-for project in Console WebApi WebApp GameApp; do
+projects=(Console WebApi GameApp)
+[[ "$test_scope" == all ]] && projects=(Console WebApi WebApp GameApp)
+for project in "${projects[@]}"; do
     # Debug, with code coverage turned off to check the opt-out
     dotnet build --disable-build-servers "$project" --nologo --configuration Debug -p:IsEnabledCodeCoverage=false
 
@@ -30,16 +37,18 @@ for project in Console WebApi WebApp GameApp; do
 done
 
 # The published web app is static files for the browser: index.html with its placeholders filled in, and the trimmed app as WebAssembly
-webapp="$(echo artifacts/publish/WebApp/release*/wwwroot)"
-for file in "$webapp/index.html" "$webapp/_content/MudBlazor/MudBlazor.min.css"; do
-    [[ -f "$file" ]] || { echo "Missing in the published web app: $file" >&2; exit 1; }
-done
-compgen -G "$webapp/_framework/dotnet.native*.wasm" > /dev/null || { echo "No WebAssembly runtime in $webapp/_framework" >&2; exit 1; }
-if grep -q "#\[\.{fingerprint}\]" "$webapp/index.html"; then
-    echo "The published web app's index.html still has the #[.{fingerprint}] placeholder" >&2
-    exit 1
+if [[ "$test_scope" == all ]]; then
+    webapp="$(echo artifacts/publish/WebApp/release*/wwwroot)"
+    for file in "$webapp/index.html" "$webapp/_content/MudBlazor/MudBlazor.min.css"; do
+        [[ -f "$file" ]] || { echo "Missing in the published web app: $file" >&2; exit 1; }
+    done
+    compgen -G "$webapp/_framework/dotnet.native*.wasm" > /dev/null || { echo "No WebAssembly runtime in $webapp/_framework" >&2; exit 1; }
+    if grep -q "#\[\.{fingerprint}\]" "$webapp/index.html"; then
+        echo "The published web app's index.html still has the #[.{fingerprint}] placeholder" >&2
+        exit 1
+    fi
+    echo "Published web app: $webapp"
 fi
-echo "Published web app: $webapp"
 
 # The game's assets, in Debug and in the publish folder: Assets/Cooked's contents in Assets/ itself, other files as they are,
 # and never Assets/Raw
@@ -55,7 +64,8 @@ for assets in "$(echo artifacts/bin/GameApp/debug*/Assets)" "$published_assets";
 done
 
 # Debug loads assets from the project's Assets/Cooked, with hot reload
-debug_output="$(artifacts/bin/GameApp/debug*/GameApp)"
+debug_game="$(echo artifacts/bin/GameApp/debug*/GameApp)"
+debug_output="$("$debug_game")"
 # The path in Windows' form on Windows (D:\a\...), so only its end is checked
 grep -qE 'Assets: .*GameApp[/\\]Assets[/\\]Cooked, hot reload: True' <<< "$debug_output" ||
     { echo "The Debug game should load assets from GameApp/Assets/Cooked with hot reload:" >&2; echo "$debug_output" >&2; exit 1; }
@@ -129,6 +139,11 @@ echo "$release_output"
 # Release loads assets from next to the executable, without hot reload
 grep -q "hot reload: False" <<< "$release_output" || { echo "The Release game should not reload assets" >&2; exit 1; }
 grep -q "Hello from a cooked asset." <<< "$release_output" || { echo "The Release game didn't read its cooked asset" >&2; exit 1; }
+
+if [[ "$test_scope" != all ]]; then
+    echo "TEST_SCOPE=$test_scope: skipping the web app and the templates, which don't depend on the operating system"
+    exit 0
+fi
 
 # Templates: create a repository from each one, outside this repository like a real new repository, and build it against the packed SDKs
 # The real path: on macOS the temporary folder is under /var, a link to /private/var, and a project reached by both paths confuses the web SDKs
