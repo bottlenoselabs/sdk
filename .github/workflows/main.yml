@@ -186,14 +186,17 @@ jobs:
   sdl-native-job:
     name: "SDL native"
     uses: "./.github/workflows/sdl-native.yml"
+    permissions:
+      contents: write # On the default branch, it puts finished builds into the native-builds release (ext/native-store.sh)
+      actions: read # It lists the repository's caches, to build only the platforms that aren't stored or cached
 
   # The shader compiler for bottlenoselabs.Sdk.GameApp; cached like SDL, so it's only built when ext/SDL_shadercross changes
   shadercross-native-job:
     name: "SDL_shadercross native"
     uses: "./.github/workflows/shadercross-native.yml"
     permissions:
-      contents: read
-      actions: read # It lists the repository's caches, to build only the platforms that aren't cached
+      contents: write # On the default branch, it puts finished builds into the native-builds release (ext/native-store.sh)
+      actions: read # It lists the repository's caches, to build only the platforms that aren't stored or cached
 
   sdl-package-job:
     name: "SDL native package"
