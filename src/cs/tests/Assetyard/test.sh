@@ -21,13 +21,16 @@ cp -R Assets "$work/"
 # for each local tool version, so a temporary folder would leave it pointing at a deleted one on the next run
 packages="$(pwd -P)/.packages"
 rm -rf "$packages"
+# nuget.config needs native paths on Windows (Git Bash's `pwd -W`)
+packages_native="$(cd "$(dirname "$packages")" && (pwd -W 2>/dev/null || pwd))/.packages"
+feed_native="$(cd "$root/nupkg" && (pwd -W 2>/dev/null || pwd))"
 
 # Install as a game repository would, from the local feed only, into a NuGet cache of its own
 cat > "$work/nuget.config" << XML
 <?xml version="1.0" encoding="utf-8"?>
 <configuration>
-  <packageSources><clear /><add key="local" value="$root/nupkg" /></packageSources>
-  <config><add key="globalPackagesFolder" value="$packages" /></config>
+  <packageSources><clear /><add key="local" value="$feed_native" /></packageSources>
+  <config><add key="globalPackagesFolder" value="$packages_native" /></config>
 </configuration>
 XML
 cd "$work"
@@ -60,7 +63,8 @@ if dotnet assetyard cook > cook.log 2>&1; then
     echo "A broken shader cooked without an error" >&2
     exit 1
 fi
-grep -q "Assets/Raw/Shaders/Broken.frag.hlsl:3:12: error: use of undeclared identifier 'undefinedThing'" cook.log ||
+# The path in Windows' form on Windows (Assets\Raw\...), so only the file name, line and column are checked
+grep -q "Broken.frag.hlsl:3:12: error: use of undeclared identifier 'undefinedThing'" cook.log ||
     { echo "Unexpected error output:" >&2; cat cook.log >&2; exit 1; }
 [[ ! -e "$cooked/Shaders/Broken.frag.spv" ]] || { echo "A broken shader was cooked" >&2; exit 1; }
 

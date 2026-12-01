@@ -65,12 +65,6 @@ jobs:
             return 1
           }
 
-          # Before each platform had its own cache, all six were cached together. Read once more, to put them into the store
-          # without building them again; it can go once the store has this SDL commit
-          combined_key="sdl-native-all-ubuntu22.04-$SDL_COMMIT-$BUILD_SCRIPT_HASH"
-          is_combined_cached=false
-          is_cached "$combined_key" && is_combined_cached=true
-
           keys='{}'; assets='{}'; found='[]'; missing='[]'; build='[]'; linux_build='[]'
           for rid in win-x64 win-arm64 osx-x64 osx-arm64 linux-x64 linux-arm64; do
             key="sdl-native-$rid-ubuntu22.04-$SDL_COMMIT-$BUILD_SCRIPT_HASH"
@@ -82,12 +76,10 @@ jobs:
               source=store
             elif is_cached "$key"; then
               source=cache
-            elif [[ "$is_combined_cached" == true ]]; then
-              source=combined-cache
             fi
             if [[ -n "$source" ]]; then
               echo "$rid: from the $source ($asset, $key)"
-              found="$(jq -c --arg p "$rid" --arg s "$source" --arg c "$combined_key" '. + [{rid: $p, source: $s, "combined-key": $c}]' <<< "$found")"
+              found="$(jq -c --arg p "$rid" --arg s "$source" '. + [{rid: $p, source: $s}]' <<< "$found")"
             else
               echo "$rid: not stored or cached, will build ($key)"
               missing="$(jq -c --arg p "$rid" '. + [$p]' <<< "$missing")"
@@ -144,14 +136,6 @@ jobs:
         with:
           path: "lib/${{ matrix.rid }}"
           key: ${{ fromJSON(needs.lookup-job.outputs.keys)[matrix.rid] }}
-          fail-on-cache-miss: true
-
-      - name: "From the combined cache"
-        if: ${{ matrix.source == 'combined-cache' }}
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: "lib"
-          key: ${{ matrix.combined-key }}
           fail-on-cache-miss: true
 
       - name: "Upload"

@@ -99,7 +99,7 @@ The script:
 
 When you add or change a setting, add a check for it to `Directory.Build.targets`.
 
-CI runs the script on Windows and Linux for every pull request, and on macOS too after a merge to `main`: macOS runners are scarce on GitHub's free plan and pull requests could wait for one for a long time. It also publishes the game consumer with `cs-game-publish.yml` (also for macOS only on `main`) and runs the Linux AppImage it produces. If a macOS job on `main` is cancelled because no runner picked it up, rerun the failed jobs later.
+CI runs the script on Windows and Linux for every pull request, and on macOS too after a merge to `main`: macOS runners are scarce on GitHub's free plan and pull requests could wait for one for a long time. Windows and macOS run it with `TEST_SCOPE=platform`, which only runs what depends on the operating system (the console, web API and game consumers: NativeAOT, platform packaging and native libraries); the web app and the templates are the same on every operating system, so only Linux runs them. Every operating system also runs `src/cs/tests/Assetyard/test.sh`, with its own SDL_shadercross. CI publishes the game consumer with `cs-game-publish.yml` on Linux and runs the AppImage it produces. Pull requests that only change docs (`*.md`, `docs/`) skip CI. If a macOS job on `main` is cancelled because no runner picked it up, rerun the failed jobs later.
 
 To lint workflows, use [actionlint](https://github.com/rhysd/actionlint).
 

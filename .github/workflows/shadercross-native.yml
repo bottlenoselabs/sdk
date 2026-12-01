@@ -25,7 +25,7 @@ jobs:
 
   # Which platforms are cached, and the build matrices for the ones that aren't
   lookup-job:
-    name: "SDL_shadercross: look up the cache"
+    name: "SDL_shadercross: look up the store and cache"
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
