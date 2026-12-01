@@ -32,6 +32,7 @@ jobs:
     outputs:
       keys: ${{ steps.lookup.outputs.KEYS }}
       assets: ${{ steps.lookup.outputs.ASSETS }}
+      combined-key: ${{ steps.lookup.outputs.COMBINED_KEY }}
       found: ${{ steps.lookup.outputs.FOUND }}
       missing: ${{ steps.lookup.outputs.MISSING }}
       build: ${{ steps.lookup.outputs.BUILD }}
@@ -87,7 +88,7 @@ jobs:
             fi
             if [[ -n "$source" ]]; then
               echo "$rid: from the $source ($asset, $key)"
-              found="$(jq -c --arg p "$rid" --arg s "$source" --arg c "$combined_key" '. + [{rid: $p, source: $s, "combined-key": $c}]' <<< "$found")"
+              found="$(jq -c --arg p "$rid" --arg s "$source" '. + [{rid: $p, source: $s}]' <<< "$found")"
             else
               echo "$rid: not stored or cached, will build ($key)"
               missing="$(jq -c --arg p "$rid" '. + [$p]' <<< "$missing")"
@@ -103,6 +104,7 @@ jobs:
           {
             echo "KEYS=$keys"
             echo "ASSETS=$assets"
+            echo "COMBINED_KEY=$combined_key"
             echo "FOUND=$found"
             echo "MISSING=$missing"
             echo "BUILD=$build"
@@ -151,7 +153,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: "lib"
-          key: ${{ matrix.combined-key }}
+          key: ${{ needs.lookup-job.outputs.combined-key }}
           fail-on-cache-miss: true
 
       - name: "Upload"
