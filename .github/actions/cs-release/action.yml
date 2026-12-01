@@ -118,12 +118,30 @@ runs:
         NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
       run: dotnet nuget push "./nupkg/*.nupkg" --source https://api.nuget.org/v3/index.json --skip-duplicate --api-key "$NUGET_API_KEY"
 
+    - name: "Release notes"
+      # GitHub's generated notes, since the previous release of this repository's versions: the newest release whose tag starts
+      # with `v`. Left to GitHub, the notes start from the newest release of any tag, such as one that only stores CI's builds
+      if: ${{ inputs.push == 'true' }}
+      id: release-notes
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        TAG: "v${{ steps.set-version.outputs.VERSION }}"
+        COMMIT: ${{ github.sha }}
+      run: |
+        PREVIOUS_TAG="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[] | select(.draft | not) | select(.tag_name | startswith("v"))] | sort_by(.created_at) | last | .tag_name // empty')"
+        echo "Previous release: ${PREVIOUS_TAG:-(none)}"
+        arguments=(-f "tag_name=$TAG" -f "target_commitish=$COMMIT")
+        [[ -n "$PREVIOUS_TAG" ]] && arguments+=(-f "previous_tag_name=$PREVIOUS_TAG")
+        gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" "${arguments[@]}" --jq .body > "$RUNNER_TEMP/release-notes.md"
+        echo "NOTES_PATH=$RUNNER_TEMP/release-notes.md" >> "$GITHUB_OUTPUT"
+
     - name: "Create tag and GitHub release"
       if: ${{ inputs.push == 'true' }}
       uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
       with:
         token: ${{ inputs.github-token }}
-        generate_release_notes: true
+        body_path: ${{ steps.release-notes.outputs.NOTES_PATH }}
         prerelease: ${{ inputs.pre-release == 'true' }}
         tag_name: "v${{ steps.set-version.outputs.VERSION }}"
         target_commitish: ${{ github.sha }}
