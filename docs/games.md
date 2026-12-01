@@ -60,6 +60,8 @@ The `bottlenoselabs.SDL` version is the SDK's own, since they're released togeth
 
 To run a game without a display, for example in CI, set the environment variable `SDL_VIDEODRIVER` to `dummy`: windows and rendering work, but draw to memory.
 
+On macOS, a game run from a terminal (`dotnet run`) is brought to the front when it starts, so its window has the keyboard instead of the terminal. Published `.app` bundles don't need this: macOS brings them to the front itself. To turn it off, set the environment variable `SDL_MAC_BACKGROUND_APP` to `1`.
+
 ## Assets
 
 Put the files you edit, such as shaders, images and sounds, in `Assets/Raw` next to the project file. [Assetyard](../src/cs/production/Assetyard/README.md) cooks them into `Assets/Cooked`, with the same folders and file names: HLSL shaders into the formats SDL's GPU API needs, and anything else copied as it is.
