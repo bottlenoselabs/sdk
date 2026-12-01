@@ -139,6 +139,8 @@ echo "$release_output"
 # Release loads assets from next to the executable, without hot reload
 grep -q "hot reload: False" <<< "$release_output" || { echo "The Release game should not reload assets" >&2; exit 1; }
 grep -q "Hello from a cooked asset." <<< "$release_output" || { echo "The Release game didn't read its cooked asset" >&2; exit 1; }
+# NativeAOT kept the vertex type's fields, which SetVertexAttributes reads with reflection
+grep -q "Vertex attributes: 2" <<< "$release_output" || { echo "The Release game's vertex layout is wrong" >&2; exit 1; }
 
 if [[ "$test_scope" != all ]]; then
     echo "TEST_SCOPE=$test_scope: skipping the web app and the templates, which don't depend on the operating system"
