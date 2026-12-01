@@ -292,6 +292,40 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
     }
 
     /// <summary>
+    ///     Pushes any unmanaged value, such as a struct of <see cref="Vector4" /> fields, to a vertex shader uniform slot.
+    ///     Subsequent draw calls will use this uniform data.
+    /// </summary>
+    /// <param name="data">The data to push. Its layout must match the shader's <c>cbuffer</c>: <see cref="Vector4" /> and
+    ///     <see cref="Matrix4x4" /> fields are the simplest way to match it on every backend.</param>
+    /// <param name="slotIndex">The vertex shader uniform slot to push data to.</param>
+    /// <typeparam name="T">The type of the data.</typeparam>
+    public void PushVertexShaderUniformData<T>(in T data, int slotIndex = 0)
+        where T : unmanaged
+    {
+        fixed (T* pointer = &data)
+        {
+            SDL_PushGPUVertexUniformData(HandleTyped, (uint)slotIndex, pointer, (uint)sizeof(T));
+        }
+    }
+
+    /// <summary>
+    ///     Pushes any unmanaged value, such as a struct of <see cref="Vector4" /> fields, to a fragment shader uniform slot.
+    ///     Subsequent draw calls will use this uniform data.
+    /// </summary>
+    /// <param name="data">The data to push. Its layout must match the shader's <c>cbuffer</c>: <see cref="Vector4" /> and
+    ///     <see cref="Matrix4x4" /> fields are the simplest way to match it on every backend.</param>
+    /// <param name="slotIndex">The fragment shader uniform slot to push data to.</param>
+    /// <typeparam name="T">The type of the data.</typeparam>
+    public void PushFragmentShaderUniformData<T>(in T data, int slotIndex = 0)
+        where T : unmanaged
+    {
+        fixed (T* pointer = &data)
+        {
+            SDL_PushGPUFragmentUniformData(HandleTyped, (uint)slotIndex, pointer, (uint)sizeof(T));
+        }
+    }
+
+    /// <summary>
     ///     Cancels the command buffer, none of the enqueued commands are executed.
     /// </summary>
     /// <remarks>

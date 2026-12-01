@@ -79,6 +79,17 @@ jobs:
           pattern: ${{ inputs.download-artifacts }}
           path: ${{ inputs.download-path }}
 
+      - name: "Cook assets"
+        # Repositories with Assetyard in their tool manifest: cook every Assets/Raw into Assets/Cooked, which the build copies into
+        # the game. Assets/Cooked isn't committed, so CI cooks it
+        run: |
+          if [[ -f .config/dotnet-tools.json ]] && grep -qi '"bottlenoselabs.assetyard"' .config/dotnet-tools.json; then
+            dotnet tool restore
+            dotnet assetyard cook
+          else
+            echo "No Assetyard in .config/dotnet-tools.json: nothing to cook"
+          fi
+
       - name: ".NET build"
         env:
           BUILD_PATH: ${{ inputs.path }}

@@ -20,7 +20,7 @@ jobs:
   build-job:
     name: "Build"
     # The consumer games run SDL, so they need the native libraries
-    needs: [sdl-native-job]
+    needs: [sdl-native-job, shadercross-native-job]
     uses: "./.github/workflows/cs-build.yml"
     with:
       path: "./src/cs"
@@ -29,9 +29,11 @@ jobs:
       runs-on: ${{ github.event_name == 'pull_request' && '["windows-latest", "ubuntu-latest"]' || '["windows-latest", "ubuntu-latest", "macos-latest"]' }}
       # No test projects; the consumer script packs the SDK and checks it
       test: false
-      download-artifacts: "sdl-native-*"
-      # Then play Paddles (src/cs/games) for 600 frames with SDL from source, without a display
-      script: "./ext/sdl-native-artifacts.sh ./artifacts-download && ./src/cs/tests/Consumers/test.sh && SDL_VIDEODRIVER=dummy dotnet run --project ./src/cs/games/Paddles --configuration Debug -- --frames 600"
+      # SDL for the games, and SDL_shadercross for Assetyard, which the bl-game template's test cooks assets with
+      download-artifacts: "*-native-*"
+      # Then play Paddles (src/cs/games) for 600 frames with SDL from source, without a display, and cook the games' assets with
+      # Assetyard from source (the GPU games, such as Lava, need a GPU to run)
+      script: "./ext/sdl-native-artifacts.sh ./artifacts-download && ./ext/shadercross-native-artifacts.sh ./artifacts-download && ./src/cs/tests/Consumers/test.sh && SDL_VIDEODRIVER=dummy dotnet run --project ./src/cs/games/Paddles --configuration Debug -- --frames 600 && dotnet run --project ./src/cs/production/Assetyard -- cook ./src/cs/games"
 
   game-publish-job:
     name: "Game publish"

@@ -12,6 +12,12 @@ Console.WriteLine(File.ReadAllText(assetFilePath).Trim());
 // Runs SDL, to check that the SDK brought in the bindings and the native library: opens a window, draws a few frames, and exits.
 // Set SDL_VIDEODRIVER=dummy to run without a display, as CI does
 using var game = new TestGame();
+
+// A cooked asset (Assets/Cooked/Text/cooked.txt in the project): from the project's Assets/Cooked in Debug, with hot reload, and
+// from Assets/ next to the executable in Release
+Console.WriteLine($"Assets: {game.Assets.Directory}, hot reload: {game.Assets.IsHotReloadEnabled}");
+Console.WriteLine(File.ReadAllText(game.Assets.GetFullPath("Text/cooked.txt")).Trim());
+
 game.Run();
 if (game.FramesDrawn != TestGame.FramesToDraw)
 {

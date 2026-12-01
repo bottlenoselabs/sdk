@@ -62,26 +62,46 @@ To run a game without a display, for example in CI, set the environment variable
 
 ## Assets
 
-Put images, sounds, shaders and other files in an `Assets` folder next to the project file. Everything in it is copied next to the executable when you build and when you publish, keeping the folder structure.
+Put the files you edit, such as shaders, images and sounds, in `Assets/Raw` next to the project file. [Assetyard](../src/cs/production/Assetyard/README.md) cooks them into `Assets/Cooked`, with the same folders and file names: HLSL shaders into the formats SDL's GPU API needs, and anything else copied as it is.
 
 ```text
 src/cs/MyGame/
 ├── MyGame.csproj
-├── Program.cs
 └── Assets/
-    └── Textures/
-        └── player.png
+    ├── Raw/                       ← you edit these, and commit them
+    │   ├── Shaders/Sprite.frag.hlsl
+    │   └── Textures/player.png
+    └── Cooked/                    ← Assetyard writes these; in .gitignore
+        ├── Shaders/Sprite.frag.spv, .msl, .dxil, .json
+        └── Textures/player.png
 ```
 
-Load assets relative to the executable:
+The `bl-game` template pins Assetyard in `.config/dotnet-tools.json`:
+
+```bash
+dotnet tool restore         # once, after cloning
+dotnet assetyard cook       # cook every asset
+dotnet assetyard watch      # cook each asset again when you save it, while the game runs
+```
+
+When you build or publish, `Assets/Cooked`'s contents are copied next to the executable, into `Assets/`: the game loads `Assets/Shaders/Sprite.frag.spv`, not `Assets/Cooked/...`. `Assets/Raw` is never copied. Other files directly in `Assets/` are copied as they are, so games that don't use Assetyard work too. The reusable CI workflows cook assets before building when the repository's tool manifest has Assetyard.
+
+Load assets through `Application.Assets`, by their path in the cooked assets:
 
 ```csharp
-var path = Path.Combine(AppContext.BaseDirectory, "Assets", "Textures", "player.png");
+device.TryLoadGraphicsShader("Shaders/Sprite.frag", out var shader);   // picks .msl, .dxil or .spv for the GPU driver
+var path = Assets.GetFullPath("Textures/player.png");
 ```
 
-This works in Debug, in Release, and inside the macOS `.app` bundle and the Linux AppImage.
+### Hot reload
 
-To use another folder, set `GameAssetsDirectory`:
+In Debug, the game loads its assets straight from the project's `Assets/Cooked`, and watches it. Run `dotnet assetyard watch` next to the game: when you save a shader, it's cooked again, and at the start of the next frame the game reloads it and creates the pipelines that use it again. Your code keeps the same `GpuGraphicsPipeline` objects. A shader that doesn't compile keeps the old one, and Assetyard shows the error. For other assets, override `OnAssetChanged(string path)` in your `Application`.
+
+Release builds load the copy next to the executable, and never watch. To turn hot reload off in Debug, set `ApplicationOptions.IsEnabledAssetHotReload` to `false`.
+
+`src/cs/games/Lava` in this repository is a small game to try it with.
+
+To use another folder than `Assets`, set `GameAssetsDirectory`:
 
 ```xml
 <PropertyGroup>

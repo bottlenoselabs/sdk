@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "isRoot": true,
+  "tools": {
+    "bottlenoselabs.assetyard": {
+      "version": "BOTTLENOSELABS_SDK_VERSION",
+      "commands": [
+        "assetyard"
+      ],
+      "rollForward": false
+    }
+  }
+}

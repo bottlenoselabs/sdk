@@ -1,0 +1,18 @@
+<!-- bottlenoselabs.Sdk.GameApp from source, imported by path instead of <Project Sdk="bottlenoselabs.Sdk.GameApp">, so changes to the SDK
+     show up without packing it -->
+<Project>
+
+  <Import Project="../../production/Sdk.GameApp/Sdk/Sdk.props" />
+
+  <PropertyGroup>
+    <Product>Lava</Product>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Log to the console; Debug builds keep a console window open next to the game -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="11.0.0" />
+  </ItemGroup>
+
+  <Import Project="../../production/Sdk.GameApp/Sdk/Sdk.targets" />
+
+</Project>
