@@ -91,7 +91,7 @@ On a private repository, macOS minutes count ten times against your GitHub Actio
 
 ## cs-release action
 
-Packs NuGet packages, pushes them to NuGet.org, and creates a tagged GitHub release with the packages attached. It only releases from the default branch, because packages on NuGet.org can't be deleted.
+Packs NuGet packages, pushes them to NuGet.org, and creates a tagged GitHub release with the packages attached. It only releases from the default branch, because packages on NuGet.org can't be deleted. The release notes are GitHub's generated list of pull requests since the previous release whose tag starts with `v`, so releases with other tags in the same repository don't count.
 
 This is an action, not a reusable workflow, because of how NuGet.org checks trusted publishing: it matches the policy against the workflow file that contains the job doing the login. An action runs inside your own job, so the policy names your own workflow file. A reusable workflow from this repository would never match ([NuGet/NuGetGallery#11000](https://github.com/NuGet/NuGetGallery/issues/11000)).
 
