@@ -132,6 +132,16 @@ case "$platform" in
         done
         # DXC loads dxil itself, by name, to sign DXIL shaders
         [[ -e "$output_dir/libdxil.dylib" ]] || cp -fL "$prefix/lib/libdxil.dylib" "$output_dir/"
+        # The names .NET looks for ([LibraryImport("SDL3_shadercross")]), and the one bottlenoselabs.SDL.Native gives SDL, so the
+        # bottlenoselabs.SDL.ShaderCross.Native package loads the app's own SDL instead of a second copy
+        mv "$output_dir/libSDL3.0.dylib" "$output_dir/libSDL3.dylib"
+        mv "$output_dir/libSDL3_shadercross.0.dylib" "$output_dir/libSDL3_shadercross.dylib"
+        install_name_tool -id "@rpath/libSDL3.dylib" "$output_dir/libSDL3.dylib"
+        install_name_tool -id "@rpath/libSDL3_shadercross.dylib" "$output_dir/libSDL3_shadercross.dylib"
+        for file in "$output_dir"/shadercross "$output_dir"/libSDL3_shadercross.dylib; do
+            install_name_tool -change "@rpath/libSDL3.0.dylib" "@rpath/libSDL3.dylib" \
+                -change "@rpath/libSDL3_shadercross.0.dylib" "@rpath/libSDL3_shadercross.dylib" "$file"
+        done
         # Look for libraries next to whichever file loads them, and nowhere on the build computer
         for file in "$output_dir"/*; do
             while read -r rpath; do
@@ -158,6 +168,15 @@ case "$platform" in
             done < <(readelf -d "$file" | awk '/\(NEEDED\)/ { gsub(/[\[\]]/, "", $5); print $5 }')
         done
         [[ -e "$output_dir/libdxil.so" ]] || cp -fL "$prefix/lib/libdxil.so" "$output_dir/"
+        # The names .NET looks for ([LibraryImport("SDL3_shadercross")]), and the one bottlenoselabs.SDL.Native gives SDL, so the
+        # bottlenoselabs.SDL.ShaderCross.Native package loads the app's own SDL instead of a second copy
+        mv "$output_dir/libSDL3.so.0" "$output_dir/libSDL3.so"
+        mv "$output_dir/libSDL3_shadercross.so.0" "$output_dir/libSDL3_shadercross.so"
+        patchelf --set-soname libSDL3.so "$output_dir/libSDL3.so"
+        patchelf --set-soname libSDL3_shadercross.so "$output_dir/libSDL3_shadercross.so"
+        for file in "$output_dir"/shadercross "$output_dir"/libSDL3_shadercross.so; do
+            patchelf --replace-needed libSDL3.so.0 libSDL3.so --replace-needed libSDL3_shadercross.so.0 libSDL3_shadercross.so "$file"
+        done
         for file in "$output_dir"/*; do
             # shellcheck disable=SC2016 # $ORIGIN is for the dynamic loader, not the shell
             patchelf --set-rpath '$ORIGIN' "$file"

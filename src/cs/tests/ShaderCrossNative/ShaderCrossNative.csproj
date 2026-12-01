@@ -1,0 +1,12 @@
+<!-- Copied to a temporary folder by test.sh and built there, against the packages in nupkg/ -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="bottlenoselabs.SDL.ShaderCross.Native" Version="$(ShaderCrossNativeVersion)" />
+  </ItemGroup>
+</Project>

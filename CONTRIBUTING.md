@@ -37,11 +37,13 @@ src/cs/
     SDL/                 bottlenoselabs.SDL: the idiomatic C# API for SDL ("safe" API)
       Interop/           The bindings ("unsafe" API), 1:1 with SDL's C API; Generated/ is written by bindgen
     SDL.Native/          bottlenoselabs.SDL.Native: the native SDL library for every platform
+    SDL.ShaderCross.Native/  bottlenoselabs.SDL.ShaderCross.Native: the native SDL_shadercross library for every platform
     Templates/           bottlenoselabs.Templates: the bl-game, bl-webapp and bl-lib templates
     Assetyard/           bottlenoselabs.Assetyard: the .NET tool that cooks a game's assets, such as shaders
   games/                 Small games for trying out the GameApp SDK and SDL from source: Paddles, and Lava for shader hot reload
   tests/Consumers/       Test projects that use the packed SDKs, and test.sh
   tests/Assetyard/       Raw assets for Assetyard to cook, and test.sh, which installs the packed tool and runs it
+  tests/ShaderCrossNative/  An app that compiles a shader with the packed SDL.ShaderCross.Native, and test.sh
 docs/                    Documentation
 ```
 
@@ -170,7 +172,9 @@ Build its command line tool for your computer with `ext/build-shadercross.sh`, a
 
 The slow part is DirectXShaderCompiler (DXC), which it uses for HLSL. On Windows the script downloads Microsoft's prebuilt DXC. On macOS and Linux it builds DXC from source: more than 10 minutes on a fast computer, and much longer on a CI runner. Microsoft publishes no DXC for macOS or Linux Arm64, and its Linux x64 build needs glibc 2.38, newer than the Ubuntu 22.04 that CI builds Linux on so the tool also runs on older distributions.
 
-In CI, `.github/workflows/shadercross-native.yml` builds all five platforms. Unlike SDL, each platform is cached on its own, by the SDL_shadercross and SDL commits and the build script: a run only builds the platforms that aren't cached, and saves each one that passes, even when another fails. The macOS build takes about 40 minutes, so it's worth not repeating.
+The same folder is also packed as `bottlenoselabs.SDL.ShaderCross.Native`, for apps that compile shaders while they run: the libraries, without the tool or SDL, in `runtimes/<rid>/native/`. It depends on `bottlenoselabs.SDL.Native`, and uses the same runtime identifiers, so in an app's output SDL_shadercross finds SDL next to itself and there's one SDL. For that, `ext/build-shadercross.sh` names the libraries as .NET and SDL.Native do: `libSDL3.dylib` and `libSDL3_shadercross.dylib`, not `libSDL3.0.dylib`, and `libSDL3.so`, not `libSDL3.so.0`. The macOS build is universal, so it's packed for both `osx-arm64` and `osx-x64`. To try it, pack `SDL.Native` and `SDL.ShaderCross.Native`, then run `src/cs/tests/ShaderCrossNative/test.sh`.
+
+In CI, `.github/workflows/shadercross-native.yml` builds all five platforms. Unlike SDL, each platform is cached on its own, by the SDL_shadercross commit and the build script, but not SDL's commit, so updating SDL doesn't build DXC again: a run only builds the platforms that aren't cached, and saves each one that passes, even when another fails. The macOS build takes about 40 minutes, so it's worth not repeating.
 
 SDL_shadercross has the same policy as SDL: no generative AI in contributions to it. Don't change `ext/SDL_shadercross`, and don't send it changes made with AI tools.
 
