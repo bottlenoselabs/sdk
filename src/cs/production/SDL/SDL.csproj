@@ -8,6 +8,8 @@
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>bottlenoselabs.SDL</RootNamespace>
+    <!-- Games publish with NativeAOT: report trimming and NativeAOT problems when this library builds, not when a game publishes -->
+    <IsAotCompatible>true</IsAotCompatible>
     <IsPackable>true</IsPackable>
     <PackageDescription>C# for SDL 3: an idiomatic API ("safe" API) for windows, input, 2D rendering and the SDL GPU API, and bindings ("unsafe" API) that match SDL's C API 1:1, generated from SDL's headers with c2cs. Native library: bottlenoselabs.SDL.Native.</PackageDescription>
     <PackageTags>SDL;SDL3;game;gpu;windowing;input;bindings;interop</PackageTags>

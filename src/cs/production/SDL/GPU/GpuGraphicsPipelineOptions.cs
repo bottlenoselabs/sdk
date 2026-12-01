@@ -1,6 +1,8 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Diagnostics.CodeAnalysis;
+
 namespace bottlenoselabs.SDL;
 
 /// <summary>
@@ -107,7 +109,7 @@ public class GpuGraphicsPipelineOptions : BaseOptions
     /// <exception cref="ArgumentException">
     ///     <typeparamref name="TVertex" /> has no fields, or doesn't use the default sequential layout.
     /// </exception>
-    public unsafe void SetVertexAttributes<TVertex>()
+    public unsafe void SetVertexAttributes<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicFields)] TVertex>()
         where TVertex : unmanaged
     {
         var vertexType = typeof(TVertex);
