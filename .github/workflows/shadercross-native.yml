@@ -1,12 +1,17 @@
-# Builds the SDL_shadercross command line tool for every platform from the ext/SDL_shadercross submodule, with
-# ext/build-shadercross.sh, checks it with ext/test-shadercross.sh, and uploads each as an artifact named
+# Builds the SDL_shadercross command line tool and libraries for every platform from the ext/SDL_shadercross submodule, with
+# ext/build-shadercross.sh, checks them with ext/test-shadercross.sh, and uploads each as an artifact named
 # `shadercross-native-<platform>` holding lib/shadercross/<platform>/. Used by this repository's main workflow.
 #
-# Each platform is cached on its own, by the SDL_shadercross commit and the build script, so a run only builds the
-# platforms that aren't cached, and each build is saved as soon as it passes, even if another platform fails. Builds are slow:
-# DirectXShaderCompiler is built from source for macOS (about 40 minutes) and Linux.
+# Each platform is only built when its inputs change: the SDL_shadercross commit and the build script. A finished build comes from,
+# in order:
+#   1. the store: an asset of the `native-builds` release (ext/native-store.sh), which never expires and every branch can read;
+#   2. an Actions cache, which GitHub deletes after 7 days unused;
+#   3. a build, which is slow: DirectXShaderCompiler is built from source for macOS (about 40 minutes) and Linux.
+# Every build is saved to the cache, each platform on its own, even if another platform fails. Runs on the default branch also put
+# builds into the store, including ones they found only in the cache. Pull requests only read the store, so code that wasn't
+# reviewed never puts binaries there.
 #
-# The caches are only saved and restored on Linux runners: a cached platform needs no Windows or macOS runner, which are scarcer.
+# The store and caches are only read and written on Linux runners: a stored or cached platform needs no Windows or macOS runner.
 
 name: "SDL_shadercross native"
 
@@ -28,7 +33,8 @@ jobs:
       actions: read # List the repository's caches
     outputs:
       keys: ${{ steps.lookup.outputs.KEYS }}
-      cached: ${{ steps.lookup.outputs.CACHED }}
+      assets: ${{ steps.lookup.outputs.ASSETS }}
+      found: ${{ steps.lookup.outputs.FOUND }}
       missing: ${{ steps.lookup.outputs.MISSING }}
       build: ${{ steps.lookup.outputs.BUILD }}
       linux-build: ${{ steps.lookup.outputs.LINUX_BUILD }}
@@ -53,19 +59,27 @@ jobs:
           # which SDL 3's stable binary interface allows
           SHADERCROSS_COMMIT="$(git ls-tree HEAD ext/SDL_shadercross | awk '{ print $3 }')"
 
-          keys='{}'; cached='[]'; missing='[]'; build='[]'; linux_build='[]'
+          keys='{}'; assets='{}'; found='[]'; missing='[]'; build='[]'; linux_build='[]'
           for platform in win-x64 win-arm64 osx linux-x64 linux-arm64; do
             key="shadercross-native-$platform-ubuntu22.04-$SHADERCROSS_COMMIT-$BUILD_SCRIPT_HASH"
+            asset="$(./ext/native-store.sh asset-name shadercross-native "$platform" "$key")"
             keys="$(jq -c --arg p "$platform" --arg k "$key" '. + {($p): $k}' <<< "$keys")"
-            # A run can restore caches saved on its own branch or on the default branch
-            found=""
-            for ref in "$GITHUB_REF" "refs/heads/$DEFAULT_BRANCH"; do
-              found="$(gh api "repos/$GITHUB_REPOSITORY/actions/caches?key=$key&ref=$ref" --jq ".actions_caches[] | select(.key == \"$key\") | .id" | head -n 1)"
-              [[ -n "$found" ]] && break
-            done
-            if [[ -n "$found" ]]; then
-              echo "$platform: cached ($key)"
-              cached="$(jq -c --arg p "$platform" '. + [$p]' <<< "$cached")"
+            assets="$(jq -c --arg p "$platform" --arg a "$asset" '. + {($p): $a}' <<< "$assets")"
+            source=""
+            if ./ext/native-store.sh has "$asset"; then
+              source=store
+            else
+              # A run can restore caches saved on its own branch or on the default branch
+              for ref in "$GITHUB_REF" "refs/heads/$DEFAULT_BRANCH"; do
+                if [[ -n "$(gh api "repos/$GITHUB_REPOSITORY/actions/caches?key=$key&ref=$ref" --jq ".actions_caches[] | select(.key == \"$key\") | .id" | head -n 1)" ]]; then
+                  source=cache
+                  break
+                fi
+              done
+            fi
+            if [[ -n "$source" ]]; then
+              echo "$platform: from the $source ($asset, $key)"
+              found="$(jq -c --arg p "$platform" --arg s "$source" '. + [{platform: $p, source: $s}]' <<< "$found")"
             else
               echo "$platform: not cached, will build ($key)"
               missing="$(jq -c --arg p "$platform" '. + [$p]' <<< "$missing")"
@@ -87,26 +101,44 @@ jobs:
 
           {
             echo "KEYS=$keys"
-            echo "CACHED=$cached"
+            echo "ASSETS=$assets"
+            echo "FOUND=$found"
             echo "MISSING=$missing"
             echo "BUILD=$build"
             echo "LINUX_BUILD=$linux_build"
           } >> "$GITHUB_OUTPUT"
 
-  # Cached platforms: from the cache to an artifact
-  cached-job:
-    name: "SDL_shadercross: from the cache"
+  # Platforms found in the store or the cache: to an artifact, and, on the default branch, from the cache into the store
+  found-job:
+    name: "SDL_shadercross: stored or cached"
     needs: [lookup-job]
-    if: ${{ needs.lookup-job.outputs.cached != '[]' }}
+    if: ${{ needs.lookup-job.outputs.found != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write # Put builds into the store, on the default branch
     strategy:
       fail-fast: false
       matrix:
-        platform: ${{ fromJSON(needs.lookup-job.outputs.cached) }}
+        include: ${{ fromJSON(needs.lookup-job.outputs.found) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PLATFORM: ${{ matrix.platform }}
+      ASSET: ${{ fromJSON(needs.lookup-job.outputs.assets)[matrix.platform] }}
     steps:
 
-      - name: "Restore"
+      - name: "Clone Git repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: "From the store"
+        if: ${{ matrix.source == 'store' }}
+        run: ./ext/native-store.sh download "$ASSET" "lib/shadercross/$PLATFORM"
+
+      - name: "From the cache"
+        if: ${{ matrix.source == 'cache' }}
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: "lib/shadercross/${{ matrix.platform }}"
@@ -120,7 +152,15 @@ jobs:
           path: "lib/shadercross/${{ matrix.platform }}"
           if-no-files-found: error
 
-  # Windows and macOS platforms that aren't cached; Linux is built in linux-build-job
+      - name: "Into the store"
+        # Only on the default branch: pull requests don't write to the store. The cache was saved from an artifact, and artifacts
+        # lose the executable permission; the store's .tar.gz keeps it
+        if: ${{ matrix.source == 'cache' && github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+        run: |
+          [[ -f "lib/shadercross/$PLATFORM/shadercross" ]] && chmod +x "lib/shadercross/$PLATFORM/shadercross"
+          ./ext/native-store.sh upload "$ASSET" "lib/shadercross/$PLATFORM"
+
+  # Windows and macOS platforms that aren't stored or cached; Linux is built in linux-build-job
   build-job:
     name: "SDL_shadercross: build"
     needs: [lookup-job]
@@ -167,7 +207,7 @@ jobs:
           path: "lib/shadercross/${{ matrix.platform }}"
           if-no-files-found: error
 
-  # Linux platforms that aren't cached
+  # Linux platforms that aren't stored or cached
   linux-build-job:
     name: "SDL_shadercross: build on Linux"
     needs: [lookup-job]
@@ -235,18 +275,24 @@ jobs:
           path: "lib/shadercross/${{ matrix.platform }}"
           if-no-files-found: error
 
-  # Each platform that was built and passed, saved on its own, from Linux, even if another platform failed
+  # Each platform that was built and passed, saved on its own, from Linux, even if another platform failed: to the cache, and on
+  # the default branch to the store
   save-job:
-    name: "SDL_shadercross: save to the cache"
+    name: "SDL_shadercross: save"
     needs: [lookup-job, build-job, linux-build-job]
     if: ${{ always() && needs.lookup-job.result == 'success' && needs.lookup-job.outputs.missing != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write # Put builds into the store, on the default branch
     strategy:
       fail-fast: false
       matrix:
         platform: ${{ fromJSON(needs.lookup-job.outputs.missing) }}
     steps:
+
+      - name: "Clone Git repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: "Download"
         id: download
@@ -257,9 +303,21 @@ jobs:
           name: "shadercross-native-${{ matrix.platform }}"
           path: "lib/shadercross/${{ matrix.platform }}"
 
-      - name: "Save"
+      - name: "Into the cache"
         if: ${{ steps.download.outcome == 'success' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: "lib/shadercross/${{ matrix.platform }}"
           key: ${{ fromJSON(needs.lookup-job.outputs.keys)[matrix.platform] }}
+
+      - name: "Into the store"
+        # Only on the default branch: pull requests don't write to the store. Artifact downloads lose the executable permission
+        if: ${{ steps.download.outcome == 'success' && github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLATFORM: ${{ matrix.platform }}
+          ASSET: ${{ fromJSON(needs.lookup-job.outputs.assets)[matrix.platform] }}
+        run: |
+          [[ -f "lib/shadercross/$PLATFORM/shadercross" ]] && chmod +x "lib/shadercross/$PLATFORM/shadercross"
+          ./ext/native-store.sh upload "$ASSET" "lib/shadercross/$PLATFORM"

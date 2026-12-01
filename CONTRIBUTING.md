@@ -136,7 +136,7 @@ git submodule update --init --depth 1 ext/SDL
 
 Build the native library for your computer with `ext/build-sdl.sh`. It writes `lib/<runtime identifier>/` (for example `lib/osx-arm64/libSDL3.dylib`), which `SDL.Native` packs as `runtimes/<runtime identifier>/native/`. Platforms you haven't built are left out of a local package. You need CMake and a C compiler; on Linux, also [SDL's development packages](https://wiki.libsdl.org/SDL3/README-linux).
 
-In CI, `.github/workflows/sdl-native.yml` builds all six platforms. The six builds are cached together by the SDL commit and the build script, so SDL is only rebuilt when one of them changes. The cache is saved and restored on Linux, so a cache hit doesn't wait for a Windows or macOS runner. Jobs that pack SDL download those builds and put them in `lib/` with `ext/sdl-native-artifacts.sh`.
+In CI, `.github/workflows/sdl-native.yml` builds all six platforms, each only when its inputs change: the SDL commit and the build script. A finished build comes from the store (below), then an Actions cache, and only then a build. Both are read and written on Linux, so a stored or cached platform doesn't wait for a Windows or macOS runner. Jobs that pack SDL download those builds and put them in `lib/` with `ext/sdl-native-artifacts.sh`.
 
 Every game references `bottlenoselabs.SDL`, so `src/cs/tests/Consumers/test.sh` needs your computer's SDL library in `lib/`: run `ext/build-sdl.sh` once first. The test games run SDL with its dummy video driver, so no window opens.
 
@@ -174,7 +174,13 @@ The slow part is DirectXShaderCompiler (DXC), which it uses for HLSL. On Windows
 
 The same folder is also packed as `bottlenoselabs.SDL.ShaderCross.Native`, for apps that compile shaders while they run: the libraries, without the tool or SDL, in `runtimes/<rid>/native/`. It depends on `bottlenoselabs.SDL.Native`, and uses the same runtime identifiers, so in an app's output SDL_shadercross finds SDL next to itself and there's one SDL. For that, `ext/build-shadercross.sh` names the libraries as .NET and SDL.Native do: `libSDL3.dylib` and `libSDL3_shadercross.dylib`, not `libSDL3.0.dylib`, and `libSDL3.so`, not `libSDL3.so.0`. The macOS build is universal, so it's packed for both `osx-arm64` and `osx-x64`. To try it, pack `SDL.Native` and `SDL.ShaderCross.Native`, then run `src/cs/tests/ShaderCrossNative/test.sh`.
 
-In CI, `.github/workflows/shadercross-native.yml` builds all five platforms. Unlike SDL, each platform is cached on its own, by the SDL_shadercross commit and the build script, but not SDL's commit, so updating SDL doesn't build DXC again: a run only builds the platforms that aren't cached, and saves each one that passes, even when another fails. The macOS build takes about 40 minutes, so it's worth not repeating.
+In CI, `.github/workflows/shadercross-native.yml` builds all five platforms, each only when its inputs change: the SDL_shadercross commit and the build script, but not SDL's commit, so updating SDL doesn't build DXC again. Like SDL, a finished build comes from the store, then an Actions cache, and only then a build; each one that passes is saved, even when another platform fails. The macOS build takes about 40 minutes, so it's worth not repeating.
+
+### The store of native builds
+
+Actions caches are deleted after 7 days unused, and a branch can't read another branch's caches, except the default branch's. So CI also keeps every finished native build as an asset of one GitHub release in this repository, `native-builds`: one `.tar.gz` per platform, named after a hash of its inputs, with `ext/native-store.sh`. Release assets never expire and every branch can read them, so a build is only repeated when its inputs change, and the macOS runners, which are scarce, are only needed then.
+
+Only runs on the default branch write to the store, including builds they found only in a cache. Pull requests only read it, so code that wasn't reviewed never puts binaries there. The `native-builds` release isn't a release of this repository; it's marked as a pre-release.
 
 SDL_shadercross has the same policy as SDL: no generative AI in contributions to it. Don't change `ext/SDL_shadercross`, and don't send it changes made with AI tools.
 
