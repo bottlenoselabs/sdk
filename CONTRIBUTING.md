@@ -36,11 +36,13 @@ src/cs/
     SdkPackage.targets   How the SDK packages are packed
     SDL/                 bottlenoselabs.SDL: the idiomatic C# API for SDL ("safe" API)
       Interop/           The bindings ("unsafe" API), 1:1 with SDL's C API; Generated/ is written by bindgen
+    SDL.Generators/      Source generators that bottlenoselabs.SDL carries as analyzers: [GpuVertex]
     SDL.Native/          bottlenoselabs.SDL.Native: the native SDL library for every platform
     SDL.ShaderCross.Native/  bottlenoselabs.SDL.ShaderCross.Native: the native SDL_shadercross library for every platform
     Templates/           bottlenoselabs.Templates: the bl-game, bl-webapp and bl-lib templates
     Assetyard/           bottlenoselabs.Assetyard: the .NET tool that cooks a game's assets, such as shaders
   games/                 Small games for trying out the GameApp SDK and SDL from source: Paddles, and Lava for shader hot reload
+  tests/SDL.Tests/       Unit tests for SDL and its source generators, from source: `dotnet test` in src/cs
   tests/Consumers/       Test projects that use the packed SDKs, and test.sh
   tests/Assetyard/       Raw assets for Assetyard to cook, and test.sh, which installs the packed tool and runs it
   tests/ShaderCrossNative/  An app that compiles a shader with the packed SDL.ShaderCross.Native, and test.sh
@@ -98,6 +100,8 @@ The script:
 4. creates a repository from each template in a temporary folder, builds it in Debug and Release, and publishes and runs the game.
 
 When you add or change a setting, add a check for it to `Directory.Build.targets`.
+
+Unit tests, for SDL and its source generators, run with `dotnet test` from `src/cs`. CI runs them after the build.
 
 CI runs the script on Windows and Linux for every pull request, and on macOS too after a merge to `main`: macOS runners are scarce on GitHub's free plan and pull requests could wait for one for a long time. Windows and macOS run it with `TEST_SCOPE=platform`, which only runs what depends on the operating system (the console, web API and game consumers: NativeAOT, platform packaging and native libraries); the web app and the templates are the same on every operating system, so only Linux runs them. Every operating system also runs `src/cs/tests/Assetyard/test.sh`, with its own SDL_shadercross. CI publishes the game consumer with `cs-game-publish.yml` on Linux and runs the AppImage it produces. Pull requests that only change docs (`*.md`, `docs/`) skip CI. If a macOS job on `main` is cancelled because no runner picked it up, rerun the failed jobs later.
 

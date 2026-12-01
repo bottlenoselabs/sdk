@@ -99,6 +99,24 @@ In Debug, the game loads its assets straight from the project's `Assets/Cooked`,
 
 Release builds load the copy next to the executable, and never watch. To turn hot reload off in Debug, set `ApplicationOptions.IsEnabledAssetHotReload` to `false`.
 
+### Vertex types
+
+Describe a vertex with a `partial` struct and `[GpuVertex]`. At compile time, the package's source generator makes it implement `IGpuVertex`: one vertex element per field, in order, so the first field is shader location 0 (`TEXCOORD0` in HLSL). `SetVertexAttributes` reads that layout, with no reflection, so it works with NativeAOT:
+
+```csharp
+[GpuVertex]
+internal partial struct Vertex
+{
+    public Vector3 Position;   // location 0, float3
+    public Rgba8U Color;       // location 1, 4 bytes read as 0 to 1
+}
+
+pipelineOptions.SetVertexAttributes<Vertex>();
+pipelineOptions.SetVertexBufferDescription<Vertex>();
+```
+
+Fields can be `float`, `int`, `uint`, `Vector2`, `Vector3`, `Vector4`, `Rgba8U` or `Rgba32F`. Other field types, auto-properties and structs that aren't `partial` are compile errors (`BLSDL0001` to `BLSDL0005`).
+
 `src/cs/games/Lava` in this repository is a small game to try it with.
 
 To use another folder than `Assets`, set `GameAssetsDirectory`:

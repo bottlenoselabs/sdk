@@ -1,0 +1,29 @@
+<!-- Unit tests for bottlenoselabs.SDL and its source generators, from source. `dotnet test` runs them, from src/cs -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>bottlenoselabs.SDL.Tests</RootNamespace>
+    <!-- xUnit v3 test projects are executables -->
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <!-- Tests are named for what they check; XML docs on them would only repeat that. (The documentation file stays on: the
+         unnecessary-using check needs it) -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Runs on Microsoft.Testing.Platform, which global.json picks for `dotnet test` -->
+    <PackageReference Include="xunit.v3" Version="4.0.3" />
+    <Using Include="Xunit" />
+    <!-- For compiling snippets with the generator; the generator's own version -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../production/SDL/SDL.csproj" />
+    <!-- As an analyzer, for this project's own [GpuVertex] structs, and as a reference, for compiling snippets with it -->
+    <ProjectReference Include="../../production/SDL.Generators/SDL.Generators.csproj" OutputItemType="Analyzer" />
+  </ItemGroup>
+
+</Project>
