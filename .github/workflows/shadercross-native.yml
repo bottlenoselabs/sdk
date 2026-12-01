@@ -2,7 +2,7 @@
 # ext/build-shadercross.sh, checks it with ext/test-shadercross.sh, and uploads each as an artifact named
 # `shadercross-native-<platform>` holding lib/shadercross/<platform>/. Used by this repository's main workflow.
 #
-# Each platform is cached on its own, by the SDL_shadercross and SDL commits and the build script, so a run only builds the
+# Each platform is cached on its own, by the SDL_shadercross commit and the build script, so a run only builds the
 # platforms that aren't cached, and each build is saved as soon as it passes, even if another platform fails. Builds are slow:
 # DirectXShaderCompiler is built from source for macOS (about 40 minutes) and Linux.
 #
@@ -48,12 +48,14 @@ jobs:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           # The commits the submodules are pinned to, read without cloning them. Linux is built on Ubuntu 22.04 (see linux-build-job)
+          # Not SDL's commit: updating SDL doesn't need SDL_shadercross and DXC built again. The tool keeps the SDL it was built
+          # with, and apps that use the bottlenoselabs.SDL.ShaderCross.Native library load bottlenoselabs.SDL.Native's newer SDL,
+          # which SDL 3's stable binary interface allows
           SHADERCROSS_COMMIT="$(git ls-tree HEAD ext/SDL_shadercross | awk '{ print $3 }')"
-          SDL_COMMIT="$(git ls-tree HEAD ext/SDL | awk '{ print $3 }')"
 
           keys='{}'; cached='[]'; missing='[]'; build='[]'; linux_build='[]'
           for platform in win-x64 win-arm64 osx linux-x64 linux-arm64; do
-            key="shadercross-native-$platform-ubuntu22.04-$SHADERCROSS_COMMIT-$SDL_COMMIT-$BUILD_SCRIPT_HASH"
+            key="shadercross-native-$platform-ubuntu22.04-$SHADERCROSS_COMMIT-$BUILD_SCRIPT_HASH"
             keys="$(jq -c --arg p "$platform" --arg k "$key" '. + {($p): $k}' <<< "$keys")"
             # A run can restore caches saved on its own branch or on the default branch
             found=""
