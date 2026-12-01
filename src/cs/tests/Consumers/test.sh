@@ -207,6 +207,9 @@ mkdir -p "$work/TestGame/src/cs/TestGame/Assets/Raw/Text"
 echo "Hello from a raw asset." > "$work/TestGame/src/cs/TestGame/Assets/Raw/Text/raw.txt"
 (cd "$work/TestGame" && export DOTNET_CLI_HOME="$work/cli-home" && dotnet tool restore && dotnet assetyard cook)
 [[ -f "$work/TestGame/src/cs/TestGame/Assets/Cooked/Text/raw.txt" ]] || { echo "The bl-game template's Assetyard didn't cook Assets/Raw" >&2; exit 1; }
+# The template's .gitignore keeps cooked assets out of Git, in the project's folder too, not only at the repository's root
+(cd "$work/TestGame" && git init -q && git check-ignore -q src/cs/TestGame/Assets/Cooked/Text/raw.txt) ||
+    { echo "The bl-game template's .gitignore doesn't ignore src/cs/TestGame/Assets/Cooked/" >&2; exit 1; }
 
 # The game template publishes and runs. Its game runs until its window is closed, so check that it's still running after a few
 # seconds (it opened its window and is drawing frames), then stop it

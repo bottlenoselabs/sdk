@@ -8,5 +8,6 @@
 *.user
 .DS_Store
 
-# Assets that Assetyard cooks from Assets/Raw (`dotnet assetyard cook`)
-Assets/Cooked/
+# Assets that Assetyard cooks from Assets/Raw (`dotnet assetyard cook`), in any project's folder. `**/` is needed: a pattern with a
+# slash in it, such as Assets/Cooked/, only matches at the repository's root
+**/Assets/Cooked/

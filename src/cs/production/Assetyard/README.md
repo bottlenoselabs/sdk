@@ -27,7 +27,7 @@ assetyard cook     # cook every asset once, for example before dotnet publish
 assetyard watch    # cook every asset, then each one again when you save it, until Ctrl+C
 ```
 
-Put the files you edit in `Assets/Raw/`, next to your game's `.csproj`. They're cooked into `Assets/Cooked/`, with the same folders and file names. Commit `Assets/Raw`, and add `Assets/Cooked/` to `.gitignore`. Run it from the repository's root or the project's folder: it cooks every `Assets/Raw` it finds.
+Put the files you edit in `Assets/Raw/`, next to your game's `.csproj`. They're cooked into `Assets/Cooked/`, with the same folders and file names. Commit `Assets/Raw`, and add `**/Assets/Cooked/` to `.gitignore` (with `**/`, so it matches in a project's folder, not only at the repository's root). Run it from the repository's root or the project's folder: it cooks every `Assets/Raw` it finds.
 
 ## Shaders
 
