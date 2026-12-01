@@ -74,6 +74,15 @@ public abstract unsafe partial class Application : Disposable
     {
         Initialize(this);
 
+        // On macOS 14 and later, SDL doesn't bring the app to the front when it starts. macOS does that itself for an .app bundle
+        // opened from Finder or the Dock, but not for a plain executable run from a terminal, as `dotnet run` runs a Debug game: its
+        // window opens without keyboard focus, and key presses go to the terminal. Outside a bundle, ask SDL to bring it to the
+        // front. Set with normal priority, so the SDL_MAC_BACKGROUND_APP environment variable still wins
+        if (OperatingSystem.IsMacOS() && !AppContext.BaseDirectory.Contains(".app/Contents/", StringComparison.Ordinal))
+        {
+            _ = SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP, (CString)"0"u8);
+        }
+
         if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD))
         {
             Error.NativeFunctionFailed(nameof(SDL_Init), isExceptionThrown: true);
