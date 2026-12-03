@@ -16,7 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../production/Engine/ImGui/ImGui.csproj" />
+    <ProjectReference Include="../../production/GameEngine/ImGui/ImGui.csproj" />
   </ItemGroup>
 
 </Project>

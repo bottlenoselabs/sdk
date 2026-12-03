@@ -1,7 +1,9 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Globalization;
 using bottlenoselabs.SDL;
+using bottlenoselabs.SDL.Models3D.Gltf;
 using bottlenoselabs.SDL.Runtime;
 using static bottlenoselabs.SDL.Interop;
 
@@ -21,6 +23,16 @@ using (var pipelineOptions = new GpuGraphicsPipelineOptions())
 
     Console.WriteLine("Vertex attributes: 2");
 }
+
+// The engine's package: a vertex layout from its 3D models, and whether the native ImGui library is there. It is in Debug, but in
+// Release only with IsEnabledImGui
+using (var pipelineOptions = new GpuGraphicsPipelineOptions())
+{
+    pipelineOptions.SetVertexAttributes<GpuModelVertex>();
+    Console.WriteLine($"Model vertex attributes: {pipelineOptions.VertexInputState.VertexAttributeCount}");
+}
+
+Console.WriteLine($"ImGui: {bottlenoselabs.ImGui.Interop.TryInitialize()}");
 
 // Runs SDL, to check that the SDK brought in the bindings and the native library: opens a window, draws a few frames, and exits.
 // Set SDL_VIDEODRIVER=dummy to run without a display, as CI does
@@ -60,6 +72,12 @@ internal sealed class TestGame : Application
         var videoDriver = CString.ToString(SDL_GetCurrentVideoDriver());
         Console.WriteLine(
             $"SDL {version / 1000000}.{version / 1000 % 1000}.{version % 1000}, video driver '{videoDriver}'.");
+    }
+
+    // For GameTests
+    protected override string? OnTestCommand(string name, string argument)
+    {
+        return name == "frames" ? FramesDrawn.ToString(CultureInfo.InvariantCulture) : null;
     }
 
     protected override void OnDraw(TimeSpan deltaTime)

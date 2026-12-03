@@ -1,0 +1,32 @@
+<!--
+  bottlenoselabs.SDL.ImGui: shows Dear ImGui (bottlenoselabs.ImGui) in a game's window, for development tools. Gives it SDL's input and
+  draws it with bottlenoselabs.SDL's GPU API. It's apart from bottlenoselabs.SDL, which only wraps SDL, and uses its public API only.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>bottlenoselabs.SDL.ImGui</RootNamespace>
+    <!-- Games publish with NativeAOT: report trimming and NativeAOT problems when this library builds, not when a game publishes -->
+    <IsAotCompatible>true</IsAotCompatible>
+    <!-- Inside the bottlenoselabs.GameEngine package (../Engine), not a package of its own -->
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <!-- Cooked by Assetyard from Assets/Raw, and committed, so neither this project nor a game that uses it has to cook them. See
+       CONTRIBUTING.md -->
+  <ItemGroup>
+    <EmbeddedResource Include="Assets/Cooked/Shaders/*.spv;Assets/Cooked/Shaders/*.msl;Assets/Cooked/Shaders/*.dxil" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../ImGui/ImGui.csproj" />
+    <ProjectReference Include="../SDL/SDL.csproj" />
+    <PackageReference Include="JetBrains.Annotations" Version="2026.2.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SDL.ImGui.Tests" />
+  </ItemGroup>
+
+</Project>

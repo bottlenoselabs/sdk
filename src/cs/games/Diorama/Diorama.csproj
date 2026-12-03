@@ -2,24 +2,16 @@
      show up without packing it -->
 <Project>
 
-  <Import Project="../../production/Sdk/Sdk.GameApp/Sdk/Sdk.props" />
+  <Import Project="../../production/Sdks/Sdk.GameApp/Sdk/Sdk.props" />
 
   <PropertyGroup>
     <Product>Diorama</Product>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <!-- The native ImGui library too; see games/Directory.Build.targets -->
-    <_BottlenoseLabsUseImGuiFromSource>true</_BottlenoseLabsUseImGuiFromSource>
   </PropertyGroup>
 
   <ItemGroup>
     <!-- Log to the console; Debug builds keep a console window open next to the game -->
     <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="11.0.0" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <!-- From source, as SDL is; see games/Directory.Build.targets -->
-    <ProjectReference Include="../../production/Engine/GameEditor/GameEditor.csproj" />
-    <ProjectReference Include="../../production/Engine/SDL.Models3D.Gltf/SDL.Models3D.Gltf.csproj" />
   </ItemGroup>
 
   <!-- In Debug, the editor runs Assetyard from source too: built with the game, and not part of it. Other games install it -->
@@ -33,6 +25,6 @@
     </ItemGroup>
   </Target>
 
-  <Import Project="../../production/Sdk/Sdk.GameApp/Sdk/Sdk.targets" />
+  <Import Project="../../production/Sdks/Sdk.GameApp/Sdk/Sdk.targets" />
 
 </Project>

@@ -1,0 +1,37 @@
+<Project>
+
+  <!-- Imported by bottlenoselabs.Sdk.GameApp before the project file; the project can override any of it -->
+
+  <!-- A game is an executable -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <!-- Same behavior in Debug and Release: culture-independent number and text formatting (also deterministic across players' machines), and no ICU dependency on Linux -->
+  <PropertyGroup>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <!-- Assets: the folder (relative to the project) that's copied next to the executable, as Assets/, on build and on publish.
+       Its Raw folder has the files Assetyard cooks into its Cooked folder: Raw is never copied, and Cooked's contents are copied
+       into Assets/ itself. Other files in it are copied as they are -->
+  <PropertyGroup>
+    <GameAssetsDirectory>Assets</GameAssetsDirectory>
+  </PropertyGroup>
+
+  <!-- Platform packaging (see Packaging/Packaging.targets): icon, Windows manifest, and macOS .app / Linux .AppDir on publish -->
+  <PropertyGroup>
+    <IsEnabledPlatformPackaging>true</IsEnabledPlatformPackaging>
+    <!-- The oldest macOS that .NET 11 supports -->
+    <GameAppMinimumMacOSVersion>15.0</GameAppMinimumMacOSVersion>
+    <ApplicationManifest>$(_BottlenoseLabsSdkContentDirectoryPath)/GameApp/Packaging/app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <!-- Every game references the bottlenoselabs.GameEngine package: 3D models, development tools and tests. It brings bottlenoselabs.SDL, with
+       SDL (https://github.com/libsdl-org/SDL) for windows, input, audio, 2D rendering and the GPU, and its native library for every
+       platform. Its version is the SDK's own, since they're released together; set `GameEnginePackageVersion` to use another -->
+  <PropertyGroup>
+    <GameEnginePackageVersion>$(BottlenoseLabsSdkVersion)</GameEnginePackageVersion>
+  </PropertyGroup>
+
+</Project>

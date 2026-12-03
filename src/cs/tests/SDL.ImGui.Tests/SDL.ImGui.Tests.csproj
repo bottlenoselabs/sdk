@@ -7,7 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../production/Engine/SDL.ImGui/SDL.ImGui.csproj" />
+    <ProjectReference Include="../../production/GameEngine/SDL.ImGui/SDL.ImGui.csproj" />
   </ItemGroup>
 
 </Project>

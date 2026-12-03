@@ -4,7 +4,7 @@
 using System.Globalization;
 using System.Numerics;
 using System.Reflection;
-using bottlenoselabs.GameEditor;
+using bottlenoselabs.GameEngine.Editor;
 using bottlenoselabs.SDL;
 using bottlenoselabs.SDL.Models3D.Gltf;
 using Microsoft.Extensions.Logging;
@@ -26,7 +26,7 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
     private GpuTexture? _depthTexture;
     private GpuModel? _model;
     private GpuModelPose? _pose;
-    private Editor? _editor;
+    private GameEditor? _editor;
     private TimeSpan _time;
     private float _angle = 0.6f;
 
@@ -102,8 +102,8 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
         }
 
         // Without ImGui's native library there's no editor, and the rest works; it logs that
-        var editorOptions = new EditorOptions { SettingsPath = GetEditorSettingsPath(), AssetyardCommand = GetAssetyardCommand() };
-        if (Editor.TryCreate(_device, _window, out _editor, editorOptions))
+        var editorOptions = new GameEditorOptions { SettingsPath = GetEditorSettingsPath(), AssetyardCommand = GetAssetyardCommand() };
+        if (GameEditor.TryCreate(_device, _window, out _editor, editorOptions))
         {
             _editor.IsShown = isShowingTools;
         }

@@ -213,7 +213,7 @@ jobs:
     needs: [lookup-job]
     if: ${{ needs.lookup-job.outputs.linux-build != '[]' }}
     runs-on: ${{ matrix.os }}
-    # Built on an old distribution so the tool runs on newer ones, like sdl-native.yml
+    # Built on an old distribution so the tool runs on newer ones, like native-library.yml
     container: "ubuntu:22.04"
     # Builds DirectXShaderCompiler from source
     timeout-minutes: 150
@@ -260,7 +260,7 @@ jobs:
         env:
           PLATFORM: ${{ matrix.platform }}
         run: |
-          # The newest glibc symbol version any file needs; it must not exceed Ubuntu 22.04's, like sdl-native.yml
+          # The newest glibc symbol version any file needs; it must not exceed Ubuntu 22.04's, like native-library.yml
           NEWEST="$(cat lib/shadercross/"$PLATFORM"/shadercross lib/shadercross/"$PLATFORM"/*.so* | grep -aoE 'GLIBC_2\.[0-9]+(\.[0-9]+)?' | sort -uV | tail -n 1)"
           echo "lib/shadercross/$PLATFORM needs up to $NEWEST"
           if [[ "$(printf '%s\n' "$NEWEST" GLIBC_2.35 | sort -V | tail -n 1)" != "GLIBC_2.35" ]]; then

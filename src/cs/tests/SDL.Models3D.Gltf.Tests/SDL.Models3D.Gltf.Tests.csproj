@@ -12,7 +12,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../production/Engine/SDL.Models3D.Gltf/SDL.Models3D.Gltf.csproj" />
+    <ProjectReference Include="../../production/GameEngine/SDL.Models3D.Gltf/SDL.Models3D.Gltf.csproj" />
   </ItemGroup>
 
 </Project>

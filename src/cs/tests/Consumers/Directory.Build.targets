@@ -16,6 +16,7 @@
       <_ExpectedSdkName Condition=" '$(MSBuildProjectName)' == 'Library' ">bottlenoselabs.Sdk.Library</_ExpectedSdkName>
       <_ExpectedSdkName Condition=" '$(MSBuildProjectName)' == 'Tool' ">bottlenoselabs.Sdk.Tool</_ExpectedSdkName>
       <_ExpectedSdkName Condition=" '$(MSBuildProjectName)' == 'Tests' ">bottlenoselabs.Sdk.Tests</_ExpectedSdkName>
+      <_ExpectedSdkName Condition=" '$(MSBuildProjectName)' == 'GameTests' ">bottlenoselabs.Sdk.Tests</_ExpectedSdkName>
       <_ExpectedSdkName Condition=" '$(MSBuildProjectName)' == 'WebApi' ">bottlenoselabs.Sdk.WebApi</_ExpectedSdkName>
       <_ExpectedSdkName Condition=" '$(MSBuildProjectName)' == 'WebApp' ">bottlenoselabs.Sdk.WebApp</_ExpectedSdkName>
       <_IsNativeConsumer Condition=" '$(MSBuildProjectName)' == 'Tool' OR '$(MSBuildProjectName)' == 'WebApi' OR '$(MSBuildProjectName)' == 'GameApp' ">true</_IsNativeConsumer>
@@ -26,7 +27,7 @@
     <ItemGroup>
       <_DisableRuntimeMarshalling Include="@(AssemblyAttribute)" Condition=" '%(Identity)' == 'System.Runtime.CompilerServices.DisableRuntimeMarshallingAttribute' " />
       <_ExcludeFromCodeCoverage Include="@(AssemblyAttribute)" Condition=" '%(Identity)' == 'System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage' " />
-      <_SdlPackageReference Include="@(PackageReference)" Condition=" '%(Identity)' == 'bottlenoselabs.SDL' " />
+      <_GameEnginePackageReference Include="@(PackageReference)" Condition=" '%(Identity)' == 'bottlenoselabs.GameEngine' " />
       <_XunitPackageReference Include="@(PackageReference)" Condition=" '%(Identity)' == 'xunit.v3' " />
       <_MudBlazorPackageReference Include="@(PackageReference)" Condition=" '%(Identity)' == 'MudBlazor' " />
     </ItemGroup>
@@ -56,7 +57,7 @@
     <Error Condition=" '$(_IsWebAssemblyConsumer)' == 'true' AND '$(PublishTrimmed)' != 'true' " Text="PublishTrimmed is '$(PublishTrimmed)' for a WebAssembly app, expected 'true'." />
     <Error Condition=" '$(Configuration)' != 'Release' AND '$(PublishAot)' == 'true' " Text="PublishAot is 'true' in $(Configuration), expected it unset." />
     <Error Condition=" '$(_IsNativeConsumer)' != 'true' AND '$(PublishAot)' == 'true' " Text="PublishAot is 'true' for $(MSBuildProjectName), expected it unset." />
-    <Error Condition=" '$(_IsWebAssemblyConsumer)' != 'true' AND '$(MSBuildProjectName)' != 'Tests' AND '$(EnableAotAnalyzer)' != 'true' " Text="EnableAotAnalyzer is '$(EnableAotAnalyzer)', expected 'true'." />
+    <Error Condition=" '$(_IsWebAssemblyConsumer)' != 'true' AND '$(BottlenoseLabsSdkName)' != 'bottlenoselabs.Sdk.Tests' AND '$(EnableAotAnalyzer)' != 'true' " Text="EnableAotAnalyzer is '$(EnableAotAnalyzer)', expected 'true'." />
     <Error Condition=" '$(TieredCompilation)' == 'false' " Text="TieredCompilation is 'false'; the runtime default is expected." />
 
     <!-- Project defaults -->
@@ -98,10 +99,10 @@
     <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.GameApp' AND '$(CopyOutputSymbolsToPublishDirectory)' != 'false' " Text="Game CopyOutputSymbolsToPublishDirectory is '$(CopyOutputSymbolsToPublishDirectory)', expected 'false'." />
     <Error Condition=" '$(BottlenoseLabsSdkName)' != 'bottlenoselabs.Sdk.GameApp' AND '@(_DisableRuntimeMarshalling)' != '' " Text="Runtime marshalling is disabled outside bottlenoselabs.Sdk.GameApp." />
 
-    <!-- SDL: every game, with the SDK's own version, and only games -->
-    <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.GameApp' AND '@(_SdlPackageReference->'%(Version)')' != '$(BottlenoseLabsSdkVersion)' " Text="Game references bottlenoselabs.SDL '@(_SdlPackageReference->'%(Version)')', expected the SDK's version '$(BottlenoseLabsSdkVersion)'." />
+    <!-- The engine, which brings SDL: every game, with the SDK's own version, and otherwise only the project that asks for it -->
+    <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.GameApp' AND '@(_GameEnginePackageReference->'%(Version)')' != '$(BottlenoseLabsSdkVersion)' " Text="Game references bottlenoselabs.GameEngine '@(_GameEnginePackageReference->'%(Version)')', expected the SDK's version '$(BottlenoseLabsSdkVersion)'." />
     <Error Condition=" '$(BottlenoseLabsSdkVersion)' == '' " Text="BottlenoseLabsSdkVersion is empty; the packed SDK should set it." />
-    <Error Condition=" '$(BottlenoseLabsSdkName)' != 'bottlenoselabs.Sdk.GameApp' AND '@(_SdlPackageReference)' != '' " Text="bottlenoselabs.SDL is referenced outside bottlenoselabs.Sdk.GameApp." />
+    <Error Condition=" '$(BottlenoseLabsSdkName)' != 'bottlenoselabs.Sdk.GameApp' AND '$(MSBuildProjectName)' != 'GameTests' AND '@(_GameEnginePackageReference)' != '' " Text="bottlenoselabs.GameEngine is referenced outside bottlenoselabs.Sdk.GameApp." />
 
     <Message Importance="high" Text="$(BottlenoseLabsSdkName) checks passed ($(MSBuildProjectName), Configuration='$(Configuration)', IsEnabledCodeCoverage='$(IsEnabledCodeCoverage)')." />
   </Target>

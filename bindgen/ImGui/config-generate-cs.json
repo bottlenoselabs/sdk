@@ -1,7 +1,7 @@
 {
   "targetFrameworkMoniker": "net11.0",
   "inputFilePath": "./ffi-x/cross-platform.json",
-  "outputFileDirectory": "./../../src/cs/production/Engine/ImGui/Interop/Generated",
+  "outputFileDirectory": "./../../src/cs/production/GameEngine/ImGui/Interop/Generated",
   "namespaceName": "bottlenoselabs.ImGui",
   "className": "Interop",
   "libraryName": "dcimgui",

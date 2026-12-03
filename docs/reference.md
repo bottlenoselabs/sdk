@@ -103,7 +103,7 @@ Properties that describe the computer doing the build, for use in your own condi
 | `AnalysisMode`, `AnalysisLevel` | `all`, `latest`: every .NET analyzer rule |
 | `TreatWarningsAsErrors` | `true` |
 
-The code style rules are in [`CodeAnalysis.globalconfig`](../src/cs/production/Sdk/Content/CodeAnalysis/CodeAnalysis.globalconfig). They follow StyleCop's conventions using the analyzers built into .NET, so StyleCop isn't needed.
+The code style rules are in [`CodeAnalysis.globalconfig`](../src/cs/production/Sdks/Content/CodeAnalysis/CodeAnalysis.globalconfig). They follow StyleCop's conventions using the analyzers built into .NET, so StyleCop isn't needed.
 
 To require a header, such as a copyright notice, at the top of every C# file, set `file_header_template` in your `.editorconfig`. Files without it then fail the build:
 
@@ -193,7 +193,8 @@ Wraps `Microsoft.NET.Sdk`. See [Games](games.md).
 | `TargetFramework` | `net<version>` from the .NET SDK in `global.json`, when the project sets none |
 | `InvariantGlobalization` | `true` |
 | `GameAssetsDirectory` | `Assets`. Copied next to the executable, as `Assets/`, on build and publish: its `Cooked` folder's contents, and its other files, but never its `Raw` folder. Debug builds record its `Cooked` folder's path, for hot reload |
-| `SdlPackageVersion` | The SDK's own version: the version of the `bottlenoselabs.SDL` package every game references |
+| `GameEnginePackageVersion` | The SDK's own version: the version of the `bottlenoselabs.GameEngine` package every game references, which brings `bottlenoselabs.SDL` |
+| `IsEnabledImGui` | `true`, but `false` in Release: whether the game has ImGui's native library, for [tools over the game](game-tools.md) |
 | `GameAppIcon` | `icon.png` next to the project, or a neutral game controller icon |
 | `ApplicationManifest` | A Windows manifest: per-monitor DPI awareness, long paths, UTF-8 |
 | `IsEnabledPlatformPackaging` | `true`: publishing makes `MyGame.app` on macOS and `MyGame.AppDir` on Linux |

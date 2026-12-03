@@ -1,0 +1,13 @@
+<!-- Unit tests for bottlenoselabs.GameEngine.Editor, from source. `dotnet test` runs them, from src/cs. They don't need a GPU or the native libraries -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>bottlenoselabs.GameEngine.Editor.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../production/GameEngine/Editor/Editor.csproj" />
+  </ItemGroup>
+
+</Project>

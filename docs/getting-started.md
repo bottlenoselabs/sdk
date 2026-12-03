@@ -112,6 +112,7 @@ NativeAOT can't run code that depends on runtime code generation or unbounded re
 ## Next
 
 - [Games](games.md): assets, icons, packaging for each platform.
+- [Game tools](game-tools.md) and [testing games](testing-games.md).
 - [Web apps](web-apps.md): writing ASP.NET Core code that works with NativeAOT.
 - [Workflows](workflows.md): the reusable GitHub Actions workflows.
 - [Reference](reference.md): every property the SDKs set.

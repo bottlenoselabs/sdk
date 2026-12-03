@@ -1,0 +1,26 @@
+<!--
+  bottlenoselabs.SDL.Testing: runs a game from a test or a script, without a window in front of anyone: sends it input, steps it frame by
+  frame, and looks at it. The game is a process of its own, and needs no changes; its side is production/GameEngine/SDL/Testing/. This side doesn't need
+  the native SDL library.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>bottlenoselabs.SDL.Testing</RootNamespace>
+    <!-- Games have it through the bottlenoselabs.GameEngine package, and publish with NativeAOT -->
+    <IsAotCompatible>true</IsAotCompatible>
+    <!-- Inside the bottlenoselabs.GameEngine package (../Engine), not a package of its own -->
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../SDL/SDL.csproj" />
+    <PackageReference Include="JetBrains.Annotations" Version="2026.2.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SDL.Testing.Tests" />
+  </ItemGroup>
+
+</Project>

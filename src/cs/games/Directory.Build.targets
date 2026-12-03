@@ -6,16 +6,21 @@
     <NoWarn>$(NoWarn);CA2266</NoWarn>
   </PropertyGroup>
 
-  <!-- SDL from source: the SDL project, its source generators (which the package carries as analyzers), and the native library that
-       ext/build-sdl.sh builds into lib/<runtime identifier>/ -->
+  <!-- What the bottlenoselabs.GameEngine package brings, from source: its projects, SDL, SDL's source generators (which its package carries as
+       analyzers), and the native libraries that ext/build-sdl.sh and ext/build-imgui.sh build into lib/<runtime identifier>/ -->
+  <Import Project="$(MSBuildThisFileDirectory)../production/GameEngine/Engine/Engine.props" Condition=" '$(FileBasedProgram)' != 'true' " />
   <ItemGroup Condition=" '$(FileBasedProgram)' != 'true' ">
-    <ProjectReference Include="$(MSBuildThisFileDirectory)../production/Engine/SDL/SDL.csproj" />
-    <ProjectReference Include="$(MSBuildThisFileDirectory)../production/Engine/SDL.Generators/SDL.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="@(EngineProject)" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../production/GameEngine/SDL/SDL.csproj" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../production/GameEngine/SDL.Generators/SDL.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <PropertyGroup>
     <_SdlNativeLibraryDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../lib'))</_SdlNativeLibraryDirectory>
   </PropertyGroup>
+
+  <!-- Whether the native ImGui library is copied, as the package decides it -->
+  <Import Project="$(MSBuildThisFileDirectory)../production/GameEngine/Engine/buildTransitive/bottlenoselabs.GameEngine.targets" />
 
   <!-- In a target, because the runtime identifier (the one being published for, or this computer's) is only known by then -->
   <Target Name="_CopySdlNativeLibraryFromSource" BeforeTargets="AssignTargetPaths" Condition=" '$(FileBasedProgram)' != 'true' ">
@@ -23,7 +28,7 @@
       <_SdlNativeRuntimeIdentifier>$(RuntimeIdentifier)</_SdlNativeRuntimeIdentifier>
       <_SdlNativeRuntimeIdentifier Condition=" '$(_SdlNativeRuntimeIdentifier)' == '' ">$(NETCoreSdkRuntimeIdentifier)</_SdlNativeRuntimeIdentifier>
     </PropertyGroup>
-    <ItemGroup Condition=" '$(_BottlenoseLabsUseImGuiFromSource)' == 'true' ">
+    <ItemGroup Condition=" '$(IsEnabledImGui)' == 'true' ">
       <_ImGuiNativeLibraryFromSource Include="$(_SdlNativeLibraryDirectory)/$(_SdlNativeRuntimeIdentifier)/*dcimgui.*" />
       <None Include="@(_ImGuiNativeLibraryFromSource)" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
@@ -33,7 +38,7 @@
     </ItemGroup>
     <!-- A message, not a warning: CI builds before it downloads the native libraries, and warnings are errors -->
     <Message Condition=" '@(_SdlNativeLibraryFromSource)' == '' " Importance="high" Text="$(MSBuildProjectName): no native SDL library in lib/$(_SdlNativeRuntimeIdentifier)/, so the game won't start. Build it with: ext/build-sdl.sh $(_SdlNativeRuntimeIdentifier)" />
-    <Message Condition=" '$(_BottlenoseLabsUseImGuiFromSource)' == 'true' AND '@(_ImGuiNativeLibraryFromSource)' == '' " Importance="high" Text="$(MSBuildProjectName): no native ImGui library in lib/$(_SdlNativeRuntimeIdentifier)/, so the game won't have its tools. Build it with: ext/build-imgui.sh $(_SdlNativeRuntimeIdentifier)" />
+    <Message Condition=" '$(IsEnabledImGui)' == 'true' AND '@(_ImGuiNativeLibraryFromSource)' == '' " Importance="high" Text="$(MSBuildProjectName): no native ImGui library in lib/$(_SdlNativeRuntimeIdentifier)/, so the game can't have development tools. Build it with: ext/build-imgui.sh $(_SdlNativeRuntimeIdentifier)" />
   </Target>
 
 </Project>

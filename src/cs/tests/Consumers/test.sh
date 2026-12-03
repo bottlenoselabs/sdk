@@ -12,13 +12,16 @@ cd "$(dirname "$0")"
 # Reused MSBuild nodes cache SDK files in memory, so a re-packed SDK could be ignored
 export MSBUILDDISABLENODEREUSE=1
 
-# Games use SDL, so the packed bottlenoselabs.SDL.Native needs this computer's native library in lib/<runtime identifier>/
+# Games use SDL, and ImGui in Debug, so the packed bottlenoselabs.SDL.Native and bottlenoselabs.GameEngine need this computer's native
+# libraries in lib/<runtime identifier>/
 # shellcheck source=src/bash/host-rid.sh
 source ../../../bash/host-rid.sh
-if ! compgen -G "../../../../lib/$HOST_RID/*SDL3.*" > /dev/null; then
-    echo "No native SDL library for $HOST_RID in lib/$HOST_RID/. Build it with: ext/build-sdl.sh (CI downloads it from the SDL native workflow)" >&2
-    exit 1
-fi
+for pair in SDL3:build-sdl.sh dcimgui:build-imgui.sh; do
+    if ! compgen -G "../../../../lib/$HOST_RID/*${pair%%:*}.*" > /dev/null; then
+        echo "No native ${pair%%:*} library for $HOST_RID in lib/$HOST_RID/. Build it with: ext/${pair##*:} (CI downloads it from the Native library workflow)" >&2
+        exit 1
+    fi
+done
 
 # The games run SDL without a display: a window and a renderer that draw to memory
 export SDL_VIDEODRIVER=dummy
@@ -39,6 +42,9 @@ done
 # The library, and the tests that use it: they're not published, but the tests run
 dotnet build --disable-build-servers Tests --nologo --configuration Debug -p:IsEnabledCodeCoverage=false
 dotnet test --project Tests --configuration Release --minimum-expected-tests 1
+
+# Tests that play the game, with the engine's package
+dotnet test --project GameTests --configuration Debug --minimum-expected-tests 1
 
 # The published web app is static files for the browser: index.html with its placeholders filled in, and the trimmed app as WebAssembly
 if [[ "$test_scope" == all ]]; then
@@ -73,6 +79,7 @@ debug_output="$("$debug_game")"
 # The path in Windows' form on Windows (D:\a\...), so only its end is checked
 grep -qE 'Assets: .*GameApp[/\\]Assets[/\\]Cooked, hot reload: True' <<< "$debug_output" ||
     { echo "The Debug game should load assets from GameApp/Assets/Cooked with hot reload:" >&2; echo "$debug_output" >&2; exit 1; }
+grep -q "ImGui: True" <<< "$debug_output" || { echo "The Debug game should have the native ImGui library:" >&2; echo "$debug_output" >&2; exit 1; }
 grep -q "Hello from a cooked asset." <<< "$debug_output" || { echo "The Debug game didn't read its cooked asset" >&2; exit 1; }
 
 # Checks that a publish folder has no debug symbols or documentation files
@@ -146,11 +153,22 @@ grep -q "hot reload: False" <<< "$release_output" || { echo "The Release game sh
 grep -q "Hello from a cooked asset." <<< "$release_output" || { echo "The Release game didn't read its cooked asset" >&2; exit 1; }
 # The package's source generator made the vertex layout, and NativeAOT kept it
 grep -q "Vertex attributes: 2" <<< "$release_output" || { echo "The Release game's vertex layout is wrong" >&2; exit 1; }
+# The engine's package works with NativeAOT, and leaves the native ImGui library, which is for development tools, out of Release
+grep -q "Model vertex attributes: 7" <<< "$release_output" || { echo "The Release game's model vertex layout is wrong" >&2; exit 1; }
+grep -q "ImGui: False" <<< "$release_output" || { echo "The Release game should not have ImGui" >&2; exit 1; }
+for folder in artifacts/publish/GameApp artifacts/bin/GameApp/release*; do
+    [[ -z "$(find "$folder" -name "*dcimgui*")" ]] || { echo "$folder should not have the native ImGui library" >&2; exit 1; }
+done
 
 if [[ "$test_scope" != all ]]; then
     echo "TEST_SCOPE=$test_scope: skipping the web app and the templates, which don't depend on the operating system"
     exit 0
 fi
+
+# A Release game that asks for ImGui has it
+dotnet publish --disable-build-servers GameApp --nologo --configuration Release -p:IsEnabledImGui=true --output artifacts/publish-imgui
+imgui_output="$("$(published_executable artifacts/publish-imgui GameApp)")"
+grep -q "ImGui: True" <<< "$imgui_output" || { echo "The Release game with IsEnabledImGui should have the native ImGui library:" >&2; echo "$imgui_output" >&2; exit 1; }
 
 # Templates: create a repository from each one, outside this repository like a real new repository, and build it against the packed SDKs
 # The real path: on macOS the temporary folder is under /var, a link to /private/var, and a project reached by both paths confuses the web SDKs

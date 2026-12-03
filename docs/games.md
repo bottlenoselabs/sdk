@@ -8,7 +8,18 @@ A game project can be a single line:
 <Project Sdk="bottlenoselabs.Sdk.GameApp" />
 ```
 
-The SDK picks the output type, the target framework (the .NET version of the SDK in `global.json`), the assets folder, the icon and the platform packaging, and adds [SDL](#sdl). Every setting below can be changed in the project file.
+The SDK picks the output type, the target framework (the .NET version of the SDK in `global.json`), the assets folder, the icon and the platform packaging, and adds [the engine](#the-engine), with [SDL](#sdl). Every setting below can be changed in the project file.
+
+## The engine
+
+Every game gets the `bottlenoselabs.GameEngine` package, which has:
+
+- [SDL](#sdl), from the `bottlenoselabs.SDL` package it depends on;
+- [3D models](#3d-models) from `.glb` files;
+- [tools](game-tools.md) shown over the game while it runs;
+- [tests](testing-games.md) that play the game, without showing a window.
+
+A published game only has the C# it uses. The engine's version is the SDK's own, since they're released together. To use another, set `GameEnginePackageVersion`.
 
 ## SDL
 
@@ -56,8 +67,6 @@ Nothing is logged unless you give `ApplicationOptions` a `LoggerFactory`. The [`
 
 SDL's own messages go to the same loggers, named after SDL's log categories: `SDL.Video`, `SDL.Render`, `SDL.Input`, and so on. By default only its warnings and errors are logged. To see more, such as which video and render backends SDL chose, set `SdlLogLevel` on `ApplicationOptions` (for example to `LogLevel.Debug`) and let your logger show that level too. SDL's `SDL_LOGGING` environment variable, for example `SDL_LOGGING='*=info'`, wins over `SdlLogLevel` when set.
 
-The `bottlenoselabs.SDL` version is the SDK's own, since they're released together. To use another, set `SdlPackageVersion`.
-
 To run a game without a display, for example in CI, set the environment variable `SDL_VIDEODRIVER` to `dummy`: windows and rendering work, but draw to memory.
 
 On macOS, a game run from a terminal (`dotnet run`) is brought to the front when it starts, so its window has the keyboard instead of the terminal. Published `.app` bundles don't need this: macOS brings them to the front itself. To turn it off, set the environment variable `SDL_MAC_BACKGROUND_APP` to `1`.
@@ -97,7 +106,7 @@ var path = Assets.GetFullPath("Textures/player.png");
 
 ### 3D models
 
-`bottlenoselabs.SDL` doesn't load 3D models itself. Add the package [`bottlenoselabs.SDL.Models3D.Gltf`](../src/cs/production/Engine/SDL.Models3D.Gltf/README.md), in the same version as the SDK, to load and draw `.glb` files:
+Use [`bottlenoselabs.SDL.Models3D.Gltf`](../src/cs/production/GameEngine/SDL.Models3D.Gltf/README.md) to load and draw `.glb` files:
 
 ```csharp
 device.TryLoadModel("Models/Crate.glb", out var model);

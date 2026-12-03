@@ -41,6 +41,8 @@ dotnet new bl-game --name MyGame
 
 - [Getting started](https://github.com/bottlenoselabs/sdk/blob/main/docs/getting-started.md)
 - [Games](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md)
+- [Game tools](https://github.com/bottlenoselabs/sdk/blob/main/docs/game-tools.md)
+- [Testing games](https://github.com/bottlenoselabs/sdk/blob/main/docs/testing-games.md)
 - [Web apps](https://github.com/bottlenoselabs/sdk/blob/main/docs/web-apps.md)
 - [Workflows](https://github.com/bottlenoselabs/sdk/blob/main/docs/workflows.md)
 - [Reference](https://github.com/bottlenoselabs/sdk/blob/main/docs/reference.md)

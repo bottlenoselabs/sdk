@@ -1,0 +1,18 @@
+<Project>
+
+  <!-- In every project that uses bottlenoselabs.GameEngine. The native ImGui library is for development tools, so it's left out of Release
+       builds. Set IsEnabledImGui to true to have the tools in those too, or to false to never have them -->
+  <PropertyGroup Condition=" '$(IsEnabledImGui)' == '' ">
+    <IsEnabledImGui>true</IsEnabledImGui>
+    <IsEnabledImGui Condition=" '$(Configuration)' == 'Release' ">false</IsEnabledImGui>
+  </PropertyGroup>
+
+  <!-- NativeCopyLocalItems is for one platform, as when publishing; RuntimeTargetsCopyLocalItems is for all of them -->
+  <Target Name="_RemoveImGuiNativeLibrary" AfterTargets="ResolvePackageAssets" Condition=" '$(IsEnabledImGui)' != 'true' ">
+    <ItemGroup>
+      <NativeCopyLocalItems Remove="@(NativeCopyLocalItems)" Condition=" '%(NativeCopyLocalItems.NuGetPackageId)' == 'bottlenoselabs.GameEngine' " />
+      <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)" Condition=" '%(RuntimeTargetsCopyLocalItems.NuGetPackageId)' == 'bottlenoselabs.GameEngine' " />
+    </ItemGroup>
+  </Target>
+
+</Project>
