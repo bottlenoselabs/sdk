@@ -86,21 +86,30 @@ internal sealed unsafe class ModelRenderer : IDisposable
         var cameraPosition = camera.GetPosition(model.BoundsMin, model.BoundsMax, aspectRatio);
         GpuGraphicsPipeline? boundPipeline = null;
         // What's see-through comes last, over everything else
-        foreach (var part in model.Parts.OrderBy(part => part.Material.AlphaMode == GpuModelAlphaMode.Blend))
+        for (var pass = 0; pass < 2; pass++)
         {
-            var pipeline = _pipelines[(part.Material.AlphaMode == GpuModelAlphaMode.Blend, part.Material.IsDoubleSided)];
-            if (pipeline != boundPipeline)
+            var isBlended = pass == 1;
+            foreach (var part in model.Parts)
             {
-                renderPass.BindPipeline(pipeline);
-                renderPass.BindModel(model);
-                renderPass.BindModelPose(pose);
-                renderPass.BindModelMorphTargets(pose);
-                boundPipeline = pipeline;
-            }
+                if (part.Material.AlphaMode == GpuModelAlphaMode.Blend != isBlended)
+                {
+                    continue;
+                }
 
-            commandBuffer.PushVertexShaderUniformData(
-                new ModelVertexUniforms(viewProjection, Matrix4x4.Identity, part.FirstJoint, part.FirstMorphVertex));
-            DrawPart(commandBuffer, renderPass, part, cameraPosition);
+                var pipeline = _pipelines[(isBlended, part.Material.IsDoubleSided)];
+                if (pipeline != boundPipeline)
+                {
+                    renderPass.BindPipeline(pipeline);
+                    renderPass.BindModel(model);
+                    renderPass.BindModelPose(pose);
+                    renderPass.BindModelMorphTargets(pose);
+                    boundPipeline = pipeline;
+                }
+
+                commandBuffer.PushVertexShaderUniformData(
+                    new ModelVertexUniforms(viewProjection, Matrix4x4.Identity, part.FirstJoint, part.FirstMorphVertex));
+                DrawPart(commandBuffer, renderPass, part, cameraPosition);
+            }
         }
 
         renderPass.End();

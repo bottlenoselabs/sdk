@@ -71,7 +71,8 @@ public sealed unsafe class GpuTexture : GpuResource<SDL_GPUTexture>
         int layersCountOrDepth,
         int mipMapLevelCount,
         int sampleCount,
-        GpuTextureUsages usages)
+        GpuTextureUsages usages,
+        bool isSwapchain = false)
         : base(device, handle)
     {
         Type = type;
@@ -82,6 +83,7 @@ public sealed unsafe class GpuTexture : GpuResource<SDL_GPUTexture>
         MipMapLevelsCount = mipMapLevelCount;
         SamplesCount = sampleCount;
         Usages = usages;
+        _isSwapchain = isSwapchain;
     }
 
     /// <inheritdoc cref="Disposable.Dispose()" />
@@ -111,7 +113,13 @@ public sealed unsafe class GpuTexture : GpuResource<SDL_GPUTexture>
     /// <inheritdoc />
     protected override void Dispose(bool isDisposing)
     {
-        SDL_ReleaseGPUTexture(Device.HandleTyped, HandleTyped);
+        // The garbage collector also gets here, after the swapchain's window is closed. SDL has freed the texture with the window then, and
+        // releasing it again would crash the next time that a command buffer is submitted
+        if (!_isSwapchain)
+        {
+            SDL_ReleaseGPUTexture(Device.HandleTyped, HandleTyped);
+        }
+
         base.Dispose(isDisposing);
     }
 }

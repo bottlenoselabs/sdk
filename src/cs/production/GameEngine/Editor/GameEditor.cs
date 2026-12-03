@@ -67,7 +67,10 @@ public sealed class GameEditor : Disposable
 
         var assets = Application.Current.Assets;
         var projectFolder = assets.IsHotReloadEnabled ? GetProjectFolder(assets.Directory) : null;
-        editor = new GameEditor(overlay, new AssetsPanel(projectFolder, options.AssetyardCommand), new ModelsPanel(device, assets));
+        editor = new GameEditor(
+            overlay,
+            new AssetsPanel(projectFolder, options.AssetyardCommand),
+            new ModelsPanel(device, assets, options.IsModelViewerCollapsed));
         return true;
     }
 

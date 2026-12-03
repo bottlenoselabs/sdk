@@ -36,6 +36,9 @@ public sealed partial class Assets : Disposable
     // Assetyard writes the files of one asset one after another; take changes once they've been quiet for this long
     private static readonly TimeSpan QuietTime = TimeSpan.FromMilliseconds(100);
 
+    // This is asked for in every frame, so not a new list each time
+    private static readonly List<string> NoChanges = [];
+
     private readonly ILogger<Assets> _logger;
     private readonly FileSystemWatcher? _watcher;
     private readonly ConcurrentDictionary<string, byte> _changedPaths = new(StringComparer.Ordinal);
@@ -101,7 +104,7 @@ public sealed partial class Assets : Disposable
     {
         if (_changedPaths.IsEmpty || Stopwatch.GetElapsedTime(Interlocked.Read(ref _lastChangeTimestamp)) < QuietTime)
         {
-            return [];
+            return NoChanges;
         }
 
         var changes = new List<string>();

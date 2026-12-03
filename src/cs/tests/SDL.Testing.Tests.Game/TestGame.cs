@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using bottlenoselabs.SDL.Runtime;
 using static bottlenoselabs.SDL.Interop;
 
@@ -149,21 +150,7 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
         }
         else
         {
-            var commandBuffer = _device!.GetCommandBuffer();
-            if (commandBuffer.TryGetSwapchainTexture(_window, out var texture))
-            {
-                commandBuffer.BeginRenderPass(
-                    null,
-                    new GpuRenderTargetInfoColor
-                    {
-                        Texture = texture,
-                        ClearColor = new Rgba32F(_isDown ? 1 : 0, 0, _isDown ? 0 : 1, 1),
-                        LoadOperation = GpuRenderTargetLoadOperation.Clear,
-                        StoreOp = GpuRenderTargetStoreOp.Store
-                    }).End();
-            }
-
-            commandBuffer.Submit();
+            DrawWithGpu(_window, color);
         }
     }
 
@@ -184,6 +171,13 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
                 throw new InvalidOperationException("Not now.");
             case "start text":
                 SDL_StartTextInput(_window.HandleTyped);
+                return string.Empty;
+            case "open and close window":
+                OpenAndCloseWindow();
+
+                // Finalizers run for what the window left behind
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
                 return string.Empty;
             case "exit":
                 ExitCode = int.Parse(argument, CultureInfo.InvariantCulture);
@@ -206,6 +200,40 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
         _device?.ReleaseWindow(_window);
         _device?.Dispose();
         _window.Dispose();
+    }
+
+    // Not inlined, so that nothing keeps the window from the garbage collector
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void OpenAndCloseWindow()
+    {
+        using var options = new WindowOptions { Title = "Other window", Width = 160, Height = 100, IsStartingHidden = true };
+        using var window = CreateWindow(options);
+        if (!_device!.TryClaimWindow(window))
+        {
+            throw new InvalidOperationException("The GPU device couldn't use the other window.");
+        }
+
+        DrawWithGpu(window, Rgba8U.Blue);
+        _device.ReleaseWindow(window);
+    }
+
+    private void DrawWithGpu(Window window, Rgba8U color)
+    {
+        var commandBuffer = _device!.GetCommandBuffer();
+        if (commandBuffer.TryGetSwapchainTexture(window, out var texture))
+        {
+            commandBuffer.BeginRenderPass(
+                null,
+                new GpuRenderTargetInfoColor
+                {
+                    Texture = texture,
+                    ClearColor = new Rgba32F(color.R / 255f, color.G / 255f, color.B / 255f, 1),
+                    LoadOperation = GpuRenderTargetLoadOperation.Clear,
+                    StoreOp = GpuRenderTargetStoreOp.Store
+                }).End();
+        }
+
+        commandBuffer.Submit();
     }
 
     private void Add(string text)

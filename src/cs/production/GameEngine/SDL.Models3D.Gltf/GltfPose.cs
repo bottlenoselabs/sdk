@@ -45,7 +45,7 @@ internal sealed class GltfPose
 
     public bool TryBlend(string name, TimeSpan time, float weight, bool isLooping)
     {
-        var animation = _model.Animations.FirstOrDefault(animation => animation.Name == name);
+        var animation = FindAnimation(name);
         if (animation == null)
         {
             return false;
@@ -93,6 +93,20 @@ internal sealed class GltfPose
         }
 
         return true;
+    }
+
+    // A loop, because a lambda with the name would be garbage in every frame
+    private GpuModelAnimation? FindAnimation(string name)
+    {
+        foreach (var animation in _model.Animations)
+        {
+            if (animation.Name == name)
+            {
+                return animation;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

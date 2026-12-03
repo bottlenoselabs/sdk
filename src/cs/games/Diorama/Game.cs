@@ -1,22 +1,33 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Diagnostics;
 using System.Globalization;
 using System.Numerics;
 using System.Reflection;
+using System.Text;
 using bottlenoselabs.GameEngine.Editor;
 using bottlenoselabs.SDL;
 using bottlenoselabs.SDL.Models3D.Gltf;
+using bottlenoselabs.SDL.Runtime;
 using Microsoft.Extensions.Logging;
 
 namespace Diorama;
 
 /// <summary>
-///     Draws a model from the cooked assets, turning around, with one light, and a window with tools over it.
+///     Draws any model, from the cooked assets or from anywhere else, with one light, a camera that the mouse turns, and windows over it with tools and how fast it is.
 /// </summary>
-internal sealed partial class Game(ApplicationOptions options, string? screenshotPath, bool isShowingTools) : Application(options)
+internal sealed partial class Game(ApplicationOptions options, string modelPath, string? screenshotPath, bool isShowingTools, string? settingsPath) : Application(options)
 {
+    private const int Width = 1280;
+    private const int Height = 720;
+
     private readonly Tools _tools = new();
+    private readonly FrameTimes _frameTimes = new();
+    private readonly MemoryHistory _memory = new();
+    private readonly ArcballCamera _camera = new();
+    private readonly List<string> _outsideModelPaths = [];
+    private string[] _modelPaths = [];
     private Window _window = null!;
     private GpuDevice? _device;
     private GpuGraphicsShader? _vertexShader;
@@ -26,9 +37,10 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
     private GpuTexture? _depthTexture;
     private GpuModel? _model;
     private GpuModelPose? _pose;
+    private ModelInfo? _modelInfo;
+    private string? _animationName;
     private GameEditor? _editor;
     private TimeSpan _time;
-    private float _angle = 0.6f;
 
     /// <summary>
     ///     Gets the process's exit code: 1 if the assets couldn't be loaded, or the screenshot couldn't be saved.
@@ -37,7 +49,7 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
 
     protected override void OnStart()
     {
-        using var windowOptions = new WindowOptions { Title = "Diorama", Width = 960, Height = 600 };
+        using var windowOptions = new WindowOptions { Title = "Diorama", Width = Width, Height = Height };
         _window = CreateWindow(windowOptions);
         _device = CreateGpuDevice();
         if (!_device.TryClaimWindow(_window))
@@ -48,14 +60,17 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
 
         // Cooked by Assetyard from Assets/Raw. In Debug they're reloaded when they're cooked again: this code doesn't change
         if (!_device.TryLoadGraphicsShader("Shaders/Model.vert", out _vertexShader) ||
-            !_device.TryLoadGraphicsShader("Shaders/Model.frag", out _fragmentShader) ||
-            !_device.TryLoadModel("Models/Diorama.glb", out _model))
+            !_device.TryLoadGraphicsShader("Shaders/Model.frag", out _fragmentShader))
         {
             ExitWithError("The assets aren't cooked. Cook them with: dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/games/Diorama");
             return;
         }
 
-        _pose = _model.CreatePose();
+        if (!TryLoadModel(modelPath))
+        {
+            ExitWithError($"The model {modelPath} couldn't be loaded.");
+            return;
+        }
 
         using var pipelineOptions = new GpuGraphicsPipelineOptions
         {
@@ -102,7 +117,13 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
         }
 
         // Without ImGui's native library there's no editor, and the rest works; it logs that
-        var editorOptions = new GameEditorOptions { SettingsPath = GetEditorSettingsPath(), AssetyardCommand = GetAssetyardCommand() };
+        var editorOptions = new GameEditorOptions
+        {
+            SettingsPath = GetEditorSettingsPath(),
+            AssetyardCommand = GetAssetyardCommand(),
+            // It would be over the model, and the time to draw its own would count too
+            IsModelViewerCollapsed = true
+        };
         if (GameEditor.TryCreate(_device, _window, out _editor, editorOptions))
         {
             _editor.IsShown = isShowingTools;
@@ -112,6 +133,42 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
     protected override void OnEvent(in Interop.SDL_Event e)
     {
         _editor?.HandleEvent(e);
+
+        switch ((Interop.SDL_EventType)e.type)
+        {
+            // One for each file that's dropped on a window
+            case Interop.SDL_EventType.SDL_EVENT_DROP_FILE:
+                _tools.ChosenModelPath = CString.ToString(e.drop.data);
+                break;
+
+            case Interop.SDL_EventType.SDL_EVENT_MOUSE_WHEEL when !IsMouseOnTools:
+                _camera.ZoomIn(e.wheel.y);
+                break;
+        }
+    }
+
+    protected override void OnMouseDown(in MouseButtonEvent e)
+    {
+        if (e.MouseButton == MouseButton.Left && e.Window == _window && !IsMouseOnTools)
+        {
+            _camera.BeginDrag(e.Position, _window.Size);
+        }
+    }
+
+    protected override void OnMouseMove(in MouseMoveEvent e)
+    {
+        if (e.Window == _window)
+        {
+            _camera.Drag(e.Position, _window.Size);
+        }
+    }
+
+    protected override void OnMouseUp(in MouseButtonEvent e)
+    {
+        if (e.MouseButton == MouseButton.Left)
+        {
+            _camera.EndDrag();
+        }
     }
 
     protected override void OnKeyDown(in KeyboardEvent e)
@@ -129,11 +186,37 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
         }
     }
 
+    protected override void OnAssetChanged(string path)
+    {
+        if (!path.EndsWith(".glb", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        _modelPaths = FindModels();
+        if (path == _model?.AssetPath)
+        {
+            // Already reloaded
+            _modelInfo = ModelInfo.Create(_model, Assets.GetFullPath(path), loadTime: null);
+            _animationName = GetAnimationName(_model);
+            CollectGarbage();
+            _frameTimes.Reset();
+        }
+    }
+
     protected override void OnUpdate(TimeSpan deltaTime)
     {
+        _tools.ChosenModelPath = ModelFileDialog.TakeChosenPath() ?? _tools.ChosenModelPath;
+
+        // Here and not when it's chosen: the frame that it's chosen in still shows the previous one
+        if (_tools.ChosenModelPath is { } path)
+        {
+            _tools.ChosenModelPath = null;
+            _tools.HasLoadFailed = !TryLoadModel(path);
+        }
+
+        _memory.Update(deltaTime);
         _time += deltaTime * _tools.AnimationSpeed;
-        // Within one turn, for the tools' slider
-        _angle = MathF.IEEERemainder(_angle + ((float)deltaTime.TotalSeconds * _tools.TurnSpeed), MathF.Tau);
     }
 
     protected override void OnDraw(TimeSpan deltaTime)
@@ -143,12 +226,13 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
             return;
         }
 
+        _frameTimes.BeginFrame();
         ShowTools(deltaTime);
         if (screenshotPath != null)
         {
             // ImGui only shows a new window in its second frame, when it knows how big it is
             ShowTools(deltaTime);
-            if (!Screenshot.TrySave(_device, _window.Swapchain!.TextureFormat, 960, 600, screenshotPath, Draw))
+            if (!Screenshot.TrySave(_device, _window.Swapchain!.TextureFormat, Width, Height, screenshotPath, Draw))
             {
                 ExitWithError($"Saving {screenshotPath} failed.");
             }
@@ -159,7 +243,10 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
 
         var commandBuffer = _device.GetCommandBuffer();
         // No texture when the window is minimized, for example: no model to draw this frame
-        if (commandBuffer.TryGetSwapchainTexture(_window, out var swapchainTexture))
+        _frameTimes.BeginWait();
+        var hasTexture = commandBuffer.TryGetSwapchainTexture(_window, out var swapchainTexture);
+        _frameTimes.EndWait();
+        if (hasTexture && swapchainTexture != null)
         {
             DrawModel(commandBuffer, swapchainTexture);
         }
@@ -168,6 +255,7 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
         _editor?.Draw(commandBuffer, swapchainTexture);
 
         commandBuffer.Submit();
+        _frameTimes.EndDrawing();
     }
 
     protected override void OnExit()
@@ -185,17 +273,113 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
         _window.Dispose();
     }
 
+    // The tools have the mouse while it's over them, or drags something in them
+    private bool IsMouseOnTools => _editor is { Overlay.IsMouseCaptured: true };
+
     // For the tests in tests/SDL.Testing.Tests
     protected override string? OnTestCommand(string name, string argument)
     {
-        return name == "angle" ? _angle.ToString(CultureInfo.InvariantCulture) : null;
+        return name switch
+        {
+            "time" => _time.TotalSeconds.ToString(CultureInfo.InvariantCulture),
+            "vram" => _memory.Gpu.Span[_memory.LastIndex].ToString(CultureInfo.InvariantCulture),
+            "allocated" => GC.GetTotalAllocatedBytes(true).ToString(CultureInfo.InvariantCulture),
+            "camera" => string.Create(CultureInfo.InvariantCulture, $"{_camera.Offset.X:F3} {_camera.Offset.Y:F3} {_camera.Offset.Z:F3}"),
+            "model" => _model?.AssetPath,
+            "load" => TryLoadModel(argument) ? "loaded" : "failed",
+            "drop" => DropFile(argument),
+            "vertices" => _modelInfo?.VertexCount.ToString(CultureInfo.InvariantCulture),
+            "triangles" => _modelInfo?.TriangleCount.ToString(CultureInfo.InvariantCulture),
+            _ => null
+        };
+    }
+
+    private unsafe string DropFile(string path)
+    {
+        fixed (byte* data = Encoding.UTF8.GetBytes(path + '\0'))
+        {
+            var e = default(Interop.SDL_Event);
+            e.drop.type = Interop.SDL_EventType.SDL_EVENT_DROP_FILE;
+            e.drop.data = new CString(data);
+            OnEvent(e);
+        }
+
+        return string.Empty;
+    }
+
+    // If it can't be loaded, the previous one stays
+    private bool TryLoadModel(string path)
+    {
+        path = GetModelPath(path);
+        var start = Stopwatch.GetTimestamp();
+        if (!_device!.TryLoadModel(path, out var model))
+        {
+            return false;
+        }
+
+        var loadTime = Stopwatch.GetElapsedTime(start);
+        _pose?.Dispose();
+        _model?.Dispose();
+        _model = model;
+        _pose = model.CreatePose();
+        _modelInfo = ModelInfo.Create(model, Assets.GetFullPath(path), loadTime);
+        _animationName = GetAnimationName(model);
+        if (Path.IsPathRooted(path) && !_outsideModelPaths.Contains(path))
+        {
+            _outsideModelPaths.Add(path);
+        }
+
+        _modelPaths = FindModels();
+        CollectGarbage();
+        _tools.ResetModel();
+        _frameTimes.Reset();
+        return true;
+    }
+
+    // What loading a model leaves behind, such as its file, which otherwise stays until the game needs more memory. Not for a game to do while
+    // it's played: it takes a moment. Measured before it too, to see in the chart how much there was
+    private void CollectGarbage()
+    {
+        _memory.Measure();
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        _memory.Measure();
+    }
+
+    // Diorama's own is Idle. Null for a model without any
+    private static string? GetAnimationName(GpuModel model)
+    {
+        return model.Animations.Any(animation => animation.Name == "Idle") ? "Idle" : model.Animations.FirstOrDefault()?.Name;
+    }
+
+    // A cooked asset's path stays relative to their folder, as hot reload needs it. Any other file's is its full path
+    private string GetModelPath(string path)
+    {
+        var fullPath = Assets.GetFullPath(path);
+        if (!File.Exists(fullPath) && File.Exists(path))
+        {
+            // Relative to the folder that the game was started in
+            fullPath = Path.GetFullPath(path);
+        }
+
+        var relativePath = Path.GetRelativePath(Assets.Directory, fullPath).Replace('\\', '/');
+        return relativePath.StartsWith("../", StringComparison.Ordinal) || Path.IsPathRooted(relativePath) ? fullPath : relativePath;
+    }
+
+    // The cooked ones as they're loaded, relative to their folder with forward slashes, and then those that were opened from elsewhere
+    private string[] FindModels()
+    {
+        return Directory.EnumerateFiles(Assets.Directory, "*.glb", SearchOption.AllDirectories)
+            .Select(path => Path.GetRelativePath(Assets.Directory, path).Replace('\\', '/'))
+            .Order(StringComparer.Ordinal)
+            .Concat(_outsideModelPaths)
+            .ToArray();
     }
 
     // Where the tools' windows are, for the next run. A screenshot or a test always has them in their first place
     private string? GetEditorSettingsPath()
     {
-        return screenshotPath != null || IsTesting
-            ? null
+        return settingsPath != null || screenshotPath != null || IsTesting
+            ? settingsPath
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Diorama", "Tools.ini");
     }
 
@@ -212,8 +396,33 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
         _editor?.BeginFrame(deltaTime);
         if (_editor is { IsShown: true })
         {
-            _tools.Show(_editor.Overlay, _model!, ref _angle, FramesPerSecond);
+            _tools.Show(_editor.Overlay, _model!, _modelPaths, _camera);
+            if (_tools.IsOpeningModel && !IsHidden)
+            {
+                ModelFileDialog.Show(_window);
+            }
+
+            if (_tools.ShowPerformance(_frameTimes, _memory, _model!, _modelInfo!, out var isWaitingForScreen))
+            {
+                SetWaitingForScreen(isWaitingForScreen);
+            }
         }
+    }
+
+    // With SDL's bindings directly; the idiomatic API can't change it
+    private unsafe void SetWaitingForScreen(bool isWaiting)
+    {
+        var mode = isWaiting ? Interop.SDL_GPUPresentMode.SDL_GPU_PRESENTMODE_VSYNC : Interop.SDL_GPUPresentMode.SDL_GPU_PRESENTMODE_IMMEDIATE;
+        if (!Interop.SDL_SetGPUSwapchainParameters(
+                _device!.HandleTyped,
+                _window.HandleTyped,
+                Interop.SDL_GPUSwapchainComposition.SDL_GPU_SWAPCHAINCOMPOSITION_SDR,
+                mode))
+        {
+            LogError(Logger, "The GPU driver can't change whether it waits for the screen.");
+        }
+
+        _frameTimes.Reset();
     }
 
     private void Draw(GpuCommandBuffer commandBuffer, GpuTexture target)
@@ -224,11 +433,14 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
 
     private void DrawModel(GpuCommandBuffer commandBuffer, GpuTexture target)
     {
-        // Before the render pass, which can't copy. The model has no such animation while its script is being changed, for example: then
-        // it stays as it is
-        _pose!.TrySetAnimation("Idle", _time);
-        _tools.ApplyMorphTargets(_pose);
-        if (!TryUpdateDepthTexture(target.Width, target.Height) || !_pose.TryUpload(commandBuffer))
+        // Before the render pass, which can't copy
+        if (_animationName != null)
+        {
+            _pose!.TrySetAnimation(_animationName, _time);
+        }
+
+        _tools.ApplyMorphTargets(_pose!);
+        if (!TryUpdateDepthTexture(target.Width, target.Height) || !_pose!.TryUpload(commandBuffer))
         {
             return;
         }
@@ -252,50 +464,58 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
                 StoreOp = GpuRenderTargetStoreOp.Store
             });
 
-        // Far enough to see the whole model, whatever its size
+        // The camera's distance is in radiuses, so it sees the whole model, whatever its size
         var center = (_model!.BoundsMin + _model.BoundsMax) / 2;
         var radius = Math.Max(Vector3.Distance(_model.BoundsMin, _model.BoundsMax) / 2, 0.01f);
-        var cameraPosition = center + (Vector3.Normalize(new Vector3(0, 0.6f, 1)) * radius * 2.6f);
-        var view = Matrix4x4.CreateLookAt(cameraPosition, center, Vector3.UnitY);
-        var projection = Matrix4x4.CreatePerspectiveFieldOfView(0.8f, (float)target.Width / target.Height, radius * 0.1f, radius * 10);
-        var world = Matrix4x4.CreateRotationY(_angle, center);
+        var cameraPosition = center + (_camera.Offset * radius);
+        var view = _camera.GetView(center, radius);
+        var projection = Matrix4x4.CreatePerspectiveFieldOfView(0.8f, (float)target.Width / target.Height, radius * 0.02f, radius * 20);
+        var viewProjection = view * projection;
 
         // What's see-through comes last, over everything else. With several such parts, the farthest would have to come first
         GpuGraphicsPipeline? boundPipeline = null;
-        foreach (var part in _model.Parts.OrderBy(part => part.Material.AlphaMode == GpuModelAlphaMode.Blend))
+        for (var pass = 0; pass < 2; pass++)
         {
-            var isBlended = part.Material.AlphaMode == GpuModelAlphaMode.Blend;
-            var pipeline = isBlended ? _blendPipeline! : _pipeline!;
-            if (pipeline != boundPipeline)
+            var isBlended = pass == 1;
+            foreach (var part in _model.Parts)
             {
-                renderPass.BindPipeline(pipeline);
-                renderPass.BindModel(_model);
-                renderPass.BindModelPose(_pose);
-                renderPass.BindModelMorphTargets(_pose);
-                boundPipeline = pipeline;
-            }
+                if (part.Material.AlphaMode == GpuModelAlphaMode.Blend != isBlended)
+                {
+                    continue;
+                }
 
-            // The pose has where the part is in the model. The model itself only turns, and so do its normals
-            commandBuffer.PushVertexShaderUniformData(new VertexUniforms(world * view * projection, world, part.FirstJoint, part.FirstMorphVertex));
-            // Only materials with holes have a cutoff
-            var material = part.Material;
-            var alphaCutoff = material.AlphaMode == GpuModelAlphaMode.Mask ? material.AlphaCutoff : 0;
-            commandBuffer.PushFragmentShaderUniformData(new FragmentUniforms(
-                material.BaseColor,
-                new Vector4(material.Emissive, 0),
-                cameraPosition,
-                alphaCutoff,
-                material.NormalScale,
-                material.Metallic,
-                material.Roughness,
-                material.OcclusionStrength,
-                isBlended ? 0 : 1));
-            renderPass.BindModelTexture(material.BaseColorTexture, 0);
-            renderPass.BindModelTexture(material.EmissiveTexture, 1);
-            renderPass.BindModelTexture(material.NormalTexture, 2);
-            renderPass.BindModelTexture(material.MetallicRoughnessTexture, 3);
-            renderPass.BindModelTexture(material.OcclusionTexture, 4);
-            renderPass.DrawModelPart(part);
+                var pipeline = isBlended ? _blendPipeline! : _pipeline!;
+                if (pipeline != boundPipeline)
+                {
+                    renderPass.BindPipeline(pipeline);
+                    renderPass.BindModel(_model);
+                    renderPass.BindModelPose(_pose);
+                    renderPass.BindModelMorphTargets(_pose);
+                    boundPipeline = pipeline;
+                }
+
+                // The pose has where the part is in the model, and the model itself doesn't move: only the camera does
+                commandBuffer.PushVertexShaderUniformData(new VertexUniforms(viewProjection, Matrix4x4.Identity, part.FirstJoint, part.FirstMorphVertex));
+                // Only materials with holes have a cutoff
+                var material = part.Material;
+                var alphaCutoff = material.AlphaMode == GpuModelAlphaMode.Mask ? material.AlphaCutoff : 0;
+                commandBuffer.PushFragmentShaderUniformData(new FragmentUniforms(
+                    material.BaseColor,
+                    new Vector4(material.Emissive, 0),
+                    cameraPosition,
+                    alphaCutoff,
+                    material.NormalScale,
+                    material.Metallic,
+                    material.Roughness,
+                    material.OcclusionStrength,
+                    isBlended ? 0 : 1));
+                renderPass.BindModelTexture(material.BaseColorTexture, 0);
+                renderPass.BindModelTexture(material.EmissiveTexture, 1);
+                renderPass.BindModelTexture(material.NormalTexture, 2);
+                renderPass.BindModelTexture(material.MetallicRoughnessTexture, 3);
+                renderPass.BindModelTexture(material.OcclusionTexture, 4);
+                renderPass.DrawModelPart(part);
+            }
         }
 
         renderPass.End();

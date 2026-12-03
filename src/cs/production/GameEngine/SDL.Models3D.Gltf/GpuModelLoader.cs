@@ -86,23 +86,23 @@ internal sealed partial class GpuModelLoader
 
     private bool TryCreateBuffers(GpuCommandBuffer commandBuffer)
     {
-        var vertices = MemoryMarshal.AsBytes(_source.Vertices.AsSpan());
-        var indices = MemoryMarshal.AsBytes(_source.Indices.AsSpan());
-        if (!_device.TryCreateDataBuffer<GpuModelVertex>(_source.Vertices.Length, out var vertexBuffer, _name))
+        var vertexSize = checked(_resources.VertexCount * Marshal.SizeOf<GpuModelVertex>());
+        var indexSize = checked(_resources.IndexCount * sizeof(uint));
+        if (!_device.TryCreateDataBuffer<GpuModelVertex>(_resources.VertexCount, out var vertexBuffer, _name))
         {
             return false;
         }
 
         _resources.Add(vertexBuffer);
         _resources.VertexBuffer = vertexBuffer;
-        if (!_device.TryCreateDataBuffer<uint>(_source.Indices.Length, out var indexBuffer, _name, GpuDataBufferUsages.Index))
+        if (!_device.TryCreateDataBuffer<uint>(_resources.IndexCount, out var indexBuffer, _name, GpuDataBufferUsages.Index))
         {
             return false;
         }
 
         _resources.Add(indexBuffer);
         _resources.IndexBuffer = indexBuffer;
-        if (!_device.TryCreateUploadTransferBuffer(checked(vertices.Length + indices.Length), out var transferBuffer))
+        if (!_device.TryCreateUploadTransferBuffer(checked(vertexSize + indexSize), out var transferBuffer))
         {
             return false;
         }
@@ -115,14 +115,25 @@ internal sealed partial class GpuModelLoader
                 return false;
             }
 
-            vertices.CopyTo(destination);
-            indices.CopyTo(destination[vertices.Length..]);
+            Copy(_source.VertexArrays, destination);
+            Copy(_source.IndexArrays, destination[vertexSize..]);
             transferBuffer.Unmap();
             using var copyPass = commandBuffer.BeginCopyPass();
-            copyPass.UploadToDataBuffer(transferBuffer, 0, vertexBuffer, 0, vertices.Length);
-            copyPass.UploadToDataBuffer(transferBuffer, vertices.Length, indexBuffer, 0, indices.Length);
+            copyPass.UploadToDataBuffer(transferBuffer, 0, vertexBuffer, 0, vertexSize);
+            copyPass.UploadToDataBuffer(transferBuffer, vertexSize, indexBuffer, 0, indexSize);
             copyPass.End();
             return true;
+        }
+    }
+
+    private static void Copy<T>(ImmutableArray<T[]> arrays, Span<byte> destination)
+        where T : unmanaged
+    {
+        foreach (var array in arrays)
+        {
+            var source = MemoryMarshal.AsBytes(array.AsSpan());
+            source.CopyTo(destination);
+            destination = destination[source.Length..];
         }
     }
 

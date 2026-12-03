@@ -82,7 +82,15 @@ internal sealed class AssetsPanel : IDisposable
     {
         if (_process is not { IsRunning: true })
         {
-            Gui.Text(_process == null ? "Assetyard isn't running" : $"Assetyard stopped, with exit code {_process.ExitCode}", FailedColor);
+            if (_process == null)
+            {
+                Gui.Text("Assetyard isn't running", FailedColor);
+            }
+            else
+            {
+                Gui.Text($"Assetyard stopped, with exit code {_process.ExitCode}", FailedColor);
+            }
+
             Gui.SameLine();
             if (Gui.SmallButton("Start"))
             {
@@ -114,9 +122,9 @@ internal sealed class AssetsPanel : IDisposable
 
     private void ShowErrors()
     {
-        foreach (var error in _assets.Errors)
+        for (var i = 0; i < _assets.Errors.Count; i++)
         {
-            Gui.TextWrapped(error);
+            Gui.TextWrapped(_assets.Errors[i]);
         }
     }
 
@@ -127,9 +135,11 @@ internal sealed class AssetsPanel : IDisposable
             return;
         }
 
-        // Those that failed first
-        foreach (var asset in _assets.Assets.OrderBy(asset => asset.Status != AssetStatus.Failed))
+        // Not foreach, which makes garbage for an interface
+        var assets = _assets.FailedFirst;
+        for (var i = 0; i < assets.Count; i++)
         {
+            var asset = assets[i];
             if (_isShowingOnlyFailed && asset.Status != AssetStatus.Failed)
             {
                 continue;

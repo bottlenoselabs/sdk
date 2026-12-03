@@ -61,6 +61,16 @@ public sealed partial class GpuModel : Disposable
     public ImmutableArray<string> MorphTargets => _resources.MorphTargets;
 
     /// <summary>
+    ///     Gets the number of vertices in <see cref="VertexBuffer" />.
+    /// </summary>
+    public int VertexCount => _resources.VertexCount;
+
+    /// <summary>
+    ///     Gets the number of indices in <see cref="IndexBuffer" />.
+    /// </summary>
+    public int IndexCount => _resources.IndexCount;
+
+    /// <summary>
     ///     Gets the vertices of all parts, each a <see cref="GpuModelVertex" />.
     /// </summary>
     public GpuDataBuffer VertexBuffer => _resources.VertexBuffer;
