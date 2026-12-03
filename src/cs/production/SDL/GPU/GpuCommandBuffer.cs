@@ -70,7 +70,10 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
     ///     The render-target <see cref="GpuTexture" /> which will be presented to the <paramref name="window" /> when
     ///     <see cref="GpuCommandBuffer.Submit" /> is called.
     /// </param>
-    /// <returns><c>true</c> if the texture was successfully acquired; otherwise, <c>false</c>.</returns>
+    /// <returns>
+    ///     <c>true</c> if the texture was successfully acquired; otherwise, <c>false</c>, such as when the window is minimized or completely
+    ///     covered by other windows.
+    /// </returns>
     /// <exception cref="InvalidOperationException">The command buffer is submitted to the device.</exception>
     /// <remarks>
     ///     <para>
@@ -82,6 +85,12 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
         [NotNullWhen(true)] out GpuTexture? swapchainTexture)
     {
         ThrowIfSubmitted();
+
+        if (window.IsOccluded)
+        {
+            swapchainTexture = null;
+            return false;
+        }
 
         SDL_GPUTexture* textureSwapchainHandle;
         uint width;

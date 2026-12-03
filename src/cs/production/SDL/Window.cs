@@ -56,6 +56,9 @@ public sealed unsafe class Window : NativeHandleTyped<SDL_Window>
     /// </summary>
     public GpuSwapchain? Swapchain { get; internal set; }
 
+    // Completely covered by other windows. There's no need to draw it, and waiting for its next swapchain texture can take long
+    internal bool IsOccluded { get; set; }
+
     internal Window(WindowOptions options)
     {
         var flags = default(SDL_WindowFlags);
@@ -68,6 +71,26 @@ public sealed unsafe class Window : NativeHandleTyped<SDL_Window>
         if (options.IsStartingMaximized)
         {
             flags |= SDL_WINDOW_MAXIMIZED;
+        }
+
+        if (options.IsStartingHidden)
+        {
+            flags |= SDL_WINDOW_HIDDEN;
+        }
+
+        if (options.IsBorderless)
+        {
+            flags |= SDL_WINDOW_BORDERLESS;
+        }
+
+        if (options.IsAlwaysOnTop)
+        {
+            flags |= SDL_WINDOW_ALWAYS_ON_TOP;
+        }
+
+        if (options.IsUtility)
+        {
+            flags |= SDL_WINDOW_UTILITY;
         }
 
         if (options.IsEnabledHighPixelDensity)

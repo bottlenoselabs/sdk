@@ -3,16 +3,18 @@
 
 using System.Numerics;
 using bottlenoselabs.SDL;
+using bottlenoselabs.SDL.ImGui;
 using bottlenoselabs.SDL.Models3D.Gltf;
 using Microsoft.Extensions.Logging;
 
 namespace Diorama;
 
 /// <summary>
-///     Draws a model from the cooked assets, turning around, with one light.
+///     Draws a model from the cooked assets, turning around, with one light, and a window with tools over it.
 /// </summary>
-internal sealed partial class Game(ApplicationOptions options, string? screenshotPath) : Application(options)
+internal sealed partial class Game(ApplicationOptions options, string? screenshotPath, bool isShowingTools) : Application(options)
 {
+    private readonly Tools _tools = new();
     private Window _window = null!;
     private GpuDevice? _device;
     private GpuGraphicsShader? _vertexShader;
@@ -22,6 +24,8 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
     private GpuTexture? _depthTexture;
     private GpuModel? _model;
     private GpuModelPose? _pose;
+    private ImGuiOverlay? _overlay;
+    private bool _isShowingTools = isShowingTools;
     private TimeSpan _time;
     private float _angle = 0.6f;
 
@@ -87,21 +91,38 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
         if (!_device.TryCreateGraphicsPipeline(pipelineOptions, out _blendPipeline))
         {
             ExitWithError("Creating the pipeline for see-through materials failed.");
+            return;
         }
+
+        // Without ImGui's native library there are no tools, and the rest works; the overlay logs it
+        _ = ImGuiOverlay.TryCreate(_device, _window, out _overlay, GetToolsSettingsPath());
+    }
+
+    protected override void OnEvent(in Interop.SDL_Event e)
+    {
+        _overlay?.HandleEvent(e);
     }
 
     protected override void OnKeyDown(in KeyboardEvent e)
     {
-        if (e.Key == KeyboardKey.Escape)
+        switch (e.Key)
         {
-            Exit();
+            case KeyboardKey.F1:
+                _isShowingTools = !_isShowingTools;
+                break;
+
+            // Escape also stops typing in the tools
+            case KeyboardKey.Escape when _overlay is not { IsKeyboardCaptured: true }:
+                Exit();
+                break;
         }
     }
 
     protected override void OnUpdate(TimeSpan deltaTime)
     {
-        _time += deltaTime;
-        _angle += (float)deltaTime.TotalSeconds * 0.4f;
+        _time += deltaTime * _tools.AnimationSpeed;
+        // Within one turn, for the tools' slider
+        _angle = MathF.IEEERemainder(_angle + ((float)deltaTime.TotalSeconds * _tools.TurnSpeed), MathF.Tau);
     }
 
     protected override void OnDraw(TimeSpan deltaTime)
@@ -111,8 +132,11 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
             return;
         }
 
+        ShowTools(deltaTime);
         if (screenshotPath != null)
         {
+            // ImGui only shows a new window in its second frame, when it knows how big it is
+            ShowTools(deltaTime);
             if (!Screenshot.TrySave(_device, _window.Swapchain!.TextureFormat, 960, 600, screenshotPath, Draw))
             {
                 ExitWithError($"Saving {screenshotPath} failed.");
@@ -123,17 +147,21 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
         }
 
         var commandBuffer = _device.GetCommandBuffer();
-        // No texture when the window is minimized, for example: nothing to draw into this frame
+        // No texture when the window is minimized, for example: no model to draw this frame
         if (commandBuffer.TryGetSwapchainTexture(_window, out var swapchainTexture))
         {
-            Draw(commandBuffer, swapchainTexture);
+            DrawModel(commandBuffer, swapchainTexture);
         }
+
+        // Without a texture too: the tools can be outside of the window
+        _overlay?.Draw(commandBuffer, swapchainTexture);
 
         commandBuffer.Submit();
     }
 
     protected override void OnExit()
     {
+        _overlay?.Dispose();
         _pose?.Dispose();
         _model?.Dispose();
         _depthTexture?.Dispose();
@@ -146,11 +174,35 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
         _window.Dispose();
     }
 
+    // Where the tools' windows are, for the next run. A screenshot always has them in their first place
+    private string? GetToolsSettingsPath()
+    {
+        return screenshotPath != null
+            ? null
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Diorama", "Tools.ini");
+    }
+
+    private void ShowTools(TimeSpan deltaTime)
+    {
+        _overlay?.BeginFrame(deltaTime);
+        if (_overlay != null && _isShowingTools)
+        {
+            _tools.Show(_overlay, _model!, ref _angle, FramesPerSecond);
+        }
+    }
+
     private void Draw(GpuCommandBuffer commandBuffer, GpuTexture target)
+    {
+        DrawModel(commandBuffer, target);
+        _overlay?.Draw(commandBuffer, target);
+    }
+
+    private void DrawModel(GpuCommandBuffer commandBuffer, GpuTexture target)
     {
         // Before the render pass, which can't copy. The model has no such animation while its script is being changed, for example: then
         // it stays as it is
         _pose!.TrySetAnimation("Idle", _time);
+        _tools.ApplyMorphTargets(_pose);
         if (!TryUpdateDepthTexture(target.Width, target.Height) || !_pose.TryUpload(commandBuffer))
         {
             return;
@@ -170,7 +222,7 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
             new GpuRenderTargetInfoColor
             {
                 Texture = target,
-                ClearColor = new Rgba32F(0.55f, 0.7f, 0.85f, 1),
+                ClearColor = new Rgba32F(_tools.SkyColor.X, _tools.SkyColor.Y, _tools.SkyColor.Z, 1),
                 LoadOperation = GpuRenderTargetLoadOperation.Clear,
                 StoreOp = GpuRenderTargetStoreOp.Store
             });

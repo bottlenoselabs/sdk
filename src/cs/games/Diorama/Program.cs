@@ -7,13 +7,14 @@
 //   dotnet run --project src/cs/production/Assetyard -- watch src/cs/games/Diorama
 //   dotnet run --project src/cs/games/Diorama
 //
-// Escape quits. With --screenshot <file.bmp>, saves one frame and quits. It needs a GPU: Metal on macOS, Direct3D 12 or Vulkan on
-// Windows, Vulkan on Linux.
+// F1 shows and hides the tools, which need the native ImGui library: run ext/build-imgui.sh once. Drag a tool's title to dock it, or to take
+// it out of the window. Escape quits. With --screenshot <file.bmp>, saves one frame without the tools and quits; add --tools to have them in
+// it. It needs a GPU: Metal on macOS, Direct3D 12 or Vulkan on Windows, Vulkan on Linux.
 using Diorama;
 using Microsoft.Extensions.Logging;
 
 using var loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
 using var options = new bottlenoselabs.SDL.ApplicationOptions { LoggerFactory = loggerFactory };
-using var game = new Game(options, args is ["--screenshot", var path] ? path : null);
+using var game = new Game(options, args is ["--screenshot", var path, ..] ? path : null, args is [] or [.., "--tools"]);
 game.Run();
 return game.ExitCode;

@@ -1,0 +1,311 @@
+// Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
+
+using System.Numerics;
+using System.Text;
+using static bottlenoselabs.ImGui.Interop;
+
+namespace bottlenoselabs.ImGui;
+
+/// <summary>
+///     Dear ImGui's controls, for development tools. Call them each frame: a control is shown if it's called, and returns what the user did
+///     with it.
+/// </summary>
+/// <remarks>
+///     <para>
+///         Controls are told apart by their label, so two in one window need different ones. What's after <c>##</c> isn't shown:
+///         <c>Reload##Textures</c> and <c>Reload##Models</c> are two buttons that both say Reload.
+///     </para>
+///     <para>
+///         This has the controls that tools have needed so far. <see cref="Interop" /> has everything, and can be mixed with this.
+///     </para>
+/// </remarks>
+public static unsafe class Gui
+{
+    // Enough for most labels. Longer text is put in an array
+    private const int StackSize = 256;
+
+    /// <summary>
+    ///     Gets the size of what's left of the window, from the next control to its bottom right.
+    /// </summary>
+    public static Vector2 AvailableSize => ImGui_GetContentRegionAvail();
+
+    /// <summary>
+    ///     Begins a window, which the controls until <see cref="End" /> are in. Always call <see cref="End" />, whatever this returns.
+    /// </summary>
+    /// <param name="title">The title, which also tells windows apart.</param>
+    /// <param name="flags">How the window looks and behaves.</param>
+    /// <returns><c>true</c> if the window's controls can be seen; <c>false</c> if they can be skipped, such as when it's collapsed.</returns>
+    public static bool Begin(ReadOnlySpan<char> title, GuiWindowFlags flags = GuiWindowFlags.None)
+    {
+        fixed (byte* titlePointer = ToUtf8(title, stackalloc byte[StackSize]))
+        {
+            return ImGui_Begin(titlePointer, null, (ImGuiWindowFlags)flags);
+        }
+    }
+
+    /// <summary>
+    ///     Begins a window with a button to close it. Always call <see cref="End" />, whatever this returns.
+    /// </summary>
+    /// <param name="title">The title, which also tells windows apart.</param>
+    /// <param name="isOpen">Becomes <c>false</c> when the user closes the window. Don't call this while it is.</param>
+    /// <param name="flags">How the window looks and behaves.</param>
+    /// <returns><c>true</c> if the window's controls can be seen; <c>false</c> if they can be skipped, such as when it's collapsed.</returns>
+    public static bool Begin(ReadOnlySpan<char> title, ref bool isOpen, GuiWindowFlags flags = GuiWindowFlags.None)
+    {
+        fixed (byte* titlePointer = ToUtf8(title, stackalloc byte[StackSize]))
+        {
+            Runtime.CBool isOpenNative = isOpen;
+            var isVisible = ImGui_Begin(titlePointer, &isOpenNative, (ImGuiWindowFlags)flags);
+            isOpen = isOpenNative;
+            return isVisible;
+        }
+    }
+
+    /// <summary>
+    ///     Ends the window.
+    /// </summary>
+    public static void End()
+    {
+        ImGui_End();
+    }
+
+    /// <summary>
+    ///     Sets the position of the next window. Call it before <see cref="Begin(ReadOnlySpan{char}, GuiWindowFlags)" />.
+    /// </summary>
+    /// <param name="position">The position of its top left corner in the application's main window.</param>
+    /// <param name="condition">When to set it.</param>
+    public static void SetNextWindowPosition(Vector2 position, GuiCondition condition = GuiCondition.FirstUse)
+    {
+        // ImGui's own positions are on the desktop when its windows can leave the main one
+        ImGui_SetNextWindowPos(ImGui_GetMainViewport()->Pos + position, GetCondition(condition));
+    }
+
+    /// <summary>
+    ///     Sets the size of the next window. Call it before <see cref="Begin(ReadOnlySpan{char}, GuiWindowFlags)" />.
+    /// </summary>
+    /// <param name="size">The size.</param>
+    /// <param name="condition">When to set it.</param>
+    public static void SetNextWindowSize(Vector2 size, GuiCondition condition = GuiCondition.FirstUse)
+    {
+        ImGui_SetNextWindowSize(size, GetCondition(condition));
+    }
+
+    /// <summary>
+    ///     Lets windows be docked to the edges of the application's main window. The game stays visible, and gets the mouse, where nothing is
+    ///     docked. Call it each frame, before the windows.
+    /// </summary>
+    public static void DockSpaceOverMainWindow()
+    {
+        ImGui_DockSpaceOverViewportEx(0, null, ImGuiDockNodeFlags.ImGuiDockNodeFlags_PassthruCentralNode, null);
+    }
+
+    /// <summary>
+    ///     Shows text.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    public static void Text(ReadOnlySpan<char> text)
+    {
+        fixed (byte* textPointer = ToUtf8(text, stackalloc byte[StackSize]))
+        {
+            ImGui_TextUnformatted(textPointer);
+        }
+    }
+
+    /// <summary>
+    ///     Shows a line across the window.
+    /// </summary>
+    public static void Separator()
+    {
+        ImGui_Separator();
+    }
+
+    /// <summary>
+    ///     Shows a line across the window with a heading in it.
+    /// </summary>
+    /// <param name="text">The heading.</param>
+    public static void SeparatorText(ReadOnlySpan<char> text)
+    {
+        fixed (byte* textPointer = ToUtf8(text, stackalloc byte[StackSize]))
+        {
+            ImGui_SeparatorText(textPointer);
+        }
+    }
+
+    /// <summary>
+    ///     Puts the next control to the right of the previous one, instead of below it.
+    /// </summary>
+    public static void SameLine()
+    {
+        ImGui_SameLine();
+    }
+
+    /// <summary>
+    ///     Shows the controls until <see cref="EndDisabled" /> in gray, and the user can't change them.
+    /// </summary>
+    /// <param name="isDisabled">If <c>false</c>, the controls are as usual. <see cref="EndDisabled" /> has to be called all the same.</param>
+    public static void BeginDisabled(bool isDisabled = true)
+    {
+        ImGui_BeginDisabled(isDisabled);
+    }
+
+    /// <summary>
+    ///     Ends what <see cref="BeginDisabled" /> began.
+    /// </summary>
+    public static void EndDisabled()
+    {
+        ImGui_EndDisabled();
+    }
+
+    /// <summary>
+    ///     Shows a button.
+    /// </summary>
+    /// <param name="label">The label.</param>
+    /// <returns><c>true</c> if the user pressed it; otherwise, <c>false</c>.</returns>
+    public static bool Button(ReadOnlySpan<char> label)
+    {
+        fixed (byte* labelPointer = ToUtf8(label, stackalloc byte[StackSize]))
+        {
+            return ImGui_Button(labelPointer);
+        }
+    }
+
+    /// <summary>
+    ///     Shows a checkbox.
+    /// </summary>
+    /// <param name="label">The label.</param>
+    /// <param name="isChecked">Whether it's checked.</param>
+    /// <returns><c>true</c> if the user changed it; otherwise, <c>false</c>.</returns>
+    public static bool Checkbox(ReadOnlySpan<char> label, ref bool isChecked)
+    {
+        fixed (byte* labelPointer = ToUtf8(label, stackalloc byte[StackSize]))
+        {
+            Runtime.CBool isCheckedNative = isChecked;
+            var isChanged = ImGui_Checkbox(labelPointer, &isCheckedNative);
+            isChecked = isCheckedNative;
+            return isChanged;
+        }
+    }
+
+    /// <summary>
+    ///     Shows a slider for a number. Ctrl+click (Cmd+click on macOS) lets the user type one, which can be outside of the range.
+    /// </summary>
+    /// <param name="label">The label.</param>
+    /// <param name="value">The number.</param>
+    /// <param name="minimum">The number at the left.</param>
+    /// <param name="maximum">The number at the right.</param>
+    /// <returns><c>true</c> if the user changed it; otherwise, <c>false</c>.</returns>
+    public static bool Slider(ReadOnlySpan<char> label, ref float value, float minimum, float maximum)
+    {
+        fixed (byte* labelPointer = ToUtf8(label, stackalloc byte[StackSize]))
+        fixed (float* valuePointer = &value)
+        {
+            return ImGui_SliderFloat(labelPointer, valuePointer, minimum, maximum);
+        }
+    }
+
+    /// <summary>
+    ///     Shows a slider for an angle, in degrees, from -360 to 360.
+    /// </summary>
+    /// <param name="label">The label.</param>
+    /// <param name="radians">The angle, in radians.</param>
+    /// <returns><c>true</c> if the user changed it; otherwise, <c>false</c>.</returns>
+    public static bool SliderAngle(ReadOnlySpan<char> label, ref float radians)
+    {
+        fixed (byte* labelPointer = ToUtf8(label, stackalloc byte[StackSize]))
+        fixed (float* radiansPointer = &radians)
+        {
+            return ImGui_SliderAngle(labelPointer, radiansPointer);
+        }
+    }
+
+    /// <summary>
+    ///     Shows a color, which the user can change with numbers or by picking one.
+    /// </summary>
+    /// <param name="label">The label.</param>
+    /// <param name="color">The color's red, green and blue, from 0 to 1.</param>
+    /// <returns><c>true</c> if the user changed it; otherwise, <c>false</c>.</returns>
+    public static bool ColorEdit(ReadOnlySpan<char> label, ref Vector3 color)
+    {
+        fixed (byte* labelPointer = ToUtf8(label, stackalloc byte[StackSize]))
+        fixed (Vector3* colorPointer = &color)
+        {
+            return ImGui_ColorEdit3(labelPointer, (float*)colorPointer, ImGuiColorEditFlags.ImGuiColorEditFlags_None);
+        }
+    }
+
+    /// <summary>
+    ///     Shows a list to choose one thing from, which opens when it's clicked.
+    /// </summary>
+    /// <param name="label">The label.</param>
+    /// <param name="selectedIndex">The index of what's chosen. Nothing is if there's no such item, such as for -1.</param>
+    /// <param name="items">The names of what to choose from.</param>
+    /// <returns><c>true</c> if the user chose something else; otherwise, <c>false</c>.</returns>
+    public static bool Combo(ReadOnlySpan<char> label, ref int selectedIndex, ReadOnlySpan<string> items)
+    {
+        var selectedItem = selectedIndex >= 0 && selectedIndex < items.Length ? items[selectedIndex] : string.Empty;
+        fixed (byte* labelPointer = ToUtf8(label, stackalloc byte[StackSize]))
+        fixed (byte* selectedItemPointer = ToUtf8(selectedItem, stackalloc byte[StackSize]))
+        {
+            if (!ImGui_BeginCombo(labelPointer, selectedItemPointer, ImGuiComboFlags.ImGuiComboFlags_None))
+            {
+                return false;
+            }
+        }
+
+        var previousIndex = selectedIndex;
+        Span<byte> buffer = stackalloc byte[StackSize];
+        for (var i = 0; i < items.Length; i++)
+        {
+            // By index, because two items can have the same name
+            ImGui_PushIDInt(i);
+            fixed (byte* itemPointer = ToUtf8(items[i], buffer))
+            {
+                if (ImGui_SelectableEx(itemPointer, i == previousIndex, ImGuiSelectableFlags.ImGuiSelectableFlags_None, Vector2.Zero))
+                {
+                    selectedIndex = i;
+                }
+            }
+
+            ImGui_PopID();
+        }
+
+        ImGui_EndCombo();
+        return selectedIndex != previousIndex;
+    }
+
+    /// <summary>
+    ///     Shows a texture.
+    /// </summary>
+    /// <param name="texture">The texture, from what draws ImGui.</param>
+    /// <param name="size">How big to show it.</param>
+    public static void Image(ImTextureRef texture, Vector2 size)
+    {
+        ImGui_Image(texture, size);
+    }
+
+    private static ImGuiCond GetCondition(GuiCondition condition)
+    {
+        return condition switch
+        {
+            GuiCondition.Once => ImGuiCond.ImGuiCond_Once,
+            GuiCondition.Appearing => ImGuiCond.ImGuiCond_Appearing,
+            GuiCondition.Always => ImGuiCond.ImGuiCond_Always,
+            _ => ImGuiCond.ImGuiCond_FirstUseEver
+        };
+    }
+
+    private static ReadOnlySpan<byte> ToUtf8(ReadOnlySpan<char> text, Span<byte> buffer)
+    {
+        // With a 0 at the end, as C wants it
+        var maximumSize = Encoding.UTF8.GetMaxByteCount(text.Length) + 1;
+        if (maximumSize > buffer.Length)
+        {
+            buffer = new byte[maximumSize];
+        }
+
+        var size = Encoding.UTF8.GetBytes(text, buffer);
+        buffer[size] = 0;
+        return buffer[..(size + 1)];
+    }
+}

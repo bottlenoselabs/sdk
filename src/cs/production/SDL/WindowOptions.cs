@@ -49,6 +49,27 @@ public sealed class WindowOptions : BaseOptions
     public bool IsStartingMaximized { get; set; }
 
     /// <summary>
+    ///     Gets or sets a value indicating whether the window starts hidden. Default is <c>false</c>.
+    /// </summary>
+    public bool IsStartingHidden { get; set; }
+
+    /// <summary>
+    ///     Gets or sets a value indicating whether the window has no title bar and border. Default is <c>false</c>.
+    /// </summary>
+    public bool IsBorderless { get; set; }
+
+    /// <summary>
+    ///     Gets or sets a value indicating whether the window stays above other applications' windows. Default is <c>false</c>.
+    /// </summary>
+    public bool IsAlwaysOnTop { get; set; }
+
+    /// <summary>
+    ///     Gets or sets a value indicating whether the window is a utility window, such as a tool palette, which isn't in the
+    ///     task bar or the list of windows. Default is <c>false</c>.
+    /// </summary>
+    public bool IsUtility { get; set; }
+
+    /// <summary>
     ///     Gets or sets a value indicating whether the window's surface should be created and managed. Default is
     ///     <c>false</c>.
     /// </summary>
@@ -86,6 +107,10 @@ public sealed class WindowOptions : BaseOptions
         Height = 600;
         IsResizable = true;
         IsStartingMaximized = false;
+        IsStartingHidden = false;
+        IsBorderless = false;
+        IsAlwaysOnTop = false;
+        IsUtility = false;
         IsEnabledCreateSurface = false;
         IsEnabledHighPixelDensity = false;
     }
