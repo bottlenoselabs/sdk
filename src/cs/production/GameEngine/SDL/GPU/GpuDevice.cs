@@ -35,7 +35,7 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
     /// <returns>The supported depth-stencil <see cref="GpuTextureFormat" />.</returns>
     public GpuTextureFormat SupportedDepthStencilTargetFormat { get; }
 
-    internal GpuDevice(ILogger<GpuDevice> logger, GpuDeviceOptions? options)
+    internal GpuDevice(ILogger<GpuDevice> logger, GpuDeviceOptions? options, bool? isEnabledPoolLeakTracking)
     {
         ArgumentNullException.ThrowIfNull(logger);
         _logger = logger;
@@ -149,11 +149,11 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         };
 
         _poolCommandBuffer = new Pool<GpuCommandBuffer>(
-            _logger, () => new GpuCommandBuffer(this), "GpuCommandBuffers");
+            _logger, () => new GpuCommandBuffer(this), "GpuCommandBuffers", isEnabledTrackLeaks: isEnabledPoolLeakTracking);
         PoolRenderPass = new Pool<GpuRenderPass>(
-            _logger, () => new GpuRenderPass(this), "GpuRenderPasses");
+            _logger, () => new GpuRenderPass(this), "GpuRenderPasses", isEnabledTrackLeaks: isEnabledPoolLeakTracking);
         PoolComputePass = new Pool<GpuComputePass>(
-            _logger, () => new GpuComputePass(this), "GpuComputePass");
+            _logger, () => new GpuComputePass(this), "GpuComputePass", isEnabledTrackLeaks: isEnabledPoolLeakTracking);
 
         SupportedShaderFormats = (GpuShaderFormats)(uint)SDL_GetGPUShaderFormats(HandleTyped);
 

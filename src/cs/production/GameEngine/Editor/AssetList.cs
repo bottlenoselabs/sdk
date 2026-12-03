@@ -10,9 +10,13 @@ internal sealed class AssetList
 
     private readonly SortedDictionary<string, Asset> _assets = new(StringComparer.Ordinal);
     private readonly List<string> _errors = [];
+    private Asset[]? _failedFirst;
 
     // By name
     public IReadOnlyCollection<Asset> Assets => _assets.Values;
+
+    // Those that failed first, and then by name. Kept until something changes, because it's shown in every frame
+    public IReadOnlyList<Asset> FailedFirst => _failedFirst ??= [.. _assets.Values.OrderBy(asset => asset.Status != AssetStatus.Failed)];
 
     // What went wrong that isn't about one asset, such as Blender not being installed. The newest last
     public IReadOnlyList<string> Errors => _errors;
@@ -59,6 +63,7 @@ internal sealed class AssetList
                 break;
         }
 
+        _failedFirst = null;
         FailedCount = _assets.Values.Count(asset => asset.Status == AssetStatus.Failed);
         CookingCount = _assets.Values.Count(asset => asset.Status == AssetStatus.Cooking);
     }
@@ -77,6 +82,7 @@ internal sealed class AssetList
     public void Clear()
     {
         _assets.Clear();
+        _failedFirst = null;
         _errors.Clear();
         IsReady = false;
         FailedCount = 0;

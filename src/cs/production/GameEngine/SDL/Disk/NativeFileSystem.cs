@@ -19,10 +19,10 @@ public sealed unsafe class NativeFileSystem : Disposable
     private readonly ArenaNativeAllocator _filePathAllocator;
     private readonly Pool<NativeFile> _poolFile;
 
-    internal NativeFileSystem(ILogger<NativeFileSystem> logger)
+    internal NativeFileSystem(ILogger<NativeFileSystem> logger, bool? isEnabledPoolLeakTracking)
     {
         _filePathAllocator = new ArenaNativeAllocator(1024);
-        _poolFile = new Pool<NativeFile>(logger, () => new NativeFile(this), "Files");
+        _poolFile = new Pool<NativeFile>(logger, () => new NativeFile(this), "Files", isEnabledTrackLeaks: isEnabledPoolLeakTracking);
     }
 
     /// <summary>

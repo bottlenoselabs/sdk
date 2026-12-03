@@ -60,7 +60,9 @@ public partial class Pool<T> : Disposable
     /// </param>
     /// <param name="isEnabledTrackLeaks">
     ///     If <c>true</c>, the pool will track objects instances that have been leased but have not been returned to
-    ///     the pool before being garbage collected. If <c>false</c>, tracking is disabled. Default is <c>true</c>.
+    ///     the pool before being garbage collected, and log where they were leased. If <c>false</c>, tracking is disabled.
+    ///     Default is <c>null</c>: only if the application is a Debug build, because tracking takes a stack trace for each
+    ///     lease.
     /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="logger" /> is <c>null</c>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="initialCapacity" /> is less than <c>0</c>.</exception>
@@ -70,7 +72,7 @@ public partial class Pool<T> : Disposable
         Func<T> createFunc,
         string? name,
         int initialCapacity = 0,
-        bool isEnabledTrackLeaks = true)
+        bool? isEnabledTrackLeaks = null)
     {
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentOutOfRangeException.ThrowIfLessThan(initialCapacity, 0);
@@ -82,7 +84,7 @@ public partial class Pool<T> : Disposable
         _createFunc = createFunc;
         _trackers = new ConditionalWeakTable<T, Tracker>();
         _availableInstances = new BlockingCollection<T>(new ConcurrentQueue<T>());
-        _isEnabledTrackLeaks = isEnabledTrackLeaks;
+        _isEnabledTrackLeaks = isEnabledTrackLeaks ?? DebugBuild.IsDebug;
 
         for (var i = 0; i < initialCapacity; i++)
         {

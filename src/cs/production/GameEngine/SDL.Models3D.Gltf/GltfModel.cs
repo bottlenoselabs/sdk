@@ -6,8 +6,8 @@ namespace bottlenoselabs.SDL.Models3D.Gltf;
 /// <summary>
 ///     What <see cref="GltfReader" /> reads from a .glb file, ready to copy to the GPU.
 /// </summary>
-/// <param name="Vertices">The vertices of all parts.</param>
-/// <param name="Indices">The indices of all parts.</param>
+/// <param name="VertexArrays">The vertices of all parts, in one or more arrays that come after each other on the GPU.</param>
+/// <param name="IndexArrays">The indices of all parts, in the same way. They count from the first array's first vertex.</param>
 /// <param name="Parts">The parts.</param>
 /// <param name="BoundsMin">The lowest X, Y and Z.</param>
 /// <param name="BoundsMax">The highest X, Y and Z.</param>
@@ -20,8 +20,8 @@ namespace bottlenoselabs.SDL.Models3D.Gltf;
 /// <param name="Animations">The animations.</param>
 /// <param name="Ignored">What the file has that isn't loaded, such as "textures with a second UV map".</param>
 internal sealed record GltfModel(
-    GpuModelVertex[] Vertices,
-    uint[] Indices,
+    ImmutableArray<GpuModelVertex[]> VertexArrays,
+    ImmutableArray<uint[]> IndexArrays,
     ImmutableArray<GpuModelPart> Parts,
     Vector3 BoundsMin,
     Vector3 BoundsMax,

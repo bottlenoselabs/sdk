@@ -1,6 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Collections.Immutable;
 using System.Numerics;
 using bottlenoselabs.ImGui;
 using bottlenoselabs.SDL;
@@ -17,19 +18,47 @@ internal sealed class Tools
     private static readonly string[] TextureNames = ["Base color", "Emissive", "Normal", "Metallic and roughness", "Occlusion"];
 
     private readonly Dictionary<string, float> _morphWeights = [];
+    private readonly PerformanceWindow _performance = new();
+    private string[]? _namedModelPaths;
+    private string[] _modelNames = [];
+    private ImmutableArray<GpuModelPart> _materialParts;
+    private GpuModelMaterial[] _materials = [];
+    private string[] _materialNames = [];
     private bool _isPaused;
     private bool _isMorphing;
     private float _animationSpeed = 1;
-    private float _turnSpeed = 0.4f;
     private Vector3 _skyColor = new(0.55f, 0.7f, 0.85f);
     private int _materialIndex;
     private int _textureIndex;
 
     public float AnimationSpeed => _isPaused ? 0 : _animationSpeed;
 
-    public float TurnSpeed => _isPaused ? 0 : _turnSpeed;
-
     public Vector3 SkyColor => _skyColor;
+
+    /// <summary>
+    ///     Gets or sets the model that the user chose, until the game has tried to load it.
+    /// </summary>
+    public string? ChosenModelPath { get; set; }
+
+    /// <summary>
+    ///     Gets a value indicating whether the user clicked the button to open another model, in this frame.
+    /// </summary>
+    public bool IsOpeningModel { get; private set; }
+
+    /// <summary>
+    ///     Gets or sets whether the model that the user chose last couldn't be loaded.
+    /// </summary>
+    public bool HasLoadFailed { get; set; }
+
+    /// <summary>
+    ///     Forgets what was chosen for the previous model.
+    /// </summary>
+    public void ResetModel()
+    {
+        _morphWeights.Clear();
+        _isMorphing = false;
+        _materialIndex = 0;
+    }
 
     /// <summary>
     ///     Sets the shape keys to what the sliders say, instead of the animation.
@@ -47,24 +76,58 @@ internal sealed class Tools
         }
     }
 
-    public void Show(ImGuiOverlay overlay, GpuModel model, ref float angle, int framesPerSecond)
+    public void Show(ImGuiOverlay overlay, GpuModel model, string[] modelPaths, ArcballCamera camera)
     {
-        ShowControls(model, ref angle, framesPerSecond);
+        ShowControls(model, modelPaths, camera);
         ShowTextures(overlay, model);
     }
 
-    private void ShowControls(GpuModel model, ref float angle, int framesPerSecond)
+    /// <summary>
+    ///     Shows how long frames take, how much memory the game uses, and how much there is to the model.
+    /// </summary>
+    /// <returns><c>true</c> if the user changed <paramref name="isWaitingForScreen" />; otherwise, <c>false</c>.</returns>
+    public bool ShowPerformance(FrameTimes times, MemoryHistory memory, GpuModel model, ModelInfo modelInfo, out bool isWaitingForScreen)
     {
+        return _performance.Show(times, memory, modelInfo, model.Parts.Length, out isWaitingForScreen);
+    }
+
+    private void ShowControls(GpuModel model, string[] modelPaths, ArcballCamera camera)
+    {
+        IsOpeningModel = false;
         Gui.SetNextWindowPosition(new Vector2(16, 16));
         if (Gui.Begin("Diorama", GuiWindowFlags.AlwaysAutoResize))
         {
-            Gui.Text($"{framesPerSecond} frames per second, {model.Parts.Length} parts");
+            // Kept until there are others, as the materials below: made in every frame, they would be garbage
+            if (_namedModelPaths != modelPaths)
+            {
+                _namedModelPaths = modelPaths;
+                _modelNames = modelPaths.Select(GetModelName).ToArray();
+            }
 
-            Gui.SeparatorText("Movement");
+            var modelIndex = Array.IndexOf(modelPaths, model.AssetPath);
+            if (Gui.Combo("Model", ref modelIndex, _modelNames))
+            {
+                ChosenModelPath = modelPaths[modelIndex];
+            }
+
+            Gui.SameLine();
+            IsOpeningModel = Gui.SmallButton("Open...");
+
+            if (HasLoadFailed)
+            {
+                Gui.Text("It can't be loaded. The log says why.", new Vector4(1, 0.45f, 0.4f, 1));
+            }
+
+            Gui.SeparatorText("Animation");
             Gui.Checkbox("Pause", ref _isPaused);
             Gui.Slider("Animation speed", ref _animationSpeed, 0, 3);
-            Gui.Slider("Turn speed", ref _turnSpeed, -2, 2);
-            Gui.SliderAngle("Angle", ref angle);
+
+            Gui.SeparatorText("Camera");
+            Gui.Text("Drag to turn, scroll to zoom");
+            if (Gui.Button("Reset"))
+            {
+                camera.Reset();
+            }
 
             Gui.SeparatorText("Look");
             Gui.ColorEdit("Sky", ref _skyColor);
@@ -72,6 +135,12 @@ internal sealed class Tools
         }
 
         Gui.End();
+    }
+
+    // A full path is too long to show
+    private static string GetModelName(string path)
+    {
+        return Path.IsPathRooted(path) ? $"{Path.GetFileName(path)} ({Path.GetFileName(Path.GetDirectoryName(path))})" : path;
     }
 
     private void ShowMorphTargets(GpuModel model)
@@ -101,17 +170,23 @@ internal sealed class Tools
         if (Gui.Begin("Textures"))
         {
             // Those with a texture first. The model can be reloaded with fewer
-            var materials = model.Parts
-                .Select(part => part.Material)
-                .Distinct()
-                .OrderByDescending(material => material.BaseColorTexture.Texture.Width)
-                .ToArray();
-            _materialIndex = Math.Clamp(_materialIndex, 0, Math.Max(materials.Length - 1, 0));
-            Gui.Combo("Material", ref _materialIndex, materials.Select(material => material.Name).ToArray());
-            Gui.Combo("Texture", ref _textureIndex, TextureNames);
-            if (materials.Length > 0)
+            if (_materialParts != model.Parts)
             {
-                ShowTexture(overlay, GetTexture(materials[_materialIndex]));
+                _materialParts = model.Parts;
+                _materials = model.Parts
+                    .Select(part => part.Material)
+                    .Distinct()
+                    .OrderByDescending(material => material.BaseColorTexture.Texture.Width)
+                    .ToArray();
+                _materialNames = _materials.Select(material => material.Name).ToArray();
+            }
+
+            _materialIndex = Math.Clamp(_materialIndex, 0, Math.Max(_materials.Length - 1, 0));
+            Gui.Combo("Material", ref _materialIndex, _materialNames);
+            Gui.Combo("Texture", ref _textureIndex, TextureNames);
+            if (_materials.Length > 0)
+            {
+                ShowTexture(overlay, GetTexture(_materials[_materialIndex]));
             }
         }
 

@@ -10,6 +10,7 @@ namespace bottlenoselabs.SDL;
 public abstract unsafe partial class Application : Disposable
 {
     private bool _isExiting;
+    private bool _hasSignal;
     private volatile bool _isInBackground;
     private ulong _previousTime;
     private int _renderedFramesCount;
@@ -18,6 +19,7 @@ public abstract unsafe partial class Application : Disposable
     private readonly ILoggerFactory _loggerFactory;
     private readonly List<GpuDevice> _gpuDevices = [];
     private readonly LogLevel _sdlLogLevel;
+    private readonly bool? _isEnabledPoolLeakTracking;
 
     private readonly Dictionary<IntPtr, string> _keyNamesByPointer = new();
     private readonly string? _testPipeName;
@@ -80,12 +82,13 @@ public abstract unsafe partial class Application : Disposable
         options ??= defaultOptions!;
         _loggerFactory = options.LoggerFactory!;
         _sdlLogLevel = options.SdlLogLevel;
+        _isEnabledPoolLeakTracking = options.IsEnabledPoolLeakTracking;
         _testPipeName = Environment.GetEnvironmentVariable(TestProtocol.PipeNameVariable) is { Length: > 0 } pipeName ? pipeName : null;
         IsHidden = options.IsHidden || IsTesting;
 
         Logger = _loggerFactory.CreateLogger<Application>();
         Error.LoggerNativeFunction = _loggerFactory.CreateLogger("Interop");
-        FileSystem = new NativeFileSystem(_loggerFactory.CreateLogger<NativeFileSystem>());
+        FileSystem = new NativeFileSystem(_loggerFactory.CreateLogger<NativeFileSystem>(), options.IsEnabledPoolLeakTracking);
         Assets = new Assets(_loggerFactory.CreateLogger<Assets>(), options);
     }
 
@@ -135,6 +138,10 @@ public abstract unsafe partial class Application : Disposable
             return;
         }
 
+        // Ctrl+C, the end of the process, and closing its terminal. SDL would do this, but not when there are handlers already, as .NET has
+        using var interrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, OnSignal);
+        using var terminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, OnSignal);
+        using var hangUp = PosixSignalRegistration.Create(PosixSignal.SIGHUP, OnSignal);
         OnStart();
         Loop();
         OnExit();
@@ -176,7 +183,7 @@ public abstract unsafe partial class Application : Disposable
     public GpuDevice CreateGpuDevice(GpuDeviceOptions? options = null)
     {
         var logger = _loggerFactory.CreateLogger<GpuDevice>();
-        var device = new GpuDevice(logger, options);
+        var device = new GpuDevice(logger, options, _isEnabledPoolLeakTracking);
         // Tracked for hot reload: shaders loaded from assets are reloaded on each device
         _gpuDevices.Add(device);
         return device;
@@ -337,6 +344,20 @@ public abstract unsafe partial class Application : Disposable
         session.Run();
         OnExit();
         TestSession = null;
+    }
+
+    // On another thread. Quits as when the window is closed, so that OnExit is called. The second time, the process ends at once, in case the
+    // application hangs
+    private void OnSignal(PosixSignalContext context)
+    {
+        if (Interlocked.Exchange(ref _hasSignal, true))
+        {
+            return;
+        }
+
+        var e = default(SDL_Event);
+        e.type = (uint)SDL_EventType.SDL_EVENT_QUIT;
+        context.Cancel = SDL_PushEvent(&e);
     }
 
     private void Loop()

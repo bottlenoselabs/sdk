@@ -47,10 +47,11 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
 
         var io = ImGui_GetIO();
 
-        // ImGui loads the file in the first frame, and saves it a few seconds after something changed, and at the end. It keeps the pointer.
+        // ImGui loads the file in the first frame, and saves it a moment after something changed, and at the end. It keeps the pointer.
         // Without a path it saves nothing; its own default is in whatever folder the game is run from
         _settingsPath = settingsPath == null ? IntPtr.Zero : Marshal.StringToCoTaskMemUTF8(settingsPath);
         io->IniFilename = (byte*)_settingsPath;
+        io->IniSavingRate = 1; // Second. Its default of 5 loses more when the game crashes or is stopped
         io->ConfigFlags |= ImGuiConfigFlags.ImGuiConfigFlags_DockingEnable;
         io->BackendFlags |= ImGuiBackendFlags.ImGuiBackendFlags_HasMouseCursors |
                             ImGuiBackendFlags.ImGuiBackendFlags_RendererHasTextures |

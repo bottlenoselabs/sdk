@@ -56,7 +56,8 @@ public sealed unsafe class GpuSwapchain : Disposable
             1,
             1,
             1,
-            GpuTextureUsages.ColorRenderTarget);
+            GpuTextureUsages.ColorRenderTarget,
+            isSwapchain: true);
     }
 
     /// <summary>

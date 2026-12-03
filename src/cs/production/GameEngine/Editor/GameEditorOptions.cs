@@ -16,6 +16,12 @@ public sealed class GameEditorOptions
     public string? SettingsPath { get; set; }
 
     /// <summary>
+    ///     Gets or sets a value indicating whether the model viewer is collapsed at first, until the user opens it. It doesn't load or draw
+    ///     anything then. Default is <c>false</c>. When <see cref="SettingsPath" /> has how the user left it, it's like that instead.
+    /// </summary>
+    public bool IsModelViewerCollapsed { get; set; }
+
+    /// <summary>
     ///     Gets or sets the command that runs Assetyard, without its arguments. If <c>null</c>, the default: <c>dotnet assetyard</c> if the
     ///     game's repository pins a version in its tool manifest, and otherwise <c>assetyard</c>, the one installed on the computer.
     /// </summary>

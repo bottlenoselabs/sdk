@@ -14,8 +14,10 @@ namespace bottlenoselabs.SDL;
 ///     </para>
 /// </remarks>
 [PublicAPI]
-public unsafe class GpuCopyPass : GpuResource<SDL_GPUCopyPass>
+public sealed unsafe class GpuCopyPass : IDisposable
 {
+    private SDL_GPUCopyPass* _handle;
+
     /// <summary>
     ///     Gets the <see cref="CommandBuffer" /> instance associated with the render pass.
     /// </summary>
@@ -24,10 +26,9 @@ public unsafe class GpuCopyPass : GpuResource<SDL_GPUCopyPass>
     ///         <see cref="CommandBuffer" /> is <c>null</c> when <see cref="Disposable.IsDisposed" /> is <c>true</c>.
     ///     </para>
     /// </remarks>
-    public GpuCommandBuffer CommandBuffer { get; private set; }
+    public GpuCommandBuffer CommandBuffer { get; }
 
-    internal GpuCopyPass(GpuDevice device, SDL_GPUCopyPass* handle, GpuCommandBuffer commandBuffer)
-        : base(device, handle)
+    internal GpuCopyPass(GpuCommandBuffer commandBuffer)
     {
         CommandBuffer = commandBuffer;
     }
@@ -66,7 +67,7 @@ public unsafe class GpuCopyPass : GpuResource<SDL_GPUCopyPass>
         bufferDestinationRegion.offset = (uint)dataBufferOffset;
         bufferDestinationRegion.size = (uint)dataBufferBytesCount;
 
-        SDL_UploadToGPUBuffer(HandleTyped, &bufferSourceLocation, &bufferDestinationRegion, isCycled);
+        SDL_UploadToGPUBuffer(_handle, &bufferSourceLocation, &bufferDestinationRegion, isCycled);
     }
 
     /// <summary>
@@ -104,7 +105,7 @@ public unsafe class GpuCopyPass : GpuResource<SDL_GPUCopyPass>
         bufferDestinationTexture.w = (uint)textureWidth;
         bufferDestinationTexture.h = (uint)textureHeight;
         bufferDestinationTexture.d = (uint)textureDepth;
-        SDL_UploadToGPUTexture(HandleTyped, &bufferSourceTexture, &bufferDestinationTexture, isCycled);
+        SDL_UploadToGPUTexture(_handle, &bufferSourceTexture, &bufferDestinationTexture, isCycled);
     }
 
     /// <summary>
@@ -112,25 +113,25 @@ public unsafe class GpuCopyPass : GpuResource<SDL_GPUCopyPass>
     /// </summary>
     public void End()
     {
-        if (IsDisposed)
+        if (_handle == null)
         {
             return;
         }
 
-        var handle = HandleTyped;
-        if (handle == null)
-        {
-            return;
-        }
-
-        SDL_EndGPUCopyPass(handle);
+        SDL_EndGPUCopyPass(_handle);
+        _handle = null;
     }
 
-    /// <inheritdoc />
-    protected override void Dispose(bool isDisposing)
+    /// <summary>
+    ///     Ends the copy pass, if it isn't already.
+    /// </summary>
+    public void Dispose()
     {
         End();
-        CommandBuffer = null!;
-        base.Dispose(isDisposing);
+    }
+
+    internal void Begin(SDL_GPUCopyPass* handle)
+    {
+        _handle = handle;
     }
 }

@@ -1,6 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Collections.Immutable;
 using bottlenoselabs.ImGui;
 using bottlenoselabs.SDL;
 using bottlenoselabs.SDL.ImGui;
@@ -16,6 +17,7 @@ internal sealed class ModelsPanel : IDisposable
 
     private readonly GpuDevice _device;
     private readonly Assets _assets;
+    private readonly bool _isCollapsedAtFirst;
     private readonly OrbitCamera _camera = new();
     private readonly Dictionary<string, float> _morphWeights = [];
     private string[] _paths;
@@ -24,15 +26,18 @@ internal sealed class ModelsPanel : IDisposable
     private GpuModelPose? _pose;
     private ModelRenderer? _renderer;
     private bool _hasRendererFailed;
+    private ImmutableArray<GpuModelAnimation> _namedAnimations;
+    private string[] _animationNames = [];
     private string _animationName = NoAnimation;
     private float _time;
     private bool _isPlaying = true;
     private bool _isDrawn;
 
-    public ModelsPanel(GpuDevice device, Assets assets)
+    public ModelsPanel(GpuDevice device, Assets assets, bool isCollapsedAtFirst)
     {
         _device = device;
         _assets = assets;
+        _isCollapsedAtFirst = isCollapsedAtFirst;
         _paths = FindModels(assets.Directory);
         assets.Changed += OnAssetChanged;
     }
@@ -42,6 +47,7 @@ internal sealed class ModelsPanel : IDisposable
         _isDrawn = false;
         Gui.SetNextWindowPosition(new Vector2(512, 180));
         Gui.SetNextWindowSize(new Vector2(420, 400));
+        Gui.SetNextWindowCollapsed(_isCollapsedAtFirst);
         if (Gui.Begin("Models"))
         {
             ShowModel(overlay, deltaTime);
@@ -122,7 +128,7 @@ internal sealed class ModelsPanel : IDisposable
 
         ShowAnimation(_model, _pose, deltaTime);
         ShowMorphTargets(_model, _pose);
-        Gui.Text($"{_model.Parts.Length} parts, {_model.Parts.Sum(part => part.IndexCount) / 3} triangles");
+        Gui.Text($"{_model.Parts.Length} parts, {_model.IndexCount / 3} triangles");
         Gui.SameLine();
         if (Gui.SmallButton("Reset view"))
         {
@@ -141,14 +147,19 @@ internal sealed class ModelsPanel : IDisposable
         }
 
         // By name, because the model can be cooked again with others
-        string[] names = [NoAnimation, .. model.Animations.Select(animation => animation.Name)];
-        var index = Math.Max(Array.IndexOf(names, _animationName), 0);
-        if (Gui.Combo("Animation", ref index, names))
+        if (_namedAnimations != model.Animations)
+        {
+            _namedAnimations = model.Animations;
+            _animationNames = [NoAnimation, .. model.Animations.Select(animation => animation.Name)];
+        }
+
+        var index = Math.Max(Array.IndexOf(_animationNames, _animationName), 0);
+        if (Gui.Combo("Animation", ref index, _animationNames))
         {
             _time = 0;
         }
 
-        _animationName = names[index];
+        _animationName = _animationNames[index];
         if (index == 0)
         {
             return;

@@ -37,6 +37,10 @@ namespace bottlenoselabs.SDL;
 [PublicAPI]
 public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
 {
+    // It has nothing to free: whoever begins a copy pass ends it, before the command buffer is submitted
+#pragma warning disable CA2213
+    private readonly GpuCopyPass _copyPass;
+#pragma warning restore CA2213
     private bool _isSubmitted;
 
     /// <summary>
@@ -59,6 +63,7 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
     {
         Device = device;
         HandleTyped = null;
+        _copyPass = new GpuCopyPass(this);
     }
 
     /// <summary>
@@ -211,14 +216,14 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
     ///         pass.
     ///     </para>
     /// </remarks>
-    /// <returns>A pooled <see cref="GpuCopyPass" /> instance.</returns>
+    /// <returns>The command buffer's <see cref="GpuCopyPass" />: the same instance each time. Don't use it after it ended.</returns>
     public GpuCopyPass BeginCopyPass()
     {
         ThrowIfSubmitted();
 
         var handle = SDL_BeginGPUCopyPass(HandleTyped);
-        var copyPass = new GpuCopyPass(Device, handle, this);
-        return copyPass;
+        _copyPass.Begin(handle);
+        return _copyPass;
     }
 
     /// <summary>

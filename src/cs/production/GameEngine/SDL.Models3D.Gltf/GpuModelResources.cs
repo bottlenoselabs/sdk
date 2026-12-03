@@ -13,9 +13,13 @@ internal sealed class GpuModelResources(GltfModel source) : IDisposable
     /// <summary>
     ///     Gets what was read from the file, without what's only on the GPU now: the vertices, indices and images.
     /// </summary>
-    public GltfModel Source { get; } = source with { Vertices = [], Indices = [], Images = [] };
+    public GltfModel Source { get; } = source with { VertexArrays = [], IndexArrays = [], Images = [] };
 
     public ImmutableArray<string> MorphTargets { get; } = [.. source.Nodes.SelectMany(node => node.MorphNames).Distinct()];
+
+    public int VertexCount { get; } = source.VertexArrays.Sum(vertices => vertices.Length);
+
+    public int IndexCount { get; } = source.IndexArrays.Sum(indices => indices.Length);
 
     public GpuDataBuffer VertexBuffer { get; set; } = null!;
 

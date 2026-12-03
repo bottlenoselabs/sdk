@@ -1,6 +1,8 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace bottlenoselabs.SDL.Models3D.Gltf;
 
 /// <summary>
@@ -106,8 +108,9 @@ public sealed class GpuModelPose : Disposable
         ObjectDisposedException.ThrowIf(IsDisposed, this);
         Update();
 
-        var jointSize = checked(_source.Joints.Length * Marshal.SizeOf<GpuModelJoint>());
-        var morphSize = checked(_source.MorphOffsetCount * Marshal.SizeOf<GpuModelMorphOffset>());
+        // Not Marshal.SizeOf, which makes garbage with NativeAOT
+        var jointSize = checked(_source.Joints.Length * Unsafe.SizeOf<GpuModelJoint>());
+        var morphSize = checked(_source.MorphOffsetCount * Unsafe.SizeOf<GpuModelMorphOffset>());
         if (_jointBuffer == null || _morphBuffer == null || _transferBuffer == null)
         {
             DisposeBuffers();

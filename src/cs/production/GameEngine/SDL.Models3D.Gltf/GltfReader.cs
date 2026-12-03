@@ -30,18 +30,20 @@ internal sealed class GltfReader
 
     private readonly JsonElement _root;
     private readonly ReadOnlyMemory<byte> _binary;
-    private readonly List<GpuModelVertex> _vertices = [];
-    private readonly List<uint> _indices = [];
+    private readonly List<GpuModelVertex[]> _vertices = [];
+    private readonly List<uint[]> _indices = [];
     private readonly List<GpuModelPart> _parts = [];
     private readonly List<GpuModelMaterial> _materials = [];
     private readonly List<GltfImage> _images = [];
     private readonly Dictionary<int, int> _imageIndices = [];
     private GpuModelMaterial? _defaultMaterial;
-    private readonly Dictionary<(int Mesh, int Primitive, bool IsMirrored, int JointCount), (int First, int Count, GpuModelMorphOffset[][] Targets)> _ranges = [];
+    private readonly Dictionary<(int Mesh, int Primitive, bool IsMirrored, int JointCount), MeshRange> _ranges = [];
     private readonly Dictionary<(int Skin, int Node), int> _firstJoints = [];
     private readonly List<GltfJoint> _joints = [];
     private readonly List<GltfMorph> _morphs = [];
     private readonly HashSet<string> _ignored = [];
+    private int _vertexCount;
+    private int _indexCount;
     private GltfNode[] _nodes = [];
     private int[] _nodeOrder = [];
     private Matrix4x4[] _matrices = [];
@@ -429,11 +431,6 @@ internal sealed class GltfReader
                 _ranges.Add(key, range);
             }
 
-            if (range.Count == 0)
-            {
-                continue;
-            }
-
             var firstMorphVertex = 0;
             GpuModelMorphOffset[]? morph = null;
             if (range.Targets.Length != _nodes[node].MorphWeights.Length)
@@ -454,13 +451,13 @@ internal sealed class GltfReader
                 name,
                 material >= 0 ? _materials[material] : _defaultMaterial ??= new GpuModelMaterial(),
                 transform,
-                range.First,
-                range.Count,
+                range.FirstIndex,
+                range.Indices.Length,
                 firstJoint,
                 firstMorphVertex));
-            for (var i = range.First; i < range.First + range.Count; i++)
+            foreach (var index in range.Indices)
             {
-                var vertex = _vertices[(int)_indices[i]];
+                var vertex = range.Vertices[index - range.FirstVertex];
                 vertex.Position += morph?[vertex.MorphVertex].Position ?? Vector3.Zero;
                 var position = isSkinned ? GetPositionAtRest(vertex, firstJoint) : Vector3.Transform(vertex.Position, transform);
                 _min = Vector3.Min(_min, position);
@@ -610,7 +607,7 @@ internal sealed class GltfReader
         return [new GltfChannel(node, property, kind, times, values)];
     }
 
-    private (int First, int Count, GpuModelMorphOffset[][] Targets) ReadPrimitive(JsonElement primitive, bool isMirrored, int jointCount)
+    private MeshRange ReadPrimitive(JsonElement primitive, bool isMirrored, int jointCount)
     {
         var mode = GetInt(primitive, "mode", ModeTriangles);
         if (mode != ModeTriangles)
@@ -647,7 +644,7 @@ internal sealed class GltfReader
         var targets = ReadTargets(primitive, count);
         var indices = primitive.TryGetProperty("indices", out var accessor)
             ? ReadIndices(accessor.GetInt32(), count)
-            : [.. Enumerable.Range(0, count)];
+            : GetOwnIndices(count);
         if (indices.Length % 3 != 0)
         {
             throw new InvalidDataException($"The .glb file is damaged: a mesh of triangles has {indices.Length} indices.");
@@ -658,7 +655,7 @@ internal sealed class GltfReader
             // Each face is flat, so faces can't share vertices
             vertices = [.. indices.Select(index => vertices[index])];
             targets = [.. targets.Select(target => indices.Select(index => target[index]).ToArray())];
-            indices = [.. Enumerable.Range(0, vertices.Length)];
+            indices = GetOwnIndices(vertices.Length);
             for (var i = 0; i < vertices.Length; i += 3)
             {
                 var (a, b, c) = (vertices[i].Position, vertices[i + 1].Position, vertices[i + 2].Position);
@@ -677,18 +674,33 @@ internal sealed class GltfReader
             vertices[i].MorphVertex = (uint)i;
         }
 
-        var firstVertex = _vertices.Count;
-        var firstIndex = _indices.Count;
-        _vertices.AddRange(vertices);
+        // All meshes are in the same buffers on the GPU. Changed in place and kept as they are: they can be large
         for (var i = 0; i < indices.Length; i += 3)
         {
-            var (second, third) = isMirrored ? (i + 2, i + 1) : (i + 1, i + 2);
-            _indices.Add((uint)(firstVertex + indices[i]));
-            _indices.Add((uint)(firstVertex + indices[second]));
-            _indices.Add((uint)(firstVertex + indices[third]));
+            var (second, third) = isMirrored ? (indices[i + 2], indices[i + 1]) : (indices[i + 1], indices[i + 2]);
+            indices[i] += (uint)_vertexCount;
+            indices[i + 1] = second + (uint)_vertexCount;
+            indices[i + 2] = third + (uint)_vertexCount;
         }
 
-        return (firstIndex, indices.Length, targets);
+        var range = new MeshRange(_vertexCount, vertices, _indexCount, indices, targets);
+        _vertices.Add(vertices);
+        _indices.Add(indices);
+        _vertexCount = checked(_vertexCount + vertices.Length);
+        _indexCount = checked(_indexCount + indices.Length);
+        return range;
+    }
+
+    // For triangles that don't share vertices
+    private static uint[] GetOwnIndices(int count)
+    {
+        var result = new uint[count];
+        for (var i = 0; i < count; i++)
+        {
+            result[i] = (uint)i;
+        }
+
+        return result;
     }
 
     private static Vector3 GetNormal(Vector3 a, Vector3 b, Vector3 c)
@@ -794,7 +806,7 @@ internal sealed class GltfReader
         return attributes.TryGetProperty(name, out var accessor) ? ReadAccessor(accessor.GetInt32(), out size) : null;
     }
 
-    private int[] ReadIndices(int accessorIndex, int vertexCount)
+    private uint[] ReadIndices(int accessorIndex, int vertexCount)
     {
         var (accessor, data, stride, count) = GetAccessor(accessorIndex, out var componentType, out var size);
         if (size != 1 || accessor.TryGetProperty("sparse", out _))
@@ -802,10 +814,10 @@ internal sealed class GltfReader
             throw new InvalidDataException("The .glb file is damaged: a mesh's indices aren't single numbers.");
         }
 
-        var result = new int[count];
+        var result = new uint[count];
         for (var i = 0; i < count; i++)
         {
-            result[i] = ReadIndex(data.Span[(i * stride)..], componentType, vertexCount);
+            result[i] = (uint)ReadIndex(data.Span[(i * stride)..], componentType, vertexCount);
         }
 
         return result;
@@ -951,4 +963,7 @@ internal sealed class GltfReader
             _ => throw new InvalidDataException($"The .glb file is damaged: numbers of type {componentType}.")
         };
     }
+
+    // A part of a mesh, and where it is among all vertices and indices. Objects with the same mesh share it
+    private sealed record MeshRange(int FirstVertex, GpuModelVertex[] Vertices, int FirstIndex, uint[] Indices, GpuModelMorphOffset[][] Targets);
 }

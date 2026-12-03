@@ -35,6 +35,13 @@ public sealed class ApplicationOptions : BaseOptions
     public bool? IsEnabledAssetHotReload { get; set; }
 
     /// <summary>
+    ///     Gets or sets whether the application's own pools, such as those of command buffers and render passes, log what was leased from them
+    ///     and never came back, and where it was leased. It takes a stack trace for each lease, which is garbage in every frame: turn it off to
+    ///     measure performance. If <c>null</c>: on in Debug builds of the application, and off otherwise.
+    /// </summary>
+    public bool? IsEnabledPoolLeakTracking { get; set; }
+
+    /// <summary>
     ///     Gets or sets a value indicating whether the application runs without showing any window or coming to the front, such as to test
     ///     it or take screenshots while someone uses the computer. Everything else works as usual: it updates, draws, and takes the events
     ///     that are pushed to it. Defaults to <c>true</c> if the <c>BOTTLENOSELABS_SDL_HIDDEN</c> environment variable is <c>1</c>, and

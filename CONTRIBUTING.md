@@ -164,7 +164,17 @@ dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- watch src/cs/
 dotnet run --project src/cs/games/Diorama                               # In another terminal; then edit Assets/Raw/Models/Diorama.model.cs
 ```
 
-Add `-- --screenshot <file.bmp>` to save one frame and quit, or `-- --no-hot-reload` to keep the assets it started with.
+Drag next to its windows to turn the camera around the model, and scroll to zoom.
+
+It's also for testing other models, and how fast they are. Click **Open...** in its **Diorama** window to choose a `.glb` file from anywhere, drop one on the window, or start with one:
+
+```bash
+dotnet run --project src/cs/games/Diorama -- --model ~/Downloads/Dog.glb
+```
+
+The **Performance** window has how long frames take, how much memory the game used in the last minute in RAM and on the GPU (only on macOS) and when there were garbage collections, how long the model took to load, and how much there is to it. Turn off **Wait for the screen** to compare models: with it, all that are fast enough take as long as the screen does. For numbers like those of a published game, run it with `--configuration Release -p:IsEnabledImGui=true` after cooking its assets. F1 hides all windows.
+
+Add `--screenshot <file.bmp>` to save one frame and quit, or `--no-hot-reload` to keep the assets it started with.
 
 ## SDL
 

@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Text;
 using static bottlenoselabs.ImGui.Interop;
 
@@ -98,6 +99,16 @@ public static unsafe class Gui
     }
 
     /// <summary>
+    ///     Sets whether the next window is collapsed, so only its title is shown until the user opens it.
+    /// </summary>
+    /// <param name="isCollapsed">Whether it's collapsed.</param>
+    /// <param name="condition">When to set it.</param>
+    public static void SetNextWindowCollapsed(bool isCollapsed, GuiCondition condition = GuiCondition.FirstUse)
+    {
+        ImGui_SetNextWindowCollapsed(isCollapsed, GetCondition(condition));
+    }
+
+    /// <summary>
     ///     Lets windows be docked to the edges of the application's main window. The game stays visible, and gets the mouse, where nothing is
     ///     docked. Call it each frame, before the windows.
     /// </summary>
@@ -116,6 +127,27 @@ public static unsafe class Gui
         {
             ImGui_TextUnformatted(textPointer);
         }
+    }
+
+    /// <summary>
+    ///     Shows text with values in it, such as <c>$"{count} triangles"</c>. It doesn't become a string, so it makes no garbage.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    public static void Text(ref DefaultInterpolatedStringHandler text)
+    {
+        Text(text.Text);
+        text.Clear();
+    }
+
+    /// <summary>
+    ///     Shows text with values in it in a color. It doesn't become a string, so it makes no garbage.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="color">The color's red, green, blue and opacity, from 0 to 1.</param>
+    public static void Text(ref DefaultInterpolatedStringHandler text, Vector4 color)
+    {
+        Text(text.Text, color);
+        text.Clear();
     }
 
     /// <summary>
@@ -317,6 +349,82 @@ public static unsafe class Gui
     }
 
     /// <summary>
+    ///     Shows numbers as a line, such as how long the last frames took.
+    /// </summary>
+    /// <param name="label">The label, to the right of it.</param>
+    /// <param name="values">The numbers, from left to right.</param>
+    /// <param name="minimum">The number at the bottom.</param>
+    /// <param name="maximum">The number at the top.</param>
+    /// <param name="size">How big to show it, without the label.</param>
+    /// <param name="firstIndex">
+    ///     The index of the number at the left, if the oldest isn't the first in <paramref name="values" />. Those before it come after the last.
+    /// </param>
+    public static void PlotLines(
+        ReadOnlySpan<char> label,
+        ReadOnlySpan<float> values,
+        float minimum,
+        float maximum,
+        Vector2 size,
+        int firstIndex = 0)
+    {
+        fixed (byte* labelPointer = ToUtf8(label, stackalloc byte[StackSize]))
+        fixed (float* valuesPointer = values)
+        {
+            ImGui_PlotLinesEx(labelPointer, valuesPointer, values.Length, firstIndex, null, minimum, maximum, size, sizeof(float));
+        }
+    }
+
+    /// <summary>
+    ///     Shows several lines over each other, to compare them. The mouse shows the numbers of the first.
+    /// </summary>
+    /// <param name="label">The label, to the right of them.</param>
+    /// <param name="lines">The lines. The last is in front.</param>
+    /// <param name="minimum">The number at the bottom.</param>
+    /// <param name="maximum">The number at the top.</param>
+    /// <param name="size">How big to show them, without the label.</param>
+    /// <param name="firstIndex">The index of the number at the left, the same for all lines.</param>
+    public static void PlotLines(
+        ReadOnlySpan<char> label,
+        ReadOnlySpan<GuiPlotLine> lines,
+        float minimum,
+        float maximum,
+        Vector2 size,
+        int firstIndex = 0)
+    {
+        PushId(label);
+        var position = ImGui_GetCursorScreenPos();
+        for (var i = 0; i < lines.Length; i++)
+        {
+            ImGui_PushStyleColorImVec4(ImGuiCol.ImGuiCol_PlotLines, lines[i].Color);
+            ImGui_PushStyleColorImVec4(ImGuiCol.ImGuiCol_PlotHistogram, lines[i].Color);
+            if (i > 0)
+            {
+                // In the same place, without hiding the lines before it
+                ImGui_SetCursorScreenPos(position);
+                ImGui_PushStyleColorImVec4(ImGuiCol.ImGuiCol_FrameBg, Vector4.Zero);
+            }
+
+            // Only the first shows the label
+            var lineLabel = i == 0 ? label : "##Line";
+            ImGui_PushIDInt(i);
+            var values = lines[i].Values.Span;
+            if (lines[i].IsBars)
+            {
+                PlotBars(lineLabel, values, minimum, maximum, size, firstIndex);
+            }
+            else
+            {
+                PlotLines(lineLabel, values, minimum, maximum, size, firstIndex);
+            }
+
+            PopId();
+            ImGui_PopStyleColorEx(i > 0 ? 3 : 2);
+        }
+
+        PopId();
+    }
+
+    /// <summary>
     ///     Begins a table. Only call <see cref="EndTable" /> if this returns <c>true</c>.
     /// </summary>
     /// <param name="id">What tells the table apart from others in the window. It isn't shown.</param>
@@ -426,13 +534,26 @@ public static unsafe class Gui
         };
     }
 
+    private static void PlotBars(ReadOnlySpan<char> label, ReadOnlySpan<float> values, float minimum, float maximum, Vector2 size, int firstIndex)
+    {
+        fixed (byte* labelPointer = ToUtf8(label, stackalloc byte[StackSize]))
+        fixed (float* valuesPointer = values)
+        {
+            ImGui_PlotHistogramEx(labelPointer, valuesPointer, values.Length, firstIndex, null, minimum, maximum, size, sizeof(float));
+        }
+    }
+
     private static ReadOnlySpan<byte> ToUtf8(ReadOnlySpan<char> text, Span<byte> buffer)
     {
         // With a 0 at the end, as C wants it
-        var maximumSize = Encoding.UTF8.GetMaxByteCount(text.Length) + 1;
-        if (maximumSize > buffer.Length)
+        if (Encoding.UTF8.GetMaxByteCount(text.Length) >= buffer.Length)
         {
-            buffer = new byte[maximumSize];
+            // Most texts need much less than that
+            var neededSize = Encoding.UTF8.GetByteCount(text) + 1;
+            if (neededSize > buffer.Length)
+            {
+                buffer = new byte[neededSize];
+            }
         }
 
         var size = Encoding.UTF8.GetBytes(text, buffer);

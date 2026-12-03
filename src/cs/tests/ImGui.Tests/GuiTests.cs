@@ -74,6 +74,90 @@ public sealed unsafe class GuiTests : IDisposable
     }
 
     [Fact]
+    public void ACollapsedWindowIsOpenedByTheUserOnly()
+    {
+        var isOpen = true;
+        void Show()
+        {
+            ImGui_NewFrame();
+            Gui.SetNextWindowCollapsed(true);
+            isOpen = Gui.Begin("Viewer");
+            Gui.End();
+            EndFrame();
+        }
+
+        Show();
+        Show();
+        Assert.False(isOpen);
+
+        // As the arrow in its title does. It isn't collapsed again by the next frames
+        ImGui_SetWindowCollapsedStr("Viewer"u8, false, ImGuiCond.ImGuiCond_Always);
+        Show();
+        Show();
+        Assert.True(isOpen);
+    }
+
+    [Fact]
+    public void PlotLinesHasTheSizeItIsGiven()
+    {
+        var size = Vector2.Zero;
+
+        RunFrame(() =>
+        {
+            Gui.PlotLines("##Frames", [3, 1, 2], 0, 4, new Vector2(120, 40), firstIndex: 1);
+            size = ImGui_GetItemRectSize();
+        });
+
+        Assert.Equal(new Vector2(120, 40), size);
+    }
+
+    [Fact]
+    public void SeveralPlotLinesAreInTheSamePlace()
+    {
+        var (one, several) = (0f, 0f);
+
+        RunFrame(() =>
+        {
+            var start = ImGui_GetCursorPosY();
+            Gui.PlotLines("##One", [3, 1, 2], 0, 4, new Vector2(120, 40));
+            one = ImGui_GetCursorPosY() - start;
+
+            start = ImGui_GetCursorPosY();
+            GuiPlotLine[] lines = [new(new float[] { 3, 1, 2 }, Vector4.One), new(new float[] { 0, float.MaxValue, 0 }, Vector4.UnitW, IsBars: true)];
+            Gui.PlotLines("##Several", lines, 0, 4, new Vector2(120, 40));
+            several = ImGui_GetCursorPosY() - start;
+        });
+
+        Assert.True(one >= 40);
+        Assert.Equal(one, several);
+    }
+
+    [Fact]
+    public void TextsAndPlotLinesMakeNoGarbage()
+    {
+        var values = new float[] { 3, 1, 2 };
+        var text = "Frames".ToCharArray();
+        var size = 0L;
+        for (var i = 0; i < 2; i++)
+        {
+            // The first time, there's also what .NET only does once
+            RunFrame(() =>
+            {
+                var start = GC.GetAllocatedBytesForCurrentThread();
+                Gui.Text(text.AsSpan(0, 5), Vector4.One);
+                Gui.Text($"{values.Length} values, {values[0]:F2} is the first");
+                Gui.Text($"{values.Length} values", Vector4.One);
+                Gui.TextWrapped("This is longer than the others, as what explains something is: more than a hundred characters, over two lines.");
+                ReadOnlySpan<GuiPlotLine> lines = [new(values, Vector4.One), new(values, Vector4.UnitW, IsBars: true)];
+                Gui.PlotLines("##Lines", lines, 0, 4, new Vector2(120, 40));
+                size = GC.GetAllocatedBytesForCurrentThread() - start;
+            });
+        }
+
+        Assert.Equal(0, size);
+    }
+
+    [Fact]
     public void ButtonsInATablesRowsAreToldApart()
     {
         var pressed = string.Empty;

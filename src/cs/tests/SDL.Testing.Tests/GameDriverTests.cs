@@ -69,6 +69,19 @@ public sealed class GameDriverTests
     }
 
     [Fact]
+    public void AClosedWindowsTextureIsNotReleasedTwice()
+    {
+        using var game = Games.StartTestGame("gpu");
+        for (var i = 0; i < 5; i++)
+        {
+            game.SendCommand("open and close window");
+            game.Step(2);
+        }
+
+        Assert.Equal(Blue, game.TakeScreenshot().GetPixel(0, 0));
+    }
+
+    [Fact]
     public void GamesAnswerTheirOwnCommands()
     {
         using var game = Games.StartTestGame();
