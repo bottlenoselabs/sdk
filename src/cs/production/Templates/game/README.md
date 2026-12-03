@@ -10,7 +10,7 @@ dotnet run --project ./src/cs/MyGame
 
 A window opens with a square bouncing around; press Escape or close the window to quit. The game is in `src/cs/MyGame/Game.cs`.
 
-The game uses [SDL](https://github.com/libsdl-org/SDL) through the `bottlenoselabs.SDL` package, which the SDK adds: see [Games](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#sdl).
+The game uses [SDL](https://github.com/libsdl-org/SDL) through the `bottlenoselabs.Engine` package, which the SDK adds: see [Games](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#the-engine). It also has 3D models, tools to show over the game, and tests that play it.
 
 Debug builds use the JIT for fast iteration.
 

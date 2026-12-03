@@ -10,7 +10,7 @@
     <RootNamespace>bottlenoselabs.GameEditor</RootNamespace>
     <!-- Games publish with NativeAOT: report trimming and NativeAOT problems when this library builds, not when a game publishes -->
     <IsAotCompatible>true</IsAotCompatible>
-    <!-- Not a package yet, because bottlenoselabs.SDL.ImGui isn't -->
+    <!-- Inside the bottlenoselabs.Engine package (../Engine), not a package of its own -->
     <IsPackable>false</IsPackable>
     <!-- To give SDL the shaders -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

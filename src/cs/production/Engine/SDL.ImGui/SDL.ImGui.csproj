@@ -9,7 +9,7 @@
     <RootNamespace>bottlenoselabs.SDL.ImGui</RootNamespace>
     <!-- Games publish with NativeAOT: report trimming and NativeAOT problems when this library builds, not when a game publishes -->
     <IsAotCompatible>true</IsAotCompatible>
-    <!-- Not a package yet, because bottlenoselabs.ImGui isn't -->
+    <!-- Inside the bottlenoselabs.Engine package (../Engine), not a package of its own -->
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 

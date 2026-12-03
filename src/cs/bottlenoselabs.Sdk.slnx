@@ -12,6 +12,7 @@
     <Project Path="production/Assetyard/Assetyard.Tool/Assetyard.Tool.csproj" />
   </Folder>
   <Folder Name="/production/Engine/">
+    <Project Path="production/Engine/Engine/Engine.csproj" />
     <Project Path="production/Engine/GameEditor/GameEditor.csproj" />
     <Project Path="production/Engine/ImGui/ImGui.csproj" />
     <Project Path="production/Engine/SDL/SDL.csproj" />

@@ -1,7 +1,7 @@
-# Builds the native SDL library for every platform from the ext/SDL submodule, with ext/build-sdl.sh, and uploads each as an
-# artifact named `sdl-native-<runtime identifier>` holding lib/<runtime identifier>/. Used by this repository's main workflow.
+# Builds a native library, SDL or ImGui, for every platform from its submodule in ext/, with its script in ext/, and uploads each as an
+# artifact named `<name>-native-<runtime identifier>` holding lib/<runtime identifier>/. Used by this repository's main workflow.
 #
-# Each platform is only built when its inputs change: the SDL commit and the build script. A finished build comes from, in order:
+# Each platform is only built when its inputs change: the submodule's commit and the build files. A finished build comes from, in order:
 #   1. the store: an asset of the `native-builds` release (ext/native-store.sh), which never expires and every branch can read;
 #   2. an Actions cache, which GitHub deletes after 7 days unused;
 #   3. a build.
@@ -11,10 +11,39 @@
 #
 # The store and caches are only read and written on Linux runners: a stored or cached platform needs no Windows or macOS runner.
 
-name: "SDL native"
+name: "Native library"
 
 on:
   workflow_call:
+    inputs:
+      name:
+        description: "The library's short name, for artifacts, the store and caches: sdl or imgui"
+        type: string
+        required: true
+      title:
+        description: "The library's name, for the names of jobs"
+        type: string
+        required: true
+      submodule:
+        description: "The submodule with its source"
+        type: string
+        required: true
+      build-script:
+        description: "The script that builds it, which takes a runtime identifier"
+        type: string
+        required: true
+      build-files:
+        description: "The files in this repository that it's built with, one pattern per line. When one changes, it's built again"
+        type: string
+        required: true
+      linux-library:
+        description: "The library's file name on Linux, to check which glibc it needs"
+        type: string
+        required: true
+      linux-packages:
+        description: "The Ubuntu packages to build it with on Linux"
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -23,7 +52,7 @@ jobs:
 
   # Which platforms are stored or cached, and the build matrices for the others
   lookup-job:
-    name: "SDL: look up the store and cache"
+    name: "${{ inputs.title }}: look up the store and cache"
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -48,11 +77,13 @@ jobs:
         id: lookup
         env:
           GH_TOKEN: ${{ github.token }}
-          BUILD_SCRIPT_HASH: ${{ hashFiles('ext/build-sdl.sh') }}
+          NAME: ${{ inputs.name }}
+          SUBMODULE: ${{ inputs.submodule }}
+          BUILD_FILES_HASH: ${{ hashFiles(inputs.build-files) }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           # The commit the submodule is pinned to, read without cloning it. Linux is built on Ubuntu 22.04 (see linux-build-job)
-          SDL_COMMIT="$(git ls-tree HEAD ext/SDL | awk '{ print $3 }')"
+          COMMIT="$(git ls-tree HEAD "$SUBMODULE" | awk '{ print $3 }')"
 
           # A run can restore caches saved on its own branch or on the default branch
           is_cached() {
@@ -67,8 +98,8 @@ jobs:
 
           keys='{}'; assets='{}'; found='[]'; missing='[]'; build='[]'; linux_build='[]'
           for rid in win-x64 win-arm64 osx-x64 osx-arm64 linux-x64 linux-arm64; do
-            key="sdl-native-$rid-ubuntu22.04-$SDL_COMMIT-$BUILD_SCRIPT_HASH"
-            asset="$(./ext/native-store.sh asset-name sdl-native "$rid" "$key")"
+            key="$NAME-native-$rid-ubuntu22.04-$COMMIT-$BUILD_FILES_HASH"
+            asset="$(./ext/native-store.sh asset-name "$NAME-native" "$rid" "$key")"
             keys="$(jq -c --arg p "$rid" --arg k "$key" '. + {($p): $k}' <<< "$keys")"
             assets="$(jq -c --arg p "$rid" --arg a "$asset" '. + {($p): $a}' <<< "$assets")"
             source=""
@@ -103,7 +134,7 @@ jobs:
 
   # Platforms found in the store or a cache: to an artifact, and, on the default branch, from a cache into the store
   found-job:
-    name: "SDL: stored or cached"
+    name: "${{ inputs.title }}: stored or cached"
     needs: [lookup-job]
     if: ${{ needs.lookup-job.outputs.found != '[]' }}
     runs-on: ubuntu-latest
@@ -141,7 +172,7 @@ jobs:
       - name: "Upload"
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: "sdl-native-${{ matrix.rid }}"
+          name: "${{ inputs.name }}-native-${{ matrix.rid }}"
           path: "lib/${{ matrix.rid }}"
           if-no-files-found: error
 
@@ -153,7 +184,7 @@ jobs:
   # Windows and macOS platforms that aren't stored or cached; Linux is built in linux-build-job. No matrix values in the name, so
   # a skipped job reads well
   build-job:
-    name: "SDL: build"
+    name: "${{ inputs.title }}: build"
     needs: [lookup-job]
     if: ${{ needs.lookup-job.outputs.build != '[]' }}
     runs-on: ${{ matrix.os }}
@@ -170,24 +201,27 @@ jobs:
       - name: "Clone Git repository"
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: "Clone SDL"
-        run: git submodule update --init --depth 1 ext/SDL
+      - name: "Clone ${{ inputs.title }}"
+        env:
+          SUBMODULE: ${{ inputs.submodule }}
+        run: git submodule update --init --depth 1 "$SUBMODULE"
 
       - name: "Build"
         env:
           RID: ${{ matrix.rid }}
-        run: ./ext/build-sdl.sh "$RID"
+          BUILD_SCRIPT: ${{ inputs.build-script }}
+        run: bash "$BUILD_SCRIPT" "$RID"
 
       - name: "Upload"
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: "sdl-native-${{ matrix.rid }}"
+          name: "${{ inputs.name }}-native-${{ matrix.rid }}"
           path: "lib/${{ matrix.rid }}"
           if-no-files-found: error
 
   # Linux platforms that aren't stored or cached
   linux-build-job:
-    name: "SDL: build on Linux"
+    name: "${{ inputs.title }}: build on Linux"
     needs: [lookup-job]
     if: ${{ needs.lookup-job.outputs.linux-build != '[]' }}
     runs-on: ${{ matrix.os }}
@@ -217,46 +251,48 @@ jobs:
         # The container runs as root, but the workspace belongs to the runner's user
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-      - name: "Clone SDL"
-        run: git submodule update --init --depth 1 ext/SDL
+      - name: "Clone ${{ inputs.title }}"
+        env:
+          SUBMODULE: ${{ inputs.submodule }}
+        run: git submodule update --init --depth 1 "$SUBMODULE"
 
       - name: "Install build dependencies"
-        # https://wiki.libsdl.org/SDL3/README-linux. SDL loads these libraries at runtime; only their headers are needed to build
+        env:
+          PACKAGES: ${{ inputs.linux-packages }}
         run: |
-          DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends build-essential cmake ninja-build pkg-config \
-            libasound2-dev libpulse-dev libaudio-dev libjack-dev libsndio-dev libpipewire-0.3-dev \
-            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev \
-            libdrm-dev libgbm-dev libgl1-mesa-dev libgles2-mesa-dev libegl1-mesa-dev \
-            libwayland-dev libdecor-0-dev liburing-dev libdbus-1-dev libibus-1.0-dev libudev-dev fcitx-libs-dev
+          # Split into one argument per package
+          # shellcheck disable=SC2086
+          DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends $PACKAGES
 
       - name: "Build"
         env:
           RID: ${{ matrix.rid }}
-        run: ./ext/build-sdl.sh "$RID"
+          BUILD_SCRIPT: ${{ inputs.build-script }}
+        run: bash "$BUILD_SCRIPT" "$RID"
 
       - name: "Check glibc"
         env:
-          RID: ${{ matrix.rid }}
+          LIBRARY: "lib/${{ matrix.rid }}/${{ inputs.linux-library }}"
         run: |
           # The newest glibc symbol version the library needs; it must not exceed Ubuntu 22.04's
-          NEWEST="$(grep -aoE 'GLIBC_2\.[0-9]+(\.[0-9]+)?' "lib/$RID/libSDL3.so" | sort -uV | tail -n 1)"
-          echo "lib/$RID/libSDL3.so needs up to $NEWEST"
+          NEWEST="$(grep -aoE 'GLIBC_2\.[0-9]+(\.[0-9]+)?' "$LIBRARY" | sort -uV | tail -n 1)"
+          echo "$LIBRARY needs up to $NEWEST"
           if [[ "$(printf '%s\n' "$NEWEST" GLIBC_2.35 | sort -V | tail -n 1)" != "GLIBC_2.35" ]]; then
-            echo "::error::lib/$RID/libSDL3.so needs $NEWEST, newer than glibc 2.35; it won't load on older Linux distributions"
+            echo "::error::$LIBRARY needs $NEWEST, newer than glibc 2.35; it won't load on older Linux distributions"
             exit 1
           fi
 
       - name: "Upload"
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: "sdl-native-${{ matrix.rid }}"
+          name: "${{ inputs.name }}-native-${{ matrix.rid }}"
           path: "lib/${{ matrix.rid }}"
           if-no-files-found: error
 
   # Each platform that was built and passed, saved on its own, from Linux, even if another platform failed: to the cache, and on
   # the default branch to the store
   save-job:
-    name: "SDL: save"
+    name: "${{ inputs.title }}: save"
     needs: [lookup-job, build-job, linux-build-job]
     if: ${{ always() && needs.lookup-job.result == 'success' && needs.lookup-job.outputs.missing != '[]' }}
     runs-on: ubuntu-latest
@@ -278,7 +314,7 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: "sdl-native-${{ matrix.rid }}"
+          name: "${{ inputs.name }}-native-${{ matrix.rid }}"
           path: "lib/${{ matrix.rid }}"
 
       - name: "Into the cache"

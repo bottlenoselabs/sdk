@@ -1,0 +1,23 @@
+<!-- Tests that play a game, with bottlenoselabs.SDL.Testing from the engine's package -->
+<Project Sdk="bottlenoselabs.Sdk.Tests">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="bottlenoselabs.Engine" Version="$(BottlenoseLabsSdkVersion)" />
+  </ItemGroup>
+
+  <!-- The game: built with the tests, but not part of them. GameAppTests finds it by this name -->
+  <ItemGroup>
+    <ProjectReference Include="../GameApp/GameApp.csproj" ReferenceOutputAssembly="false" OutputItemType="_GameAssembly" />
+  </ItemGroup>
+
+  <Target Name="_AddGamePath" AfterTargets="ResolveProjectReferences" BeforeTargets="GetAssemblyAttributes">
+    <ItemGroup>
+      <AssemblyMetadata Include="GamePath" Value="@(_GameAssembly->'%(FullPath)')" />
+    </ItemGroup>
+  </Target>
+
+</Project>

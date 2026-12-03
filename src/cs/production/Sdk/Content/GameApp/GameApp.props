@@ -27,11 +27,11 @@
     <ApplicationManifest>$(_BottlenoseLabsSdkContentDirectoryPath)/GameApp/Packaging/app.manifest</ApplicationManifest>
   </PropertyGroup>
 
-  <!-- SDL (https://github.com/libsdl-org/SDL) for windows, input, audio, 2D rendering and the GPU: every game references the bottlenoselabs.SDL
-       package, which brings the native library for every platform. Its version is the SDK's own, since they're released together; set
-       `SdlPackageVersion` to use another -->
+  <!-- Every game references the bottlenoselabs.Engine package: 3D models, development tools and tests. It brings bottlenoselabs.SDL, with
+       SDL (https://github.com/libsdl-org/SDL) for windows, input, audio, 2D rendering and the GPU, and its native library for every
+       platform. Its version is the SDK's own, since they're released together; set `EnginePackageVersion` to use another -->
   <PropertyGroup>
-    <SdlPackageVersion>$(BottlenoseLabsSdkVersion)</SdlPackageVersion>
+    <EnginePackageVersion>$(BottlenoseLabsSdkVersion)</EnginePackageVersion>
   </PropertyGroup>
 
 </Project>

@@ -1,6 +1,6 @@
 # bottlenoselabs.SDL.Models3D.Gltf
 
-Load 3D models from `.glb` files (binary glTF), and draw and animate them with the GPU API of [bottlenoselabs.SDL](https://www.nuget.org/packages/bottlenoselabs.SDL). The files can come from any tool that exports glTF. [Assetyard](https://www.nuget.org/packages/bottlenoselabs.Assetyard) cooks them from Blender files, or from C# scripts that use [bottlenoselabs.Assetyard.Models3D.Blender](https://www.nuget.org/packages/bottlenoselabs.Assetyard.Models3D.Blender).
+Load 3D models from `.glb` files (binary glTF), and draw and animate them with the GPU API of [bottlenoselabs.SDL](https://www.nuget.org/packages/bottlenoselabs.SDL). It's in the [bottlenoselabs.Engine](https://www.nuget.org/packages/bottlenoselabs.Engine) package, which games that use `bottlenoselabs.Sdk.GameApp` already have. The files can come from any tool that exports glTF. [Assetyard](https://www.nuget.org/packages/bottlenoselabs.Assetyard) cooks them from Blender files, or from C# scripts that use [bottlenoselabs.Assetyard.Models3D.Blender](https://www.nuget.org/packages/bottlenoselabs.Assetyard.Models3D.Blender).
 
 Load a model by its path in the cooked assets, and draw its parts:
 

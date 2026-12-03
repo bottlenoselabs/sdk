@@ -1,5 +1,5 @@
 # Dear ImGui (ext/imgui) and its C API as one shared library. Built by ext/build-imgui.sh
-cmake_minimum_required(VERSION 3.24)
+cmake_minimum_required(VERSION 3.22)
 project(dcimgui LANGUAGES CXX)
 
 set(IMGUI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../imgui")

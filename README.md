@@ -30,10 +30,10 @@ Use one in your `.csproj`:
 
 | Library | What it is | Added by |
 | --- | --- | --- |
-| `bottlenoselabs.SDL` | [SDL 3](https://github.com/libsdl-org/SDL) for C#: an idiomatic API and 1:1 bindings | `bottlenoselabs.Sdk.GameApp` |
+| `bottlenoselabs.Engine` | What games are made of, on top of SDL: [3D models](src/cs/production/Engine/SDL.Models3D.Gltf/README.md), [tools over the game](docs/game-tools.md) with [Dear ImGui](https://github.com/ocornut/imgui), and [tests that play it](docs/testing-games.md) | `bottlenoselabs.Sdk.GameApp` |
+| `bottlenoselabs.SDL` | [SDL 3](https://github.com/libsdl-org/SDL) for C#: an idiomatic API and 1:1 bindings | `bottlenoselabs.Engine` |
 | `bottlenoselabs.SDL.Native` | SDL's native library for Windows, macOS and Linux | `bottlenoselabs.SDL` |
 | `bottlenoselabs.SDL.ShaderCross.Native` | [SDL_shadercross](https://github.com/libsdl-org/SDL_shadercross)'s native library, for apps that compile shaders while they run | You, when you need it |
-| `bottlenoselabs.SDL.Models3D.Gltf` | Load 3D models from `.glb` files (binary glTF) and draw them with SDL's GPU API | You, when you need it |
 | `bottlenoselabs.Assetyard.Models3D.Blender` | Describe 3D models in C#, which Assetyard cooks with Blender | Your model scripts, with `#:package` |
 
 | Tool | What it is | Install |
@@ -54,7 +54,9 @@ dotnet run --project ./src/cs/MyGame
 
 1. [Getting started](docs/getting-started.md): templates, and adding an SDK to an existing project.
 2. [Games](docs/games.md): SDL, assets, icons, and publishing for Windows, macOS and Linux.
-3. [Web apps](docs/web-apps.md): ASP.NET Core code that works with NativeAOT.
-4. [Workflows](docs/workflows.md): the reusable GitHub Actions workflows and releasing to NuGet.org.
-5. [Reference](docs/reference.md): every property the SDKs set, and how to change it.
-6. [Contributing](CONTRIBUTING.md): how the SDKs work, testing, and releasing.
+3. [Game tools](docs/game-tools.md): an editor and your own tools, shown over the game while it runs.
+4. [Testing games](docs/testing-games.md): tests that play the game, without showing a window.
+5. [Web apps](docs/web-apps.md): ASP.NET Core code that works with NativeAOT.
+6. [Workflows](docs/workflows.md): the reusable GitHub Actions workflows and releasing to NuGet.org.
+7. [Reference](docs/reference.md): every property the SDKs set, and how to change it.
+8. [Contributing](CONTRIBUTING.md): how the SDKs work, testing, and releasing.

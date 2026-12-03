@@ -1,0 +1,108 @@
+# Testing games
+
+`bottlenoselabs.SDL.Testing` plays your game from a test or a script. It sends the game input, steps it frame by frame, takes screenshots, and asks it things, and never shows a window. The game needs no changes, and can be a NativeAOT build. It's in the `bottlenoselabs.Engine` package.
+
+## A test project
+
+Use `bottlenoselabs.Sdk.Tests`, and pin it in `global.json` with the same version as `bottlenoselabs.Sdk.GameApp`. The game is built with the tests, and the tests find it through an assembly attribute:
+
+```xml
+<Project Sdk="bottlenoselabs.Sdk.Tests">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="bottlenoselabs.Engine" Version="$(BottlenoseLabsSdkVersion)" />
+    <ProjectReference Include="../MyGame/MyGame.csproj" ReferenceOutputAssembly="false" OutputItemType="_GameAssembly" />
+  </ItemGroup>
+
+  <Target Name="_AddGamePath" AfterTargets="ResolveProjectReferences" BeforeTargets="GetAssemblyAttributes">
+    <ItemGroup>
+      <AssemblyMetadata Include="GamePath" Value="@(_GameAssembly->'%(FullPath)')" />
+    </ItemGroup>
+  </Target>
+
+</Project>
+```
+
+```csharp
+using System.Reflection;
+using bottlenoselabs.SDL;
+using bottlenoselabs.SDL.Testing;
+
+public sealed class GameTests
+{
+    private static readonly string GamePath = typeof(GameTests).Assembly
+        .GetCustomAttributes<AssemblyMetadataAttribute>().Single(attribute => attribute.Key == "GamePath").Value!;
+
+    [Fact]
+    public void SpaceStartsTheGame()
+    {
+        using var game = GameDriver.Start(GamePath);
+        game.Press(KeyboardKey.Space);
+        game.Step(60);                              // One second in the game
+        Assert.Equal("playing", game.SendCommand("state"));
+    }
+}
+```
+
+The game answers `state` itself:
+
+```csharp
+// In your Application
+protected override string? OnTestCommand(string name, string argument)
+{
+    return name == "state" ? _state : null;
+}
+```
+
+## A script
+
+To try something out, or to let an AI agent see what its change does, write a script and run it with `dotnet run play.cs`:
+
+```csharp
+#:package bottlenoselabs.Engine@<version>
+using bottlenoselabs.SDL;
+using bottlenoselabs.SDL.Testing;
+
+using var game = GameDriver.StartProject("src/cs/MyGame");  // Builds it first
+game.KeyDown(KeyboardKey.W);
+game.Step(30);                                  // Half a second in the game
+game.KeyUp(KeyboardKey.W);
+game.Step();
+game.TakeScreenshot().SavePng("game.png");      // Look at it, then go on: add to the script and run it again
+```
+
+It goes the same way each time, so to find out where to click, take a screenshot, look at it, and add the next step.
+
+## What it does
+
+- **Time:** the game stands still until it's stepped. 1/60 of a second passes in the game with each frame, however long the frame takes, so it's much faster than playing.
+- **Input:** keys, text, the mouse and its wheel, touch, and gamepads. `Press`, `Click`, `Drag` and `Tap` step the frames they need. `KeyDown`, `MoveMouse` and others like them only arrive with the next frame. They're events, so SDL's functions that ask what's down now, such as `SDL_GetKeyboardState`, don't see them, except for gamepads.
+- **The game's state:** override `OnTestCommand` in the game to answer commands of its own, or to start at a certain level.
+- **When it goes wrong:** the exception has the game's exit code and the last it wrote to the console.
+
+## Tests that always go the same way
+
+The same input gives the same game, as long as the game only depends on its input and its time. Otherwise a test passes one time and fails the next. In the game:
+
+- **Time:** use the `deltaTime` that `OnUpdate` and `OnDraw` get. `Stopwatch` and `DateTime` go on in real time, also while the game stands still.
+- **Random numbers:** use a fixed seed in tests, and one `Random` of your own instead of `Random.Shared`, which has no seed:
+
+  ```csharp
+  _random = IsTesting ? new Random(1) : new Random();
+  ```
+
+- **Other threads:** what they finish arrives in another frame each time. In tests, wait for it, such as for a level that's loaded in the background.
+- **Saved games and settings:** check `Application.IsTesting` to leave those of whoever runs the test alone.
+
+In the test:
+
+- **Wait with `StepUntil`** for what happens in the game. It counts time in the game. `WaitUntil` goes no faster than real time, so only use it for what happens outside of the game, such as a file that's cooked.
+- **Check the game's state instead of pixels,** which aren't quite the same on each GPU. Compare screenshots only with others from the same run, such as before and after a key is pressed, not with a saved picture.
+
+## In CI
+
+Set the environment variable `SDL_VIDEODRIVER` to `dummy`: CI runners have no display. Games that draw with a window's `Renderer` run there. Those with SDL's GPU API need a GPU, so skip their tests in CI.

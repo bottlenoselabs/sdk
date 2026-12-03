@@ -475,8 +475,8 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
 
     [LoggerMessage(
         LogEventId.NativeLibraryMissing,
-        LogLevel.Error,
-        "The native ImGui library, dcimgui, isn't next to the application or can't be loaded, so there's no ImGui overlay.")]
+        LogLevel.Warning,
+        "The native ImGui library, dcimgui, isn't there or can't be loaded, so there's no ImGui overlay. Release builds leave it out, unless the project sets IsEnabledImGui to true.")]
     private static partial void LogNativeLibraryMissing(ILogger logger);
 
     [LoggerMessage(
