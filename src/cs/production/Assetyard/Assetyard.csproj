@@ -2,7 +2,7 @@
   Package bottlenoselabs.Assetyard: a .NET tool that cooks a game's assets, from Assets/Raw into Assets/Cooked: `assetyard cook`
   once, or `assetyard watch` while the game runs. Shaders are the first kind of asset: HLSL is compiled to SPIR-V, MSL and DXIL with
   SDL_shadercross, which each platform package carries for its own platform, from lib/shadercross/<platform>/
-  (ext/build-shadercross.sh).
+  (ext/build-shadercross.sh). Models are cooked to glTF with Blender, which isn't in the packages: it's found on the computer.
 
   One package per platform, plus a small one that points to them: `dotnet tool install` downloads only this computer's. They're
   framework-dependent, so all six can be packed on any computer; every .NET SDK has the runtime the tool needs.
@@ -23,8 +23,8 @@
     <!-- Assetyard: MIT, like this repository. The SDL_shadercross it carries: zlib (SDL_shadercross, SDL), Apache 2.0 (SPIRV-Cross),
          LLVM's University of Illinois/NCSA license (DirectXShaderCompiler) -->
     <PackageLicenseExpression>MIT AND Zlib AND Apache-2.0 AND NCSA</PackageLicenseExpression>
-    <PackageTags>assets;game;shaders;HLSL;SPIR-V;MSL;DXIL;SDL;hot-reload</PackageTags>
-    <PackageDescription>Cooks a game's assets, from Assets/Raw into Assets/Cooked, once or while the game runs. Shaders first: HLSL to SPIR-V, MSL and DXIL for SDL's GPU API, with SDL_shadercross. Run `dotnet assetyard watch` next to a game for hot reload.</PackageDescription>
+    <PackageTags>assets;game;shaders;models;Blender;glTF;HLSL;SPIR-V;MSL;DXIL;SDL;hot-reload</PackageTags>
+    <PackageDescription>Cooks a game's assets, from Assets/Raw into Assets/Cooked, once or while the game runs. Shaders: HLSL to SPIR-V, MSL and DXIL for SDL's GPU API, with SDL_shadercross. 3D models: Blender files and C# scripts to glTF, with Blender. Run `dotnet assetyard watch` next to a game for hot reload.</PackageDescription>
     <!-- This package's own readme, not the repository's -->
     <_UseRepositoryPackageReadme>false</_UseRepositoryPackageReadme>
     <_ShaderCrossDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../lib/shadercross'))</_ShaderCrossDirectory>
@@ -32,6 +32,8 @@
 
   <ItemGroup>
     <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="README.md" />
+    <!-- Run inside Blender, to cook models -->
+    <None Update="Blender/*.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- SDL_shadercross for the platform being built or packed (this computer's for a plain build), in shadercross/ next to the tool.

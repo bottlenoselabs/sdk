@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Installs Assetyard from the packages in nupkg/ (packed with `dotnet pack src/cs`), the way a game repository does, then cooks
 # Assets/Raw into Assets/Cooked and checks it: shaders, and a file copied as it is. Also checks that a broken shader fails with
-# its file and line.
+# its file and line. Then the models in Models/, if this computer has Blender; without it, only that their scripts run, and that
+# cooking them fails with an error that says so.
 #
 # Usage: src/cs/tests/Assetyard/test.sh
 #   Needs this computer's SDL_shadercross in lib/shadercross/ when packing: ext/build-shadercross.sh (CI downloads it).
@@ -17,6 +18,7 @@ version="${version#bottlenoselabs.Assetyard.}"
 work="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$work"' EXIT
 cp -R Assets "$work/"
+models="$(pwd)/Models"
 # NuGet's cache for this test: always the same folder, emptied first. The .NET CLI remembers, per user, the first path it saw
 # for each local tool version, so a temporary folder would leave it pointing at a deleted one on the next run
 packages="$(pwd -P)/.packages"
@@ -67,5 +69,68 @@ fi
 grep -q "Broken.frag.hlsl:3:12: error: use of undeclared identifier 'undefinedThing'" cook.log ||
     { echo "Unexpected error output:" >&2; cat cook.log >&2; exit 1; }
 [[ ! -e "$cooked/Shaders/Broken.frag.spv" ]] || { echo "A broken shader was cooked" >&2; exit 1; }
+
+rm Assets/Raw/Shaders/Broken.frag.hlsl
+
+# Models need Blender: without it, they fail with an error that says so, and everything else still cooks
+mkdir Assets/Raw/Models
+cp "$models"/*.cs Assets/Raw/Models/
+if ASSETYARD_BLENDER="$work/no-blender" dotnet assetyard cook > cook.log 2>&1; then
+    echo "Models cooked without Blender" >&2
+    exit 1
+fi
+grep -q "Blender not found at" cook.log && grep -q "; 4 failed" cook.log ||
+    { echo "Unexpected output without Blender:" >&2; cat cook.log >&2; exit 1; }
+
+# The scripts run with the packed library, and describe their models
+for model in Crate House Tree Worm; do
+    ASSETYARD_MODEL_OUTPUT="$model.json" dotnet run --file "Assets/Raw/Models/$model.model.cs" --property:PublishAot=false
+    grep -q '"format":1' "$model.json" || { echo "$model.model.cs didn't describe a model" >&2; exit 1; }
+done
+
+blender="${ASSETYARD_BLENDER:-$(command -v blender || true)}"
+if [[ -z "$blender" ]]; then
+    echo "Assetyard $version works; SKIPPED cooking models: no blender in PATH or ASSETYARD_BLENDER"
+    exit 0
+fi
+
+# A .blend file, saved twice so Blender leaves a Saved.blend1 backup next to it
+cat > save.py << 'PYTHON'
+import sys
+import bpy
+for _ in range(2):
+    bpy.ops.wm.save_as_mainfile(filepath=sys.argv[-1])
+PYTHON
+"$blender" --background --factory-startup --python-exit-code 1 --python save.py -- "$work/Assets/Raw/Models/Saved.blend" > /dev/null
+[[ -e Assets/Raw/Models/Saved.blend1 ]] || { echo "Blender left no backup, so the test doesn't check that it's ignored" >&2; exit 1; }
+
+dotnet assetyard cook
+for model in Crate House Tree Worm Saved; do
+    [[ "$(head -c 4 "$cooked/Models/$model.glb")" == "glTF" ]] || { echo "Not a glTF file: $cooked/Models/$model.glb" >&2; exit 1; }
+done
+# Only the cooked models: no scripts, includes, .blend files or backups
+[[ "$(ls "$cooked/Models" | wc -l | tr -d ' ')" == "5" ]] || { echo "Unexpected files:" >&2; ls "$cooked/Models" >&2; exit 1; }
+# The .glb's JSON is plain text: the character's skeleton and animation are in it, and the crate's cutter isn't
+grep -a -q '"skins"' "$cooked/Models/Worm.glb" && grep -a -q '"Wiggle"' "$cooked/Models/Worm.glb" && grep -a -q '"Stretch"' "$cooked/Models/Worm.glb" ||
+    { echo "Worm.glb should have a skin and the Wiggle and Stretch animations" >&2; exit 1; }
+if grep -a -q '"Cutter"' "$cooked/Models/Crate.glb"; then echo "Crate.glb has the cutter, which is disabled in renders" >&2; exit 1; fi
+
+# Broken scripts, one that doesn't compile, one that throws, and one with a modifier that Blender refuses: exit code 1, errors that
+# say where, and the previous cooked file stays
+cp "$cooked/Models/Crate.glb" crate-before.glb
+printf 'using System;\n\nUndefinedThing();\n' > Assets/Raw/Models/Crate.model.cs
+printf 'using System;\n\nthrow new InvalidOperationException("No house today");\n' > Assets/Raw/Models/House.model.cs
+sed 's/new BevelModifier {/new BevelModifier { VertexGroup = "Typo",/' "$models/Crate.model.cs" > Assets/Raw/Models/Worm.model.cs
+# Two models that cook to the same file
+cp Assets/Raw/Models/Tree.model.cs Assets/Raw/Models/Saved.model.cs
+if dotnet assetyard cook > cook.log 2>&1; then
+    echo "A broken model script cooked without an error" >&2
+    exit 1
+fi
+for error in "Crate.model.cs(3,1): error CS0103" "No house today" "House.model.cs:line 3" \
+    "Crate: the BEVEL modifier's vertex_group: Crate has no \"Typo\"" "cooks to the same file"; do
+    grep -qF "$error" cook.log || { echo "Missing error: $error. The output:" >&2; cat cook.log >&2; exit 1; }
+done
+cmp -s crate-before.glb "$cooked/Models/Crate.glb" || { echo "A broken script changed the cooked model" >&2; exit 1; }
 
 echo "Assetyard $version works"

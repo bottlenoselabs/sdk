@@ -1,0 +1,248 @@
+// Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
+
+namespace bottlenoselabs.Assetyard;
+
+/// <summary>
+///     Cooks 3D models with Blender: <c>&lt;name&gt;.blend</c>, or <c>&lt;name&gt;.model.cs</c>, a C# script that describes
+///     the model with bottlenoselabs.Assetyard.Models3D.Blender, to <c>&lt;name&gt;.glb</c> (binary glTF).
+/// </summary>
+internal static class ModelCooker
+{
+    private const string BlendExtension = ".blend";
+    private const string ScriptExtension = ".model.cs";
+    private const string CodeExtension = ".cs";
+    private const string CookedExtension = ".glb";
+
+    // Starts each line of an error that's for the user; see Blender/cook_model.py
+    private const string ErrorPrefix = "ASSETYARD: ";
+
+    // One script at a time: the .NET SDK compiles several about as fast one by one, and scripts that use the same project can't build
+    // it at the same time
+    private static readonly Lock ScriptLock = new();
+
+    // Each Blender takes hundreds of megabytes and uses several cores itself, so not one per core
+    private static readonly SemaphoreSlim BlenderSlots = new(Math.Clamp(Environment.ProcessorCount / 2, 1, 4));
+
+    /// <summary>
+    ///     Gets whether <paramref name="path" /> is a model: a .blend file, or a .model.cs script.
+    /// </summary>
+    public static bool IsModel(string path)
+    {
+        return !AssetProject.IsHidden(path) && (HasExtension(path, BlendExtension) || IsScript(path));
+    }
+
+    /// <summary>
+    ///     Gets whether <paramref name="path" /> is a .model.cs script.
+    /// </summary>
+    public static bool IsScript(string path)
+    {
+        return !AssetProject.IsHidden(path) && HasExtension(path, ScriptExtension);
+    }
+
+    /// <summary>
+    ///     Gets whether <paramref name="path" /> is C# that model scripts include, so it isn't cooked itself.
+    /// </summary>
+    public static bool IsInclude(string path)
+    {
+        return !AssetProject.IsHidden(path) && HasExtension(path, CodeExtension) && !IsScript(path);
+    }
+
+    /// <summary>
+    ///     Gets whether <paramref name="path" /> is a file Blender leaves next to the real ones, which is never an asset: a backup
+    ///     (Crate.blend1) or a half-saved file (Crate.blend@).
+    /// </summary>
+    public static bool IsLeftover(string path)
+    {
+        var extension = Path.GetExtension(path);
+        return extension.Length > BlendExtension.Length &&
+               extension.StartsWith(BlendExtension, StringComparison.OrdinalIgnoreCase) &&
+               extension[BlendExtension.Length..].All(character => char.IsAsciiDigit(character) || character == '@');
+    }
+
+    /// <summary>
+    ///     Cooks a model. Returns true when it cooked, false when it failed, after logging why and leaving the previous cooked file
+    ///     as it was, and null when it cooked to the same file as before, which isn't written again, so a running game doesn't
+    ///     reload it.
+    /// </summary>
+    public static bool? Cook(AssetProject project, string rawPath)
+    {
+        var rawBase = RemoveExtension(rawPath);
+        var other = new[] { BlendExtension, ScriptExtension, CookedExtension }
+            .Select(extension => rawBase + extension)
+            .FirstOrDefault(path => !path.Equals(rawPath, StringComparison.OrdinalIgnoreCase) && File.Exists(path));
+        if (other != null)
+        {
+            Log.Error($"{project.Relative(rawPath)}: failed\n  {project.Relative(other)} cooks to the same file; rename one of them");
+            return false;
+        }
+
+        var blender = Blender.Path;
+        if (blender == null)
+        {
+            Log.Error($"{project.Relative(rawPath)}: failed\n  Cooking a model needs Blender");
+            return false;
+        }
+
+        // The exporter only writes files that end with .glb, so not straight to a temporary file in Assets/Cooked
+        var temporaryFolder = Directory.CreateTempSubdirectory("assetyard-");
+        try
+        {
+            var sourcePath = rawPath;
+            if (IsScript(rawPath))
+            {
+                sourcePath = Path.Combine(temporaryFolder.FullName, "model.json");
+                if (!RunScript(project, rawPath, sourcePath))
+                {
+                    return false;
+                }
+            }
+
+            var glbPath = Path.Combine(temporaryFolder.FullName, "model" + CookedExtension);
+            string[] arguments =
+            [
+                "--background",
+                // The same result on every computer: none of the user's preferences and add-ons
+                "--factory-startup",
+                // Scripts inside .blend files don't run
+                "--disable-autoexec",
+                "--python-exit-code", "1",
+                "--python", Path.Combine(AppContext.BaseDirectory, "Blender", "cook_model.py"),
+                "--", sourcePath, glbPath
+            ];
+
+            BlenderSlots.Wait();
+            bool isSuccess;
+            string errors;
+            try
+            {
+                (isSuccess, _, errors) = Tool.Run(blender, arguments);
+            }
+            finally
+            {
+                BlenderSlots.Release();
+            }
+
+            if (!isSuccess || !File.Exists(glbPath))
+            {
+                Log.Error($"{project.Relative(rawPath)}: failed\n{CleanErrors(errors)}");
+                return false;
+            }
+
+            return Write(project, rawPath, glbPath);
+        }
+        finally
+        {
+            temporaryFolder.Delete(recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///     Deletes a model's cooked file, after its raw file was deleted or renamed.
+    /// </summary>
+    public static void DeleteCooked(AssetProject project, string rawPath)
+    {
+        var cookedPath = CookedPath(project, rawPath);
+        if (File.Exists(cookedPath))
+        {
+            File.Delete(cookedPath);
+            Log.Info($"{project.Relative(rawPath)}: deleted, so its cooked file was too");
+        }
+    }
+
+    // Runs a .model.cs script, a single-file C# app, which writes the model it describes to jsonPath (Model.Save)
+    private static bool RunScript(AssetProject project, string rawPath, string jsonPath)
+    {
+        // The .NET CLI that runs Assetyard, when it does
+        var dotnet = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH");
+        // --file: a game's .csproj can be in the same folder, and is never what to run. Single-file apps are set up to publish with
+        // NativeAOT, which downloads its compiler, and scripts are never published
+        string[] arguments = ["run", "--file", rawPath, "--property:PublishAot=false"];
+        var environment = new Dictionary<string, string> { ["ASSETYARD_MODEL_OUTPUT"] = jsonPath };
+        bool isSuccess;
+        string output;
+        string errors;
+        lock (ScriptLock)
+        {
+            (isSuccess, output, errors) = Tool.Run(string.IsNullOrEmpty(dotnet) ? "dotnet" : dotnet, arguments, Path.GetDirectoryName(rawPath), environment);
+        }
+
+        if (!isSuccess)
+        {
+            // The compiler's errors are in the output, with their file and line; an exception is in the errors
+            var lines = SplitLines(output).Concat(SplitLines(errors)).ToList();
+            var compilerErrors = lines.Where(line => line.Contains(": error ", StringComparison.Ordinal)).Distinct().ToList();
+            Log.Error($"{project.Relative(rawPath)}: failed\n{Indent(compilerErrors.Count > 0 ? compilerErrors : lines)}");
+            return false;
+        }
+
+        // What the script writes to the console, and the compiler's warnings
+        if (!string.IsNullOrWhiteSpace(output))
+        {
+            Log.Info($"{project.Relative(rawPath)}:\n{Indent(SplitLines(output))}");
+        }
+
+        if (!File.Exists(jsonPath))
+        {
+            Log.Error($"{project.Relative(rawPath)}: failed\n  The script didn't save a model; end it with model.Save()");
+            return false;
+        }
+
+        return true;
+    }
+
+    private static bool? Write(AssetProject project, string rawPath, string glbPath)
+    {
+        var cookedPath = CookedPath(project, rawPath);
+        var glb = File.ReadAllBytes(glbPath);
+        if (File.Exists(cookedPath) && File.ReadAllBytes(cookedPath).AsSpan().SequenceEqual(glb))
+        {
+            // Said anyway: after an error, it's how the user knows the model cooks again
+            Log.Info($"{project.Relative(rawPath)}: unchanged");
+            return null;
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(cookedPath)!);
+        var temporaryPath = cookedPath + Cooker.TemporaryExtension;
+        File.WriteAllBytes(temporaryPath, glb);
+        File.Move(temporaryPath, cookedPath, overwrite: true);
+        Log.Info($"{project.Relative(rawPath)} -> {project.Relative(cookedPath)}");
+        return true;
+    }
+
+    private static string CookedPath(AssetProject project, string rawPath)
+    {
+        return RemoveExtension(project.GetCookedPath(rawPath)) + CookedExtension;
+    }
+
+    private static string RemoveExtension(string path)
+    {
+        return path[..^(IsScript(path) ? ScriptExtension : BlendExtension).Length];
+    }
+
+    private static bool HasExtension(string path, string extension)
+    {
+        return path.EndsWith(extension, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // The lines cook_model.py wrote for the user; everything, when Blender failed before or outside of it
+    private static string CleanErrors(string errors)
+    {
+        var lines = SplitLines(errors);
+        var ours = lines
+            .Where(line => line.StartsWith(ErrorPrefix, StringComparison.Ordinal))
+            .Select(line => line[ErrorPrefix.Length..])
+            .ToList();
+        return lines.Count == 0 ? "  Blender stopped without an error message" : Indent(ours.Count > 0 ? ours : lines);
+    }
+
+    private static List<string> SplitLines(string text)
+    {
+        return text.Split('\n').Select(line => line.TrimEnd('\r')).Where(line => !string.IsNullOrWhiteSpace(line)).ToList();
+    }
+
+    private static string Indent(IEnumerable<string> lines)
+    {
+        return string.Join(Environment.NewLine, lines.Select(line => "  " + line));
+    }
+}

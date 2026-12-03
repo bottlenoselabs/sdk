@@ -1,8 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Diagnostics;
-
 namespace bottlenoselabs.Assetyard;
 
 /// <summary>
@@ -56,23 +54,7 @@ internal sealed class ShaderCross
     /// </summary>
     public (bool IsSuccess, string Errors) Run(IEnumerable<string> arguments)
     {
-        var startInfo = new ProcessStartInfo(Path)
-        {
-            RedirectStandardError = true,
-            RedirectStandardOutput = true,
-            UseShellExecute = false
-        };
-        foreach (var argument in arguments)
-        {
-            startInfo.ArgumentList.Add(argument);
-        }
-
-        using var process = Process.Start(startInfo)!;
-        // Read both streams to the end, so neither fills up and blocks the tool
-        var errorsTask = process.StandardError.ReadToEndAsync();
-        _ = process.StandardOutput.ReadToEnd();
-        var errors = errorsTask.GetAwaiter().GetResult();
-        process.WaitForExit();
-        return (process.ExitCode == 0, errors);
+        var (isSuccess, _, errors) = Tool.Run(Path, arguments);
+        return (isSuccess, errors);
     }
 }

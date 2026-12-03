@@ -11,3 +11,6 @@
 # Assets that Assetyard cooks from Assets/Raw (`dotnet assetyard cook`), in any project's folder. `**/` is needed: a pattern with a
 # slash in it, such as Assets/Cooked/, only matches at the repository's root
 **/Assets/Cooked/
+
+# Backups Blender saves next to .blend files
+*.blend[0-9]*

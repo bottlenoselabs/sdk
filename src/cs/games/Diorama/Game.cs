@@ -1,0 +1,204 @@
+// Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
+
+using System.Numerics;
+using bottlenoselabs.SDL;
+using bottlenoselabs.SDL.Models3D.Gltf;
+using Microsoft.Extensions.Logging;
+
+namespace Diorama;
+
+/// <summary>
+///     Draws a model from the cooked assets, turning around, with one light.
+/// </summary>
+internal sealed partial class Game(ApplicationOptions options, string? screenshotPath) : Application(options)
+{
+    private Window _window = null!;
+    private GpuDevice? _device;
+    private GpuGraphicsShader? _vertexShader;
+    private GpuGraphicsShader? _fragmentShader;
+    private GpuGraphicsPipeline? _pipeline;
+    private GpuTexture? _depthTexture;
+    private GpuModel? _model;
+    private float _angle = 0.6f;
+
+    /// <summary>
+    ///     Gets the process's exit code: 1 if the assets couldn't be loaded, or the screenshot couldn't be saved.
+    /// </summary>
+    public int ExitCode { get; private set; }
+
+    protected override void OnStart()
+    {
+        using var windowOptions = new WindowOptions { Title = "Diorama", Width = 960, Height = 600 };
+        _window = CreateWindow(windowOptions);
+        _device = CreateGpuDevice();
+        if (!_device.TryClaimWindow(_window))
+        {
+            ExitWithError("The GPU device couldn't use the window.");
+            return;
+        }
+
+        // Cooked by Assetyard from Assets/Raw. In Debug they're reloaded when they're cooked again: this code doesn't change
+        if (!_device.TryLoadGraphicsShader("Shaders/Model.vert", out _vertexShader) ||
+            !_device.TryLoadGraphicsShader("Shaders/Model.frag", out _fragmentShader) ||
+            !_device.TryLoadModel("Models/Diorama.glb", out _model))
+        {
+            ExitWithError("The assets aren't cooked. Cook them with: dotnet run --project src/cs/production/Assetyard -- cook src/cs/games/Diorama");
+            return;
+        }
+
+        using var pipelineOptions = new GpuGraphicsPipelineOptions
+        {
+            VertexShader = _vertexShader,
+            FragmentShader = _fragmentShader,
+            PrimitiveType = GpuGraphicsPipelineVertexPrimitiveType.TriangleList,
+            IsEnabledDepthStencilRenderTarget = true,
+            DepthStencilRenderTargetFormat = _device.SupportedDepthStencilTargetFormat
+        };
+        pipelineOptions.SetRenderTargetColor(_window.Swapchain!);
+        pipelineOptions.SetVertexAttributes<GpuModelVertex>();
+        pipelineOptions.SetVertexBufferDescription<GpuModelVertex>();
+        pipelineOptions.RasterizerState.CullMode = GpuGraphicsPipelineCullMode.Back;
+        pipelineOptions.RasterizerState.FrontFace = GpuGraphicsPipelineFrontFace.CounterClockwise;
+        pipelineOptions.DepthStencilState.IsEnabledDepthTest = true;
+        pipelineOptions.DepthStencilState.IsEnabledDepthWrite = true;
+        pipelineOptions.DepthStencilState.CompareOp = GpuCompareOp.Less;
+        if (!_device.TryCreateGraphicsPipeline(pipelineOptions, out _pipeline))
+        {
+            ExitWithError("Creating the pipeline failed.");
+        }
+    }
+
+    protected override void OnKeyDown(in KeyboardEvent e)
+    {
+        if (e.Key == KeyboardKey.Escape)
+        {
+            Exit();
+        }
+    }
+
+    protected override void OnUpdate(TimeSpan deltaTime)
+    {
+        _angle += (float)deltaTime.TotalSeconds * 0.4f;
+    }
+
+    protected override void OnDraw(TimeSpan deltaTime)
+    {
+        if (_device == null || _pipeline == null || _model == null)
+        {
+            return;
+        }
+
+        if (screenshotPath != null)
+        {
+            if (!Screenshot.TrySave(_device, _window.Swapchain!.TextureFormat, 960, 600, screenshotPath, Draw))
+            {
+                ExitWithError($"Saving {screenshotPath} failed.");
+            }
+
+            Exit();
+            return;
+        }
+
+        var commandBuffer = _device.GetCommandBuffer();
+        // No texture when the window is minimized, for example: nothing to draw into this frame
+        if (commandBuffer.TryGetSwapchainTexture(_window, out var swapchainTexture))
+        {
+            Draw(commandBuffer, swapchainTexture);
+        }
+
+        commandBuffer.Submit();
+    }
+
+    protected override void OnExit()
+    {
+        _model?.Dispose();
+        _depthTexture?.Dispose();
+        _pipeline?.Dispose();
+        _vertexShader?.Dispose();
+        _fragmentShader?.Dispose();
+        _device?.ReleaseWindow(_window);
+        _device?.Dispose();
+        _window.Dispose();
+    }
+
+    private void Draw(GpuCommandBuffer commandBuffer, GpuTexture target)
+    {
+        if (!TryUpdateDepthTexture(target.Width, target.Height))
+        {
+            return;
+        }
+
+        var renderPass = commandBuffer.BeginRenderPass(
+            new GpuRenderTargetInfoDepthStencil
+            {
+                Texture = _depthTexture,
+                ClearDepth = 1,
+                LoadOperation = GpuRenderTargetLoadOperation.Clear,
+                StoreOp = GpuRenderTargetStoreOp.DontCare,
+                StencilLoadOperation = GpuRenderTargetLoadOperation.DontCare,
+                StencilStoreOp = GpuRenderTargetStoreOp.DontCare,
+                IsTextureCycled = true
+            },
+            new GpuRenderTargetInfoColor
+            {
+                Texture = target,
+                ClearColor = new Rgba32F(0.55f, 0.7f, 0.85f, 1),
+                LoadOperation = GpuRenderTargetLoadOperation.Clear,
+                StoreOp = GpuRenderTargetStoreOp.Store
+            });
+
+        // Far enough to see the whole model, whatever its size
+        var center = (_model!.BoundsMin + _model.BoundsMax) / 2;
+        var radius = Math.Max(Vector3.Distance(_model.BoundsMin, _model.BoundsMax) / 2, 0.01f);
+        var view = Matrix4x4.CreateLookAt(center + (Vector3.Normalize(new Vector3(0, 0.6f, 1)) * radius * 2.6f), center, Vector3.UnitY);
+        var projection = Matrix4x4.CreatePerspectiveFieldOfView(0.8f, (float)target.Width / target.Height, radius * 0.1f, radius * 10);
+        var turn = Matrix4x4.CreateRotationY(_angle, center);
+
+        renderPass.BindPipeline(_pipeline);
+        renderPass.BindModel(_model);
+        foreach (var part in _model.Parts)
+        {
+            var world = part.Transform * turn;
+            // Normals stay at right angles to a stretched surface with the inverse of the transform, transposed
+            _ = Matrix4x4.Invert(world, out var inverse);
+            commandBuffer.PushVertexShaderUniformData(new VertexUniforms(world * view * projection, Matrix4x4.Transpose(inverse)));
+            commandBuffer.PushFragmentShaderUniformData(new FragmentUniforms(part.Material.BaseColor, new Vector4(part.Material.Emissive, 0)));
+            renderPass.DrawModelPart(part);
+        }
+
+        renderPass.End();
+    }
+
+    // The depth texture has the size of what's drawn into, so a new one when the window's size changes
+    private bool TryUpdateDepthTexture(int width, int height)
+    {
+        if (_depthTexture != null && _depthTexture.Width == width && _depthTexture.Height == height)
+        {
+            return true;
+        }
+
+        _depthTexture?.Dispose();
+        using var textureOptions = new GpuTextureOptions
+        {
+            Type = GpuTextureType.TwoDimensional,
+            Format = _device!.SupportedDepthStencilTargetFormat,
+            Usage = GpuTextureUsages.DepthStencilRenderTarget,
+            Width = width,
+            Height = height,
+            LayersCountOrDepth = 1,
+            MipmapLevelsCount = 1
+        };
+        return _device.TryCreateTexture(textureOptions, out _depthTexture);
+    }
+
+    private void ExitWithError(string message)
+    {
+        LogError(Logger, message);
+        ExitCode = 1;
+        Exit();
+    }
+
+    [LoggerMessage(LogLevel.Error, "{Message}")]
+    private static partial void LogError(ILogger logger, string message);
+}

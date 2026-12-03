@@ -1,0 +1,69 @@
+# Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
+# Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
+
+"""Runs inside Blender, started by Assetyard (ModelCooker.cs): opens a .blend file, or makes the model that a .model.cs script
+described as JSON, and exports the scene to a .glb file.
+
+Arguments, after "--": the .blend or .json file, and the .glb file to write.
+"""
+
+import json
+import os
+import sys
+import traceback
+
+import bpy
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from model import build  # noqa: E402
+
+# Assetyard shows only the lines with this prefix: Blender's own output is long
+ERROR_PREFIX = "ASSETYARD: "
+
+SURFACE_TYPES = {"MESH", "CURVE", "SURFACE", "FONT", "META"}
+
+
+def fail(message):
+    for line in message.rstrip().splitlines():
+        print(ERROR_PREFIX + line, file=sys.stderr)
+    sys.stderr.flush()
+    sys.exit(1)
+
+
+def export(glb_path):
+    # Applying modifiers drops shape keys, so a file that has shape keys keeps them instead
+    has_shape_keys = any(mesh.shape_keys is not None for mesh in bpy.data.meshes)
+    bpy.ops.export_scene.gltf(
+        filepath=glb_path,
+        export_format="GLB",
+        export_apply=not has_shape_keys,
+        # Leaves out objects disabled in renders, such as the cutters of boolean modifiers and reference images
+        use_renderable=True,
+        export_cameras=False,
+        export_lights=False,
+    )
+
+
+def main():
+    source_path, glb_path = sys.argv[sys.argv.index("--") + 1:]
+    try:
+        if source_path.lower().endswith(".blend"):
+            bpy.ops.wm.open_mainfile(filepath=source_path, load_ui=False, use_scripts=False)
+        else:
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            with open(source_path, encoding="utf-8") as file:
+                build(json.load(file))
+
+        if not any(not item.hide_render and item.type in SURFACE_TYPES for item in bpy.context.scene.objects):
+            fail("nothing to export: the model has no object with a surface that's exported (in Blender: enabled in renders)")
+
+        export(glb_path)
+    except (ValueError, RuntimeError) as error:
+        fail(str(error))
+    except Exception:
+        # A mistake in Assetyard, not in the model
+        fail(traceback.format_exc())
+
+
+main()

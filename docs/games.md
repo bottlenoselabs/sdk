@@ -64,7 +64,7 @@ On macOS, a game run from a terminal (`dotnet run`) is brought to the front when
 
 ## Assets
 
-Put the files you edit, such as shaders, images and sounds, in `Assets/Raw` next to the project file. [Assetyard](../src/cs/production/Assetyard/README.md) cooks them into `Assets/Cooked`, with the same folders and file names: HLSL shaders into the formats SDL's GPU API needs, and anything else copied as it is.
+Put the files you edit, such as shaders, images and sounds, in `Assets/Raw` next to the project file. [Assetyard](../src/cs/production/Assetyard/README.md) cooks them into `Assets/Cooked`, with the same folders and file names: HLSL shaders into the formats SDL's GPU API needs, 3D models made with Blender (`.blend` files, or `.model.cs` scripts in C#) into `.glb` files, and anything else copied as it is. [Models](../src/cs/production/Assetyard/README.md#models) need Blender installed.
 
 ```text
 src/cs/MyGame/
@@ -95,9 +95,19 @@ device.TryLoadGraphicsShader("Shaders/Sprite.frag", out var shader);   // picks 
 var path = Assets.GetFullPath("Textures/player.png");
 ```
 
+### 3D models
+
+`bottlenoselabs.SDL` doesn't load 3D models itself. Add the package [`bottlenoselabs.SDL.Models3D.Gltf`](../src/cs/production/SDL.Models3D.Gltf/README.md), in the same version as the SDK, to load and draw `.glb` files:
+
+```csharp
+device.TryLoadModel("Models/Crate.glb", out var model);
+```
+
+It loads meshes, objects, plain colors, vertex colors and UV maps, but not textures, skeletons or animations.
+
 ### Hot reload
 
-In Debug, the game loads its assets straight from the project's `Assets/Cooked`, and watches it. Run `dotnet assetyard watch` next to the game: when you save a shader, it's cooked again, and at the start of the next frame the game reloads it and creates the pipelines that use it again. Your code keeps the same `GpuGraphicsPipeline` objects. A shader that doesn't compile keeps the old one, and Assetyard shows the error. For other assets, override `OnAssetChanged(string path)` in your `Application`.
+In Debug, the game loads its assets straight from the project's `Assets/Cooked`, and watches it. Run `dotnet assetyard watch` next to the game: when you save a shader, it's cooked again, and at the start of the next frame the game reloads it and creates the pipelines that use it again. Your code keeps the same `GpuGraphicsPipeline` objects. A shader that doesn't compile keeps the old one, and Assetyard shows the error. Models loaded with `bottlenoselabs.SDL.Models3D.Gltf` are reloaded the same way, into the same `GpuModel`. For other assets, override `OnAssetChanged(string path)` in your `Application`.
 
 Release builds load the copy next to the executable, and never watch. To turn hot reload off in Debug, set `ApplicationOptions.IsEnabledAssetHotReload` to `false`.
 
@@ -119,7 +129,7 @@ pipelineOptions.SetVertexBufferDescription<Vertex>();
 
 Fields can be `float`, `int`, `uint`, `Vector2`, `Vector3`, `Vector4`, `Rgba8U` or `Rgba32F`. Other field types, auto-properties and structs that aren't `partial` are compile errors (`BLSDL0001` to `BLSDL0005`).
 
-`src/cs/games/Lava` in this repository is a small game to try it with.
+`src/cs/games/Lava` (a shader) and `src/cs/games/Diorama` (a 3D model) in this repository are small games to try it with.
 
 To use another folder than `Assets`, set `GameAssetsDirectory`:
 

@@ -91,6 +91,11 @@ internal static class Watcher
                     // Any shader in the project can include it
                     Cooker.CookShaders(project, shaderCross);
                 }
+                else if (ModelCooker.IsInclude(path))
+                {
+                    // Any model script in the project can include it
+                    Cooker.CookModelScripts(project);
+                }
                 else
                 {
                     Cooker.Cook(project, path, shaderCross);

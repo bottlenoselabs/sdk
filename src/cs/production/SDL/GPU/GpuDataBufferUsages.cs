@@ -1,0 +1,27 @@
+// Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
+
+namespace bottlenoselabs.SDL;
+
+/// <summary>
+///     What a <see cref="GpuDataBuffer" /> is used for.
+/// </summary>
+[PublicAPI]
+[Flags]
+public enum GpuDataBufferUsages
+{
+    /// <summary>
+    ///     Nothing.
+    /// </summary>
+    None = 0,
+
+    /// <summary>
+    ///     Vertices, with <see cref="GpuRenderPass.BindVertexBuffer" />.
+    /// </summary>
+    Vertex = 1 << 0,
+
+    /// <summary>
+    ///     Indices of vertices, with <see cref="GpuRenderPass.BindIndexBuffer" />.
+    /// </summary>
+    Index = 1 << 1
+}

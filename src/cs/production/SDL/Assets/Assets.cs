@@ -66,6 +66,12 @@ public sealed partial class Assets : Disposable
     }
 
     /// <summary>
+    ///     Occurs when a file in <see cref="Directory" /> changed, with hot reload: at the start of a frame, on the application's thread,
+    ///     after the shaders are reloaded and before <see cref="Application.OnAssetChanged" />. For libraries that load assets.
+    /// </summary>
+    public event EventHandler<AssetChangedEventArgs>? Changed;
+
+    /// <summary>
     ///     Gets the full path of the folder with the cooked assets.
     /// </summary>
     public string Directory { get; }
@@ -109,6 +115,11 @@ public sealed partial class Assets : Disposable
 
         changes.Sort(StringComparer.Ordinal);
         return changes;
+    }
+
+    internal void RaiseChanged(string path)
+    {
+        Changed?.Invoke(this, new AssetChangedEventArgs(path));
     }
 
     /// <inheritdoc />

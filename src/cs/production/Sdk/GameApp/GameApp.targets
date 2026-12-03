@@ -23,6 +23,8 @@
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </None>
     <None Include="$(_GameAssetsRawDirectory)/**/*" />
+    <!-- C# in it is scripts that Assetyard runs to make models, not part of the game -->
+    <Compile Remove="$(_GameAssetsRawDirectory)/**/*" />
   </ItemGroup>
 
   <!-- Debug: the game loads its assets straight from the project's Assets/Cooked, and reloads the ones `assetyard watch` cooks

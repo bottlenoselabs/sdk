@@ -26,7 +26,9 @@ device.TryLoadGraphicsShader("Shaders/Sprite.frag", out var fragmentShader);
 
 It picks the format for the GPU driver (`.msl` for Metal, `.dxil` for Direct3D 12, `.spv` for Vulkan), and reads the resource counts from the shader's `.json`. `TryLoadComputeShader` does the same for compute shaders.
 
-The cooked assets are in `Application.Assets.Directory`: the `Assets` folder next to the game, or `ApplicationOptions.AssetsDirectory`. With hot reload on (`ApplicationOptions.IsEnabledAssetHotReload`, or by default when a Debug build of a game reads the project's `Assets/Cooked` folder), a shader cooked again while the game runs, for example by `assetyard watch`, is reloaded at the start of the next frame, and the pipelines created with it are created again. Code that holds a `GpuGraphicsPipeline` keeps the same object and draws with the new shader. If the new shader or pipeline fails, the old one stays in use and the error is logged. Override `Application.OnAssetChanged` to reload other kinds of assets.
+The cooked assets are in `Application.Assets.Directory`: the `Assets` folder next to the game, or `ApplicationOptions.AssetsDirectory`. With hot reload on (`ApplicationOptions.IsEnabledAssetHotReload`, or by default when a Debug build of a game reads the project's `Assets/Cooked` folder), a shader cooked again while the game runs, for example by `assetyard watch`, is reloaded at the start of the next frame, and the pipelines created with it are created again. Code that holds a `GpuGraphicsPipeline` keeps the same object and draws with the new shader. If the new shader or pipeline fails, the old one stays in use and the error is logged. Override `Application.OnAssetChanged` to reload other kinds of assets, or handle `Assets.Changed` in a library that loads them.
+
+For 3D models, use [bottlenoselabs.SDL.Models3D.Gltf](https://www.nuget.org/packages/bottlenoselabs.SDL.Models3D.Gltf).
 
 ## Vertex types
 

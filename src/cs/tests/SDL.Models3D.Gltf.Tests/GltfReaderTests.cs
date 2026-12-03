@@ -1,0 +1,161 @@
+// Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
+
+using System.Numerics;
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace bottlenoselabs.SDL.Models3D.Gltf.Tests;
+
+/// <summary>
+///     Reading .glb files: two that Assetyard cooked from src/cs/tests/Assetyard/Models, and small ones made here.
+/// </summary>
+public sealed class GltfReaderTests
+{
+    private static readonly Vector3[] Triangle = [Vector3.Zero, Vector3.UnitX, Vector3.UnitY];
+
+    [Fact]
+    public void ReadsACookedModel()
+    {
+        var model = GltfReader.Read(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Models", "Crate.glb")));
+        var part = Assert.Single(model.Parts);
+        Assert.Equal("Crate", part.Name);
+        Assert.Equal("Wood", part.Material.Name);
+        Assert.Equal(0.45f, part.Material.BaseColor.R, 0.001f);
+        Assert.Equal(0.8f, part.Material.Roughness, 0.001f);
+        Assert.Equal(92 * 3, part.IndexCount);
+        Assert.Empty(model.Ignored);
+
+        // 1 by 1 by 1, on the ground. Up is Z in Blender, and Y here
+        AssertClose(new Vector3(-0.5f, 0, -0.5f), model.BoundsMin);
+        AssertClose(new Vector3(0.5f, 1, 0.5f), model.BoundsMax);
+
+        // Faces are counterclockwise, the way their normals say
+        for (var i = 0; i < model.Indices.Length; i += 3)
+        {
+            var (a, b, c) = (model.Vertices[model.Indices[i]], model.Vertices[model.Indices[i + 1]], model.Vertices[model.Indices[i + 2]]);
+            Assert.True(Vector3.Dot(Vector3.Cross(b.Position - a.Position, c.Position - a.Position), a.Normal + b.Normal + c.Normal) >= 0);
+        }
+    }
+
+    [Fact]
+    public void ReadsACharacterAtRest()
+    {
+        var model = GltfReader.Read(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Models", "Worm.glb")));
+        Assert.Equal("Body", Assert.Single(model.Parts).Name);
+        Assert.Equal(["skins", "animations"], model.Ignored);
+        Assert.Equal(0, model.BoundsMin.Y, 0.001f);
+        Assert.Equal(2, model.BoundsMax.Y, 0.001f);
+    }
+
+    [Fact]
+    public void ObjectsMoveWithTheirParents()
+    {
+        var model = Read(Triangle, """
+            "nodes": [
+              { "name": "Parent", "translation": [10, 0, 0], "rotation": [0, 0, 0.70710678, 0.70710678], "children": [1] },
+              { "name": "Child", "mesh": 0, "translation": [1, 0, 0], "scale": [2, 2, 2] }
+            ]
+            """);
+        // The child's (1, 0, 0) is scaled to 2, moved to 3, turned a quarter to (0, 3), and moved to (10, 3)
+        AssertClose(new Vector3(10, 3, 0), Vector3.Transform(Vector3.UnitX, Assert.Single(model.Parts).Transform));
+    }
+
+    [Fact]
+    public void MatricesAreTheSameAsTranslations()
+    {
+        var model = Read(Triangle, """ "nodes": [{ "mesh": 0, "matrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, 6, 7, 1] }] """);
+        AssertClose(new Vector3(5, 6, 7), model.BoundsMin);
+    }
+
+    [Fact]
+    public void ObjectsShareAMeshAndMirroredOnesTurnTheirFacesAround()
+    {
+        var model = Read(Triangle, """ "nodes": [{ "mesh": 0 }, { "mesh": 0 }, { "mesh": 0, "scale": [-1, 1, 1] }] """);
+        Assert.Equal([0, 0, 3], model.Parts.Select(part => part.FirstIndex));
+        var (a, b, c) = (model.Vertices[model.Indices[3]].Position, model.Vertices[model.Indices[4]].Position, model.Vertices[model.Indices[5]].Position);
+        Assert.Equal(-Vector3.UnitZ, Vector3.Normalize(Vector3.Cross(b - a, c - a)));
+    }
+
+    [Fact]
+    public void MissingNormalsColorsAndMaterialsHaveDefaults()
+    {
+        var model = Read(Triangle, """ "nodes": [{ "mesh": 0 }] """);
+        Assert.All(model.Vertices, vertex => Assert.Equal((Vector3.UnitZ, Vector4.One), (vertex.Normal, vertex.Color)));
+        Assert.Equal((1f, 1f), (model.Parts[0].Material.Metallic, model.Parts[0].Material.BaseColor.R));
+    }
+
+    [Theory]
+    [InlineData(""" "nodes": [{ "mesh": 0, "children": [0] }], "scenes": [{ "nodes": [0] }] """, "in a loop")]
+    [InlineData(""" "nodes": [{ "mesh": 1 }] """, "damaged")]
+    [InlineData(""" "nodes": [{ "name": "Empty" }] """, "no meshes")]
+    [InlineData(""" "nodes": [{ "mesh": 0 }], "extensionsRequired": ["KHR_draco_mesh_compression"] """, "KHR_draco_mesh_compression")]
+    public void InvalidFilesSayWhatIsWrong(string json, string message)
+    {
+        Assert.Contains(message, Assert.Throws<InvalidDataException>(() => Read(Triangle, json)).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DamagedFilesOnlyThrowInvalidData()
+    {
+        Assert.Throws<InvalidDataException>(() => GltfReader.Read("not a model"u8.ToArray()));
+
+        // Cut off, or with any one byte changed: either still a model, or an error that TryLoadModel logs
+        var file = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Models", "Crate.glb"));
+#pragma warning disable CA5394 // Not for security: the same bytes each time
+        var random = new Random(1);
+        for (var i = 0; i < 3000; i++)
+        {
+            var damaged = i % 3 == 0 ? file[..random.Next(file.Length)] : [.. file];
+            if (damaged.Length == file.Length)
+            {
+                // Mostly in the JSON, at the start
+                damaged[random.Next(i % 3 == 1 ? 2000 : file.Length)] = (byte)random.Next(256);
+            }
+#pragma warning restore CA5394
+
+            try
+            {
+                var model = GltfReader.Read(damaged);
+                Assert.All(model.Indices, index => Assert.True(index < model.Vertices.Length));
+            }
+            catch (InvalidDataException)
+            {
+            }
+        }
+    }
+
+    private static void AssertClose(Vector3 expected, Vector3 actual)
+    {
+        Assert.True(Vector3.Distance(expected, actual) < 0.001f, $"Expected {expected}, got {actual}");
+    }
+
+    // A .glb file with one mesh of these positions, and json for the rest
+    private static GltfModel Read(Vector3[] positions, string json)
+    {
+        var binary = MemoryMarshal.AsBytes(positions.AsSpan()).ToArray();
+        var text = $$"""
+            {
+              "asset": { "version": "2.0" },
+              "buffers": [{ "byteLength": {{binary.Length}} }],
+              "bufferViews": [{ "buffer": 0, "byteLength": {{binary.Length}} }],
+              "accessors": [{ "bufferView": 0, "componentType": 5126, "count": {{positions.Length}}, "type": "VEC3" }],
+              "meshes": [{ "primitives": [{ "attributes": { "POSITION": 0 } }] }],
+              {{json}}
+            }
+            """;
+        var jsonBytes = Encoding.UTF8.GetBytes(text);
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        writer.Write("glTF"u8);
+        writer.Write(2);
+        writer.Write(12 + 8 + jsonBytes.Length + 8 + binary.Length);
+        writer.Write(jsonBytes.Length);
+        writer.Write("JSON"u8);
+        writer.Write(jsonBytes);
+        writer.Write(binary.Length);
+        writer.Write("BIN\0"u8);
+        writer.Write(binary);
+        return GltfReader.Read(stream.ToArray());
+    }
+}

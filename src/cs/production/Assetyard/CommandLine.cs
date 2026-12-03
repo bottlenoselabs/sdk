@@ -27,6 +27,10 @@ internal static class CommandLine
                       (Vulkan), .msl (Metal), .dxil (Direct3D 12) and .json (the resource counts SDL needs). Other .hlsl and
                       .hlsli files can be included with #include, by a path relative to the shader; changing one cooks every
                       shader in its Assets/Raw again.
+          Models      Blender files named <name>.blend, or C# scripts named <name>.model.cs that describe a model with the package
+                      bottlenoselabs.Assetyard.Models3D.Blender, cooked to <name>.glb (binary glTF). Needs Blender, from PATH, its
+                      usual folder, or the ASSETYARD_BLENDER environment variable. Other .cs files can be included with
+                      #:include, by a path relative to the script; changing one cooks every script in its Assets/Raw again.
           Any other   Copied as it is.
         """;
 

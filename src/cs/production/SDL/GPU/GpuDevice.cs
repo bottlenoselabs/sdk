@@ -454,16 +454,27 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
     ///     If successful, a new <see cref="GpuDataBuffer" /> instance; otherwise, <c>null</c>.
     /// </param>
     /// <param name="name">The optional name of the data buffer.</param>
+    /// <param name="usages">What the data buffer is used for: vertices, unless set.</param>
     /// <typeparam name="TElement">The type of data buffer element.</typeparam>
     /// <returns><c>true</c> if the data buffer was successfully created; otherwise, <c>false</c>.</returns>
     public bool TryCreateDataBuffer<TElement>(
         int elementCount,
         [NotNullWhen(true)] out GpuDataBuffer? buffer,
-        string? name = null)
+        string? name = null,
+        GpuDataBufferUsages usages = GpuDataBufferUsages.Vertex)
         where TElement : unmanaged
     {
         var bufferCreateInfo = default(SDL_GPUBufferCreateInfo);
-        bufferCreateInfo.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
+        if ((usages & GpuDataBufferUsages.Vertex) != 0)
+        {
+            bufferCreateInfo.usage |= SDL_GPU_BUFFERUSAGE_VERTEX;
+        }
+
+        if ((usages & GpuDataBufferUsages.Index) != 0)
+        {
+            bufferCreateInfo.usage |= SDL_GPU_BUFFERUSAGE_INDEX;
+        }
+
         bufferCreateInfo.size = (uint)(sizeof(TElement) * elementCount);
         var handle = SDL_CreateGPUBuffer(HandleTyped, &bufferCreateInfo);
         if (handle == null)
