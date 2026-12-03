@@ -33,6 +33,9 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
     /// </summary>
     public VSyncMode VSyncMode => GetVSyncMode();
 
+    // Whether a test can take a screenshot
+    internal bool HasTestFrame { get; private set; }
+
     internal Renderer2D(SDL_Renderer* handle)
         : base(handle)
     {
@@ -95,6 +98,15 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
     /// </remarks>
     public void Present()
     {
+        if (Application.Current.TestSession != null)
+        {
+            // Presenting waits for the screen, and then the frame can't be read back for a screenshot. Reading a pixel makes the renderer
+            // finish the frame too
+            TestScreenshot.FinishFrame(HandleTyped);
+            HasTestFrame = true;
+            return;
+        }
+
         var isSuccess = SDL_RenderPresent(HandleTyped);
         if (!isSuccess)
         {
@@ -322,6 +334,13 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
     public bool TrySetVSyncMode(VSyncMode value)
     {
         return SetVSyncMode(value);
+    }
+
+    // What's been drawn has the window's old size until it's presented
+    internal void OnTestWindowResized()
+    {
+        _ = SDL_RenderPresent(HandleTyped);
+        HasTestFrame = false;
     }
 
     /// <inheritdoc />

@@ -1,6 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Globalization;
 using bottlenoselabs.SDL;
 
 namespace Paddles;
@@ -169,6 +170,18 @@ internal sealed class Game(ApplicationOptions options, int? frameCount, string? 
         }
 
         renderer.Present();
+    }
+
+    // For the tests in tests/SDL.Testing.Tests
+    protected override string? OnTestCommand(string name, string argument)
+    {
+        return name switch
+        {
+            "score" => string.Create(CultureInfo.InvariantCulture, $"{_leftScore}-{_rightScore}"),
+            "paddles" => string.Create(CultureInfo.InvariantCulture, $"{_left.Y} {_right.Y}"),
+            "ball" => string.Create(CultureInfo.InvariantCulture, $"{_ball.Position.X} {_ball.Position.Y}"),
+            _ => null
+        };
     }
 
     protected override void OnExit()

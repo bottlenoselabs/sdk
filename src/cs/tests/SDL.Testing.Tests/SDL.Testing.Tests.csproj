@@ -1,0 +1,39 @@
+<!-- Tests for bottlenoselabs.SDL.Testing, and with it for the games: they run, without showing a window. `dotnet test` runs them, from src/cs.
+     Without the native SDL library in lib/, or a GPU for the games that need one, those are skipped -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>bottlenoselabs.SDL.Testing.Tests</RootNamespace>
+    <!-- xUnit v3 test projects are executables -->
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <!-- Tests are named for what they check; XML docs on them would only repeat that. (The documentation file stays on: the
+         unnecessary-using check needs it) -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Runs on Microsoft.Testing.Platform, which global.json picks for `dotnet test` -->
+    <PackageReference Include="xunit.v3" Version="4.0.3" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../production/SDL.Testing/SDL.Testing.csproj" />
+  </ItemGroup>
+
+  <!-- The games: built with the tests, but not part of them. GameFiles finds them by these names -->
+  <ItemGroup>
+    <ProjectReference Include="../SDL.Testing.Tests.Game/SDL.Testing.Tests.Game.csproj" ReferenceOutputAssembly="false" OutputItemType="_GameAssembly" />
+    <ProjectReference Include="../../games/Paddles/Paddles.csproj" ReferenceOutputAssembly="false" OutputItemType="_GameAssembly" />
+    <ProjectReference Include="../../games/Diorama/Diorama.csproj" ReferenceOutputAssembly="false" OutputItemType="_GameAssembly" />
+  </ItemGroup>
+
+  <Target Name="_AddGamePaths" AfterTargets="ResolveProjectReferences" BeforeTargets="GetAssemblyAttributes">
+    <ItemGroup>
+      <AssemblyMetadata Include="@(_GameAssembly->'%(Filename)')" Value="%(FullPath)" />
+    </ItemGroup>
+  </Target>
+
+</Project>

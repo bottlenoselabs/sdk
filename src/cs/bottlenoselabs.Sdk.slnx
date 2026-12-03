@@ -19,6 +19,7 @@
     <Project Path="production/SDL.Models3D.Gltf/SDL.Models3D.Gltf.csproj" />
     <Project Path="production/SDL.Native/SDL.Native.csproj" />
     <Project Path="production/SDL.ShaderCross.Native/SDL.ShaderCross.Native.csproj" />
+    <Project Path="production/SDL.Testing/SDL.Testing.csproj" />
     <Project Path="production/Templates/Templates.csproj" />
   </Folder>
   <Folder Name="/tests/">
@@ -27,6 +28,8 @@
     <Project Path="tests/ImGui.Tests/ImGui.Tests.csproj" />
     <Project Path="tests/SDL.ImGui.Tests/SDL.ImGui.Tests.csproj" />
     <Project Path="tests/SDL.Models3D.Gltf.Tests/SDL.Models3D.Gltf.Tests.csproj" />
+    <Project Path="tests/SDL.Testing.Tests/SDL.Testing.Tests.csproj" />
+    <Project Path="tests/SDL.Testing.Tests.Game/SDL.Testing.Tests.Game.csproj" />
     <Project Path="tests/SDL.Tests/SDL.Tests.csproj" />
   </Folder>
 </Solution>

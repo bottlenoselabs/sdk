@@ -1,6 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Globalization;
 using System.Numerics;
 using System.Reflection;
 using bottlenoselabs.GameEditor;
@@ -184,10 +185,16 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
         _window.Dispose();
     }
 
-    // Where the tools' windows are, for the next run. A screenshot always has them in their first place
+    // For the tests in tests/SDL.Testing.Tests
+    protected override string? OnTestCommand(string name, string argument)
+    {
+        return name == "angle" ? _angle.ToString(CultureInfo.InvariantCulture) : null;
+    }
+
+    // Where the tools' windows are, for the next run. A screenshot or a test always has them in their first place
     private string? GetEditorSettingsPath()
     {
-        return screenshotPath != null
+        return screenshotPath != null || IsTesting
             ? null
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Diorama", "Tools.ini");
     }

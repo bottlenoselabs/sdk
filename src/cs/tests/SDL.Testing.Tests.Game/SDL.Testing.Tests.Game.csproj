@@ -1,0 +1,19 @@
+<!-- A game for SDL.Testing.Tests: it writes down the events it gets, and draws in each of the ways a window can be drawn in -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>bottlenoselabs.SDL.Testing.Tests.Game</RootNamespace>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Only a .dll is started -->
+    <UseAppHost>false</UseAppHost>
+    <PublishAot>false</PublishAot>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <!-- SDL from source, with its native library, as the games have it -->
+  <Import Project="../../games/Directory.Build.targets" />
+
+</Project>

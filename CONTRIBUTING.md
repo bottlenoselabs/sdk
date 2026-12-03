@@ -46,6 +46,7 @@ src/cs/
     SDL.Models3D.Gltf/   bottlenoselabs.SDL.Models3D.Gltf: loads 3D models from .glb files, with SDL's public API only
     SDL.Native/          bottlenoselabs.SDL.Native: the native SDL library for every platform
     SDL.ShaderCross.Native/  bottlenoselabs.SDL.ShaderCross.Native: the native SDL_shadercross library for every platform
+    SDL.Testing/         bottlenoselabs.SDL.Testing: runs a game from a test or a script, with input and screenshots. Not a package yet
     GameEditor/          bottlenoselabs.GameEditor: tools for making a game, shown over it while it runs. Not a package yet
     ImGui/               bottlenoselabs.ImGui: Dear ImGui for C#: Gui has controls, and Interop the bindings; Interop/Generated/ is written by bindgen. Not a package yet
     Templates/           bottlenoselabs.Templates: the bl-game, bl-webapp and bl-lib templates
@@ -55,6 +56,8 @@ src/cs/
   tests/SDL.Tests/       Unit tests for SDL and its source generators, from source: `dotnet test` in src/cs
   tests/SDL.Models3D.Gltf.Tests/  Unit tests for SDL.Models3D.Gltf, from source
   tests/SDL.ImGui.Tests/ Unit tests for SDL.ImGui, from source
+  tests/SDL.Testing.Tests/  Tests for SDL.Testing, and with it for the games, which they play; skipped without the native library in lib/
+  tests/SDL.Testing.Tests.Game/  A game for them that writes down the events it gets
   tests/GameEditor.Tests/  Unit tests for GameEditor, from source
   tests/ImGui.Tests/     Unit tests for ImGui and its bindings; skipped without the native library in lib/
   tests/Assetyard.Models3D.Blender.Tests/  Unit tests for Assetyard.Models3D.Blender; some need Blender, and are skipped without it
@@ -116,7 +119,7 @@ The script:
 
 When you add or change a setting, add a check for it to `Directory.Build.targets`.
 
-Unit tests, for SDL, its source generators and the 3D model libraries, run with `dotnet test` from `src/cs`. CI runs them after the build.
+Unit tests, for SDL, its source generators and the 3D model libraries, run with `dotnet test` from `src/cs`. CI runs them after the build. They also play the games, without showing a window: see [Testing games](#testing-games).
 
 CI runs the script on Windows and Linux for every pull request, and on macOS too after a merge to `main`: macOS runners are scarce on GitHub's free plan and pull requests could wait for one for a long time. Windows and macOS run it with `TEST_SCOPE=platform`, which only runs what depends on the operating system (the console, web API and game consumers: NativeAOT, platform packaging and native libraries); the web app and the templates are the same on every operating system, so only Linux runs them. Every operating system also runs `src/cs/tests/Assetyard/test.sh`, with its own SDL_shadercross. CI publishes the game consumer with `cs-game-publish.yml` on Linux and runs the AppImage it produces. Pull requests that only change docs (`*.md`, `docs/`) skip CI. If a macOS job on `main` is cancelled because no runner picked it up, rerun the failed jobs later.
 
@@ -152,7 +155,7 @@ dotnet run --project src/cs/production/Assetyard -- watch src/cs/games/Diorama
 dotnet run --project src/cs/games/Diorama                               # In another terminal; then edit Assets/Raw/Models/Diorama.model.cs
 ```
 
-Add `-- --screenshot <file.bmp>` to save one frame and quit.
+Add `-- --screenshot <file.bmp>` to save one frame and quit, or `-- --no-hot-reload` to keep the assets it started with.
 
 ## SDL
 
@@ -177,6 +180,53 @@ git -C ext/SDL fetch --depth 1 origin tag release-<version>
 git -C ext/SDL checkout release-<version>
 git add ext/SDL
 ```
+
+## Running games without a window
+
+To try a game without a window in front of what you're doing, such as from a script, set `BOTTLENOSELABS_SDL_HIDDEN=1`, or `ApplicationOptions.IsHidden` in code. The game updates and draws as usual, but never shows a window or comes to the front. It still needs a GPU:
+
+```bash
+BOTTLENOSELABS_SDL_HIDDEN=1 dotnet run --project src/cs/games/Diorama   # Runs until Ctrl+C
+dotnet run --project src/cs/games/Diorama -- --screenshot diorama.bmp   # Always hidden; saves one frame and quits
+```
+
+## Testing games
+
+`src/cs/production/SDL.Testing` runs a game from a test or a script. It sends the game input, steps it frame by frame, takes screenshots, and asks it things, and never shows a window. The game needs no changes, and can be a NativeAOT build.
+
+To try something out, or to let an AI agent see what its change does, write a script outside of `src/cs` and run it with `dotnet run play.cs`:
+
+```csharp
+#:project /path/to/sdk/src/cs/production/SDL.Testing/SDL.Testing.csproj
+using bottlenoselabs.SDL;
+using bottlenoselabs.SDL.Testing;
+
+using var game = GameDriver.StartProject("/path/to/sdk/src/cs/games/Paddles");  // Builds it first
+game.KeyDown(KeyboardKey.W);
+game.Step(30);                                  // Half a second in the game
+game.KeyUp(KeyboardKey.W);
+game.Step();
+Console.WriteLine(game.SendCommand("score"));
+game.TakeScreenshot().SavePng("paddles.png");   // Look at it, then go on: add to the script and run it again
+```
+
+It goes the same way each time, so to find out where to click, take a screenshot, look at it, and add the next step. A test is the same code with asserts, in `tests/SDL.Testing.Tests`; `PaddlesTests` and `DioramaTests` are examples.
+
+- **Time:** the game stands still until it's stepped. 1/60 of a second passes in the game with each frame, however long the frame takes, so it's much faster than playing. Use `StepUntil` for what happens in the game, and `WaitUntil` for what happens outside of it, such as a file that's cooked: it goes no faster than real time.
+- **Input:** keys, text, the mouse and its wheel, touch, and gamepads. `Press`, `Click`, `Drag` and `Tap` step the frames they need. `KeyDown`, `MoveMouse` and others like them only arrive with the next frame. They're events, so SDL's functions that ask what's down now, such as `SDL_GetKeyboardState`, don't see them, except for gamepads.
+- **The game's state:** override `OnTestCommand` in the game to answer commands of its own, such as `score`, or to start at a certain level. It's better to check that than pixels, which aren't quite the same on each GPU.
+- **Saved games and settings:** the game would use the ones of whoever runs the test. Check `Application.IsTesting` to leave them alone, as Diorama does with its tools' positions.
+- **When it goes wrong:** the exception has the game's exit code and the last it wrote to the console.
+
+Games with SDL's GPU API need a GPU, so those tests are skipped in CI. The others run there with SDL's dummy video driver, as here:
+
+```bash
+cd src/cs
+dotnet test --project tests/SDL.Testing.Tests
+SDL_VIDEODRIVER=dummy dotnet test --project tests/SDL.Testing.Tests     # As in CI, without a GPU
+```
+
+The test and the game talk over a named pipe, whose name is in the environment variable `BOTTLENOSELABS_SDL_TEST_PIPE`. The game's side is `src/cs/production/SDL/Testing`. When the commands change, change `TestProtocol.Version`.
 
 ## ImGui
 

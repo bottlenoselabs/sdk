@@ -35,6 +35,14 @@ public sealed class ApplicationOptions : BaseOptions
     public bool? IsEnabledAssetHotReload { get; set; }
 
     /// <summary>
+    ///     Gets or sets a value indicating whether the application runs without showing any window or coming to the front, such as to test
+    ///     it or take screenshots while someone uses the computer. Everything else works as usual: it updates, draws, and takes the events
+    ///     that are pushed to it. Defaults to <c>true</c> if the <c>BOTTLENOSELABS_SDL_HIDDEN</c> environment variable is <c>1</c>, and
+    ///     otherwise to <c>false</c>.
+    /// </summary>
+    public bool IsHidden { get; set; } = Environment.GetEnvironmentVariable("BOTTLENOSELABS_SDL_HIDDEN") == "1";
+
+    /// <summary>
     ///     Gets or sets the least severe of SDL's own log messages to log, through loggers named <c>SDL.&lt;category&gt;</c>,
     ///     such as <c>SDL.Video</c>. Defaults to <see cref="LogLevel.Warning" />: SDL's warnings and errors.
     ///     <see cref="LogLevel.Debug" /> shows what SDL does as it starts, such as which video and render backends it chose.

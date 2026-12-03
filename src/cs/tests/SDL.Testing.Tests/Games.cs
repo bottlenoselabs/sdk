@@ -1,0 +1,65 @@
+// Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
+
+using System.Reflection;
+
+namespace bottlenoselabs.SDL.Testing.Tests;
+
+/// <summary>
+///     Starts the games that are built with the tests, or skips the test if they can't run here.
+/// </summary>
+internal static class Games
+{
+    /// <summary>
+    ///     Gets the path of the repository's folder.
+    /// </summary>
+    public static string RepositoryPath { get; } = FindRepository();
+
+    private static bool HasDummyDriver => Environment.GetEnvironmentVariable("SDL_VIDEODRIVER") == "dummy";
+
+    /// <summary>
+    ///     Starts the test game, which draws with "renderer", "surface" or "gpu".
+    /// </summary>
+    public static GameDriver StartTestGame(string drawing = "renderer", TimeSpan? timeout = null)
+    {
+        if (drawing == "gpu")
+        {
+            SkipWithoutGpu();
+        }
+
+        var options = new GameDriverOptions { Arguments = [drawing], Timeout = timeout ?? TimeSpan.FromMinutes(1) };
+        return GameDriver.Start(GetPath("SDL.Testing.Tests.Game"), options);
+    }
+
+    public static string GetPath(string name)
+    {
+        var path = typeof(Games).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(attribute => attribute.Key == name).Value!;
+        // CI runs the tests once without the library, with the others, and then with it and the dummy driver: then it has to be there
+        Assert.SkipUnless(HasNativeLibrary(path, "SDL3") || HasDummyDriver, "Needs the native SDL library: run ext/build-sdl.sh");
+        return path;
+    }
+
+    public static bool HasNativeLibrary(string gamePath, string name)
+    {
+        return Directory.EnumerateFiles(Path.GetDirectoryName(gamePath)!, $"*{name}*")
+            .Any(path => Path.GetExtension(path) is ".dylib" or ".so" or ".dll");
+    }
+
+    private static string FindRepository()
+    {
+        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(folder.FullName, "global.json")))
+        {
+            folder = folder.Parent ?? throw new InvalidOperationException("The tests aren't in the repository.");
+        }
+
+        return folder.FullName;
+    }
+
+    public static void SkipWithoutGpu()
+    {
+        // With SDL's dummy video driver, as in CI, there's no window for a GPU to draw into
+        var hasGpu = !HasDummyDriver && Environment.GetEnvironmentVariable("CI") == null;
+        Assert.SkipUnless(hasGpu, "Needs a GPU");
+    }
+}
