@@ -23,7 +23,7 @@ dotnet_diagnostic.IDE0055.severity = warning
 
 ## Every SDK
 
-These apply to `bottlenoselabs.Sdk`, `bottlenoselabs.Sdk.WebApi`, `bottlenoselabs.Sdk.WebApp` and `bottlenoselabs.Sdk.GameApp`.
+These apply to every `bottlenoselabs.Sdk.*` package. The sections after this one have what each of them adds.
 
 ### Output
 
@@ -75,7 +75,7 @@ The SDKs don't set who a project belongs to: `Company`, `Authors`, `Copyright`, 
 | `EnableAotAnalyzer`, `EnableTrimAnalyzer`, `EnableSingleFileAnalyzer` | `true` for executables in every configuration |
 | `IsAotCompatible` | `true` for libraries that target .NET 8 or later |
 
-See [Debug and Release](getting-started.md#debug-and-release).
+They don't apply to `bottlenoselabs.Sdk.Tests`. See [Debug and Release](getting-started.md#debug-and-release).
 
 ### Platform
 
@@ -126,6 +126,41 @@ file_header_template = Copyright (c) Acme Inc. All rights reserved.
 | `PackageOutputPath` | `<Git repository root>/nupkg`, or `nupkg` next to the project outside a Git repository |
 | `PackageIdPrefix` | Not set. Set it, for example to `acme.`, to make every package ID that isn't set explicitly `acme.<AssemblyName>` |
 | `RepositoryType` | `git` |
+
+## bottlenoselabs.Sdk.Library
+
+Wraps `Microsoft.NET.Sdk`, for libraries, including those that tools, games and web apps share. It has only the settings above.
+
+## bottlenoselabs.Sdk.Tool
+
+Wraps `Microsoft.NET.Sdk`, for command line tools and other console apps.
+
+| Property | Default |
+| --- | --- |
+| `OutputType` | `Exe` |
+| `IsEnabledPublishDebugSymbols` | Not set: debug symbols are left out of the published tool. Set to `true` to publish them |
+| `PublishDocumentationFile`, `PublishReferencesDocumentationFiles` | `false` |
+
+## bottlenoselabs.Sdk.Tests
+
+Wraps `Microsoft.NET.Sdk`, for test projects with [xUnit](https://xunit.net). Files can use it without `using Xunit;`.
+
+| Property | Default |
+| --- | --- |
+| `OutputType` | `Exe`, as xUnit v3 needs |
+| `XunitPackageVersion` | The version of the `xunit.v3` package every test project references |
+| `NoWarn` | Adds `CS1591`, so tests don't need XML documentation, and `CA2007`, so they don't need `ConfigureAwait` |
+| `PublishAot` | Not set: tests run with the JIT, in Release too |
+
+xUnit runs on Microsoft.Testing.Platform. Choose it in `global.json`, so `dotnet test` uses it too:
+
+```json
+{
+  "test": {
+    "runner": "Microsoft.Testing.Platform"
+  }
+}
+```
 
 ## bottlenoselabs.Sdk.WebApi
 

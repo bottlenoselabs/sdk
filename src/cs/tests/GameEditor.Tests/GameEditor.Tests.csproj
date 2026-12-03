@@ -4,19 +4,7 @@
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>bottlenoselabs.GameEditor.Tests</RootNamespace>
-    <!-- xUnit v3 test projects are executables -->
-    <OutputType>Exe</OutputType>
-    <IsPackable>false</IsPackable>
-    <!-- Tests are named for what they check; XML docs on them would only repeat that. (The documentation file stays on: the
-         unnecessary-using check needs it) -->
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
-
-  <ItemGroup>
-    <!-- Runs on Microsoft.Testing.Platform, which global.json picks for `dotnet test` -->
-    <PackageReference Include="xunit.v3" Version="4.0.3" />
-    <Using Include="Xunit" />
-  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="../../production/Engine/GameEditor/GameEditor.csproj" />

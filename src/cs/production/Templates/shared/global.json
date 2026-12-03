@@ -3,8 +3,13 @@
     "version": "DOTNET_SDK_VERSION",
     "rollForward": "latestFeature"
   },
+  "test": {
+    "runner": "Microsoft.Testing.Platform"
+  },
   "msbuild-sdks": {
-    "bottlenoselabs.Sdk": "BOTTLENOSELABS_SDK_VERSION",
+    "bottlenoselabs.Sdk.Library": "BOTTLENOSELABS_SDK_VERSION",
+    "bottlenoselabs.Sdk.Tool": "BOTTLENOSELABS_SDK_VERSION",
+    "bottlenoselabs.Sdk.Tests": "BOTTLENOSELABS_SDK_VERSION",
     "bottlenoselabs.Sdk.WebApi": "BOTTLENOSELABS_SDK_VERSION",
     "bottlenoselabs.Sdk.WebApp": "BOTTLENOSELABS_SDK_VERSION",
     "bottlenoselabs.Sdk.GameApp": "BOTTLENOSELABS_SDK_VERSION"

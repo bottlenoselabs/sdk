@@ -1,7 +1,6 @@
-<Project Sdk="bottlenoselabs.Sdk">
+<Project Sdk="bottlenoselabs.Sdk.Library">
 
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
     <TargetFramework>net11.0</TargetFramework>
   </PropertyGroup>
 

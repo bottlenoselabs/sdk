@@ -1,6 +1,6 @@
 # Games
 
-`bottlenoselabs.Sdk.GameApp` is the SDK for games. It does everything [`bottlenoselabs.Sdk`](reference.md) does, plus what a game needs to run well and ship on Windows, macOS and Linux.
+`bottlenoselabs.Sdk.GameApp` is the SDK for games. It does everything [every SDK](reference.md#every-sdk) does, plus what a game needs to run well and ship on Windows, macOS and Linux.
 
 A game project can be a single line:
 

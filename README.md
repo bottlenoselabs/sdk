@@ -21,7 +21,9 @@ Use one in your `.csproj`:
 
 | SDK | For | Wraps |
 | --- | --- | --- |
-| `bottlenoselabs.Sdk` | Libraries, CLIs, tools | `Microsoft.NET.Sdk` |
+| `bottlenoselabs.Sdk.Library` | Libraries | `Microsoft.NET.Sdk` |
+| `bottlenoselabs.Sdk.Tool` | Command line tools | `Microsoft.NET.Sdk` |
+| `bottlenoselabs.Sdk.Tests` | Tests using xUnit | `Microsoft.NET.Sdk` |
 | `bottlenoselabs.Sdk.WebApp` | Web apps using WebAssembly | `Microsoft.NET.Sdk.BlazorWebAssembly` |
 | `bottlenoselabs.Sdk.WebApi` | Web APIs using ASP.NET Core | `Microsoft.NET.Sdk.Web` |
 | `bottlenoselabs.Sdk.GameApp` | Games using SDL | `Microsoft.NET.Sdk` |

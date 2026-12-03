@@ -1,0 +1,7 @@
+<Project>
+
+  <Import Project="../Directory.Build.targets" />
+
+  <Import Project="$(_BottlenoseLabsSdkContentDirectoryPath)/Tests/Tests.targets" Condition=" '$(_IsTests)' == 'true' " />
+
+</Project>

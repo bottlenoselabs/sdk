@@ -1,4 +1,4 @@
-<Project Sdk="bottlenoselabs.Sdk">
+<Project Sdk="bottlenoselabs.Sdk.Library">
 
   <PropertyGroup>
     <TargetFramework>DOTNET_TARGET_FRAMEWORK</TargetFramework>

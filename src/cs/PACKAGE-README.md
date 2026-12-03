@@ -4,7 +4,9 @@ MSBuild SDKs, project templates, and reusable GitHub Actions workflows for C#: m
 
 | Package | For | Wraps |
 | --- | --- | --- |
-| `bottlenoselabs.Sdk` | Libraries, console apps, tools | `Microsoft.NET.Sdk` |
+| `bottlenoselabs.Sdk.Library` | Libraries | `Microsoft.NET.Sdk` |
+| `bottlenoselabs.Sdk.Tool` | Command line tools and other console apps | `Microsoft.NET.Sdk` |
+| `bottlenoselabs.Sdk.Tests` | Test projects, with xUnit | `Microsoft.NET.Sdk` |
 | `bottlenoselabs.Sdk.WebApi` | ASP.NET Core back ends and APIs | `Microsoft.NET.Sdk.Web` |
 | `bottlenoselabs.Sdk.WebApp` | Blazor WebAssembly front ends, with MudBlazor | `Microsoft.NET.Sdk.BlazorWebAssembly` |
 | `bottlenoselabs.Sdk.GameApp` | Games with SDL: assets, icons, and `.exe`, `.app` and AppImage output | `Microsoft.NET.Sdk` |

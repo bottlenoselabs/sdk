@@ -24,7 +24,9 @@
   </Folder>
   <Folder Name="/production/Sdk/">
     <Project Path="production/Sdk/Sdk.GameApp/Sdk.GameApp.csproj" />
-    <Project Path="production/Sdk/Sdk.General/Sdk.General.csproj" />
+    <Project Path="production/Sdk/Sdk.Library/Sdk.Library.csproj" />
+    <Project Path="production/Sdk/Sdk.Tests/Sdk.Tests.csproj" />
+    <Project Path="production/Sdk/Sdk.Tool/Sdk.Tool.csproj" />
     <Project Path="production/Sdk/Sdk.WebApi/Sdk.WebApi.csproj" />
     <Project Path="production/Sdk/Sdk.WebApp/Sdk.WebApp.csproj" />
   </Folder>

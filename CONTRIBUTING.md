@@ -33,10 +33,14 @@ src/cs/
         CodeAnalysis/      Analyzers and code style rules
         Compilation/       NativeAOT for Release (trimming for WebAssembly)
         GameApp/           Game settings and platform packaging (used by Sdk.GameApp only)
-        Publish/           Publish settings (used by Sdk.GameApp and Sdk.WebApi)
+        Publish/           Publish settings (used by Sdk.GameApp, Sdk.WebApi and Sdk.Tool)
+        Tests/             xUnit and settings for tests (used by Sdk.Tests, and by this repository's own tests)
+        Tool/              Settings for command line tools (used by Sdk.Tool only)
         WebApp/            Blazor WebAssembly and MudBlazor (used by Sdk.WebApp only)
         NuGet/             Package defaults
-      Sdk.General/Sdk/     The entry points MSBuild imports for bottlenoselabs.Sdk
+      Sdk.Library/Sdk/     The entry points MSBuild imports for bottlenoselabs.Sdk.Library
+      Sdk.Tool/Sdk/        The entry points for bottlenoselabs.Sdk.Tool
+      Sdk.Tests/Sdk/       The entry points for bottlenoselabs.Sdk.Tests
       Sdk.WebApi/Sdk/      The entry points for bottlenoselabs.Sdk.WebApi
       Sdk.WebApp/Sdk/      The entry points for bottlenoselabs.Sdk.WebApp
       Sdk.GameApp/Sdk/     The entry points for bottlenoselabs.Sdk.GameApp
@@ -86,7 +90,7 @@ flowchart TB
     C --> P["Your .csproj"]
     P --> D
     subgraph targets ["Sdk/Sdk.targets: after the project file"]
-        D["content/GameApp/GameApp.Early.targets<br/>(GameApp only)"] --> D2["content/Publish/Publish.Early.targets<br/>(GameApp and WebApi)"]
+        D["content/GameApp/GameApp.Early.targets<br/>(GameApp only)"] --> D2["content/Publish/Publish.Early.targets<br/>(GameApp, WebApi and Tool)"]
         D2 --> E["content/Compilation/Compilation.targets"]
         E --> F["Microsoft.NET.Sdk targets"]
         F --> G["content/Sdk.targets"]
@@ -104,7 +108,7 @@ Where a setting goes depends on what it needs:
 
 In the early targets, only set a property when it's empty (`Condition=" '$(PublishAot)' == '' "`), so the project's own value still wins.
 
-Every package carries a copy of `Sdk/Content/` as `content/`, so a project only needs the one package it uses. This repository's own projects use `Microsoft.NET.Sdk` and import the shared files directly through `src/cs/Directory.Build.props`.
+Every package carries a copy of `Sdk/Content/` as `content/`, so a project only needs the one package it uses. This repository's own projects use `Microsoft.NET.Sdk` and import the shared files directly through `src/cs/Directory.Build.props`. Its test projects, those named `*.Tests`, also get the settings of `Sdk.Tests`, through `src/cs/tests/Directory.Build.props`.
 
 The SDKs must never put Bottlenose Labs' name on other people's projects: no company, authors, copyright, package ID prefix, icon or file header by default. This repository sets its own identity in `src/cs/Directory.Build.props` and `.editorconfig`, the same way any other organization would. The tests fail if that identity leaks into a consumer project or into a repository created from a template.
 
@@ -118,14 +122,14 @@ The script:
 
 1. packs all the packages into `nupkg/`;
 2. builds one consumer project per SDK against them, in Debug and Release. A target in `tests/Consumers/Directory.Build.targets` fails the build when a property isn't what the SDK promises;
-3. publishes the console and game consumers with NativeAOT, checks the macOS `.app` or Linux `.AppDir`, and runs them. The game reads a file from its assets folder;
+3. runs the tests of the test consumer, publishes the tool and game consumers with NativeAOT, checks the macOS `.app` or Linux `.AppDir`, and runs them. The game reads a file from its assets folder;
 4. creates a repository from each template in a temporary folder, builds it in Debug and Release, and publishes and runs the game.
 
 When you add or change a setting, add a check for it to `Directory.Build.targets`.
 
 Unit tests, for SDL, its source generators and the 3D model libraries, run with `dotnet test` from `src/cs`. CI runs them after the build. They also play the games, without showing a window: see [Testing games](#testing-games).
 
-CI runs the script on Windows and Linux for every pull request, and on macOS too after a merge to `main`: macOS runners are scarce on GitHub's free plan and pull requests could wait for one for a long time. Windows and macOS run it with `TEST_SCOPE=platform`, which only runs what depends on the operating system (the console, web API and game consumers: NativeAOT, platform packaging and native libraries); the web app and the templates are the same on every operating system, so only Linux runs them. Every operating system also runs `src/cs/tests/Assetyard/test.sh`, with its own SDL_shadercross. CI publishes the game consumer with `cs-game-publish.yml` on Linux and runs the AppImage it produces. Pull requests that only change docs (`*.md`, `docs/`) skip CI. If a macOS job on `main` is cancelled because no runner picked it up, rerun the failed jobs later.
+CI runs the script on Windows and Linux for every pull request, and on macOS too after a merge to `main`: macOS runners are scarce on GitHub's free plan and pull requests could wait for one for a long time. Windows and macOS run it with `TEST_SCOPE=platform`, which only runs what depends on the operating system (the tool, web API and game consumers: NativeAOT, platform packaging and native libraries); the web app and the templates are the same on every operating system, so only Linux runs them. Every operating system also runs `src/cs/tests/Assetyard/test.sh`, with its own SDL_shadercross. CI publishes the game consumer with `cs-game-publish.yml` on Linux and runs the AppImage it produces. Pull requests that only change docs (`*.md`, `docs/`) skip CI. If a macOS job on `main` is cancelled because no runner picked it up, rerun the failed jobs later.
 
 To lint workflows, use [actionlint](https://github.com/rhysd/actionlint).
 

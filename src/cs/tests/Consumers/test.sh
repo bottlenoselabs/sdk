@@ -3,7 +3,7 @@
 # then creates a repository from each template and builds it. Directory.Build.targets checks the SDK's properties after each consumer build.
 #
 # TEST_SCOPE: `all` (the default) runs everything. `platform` only runs what depends on this computer's operating system: the
-# console, web API and game consumers (NativeAOT, platform packaging, native libraries). It skips the WebAssembly web app and the
+# tool, web API and game consumers (NativeAOT, platform packaging, native libraries). It skips the WebAssembly web app and the
 # templates, whose output is the same on every operating system; CI runs those on Linux only.
 set -euo pipefail
 test_scope="${TEST_SCOPE:-all}"
@@ -26,8 +26,8 @@ export SDL_VIDEODRIVER=dummy
 rm -rf ../../../../nupkg .packages artifacts
 dotnet pack --disable-build-servers ../.. --nologo --configuration Release
 
-projects=(Console WebApi GameApp)
-[[ "$test_scope" == all ]] && projects=(Console WebApi WebApp GameApp)
+projects=(Tool WebApi GameApp)
+[[ "$test_scope" == all ]] && projects=(Tool WebApi WebApp GameApp)
 for project in "${projects[@]}"; do
     # Debug, with code coverage turned off to check the opt-out
     dotnet build --disable-build-servers "$project" --nologo --configuration Debug -p:IsEnabledCodeCoverage=false
@@ -35,6 +35,10 @@ for project in "${projects[@]}"; do
     # Release: publish with NativeAOT
     dotnet publish --disable-build-servers "$project" --nologo --configuration Release
 done
+
+# The library, and the tests that use it: they're not published, but the tests run
+dotnet build --disable-build-servers Tests --nologo --configuration Debug -p:IsEnabledCodeCoverage=false
+dotnet test --project Tests --configuration Release --minimum-expected-tests 1
 
 # The published web app is static files for the browser: index.html with its placeholders filled in, and the trimmed app as WebAssembly
 if [[ "$test_scope" == all ]]; then
@@ -84,9 +88,10 @@ check_no_developer_files() {
 }
 check_no_developer_files artifacts/publish/GameApp
 check_no_developer_files artifacts/publish/WebApi
+check_no_developer_files artifacts/publish/Tool
 
 # Finds the executable a publish folder starts the game with: the .app bundle on macOS, the AppDir launcher on Linux,
-# or the executable itself (Windows, and the console project). Only looks at the top level, since symbol folders such as
+# or the executable itself (Windows, and the tool). Only looks at the top level, since symbol folders such as
 # Game.dSYM hold a file with the same name.
 published_executable() {
     local folder="$1"
@@ -133,7 +138,7 @@ check_game_package() {
 
 # Run the native executables; a non-zero exit code fails the script. The web API is not run, since it would not exit.
 check_game_package artifacts/publish/GameApp/release* GameApp assets
-"$(published_executable artifacts/publish/Console/release* Console)"
+"$(published_executable artifacts/publish/Tool/release* Tool)"
 release_output="$("$(published_executable artifacts/publish/GameApp/release* GameApp)")"
 echo "$release_output"
 # Release loads assets from next to the executable, without hot reload
