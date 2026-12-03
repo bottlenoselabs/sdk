@@ -103,7 +103,7 @@ var path = Assets.GetFullPath("Textures/player.png");
 device.TryLoadModel("Models/Crate.glb", out var model);
 ```
 
-It loads meshes, objects, plain colors, vertex colors, UV maps, skeletons and animations, but not textures or morph targets (Blender's shape keys).
+It loads meshes, objects, materials, textures, skeletons and animations, but not morph targets (Blender's shape keys).
 
 ### Hot reload
 

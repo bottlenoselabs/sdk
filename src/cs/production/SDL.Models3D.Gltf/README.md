@@ -29,6 +29,28 @@ foreach (var part in model.Parts)
 
 A part is one material of one object in the model. The shaders and the lighting are yours. Y is up, as in glTF.
 
+## Materials and textures
+
+`part.Material` has the values and textures of glTF's materials: base color, metallic and roughness, emissive, normal map and occlusion. Use those your shader needs:
+
+```csharp
+renderPass.BindModelTexture(part.Material.BaseColorTexture, 0);
+```
+
+```hlsl
+Texture2D BaseColorTexture : register(t0, space2);
+SamplerState BaseColorSampler : register(s0, space2);
+
+// In main. BaseColor is the material's, from a uniform, and color is the vertex's
+float4 baseColor = BaseColor * color * BaseColorTexture.Sample(BaseColorSampler, texCoord);
+```
+
+- Every material has every texture. Where the model has none, it's a plain one that changes nothing, so one shader can draw all materials.
+- Textures have mipmaps, and repeat and filter as set in the file: in Blender, the image's Linear or Closest.
+- Base color and emissive textures have an sRGB format, so shaders read them as linear, like the material's values.
+- `Material.AlphaMode` says whether the opacity cuts holes (use `discard` below `AlphaCutoff`), blends, or means nothing.
+- Vertices have no tangents. A shader that uses normal maps can get them from `ddx` and `ddy` of the position and UV.
+
 ## Skeletons and animations
 
 A pose is how one character or object stands at a moment. Create one for each character; they share the model:
@@ -78,7 +100,11 @@ With [hot reload](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#
 
 ## What isn't loaded
 
-- Textures, morph targets (Blender's shape keys), and more than four bones for a vertex. The rest of the model is loaded, and a warning is logged.
-- Files that need glTF extensions, such as compressed meshes (Draco, meshopt), and files with data in separate files. These fail to load, and the reason is logged.
+- Morph targets (Blender's shape keys), and more than four bones for a vertex.
+- Textures that aren't PNG or JPEG, that use a second UV map, or that their material moves or scales (Blender's Mapping node).
+
+The rest of such a model is loaded, and a warning is logged. These fail to load, and the reason is logged:
+
+- Files that need glTF extensions, such as compressed meshes (Draco, meshopt), and files with data or images in separate files.
 
 Part of [bottlenoselabs/sdk](https://github.com/bottlenoselabs/sdk).

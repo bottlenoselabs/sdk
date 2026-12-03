@@ -12,6 +12,7 @@ var rock = new Material("Rock", new Vector3(0.3f, 0.28f, 0.27f));
 var plaster = new Material("Plaster", new Vector3(0.8f, 0.72f, 0.58f));
 var tiles = new Material("Tiles", new Vector3(0.5f, 0.13f, 0.08f));
 var wood = new Material("Wood", new Vector3(0.4f, 0.22f, 0.1f));
+var planks = new Material("Planks", Vector3.One) { Texture = "../Textures/Crate.png", IsTextureSharp = true };
 var needles = new Material("Needles", new Vector3(0.06f, 0.25f, 0.12f));
 var cloth = new Material("Cloth", new Vector3(0.15f, 0.25f, 0.7f));
 var window = new Material("Window", new Vector3(0.95f, 0.75f, 0.3f)) { Roughness = 0.2f };
@@ -69,7 +70,7 @@ void AddTree(Vector3 position, float size)
 
 void AddCrate(Vector3 position, float angle)
 {
-    var crate = model.AddMesh($"Crate{model.Objects.Count}", Mesh.CreateBox(new Vector3(0.5f)), wood);
+    var crate = model.AddMesh($"Crate{model.Objects.Count}", Mesh.CreateBox(new Vector3(0.5f)), planks);
     crate.Position = position;
     crate.Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, angle);
     crate.Modifiers.Add(new BevelModifier { Width = 0.03f });

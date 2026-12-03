@@ -79,13 +79,13 @@ if ASSETYARD_BLENDER="$work/no-blender" dotnet assetyard cook > cook.log 2>&1; t
     echo "Models cooked without Blender" >&2
     exit 1
 fi
-grep -q "Blender not found at" cook.log && grep -q "; 4 failed" cook.log ||
+grep -q "Blender not found at" cook.log && grep -q "; 5 failed" cook.log ||
     { echo "Unexpected output without Blender:" >&2; cat cook.log >&2; exit 1; }
 
 # The scripts run with the packed library, and describe their models
-for model in Crate House Tree Worm; do
+for model in Box Crate House Tree Worm; do
     ASSETYARD_MODEL_OUTPUT="$model.json" dotnet run --file "Assets/Raw/Models/$model.model.cs" --property:PublishAot=false
-    grep -q '"format":1' "$model.json" || { echo "$model.model.cs didn't describe a model" >&2; exit 1; }
+    grep -q '"format":2' "$model.json" || { echo "$model.model.cs didn't describe a model" >&2; exit 1; }
 done
 
 blender="${ASSETYARD_BLENDER:-$(command -v blender || true)}"
@@ -105,15 +105,21 @@ PYTHON
 [[ -e Assets/Raw/Models/Saved.blend1 ]] || { echo "Blender left no backup, so the test doesn't check that it's ignored" >&2; exit 1; }
 
 dotnet assetyard cook
-for model in Crate House Tree Worm Saved; do
+for model in Box Crate House Tree Worm Saved; do
     [[ "$(head -c 4 "$cooked/Models/$model.glb")" == "glTF" ]] || { echo "Not a glTF file: $cooked/Models/$model.glb" >&2; exit 1; }
 done
 # Only the cooked models: no scripts, includes, .blend files or backups
-[[ "$(ls "$cooked/Models" | wc -l | tr -d ' ')" == "5" ]] || { echo "Unexpected files:" >&2; ls "$cooked/Models" >&2; exit 1; }
+[[ "$(ls "$cooked/Models" | wc -l | tr -d ' ')" == "6" ]] || { echo "Unexpected files:" >&2; ls "$cooked/Models" >&2; exit 1; }
 # The .glb's JSON is plain text: the character's skeleton and animation are in it, and the crate's cutter isn't
 grep -a -q '"skins"' "$cooked/Models/Worm.glb" && grep -a -q '"Wiggle"' "$cooked/Models/Worm.glb" && grep -a -q '"Stretch"' "$cooked/Models/Worm.glb" ||
     { echo "Worm.glb should have a skin and the Wiggle and Stretch animations" >&2; exit 1; }
 if grep -a -q '"Cutter"' "$cooked/Models/Crate.glb"; then echo "Crate.glb has the cutter, which is disabled in renders" >&2; exit 1; fi
+
+# The image is in the .glb once, for both materials, with its sharp pixels and the barrel's color
+grep -a -q '"image/png"' "$cooked/Models/Box.glb" && grep -a -q '"magFilter":9728' "$cooked/Models/Box.glb" &&
+    grep -a -q '"baseColorFactor":\[0.5,0.25,0.25,1\]' "$cooked/Models/Box.glb" &&
+    [[ "$(grep -a -o '"image/png"' "$cooked/Models/Box.glb" | wc -l | tr -d ' ')" == "1" ]] ||
+    { echo "Box.glb doesn't have the texture as its script describes it" >&2; exit 1; }
 
 # Broken scripts, one that doesn't compile, one that throws, and one with a modifier that Blender refuses: exit code 1, errors that
 # say where, and the previous cooked file stays
@@ -121,6 +127,7 @@ cp "$cooked/Models/Crate.glb" crate-before.glb
 printf 'using System;\n\nUndefinedThing();\n' > Assets/Raw/Models/Crate.model.cs
 printf 'using System;\n\nthrow new InvalidOperationException("No house today");\n' > Assets/Raw/Models/House.model.cs
 sed 's/new BevelModifier {/new BevelModifier { VertexGroup = "Typo",/' "$models/Crate.model.cs" > Assets/Raw/Models/Worm.model.cs
+sed 's/Crate.png/Missing.png/' "$models/Box.model.cs" > Assets/Raw/Models/Box.model.cs
 # Two models that cook to the same file
 cp Assets/Raw/Models/Tree.model.cs Assets/Raw/Models/Saved.model.cs
 if dotnet assetyard cook > cook.log 2>&1; then
@@ -128,7 +135,8 @@ if dotnet assetyard cook > cook.log 2>&1; then
     exit 1
 fi
 for error in "Crate.model.cs(3,1): error CS0103" "No house today" "House.model.cs:line 3" \
-    "Crate: the BEVEL modifier's vertex_group: Crate has no \"Typo\"" "cooks to the same file"; do
+    "Crate: the BEVEL modifier's vertex_group: Crate has no \"Typo\"" "cooks to the same file" \
+    "the material Planks: there's no texture at"; do
     grep -qF "$error" cook.log || { echo "Missing error: $error. The output:" >&2; cat cook.log >&2; exit 1; }
 done
 cmp -s crate-before.glb "$cooked/Models/Crate.glb" || { echo "A broken script changed the cooked model" >&2; exit 1; }

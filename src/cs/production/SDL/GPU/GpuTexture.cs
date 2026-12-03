@@ -79,6 +79,8 @@ public sealed unsafe class GpuTexture : GpuResource<SDL_GPUTexture>
         Width = width;
         Height = height;
         LayersCountOrDepth = layersCountOrDepth;
+        MipMapLevelsCount = mipMapLevelCount;
+        SamplesCount = sampleCount;
         Usages = usages;
     }
 

@@ -9,6 +9,12 @@ namespace bottlenoselabs.Assetyard.Models3D.Blender;
 /// <summary>
 ///     Vertices, and the faces and edges between them. Z is up, as in Blender; the cooked .glb file has Y up, as glTF does.
 /// </summary>
+/// <remarks>
+///     <para>
+///         The shapes made here have a UV map, which is where a texture goes: upright on the sides, once on each side of a box, once around
+///         a round shape, and once on its flat ends. Change it with <see cref="ScaleTexCoords" />, or face by face.
+///     </para>
+/// </remarks>
 public sealed class Mesh
 {
     /// <summary>
@@ -54,6 +60,19 @@ public sealed class Mesh
         mesh.AddFace(2, 6, 7, 3);
         mesh.AddFace(0, 4, 6, 2);
         mesh.AddFace(1, 3, 7, 5);
+        for (var i = 0; i < mesh.Faces.Count; i++)
+        {
+            // Right and up, looking at the face from outside
+            var corners = mesh.Faces[i].Vertices.Select(vertex => mesh.Vertices[vertex] / size).ToList();
+            var normal = Vector3.Cross(corners[1] - corners[0], corners[2] - corners[1]);
+            var up = MathF.Abs(normal.Z) > 0.5f ? Vector3.UnitY * normal.Z : Vector3.UnitZ;
+            var right = Vector3.Cross(up, normal);
+            mesh.Faces[i] = mesh.Faces[i] with
+            {
+                TexCoords = [.. corners.Select(corner => new Vector2(Vector3.Dot(corner, right) + 0.5f, Vector3.Dot(corner, up) + 0.5f))]
+            };
+        }
+
         return mesh;
     }
 
@@ -79,7 +98,9 @@ public sealed class Mesh
             for (var column = 0; column < columns; column++)
             {
                 var i = (row * (columns + 1)) + column;
-                mesh.AddFace(i, i + 1, i + columns + 2, i + columns + 1);
+                var (left, right) = ((float)column / columns, (column + 1f) / columns);
+                var (bottom, top) = ((float)row / rows, (row + 1f) / rows);
+                mesh.AddFace([i, i + 1, i + columns + 2, i + columns + 1], [new(left, bottom), new(right, bottom), new(right, top), new(left, top)]);
             }
         }
 
@@ -156,39 +177,53 @@ public sealed class Mesh
             })]);
         }
 
+        // How far up each ring is in a texture: along the surface, so it isn't stretched where the profile is flat
+        var distances = new float[profile.Count];
+        for (var i = 1; i < profile.Count; i++)
+        {
+            distances[i] = distances[i - 1] +
+                           Vector2.Distance(new Vector2(profile[i - 1].Radius, profile[i - 1].Height), new Vector2(profile[i].Radius, profile[i].Height));
+        }
+
+        var length = distances[^1] > 0 ? distances[^1] : 1;
         for (var i = 0; i < rings.Count - 1; i++)
         {
             var (low, high) = (rings[i], rings[i + 1]);
+            var (bottom, top) = (distances[i] / length, distances[i + 1] / length);
             for (var side = 0; side < sides; side++)
             {
                 var next = (side + 1) % sides;
+                var (left, middle, right) = ((float)side / sides, (side + 0.5f) / sides, (side + 1f) / sides);
                 if (low.Length == 1 && high.Length == 1)
                 {
                     throw new ArgumentException("A profile needs a radius that isn't 0", nameof(profile));
                 }
                 else if (low.Length == 1)
                 {
-                    mesh.AddFace(low[0], high[next], high[side]);
+                    mesh.AddFace([low[0], high[next], high[side]], [new(middle, bottom), new(right, top), new(left, top)]);
                 }
                 else if (high.Length == 1)
                 {
-                    mesh.AddFace(low[side], low[next], high[0]);
+                    mesh.AddFace([low[side], low[next], high[0]], [new(left, bottom), new(right, bottom), new(middle, top)]);
                 }
                 else
                 {
-                    mesh.AddFace(low[side], low[next], high[next], high[side]);
+                    mesh.AddFace(
+                        [low[side], low[next], high[next], high[side]],
+                        [new(left, bottom), new(right, bottom), new(right, top), new(left, top)]);
                 }
             }
         }
 
         if (rings[0].Length > 1)
         {
-            mesh.AddFace([.. rings[0].Reverse()]);
+            // Seen from below, what's right stays right, so what's up turns around
+            mesh.AddFace([.. rings[0].Reverse()], [.. Enumerable.Range(0, sides).Reverse().Select(side => GetEndTexCoord(side, sides, -1))]);
         }
 
         if (rings[^1].Length > 1)
         {
-            mesh.AddFace(rings[^1]);
+            mesh.AddFace(rings[^1], [.. Enumerable.Range(0, sides).Select(side => GetEndTexCoord(side, sides, 1))]);
         }
 
         return mesh;
@@ -246,7 +281,9 @@ public sealed class Mesh
 
         var mesh = new Mesh();
         vertices.ForEach(vertex => mesh.AddVertex(Vector3.Normalize(vertex) * radius));
-        triangles.ForEach(triangle => mesh.AddFace(triangle.A, triangle.B, triangle.C));
+        triangles.ForEach(triangle => mesh.AddFace(
+            [triangle.A, triangle.B, triangle.C],
+            GetGlobeTexCoords(mesh.Vertices[triangle.A], mesh.Vertices[triangle.B], mesh.Vertices[triangle.C])));
         return mesh;
     }
 
@@ -265,6 +302,30 @@ public sealed class Mesh
     public void AddFace(params int[] vertices)
     {
         Faces.Add(new MeshFace(vertices));
+    }
+
+    /// <summary>
+    ///     Adds a face with the object's first material and a place in its texture.
+    /// </summary>
+    /// <param name="vertices">The indices of the face's vertices, counterclockwise seen from its front.</param>
+    /// <param name="texCoords">Where each of them is in the texture: see <see cref="MeshFace.TexCoords" />.</param>
+    public void AddFace(IReadOnlyList<int> vertices, IReadOnlyList<Vector2> texCoords)
+    {
+        Faces.Add(new MeshFace(vertices, 0, texCoords));
+    }
+
+    /// <summary>
+    ///     Multiplies where all faces are in the texture: (4, 4) repeats it four times in both directions, such as for grass.
+    /// </summary>
+    public void ScaleTexCoords(Vector2 scale)
+    {
+        for (var i = 0; i < Faces.Count; i++)
+        {
+            if (Faces[i].TexCoords is { } texCoords)
+            {
+                Faces[i] = Faces[i] with { TexCoords = [.. texCoords.Select(texCoord => texCoord * scale)] };
+            }
+        }
     }
 
     /// <summary>
@@ -316,6 +377,7 @@ public sealed class Mesh
         }
 
         json.WriteEndArray();
+        WriteTexCoords(json, Check);
         json.WriteStartArray("face_materials");
         foreach (var face in Faces)
         {
@@ -343,5 +405,67 @@ public sealed class Mesh
 
         json.WriteEndArray();
         json.WriteEndObject();
+    }
+
+    private static Vector2 GetEndTexCoord(int side, int sides, int up)
+    {
+        var (sin, cos) = MathF.SinCos(MathF.Tau * side / sides);
+        return (new Vector2(cos, sin * up) / 2) + new Vector2(0.5f);
+    }
+
+    // As on a map of the world, for a triangle
+    private static Vector2[] GetGlobeTexCoords(params Vector3[] corners)
+    {
+        var result = new Vector2[corners.Length];
+        for (var i = 0; i < corners.Length; i++)
+        {
+            var direction = Vector3.Normalize(corners[i]);
+            result[i] = new Vector2(MathF.Atan2(direction.Y, direction.X) / MathF.Tau, (MathF.Asin(Math.Clamp(direction.Z, -1, 1)) / MathF.PI) + 0.5f);
+        }
+
+        // The map's right edge is also its left edge: a triangle across it continues on the right, where the texture repeats
+        var right = result.Max(texCoord => texCoord.X);
+        for (var i = 0; i < result.Length; i++)
+        {
+            result[i].X += right - result[i].X > 0.5f ? 1 : 0;
+        }
+
+        // The poles are everywhere on their edge of the map: in the middle of the triangle's other corners
+        for (var i = 0; i < result.Length; i++)
+        {
+            if (new Vector2(corners[i].X, corners[i].Y).Length() < corners[i].Length() * 0.0001f)
+            {
+                result[i].X = (result[(i + 1) % 3].X + result[(i + 2) % 3].X) / 2;
+            }
+        }
+
+        return result;
+    }
+
+    private void WriteTexCoords(Utf8JsonWriter json, Action<bool, string> check)
+    {
+        if (Faces.All(face => face.TexCoords == null))
+        {
+            json.WriteNull("face_uvs");
+            return;
+        }
+
+        // Two numbers for each vertex of each face
+        json.WriteStartArray("face_uvs");
+        foreach (var face in Faces)
+        {
+            check(
+                face.TexCoords == null || face.TexCoords.Count == face.Vertices.Count,
+                $"has a face with {face.Vertices.Count} vertices but {face.TexCoords?.Count} texture coordinates");
+            for (var i = 0; i < face.Vertices.Count; i++)
+            {
+                var texCoord = face.TexCoords?[i] ?? Vector2.Zero;
+                check(float.IsFinite(texCoord.X + texCoord.Y), $"has a face with the texture coordinate {texCoord}");
+                json.WriteNumberValue(texCoord.X);
+                json.WriteNumberValue(texCoord.Y);
+            }
+        }
+
+        json.WriteEndArray();
     }
 }

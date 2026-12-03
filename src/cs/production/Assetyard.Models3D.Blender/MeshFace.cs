@@ -1,6 +1,8 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Numerics;
+
 namespace bottlenoselabs.Assetyard.Models3D.Blender;
 
 /// <summary>
@@ -8,4 +10,8 @@ namespace bottlenoselabs.Assetyard.Models3D.Blender;
 /// </summary>
 /// <param name="Vertices">The indices of the face's vertices, counterclockwise seen from its front.</param>
 /// <param name="Material">The index of the face's material in its object's materials.</param>
-public sealed record MeshFace(IReadOnlyList<int> Vertices, int Material = 0);
+/// <param name="TexCoords">
+///     Where each of the vertices is in the material's texture, as in Blender: from (0, 0) at the bottom left to (1, 1) at the top right.
+///     The texture repeats outside of that. <c>null</c> for a face without a texture.
+/// </param>
+public sealed record MeshFace(IReadOnlyList<int> Vertices, int Material = 0, IReadOnlyList<Vector2>? TexCoords = null);

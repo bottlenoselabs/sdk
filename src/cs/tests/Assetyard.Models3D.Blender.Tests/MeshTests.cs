@@ -40,6 +40,54 @@ public sealed class MeshTests
         Assert.InRange(volume, expectedVolume * 0.98f, expectedVolume * 1.001f);
     }
 
+    [Theory]
+    [InlineData("Box")]
+    [InlineData("Grid")]
+    [InlineData("Cylinder")]
+    [InlineData("Cone")]
+    [InlineData("Sphere")]
+    [InlineData("Icosphere")]
+    public void TexturesAreNotMirroredOrUpsideDown(string shape)
+    {
+        var mesh = shape switch
+        {
+            "Box" => Mesh.CreateBox(new Vector3(2, 3, 4)),
+            "Grid" => Mesh.CreateGrid(new Vector2(4, 2), 4, 2),
+            "Cylinder" => Mesh.CreateCylinder(1, 3, 12),
+            "Cone" => Mesh.CreateCone(1, 3, 12),
+            "Sphere" => Mesh.CreateSphere(1, 12, 6),
+            _ => Mesh.CreateIcosphere(1, 2)
+        };
+        Assert.All(mesh.Faces, face =>
+        {
+            // Counterclockwise in the texture too, so it isn't mirrored
+            var texCoords = face.TexCoords!;
+            var area = texCoords.Select((a, i) => Cross(a, texCoords[(i + 1) % texCoords.Count])).Sum() / 2;
+            Assert.InRange(area, 0.0001f, 1.0001f);
+
+            // On the sides, higher is higher in the texture
+            var heights = face.Vertices.Select(vertex => mesh.Vertices[vertex].Z).ToList();
+            if (heights.Max() - heights.Min() > 0.1f)
+            {
+                Assert.True(texCoords[heights.IndexOf(heights.Max())].Y > texCoords[heights.IndexOf(heights.Min())].Y);
+            }
+        });
+
+        static float Cross(Vector2 a, Vector2 b) => (a.X * b.Y) - (a.Y * b.X);
+    }
+
+    [Fact]
+    public void BoxesHaveTheWholeTextureOnEachSide()
+    {
+        var mesh = Mesh.CreateBox(new Vector3(2, 3, 4));
+        Assert.All(mesh.Faces, face => Assert.Equal(
+            [Vector2.Zero, Vector2.UnitY, Vector2.UnitX, Vector2.One],
+            face.TexCoords!.OrderBy(texCoord => texCoord.X).ThenBy(texCoord => texCoord.Y)));
+
+        mesh.ScaleTexCoords(new Vector2(2, 3));
+        Assert.Contains(new Vector2(2, 3), mesh.Faces[0].TexCoords!);
+    }
+
     [Fact]
     public void GridsFaceUp()
     {

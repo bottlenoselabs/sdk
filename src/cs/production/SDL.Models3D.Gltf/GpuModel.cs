@@ -22,23 +22,15 @@ public sealed partial class GpuModel : Disposable
 {
     private readonly Assets _assets;
     private readonly ILogger _logger;
+    private GpuModelResources _resources;
 
-    internal GpuModel(
-        GpuDevice device,
-        Assets assets,
-        ILogger logger,
-        string assetPath,
-        GltfModel source,
-        GpuDataBuffer vertexBuffer,
-        GpuDataBuffer indexBuffer)
+    internal GpuModel(GpuDevice device, Assets assets, ILogger logger, string assetPath, GpuModelResources resources)
     {
         _assets = assets;
         _logger = logger;
         Device = device;
         AssetPath = assetPath;
-        Source = source;
-        VertexBuffer = vertexBuffer;
-        IndexBuffer = indexBuffer;
+        _resources = resources;
         _assets.Changed += OnAssetChanged;
     }
 
@@ -65,12 +57,12 @@ public sealed partial class GpuModel : Disposable
     /// <summary>
     ///     Gets the vertices of all parts, each a <see cref="GpuModelVertex" />.
     /// </summary>
-    public GpuDataBuffer VertexBuffer { get; private set; }
+    public GpuDataBuffer VertexBuffer => _resources.VertexBuffer;
 
     /// <summary>
     ///     Gets the indices of all parts, each 4 bytes.
     /// </summary>
-    public GpuDataBuffer IndexBuffer { get; private set; }
+    public GpuDataBuffer IndexBuffer => _resources.IndexBuffer;
 
     /// <summary>
     ///     Gets the lowest X, Y and Z of the model at rest.
@@ -82,7 +74,7 @@ public sealed partial class GpuModel : Disposable
     /// </summary>
     public Vector3 BoundsMax => Source.BoundsMax;
 
-    internal GltfModel Source { get; private set; }
+    internal GltfModel Source => _resources.Source;
 
     /// <summary>
     ///     Creates a pose, to draw the model animated. It starts at rest.
@@ -96,12 +88,11 @@ public sealed partial class GpuModel : Disposable
     /// <inheritdoc />
     protected override void Dispose(bool isDisposing)
     {
-        // The buffers have finalizers of their own
+        // The buffers, textures and samplers have finalizers of their own
         if (isDisposing)
         {
             _assets.Changed -= OnAssetChanged;
-            VertexBuffer.Dispose();
-            IndexBuffer.Dispose();
+            _resources.Dispose();
         }
     }
 
@@ -113,18 +104,14 @@ public sealed partial class GpuModel : Disposable
             return;
         }
 
-        if (!GpuModelLoader.TryLoad(Device, _assets, _logger, AssetPath, out var source, out var vertexBuffer, out var indexBuffer))
+        if (!GpuModelLoader.TryLoad(Device, _assets, _logger, AssetPath, out var resources))
         {
             LogReloadFailed(_logger, AssetPath);
             return;
         }
 
-        // SDL frees a released buffer once the GPU is done with it
-        VertexBuffer.Dispose();
-        IndexBuffer.Dispose();
-        VertexBuffer = vertexBuffer;
-        IndexBuffer = indexBuffer;
-        Source = source;
+        _resources.Dispose();
+        _resources = resources;
         LogReloaded(_logger, AssetPath);
     }
 

@@ -20,8 +20,8 @@ public static class GpuModelExtensions
     /// </summary>
     /// <remarks>
     ///     <para>
-    ///         Loads triangles, objects, colors, UV maps, skeletons and animations. Textures and morph targets (Blender's shape keys)
-    ///         aren't loaded: a warning is logged for a model that has them.
+    ///         Loads triangles, objects, materials, textures, skeletons and animations. Morph targets (Blender's shape keys) aren't loaded:
+    ///         a warning is logged for a model that has them.
     ///     </para>
     /// </remarks>
     /// <param name="device">The device to load the model to.</param>
@@ -34,13 +34,13 @@ public static class GpuModelExtensions
         ArgumentNullException.ThrowIfNull(path);
 
         var application = Application.Current;
-        if (!GpuModelLoader.TryLoad(device, application.Assets, application.Logger, path, out var source, out var vertexBuffer, out var indexBuffer))
+        if (!GpuModelLoader.TryLoad(device, application.Assets, application.Logger, path, out var resources))
         {
             model = null;
             return false;
         }
 
-        model = new GpuModel(device, application.Assets, application.Logger, path, source, vertexBuffer, indexBuffer);
+        model = new GpuModel(device, application.Assets, application.Logger, path, resources);
         return true;
     }
 
@@ -73,6 +73,21 @@ public static class GpuModelExtensions
         ArgumentNullException.ThrowIfNull(pose);
 
         renderPass.BindVertexStorageBuffer(pose.GetJointBuffer(), slotIndex);
+    }
+
+    /// <summary>
+    ///     Binds a texture of a part's <see cref="GpuModelPart.Material" />, for the fragment shader to read. In HLSL, it's a
+    ///     <c>Texture2D</c> and a <c>SamplerState</c> in <c>space2</c>.
+    /// </summary>
+    /// <param name="renderPass">The render pass.</param>
+    /// <param name="texture">The texture.</param>
+    /// <param name="slotIndex">The index of the texture among the fragment shader's textures.</param>
+    public static void BindModelTexture(this GpuRenderPass renderPass, GpuModelTexture texture, int slotIndex = 0)
+    {
+        ArgumentNullException.ThrowIfNull(renderPass);
+        ArgumentNullException.ThrowIfNull(texture);
+
+        renderPass.BindFragmentSampler(texture.Texture, texture.Sampler, slotIndex);
     }
 
     /// <summary>

@@ -5,15 +5,18 @@
 scene.
 """
 
+import os
+
 import bpy
 
 from modifiers import add_modifier
 
 # Also in Model.cs
-FORMAT = 1
+FORMAT = 2
 
 
-def build(description):
+def build(description, folder):
+    """Textures' paths are relative to folder."""
     if description["format"] != FORMAT:
         raise ValueError(
             "the script's bottlenoselabs.Assetyard.Models3D.Blender package is for another version of Assetyard; use the same version of both"
@@ -21,7 +24,7 @@ def build(description):
 
     scene = bpy.context.scene
     scene.render.fps = description["frames_per_second"]
-    materials = {item["name"]: create_material(item) for item in description["materials"]}
+    materials = {item["name"]: create_material(item, folder) for item in description["materials"]}
     objects = {}
     for item in description["objects"]:
         data = create_armature(item) if "bones" in item else create_mesh(item, materials)
@@ -50,13 +53,43 @@ def build(description):
         add_animation(item, objects, description["frames_per_second"])
 
 
-def create_material(item):
+def create_material(item, folder):
     material = bpy.data.materials.new(item["name"])
     shader = next(node for node in material.node_tree.nodes if node.type == "BSDF_PRINCIPLED")
     shader.inputs["Base Color"].default_value = (*item["color"], 1.0)
     shader.inputs["Roughness"].default_value = item["roughness"]
     shader.inputs["Metallic"].default_value = item["metallic"]
+    if item["texture"] is not None:
+        add_texture(material, shader.inputs["Base Color"], item, folder)
     return material
+
+
+def add_texture(material, color_input, item, folder):
+    path = os.path.normpath(os.path.join(folder, item["texture"]))
+    if not os.path.isfile(path):
+        raise ValueError(f"the material {item['name']}: there's no texture at {path}")
+    image = bpy.data.images.load(path, check_existing=True)
+    # Blender only finds out that a file isn't an image when something needs its size
+    if 0 in image.size:
+        raise ValueError(f"the material {item['name']}: Blender can't read the texture {path}")
+
+    tree = material.node_tree
+    texture = tree.nodes.new("ShaderNodeTexImage")
+    texture.image = image
+    texture.interpolation = "Closest" if item["texture_sharp"] else "Linear"
+    if item["color"] == [1, 1, 1]:
+        tree.links.new(texture.outputs["Color"], color_input)
+        return
+
+    # What the glTF exporter recognizes as a texture times a color
+    mix = tree.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.blend_type = "MULTIPLY"
+    mix.inputs["Factor"].default_value = 1.0
+    first, second = (next(socket for socket in mix.inputs if socket.name == name and socket.type == "RGBA") for name in "AB")
+    tree.links.new(texture.outputs["Color"], first)
+    second.default_value = (*item["color"], 1.0)
+    tree.links.new(next(socket for socket in mix.outputs if socket.type == "RGBA"), color_input)
 
 
 def create_mesh(item, materials):
@@ -66,6 +99,8 @@ def create_mesh(item, materials):
     for name in item["materials"]:
         mesh.materials.append(materials[name])
     mesh.polygons.foreach_set("material_index", source["face_materials"])
+    if source["face_uvs"] is not None:
+        mesh.uv_layers.new(name="UVMap").data.foreach_set("uv", source["face_uvs"])
     mesh.update()
     return mesh
 

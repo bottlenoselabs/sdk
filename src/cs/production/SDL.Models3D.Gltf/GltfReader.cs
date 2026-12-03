@@ -7,7 +7,7 @@ using System.Text.Json;
 namespace bottlenoselabs.SDL.Models3D.Gltf;
 
 /// <summary>
-///     Reads the meshes, objects, materials, skeletons and animations of a .glb file: binary
+///     Reads the meshes, objects, materials, textures, skeletons and animations of a .glb file: binary
 ///     <see href="https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html">glTF 2.0</see>.
 /// </summary>
 internal sealed class GltfReader
@@ -17,8 +17,16 @@ internal sealed class GltfReader
     private const uint ChunkBinary = 0x004E4942; // "BIN\0"
     private const int ModeTriangles = 4;
 
-    // glTF's, for a mesh without a material
-    private static readonly GpuModelMaterial DefaultMaterial = new(string.Empty, new Rgba32F(1, 1, 1, 1), 1, 1, Vector3.Zero, false);
+    /// <summary>
+    ///     How to read a texture that doesn't say: smooth and repeating.
+    /// </summary>
+    public static readonly GltfSampler DefaultSampler = new(
+        GpuSamplerFilterMode.Linear,
+        GpuSamplerFilterMode.Linear,
+        GpuSamplerMipmapMode.Linear,
+        true,
+        GpuSamplerAddressMode.Repeat,
+        GpuSamplerAddressMode.Repeat);
 
     private readonly JsonElement _root;
     private readonly ReadOnlyMemory<byte> _binary;
@@ -26,6 +34,9 @@ internal sealed class GltfReader
     private readonly List<uint> _indices = [];
     private readonly List<GpuModelPart> _parts = [];
     private readonly List<GpuModelMaterial> _materials = [];
+    private readonly List<GltfImage> _images = [];
+    private readonly Dictionary<int, int> _imageIndices = [];
+    private GpuModelMaterial? _defaultMaterial;
     private readonly Dictionary<(int Mesh, int Primitive, bool IsMirrored, int JointCount), (int First, int Count)> _ranges = [];
     private readonly Dictionary<(int Skin, int Node), int> _firstJoints = [];
     private readonly List<GltfJoint> _joints = [];
@@ -175,17 +186,14 @@ internal sealed class GltfReader
         }
 
         var animations = GetItems("animations").Select(ReadAnimation).ToImmutableArray();
-        if (GetItems("textures").Length > 0)
-        {
-            _ignored.Add("textures");
-        }
-
         return new GltfModel(
             [.. _vertices],
             [.. _indices],
             [.. _parts],
             _min,
             _max,
+            _defaultMaterial == null ? [.. _materials] : [.. _materials, _defaultMaterial],
+            [.. _images],
             _nodes,
             _nodeOrder,
             [.. _joints],
@@ -259,19 +267,114 @@ internal sealed class GltfReader
         return _nodeOrder.Where(i => isInScene[i]);
     }
 
-    private static GpuModelMaterial ReadMaterial(JsonElement material)
+    private GpuModelMaterial ReadMaterial(JsonElement material)
     {
         // Everything is optional, with glTF's defaults
         var surface = material.TryGetProperty("pbrMetallicRoughness", out var value) ? value : default;
         var hasSurface = surface.ValueKind == JsonValueKind.Object;
         var color = hasSurface ? GetFloats(surface, "baseColorFactor", 4) : null;
-        return new GpuModelMaterial(
-            GetName(material),
-            color == null ? new Rgba32F(1, 1, 1, 1) : new Rgba32F(color[0], color[1], color[2], color[3]),
-            hasSurface ? GetFloat(surface, "metallicFactor", 1) : 1,
-            hasSurface ? GetFloat(surface, "roughnessFactor", 1) : 1,
-            GetFloats(material, "emissiveFactor", 3) is { } emissive ? new Vector3(emissive) : Vector3.Zero,
-            material.TryGetProperty("doubleSided", out var isDoubleSided) && isDoubleSided.GetBoolean());
+        var alphaMode = material.TryGetProperty("alphaMode", out var mode) ? mode.GetString() : "OPAQUE";
+        return new GpuModelMaterial
+        {
+            Name = GetName(material),
+            BaseColor = color == null ? new Rgba32F(1, 1, 1, 1) : new Rgba32F(color[0], color[1], color[2], color[3]),
+            Metallic = hasSurface ? GetFloat(surface, "metallicFactor", 1) : 1,
+            Roughness = hasSurface ? GetFloat(surface, "roughnessFactor", 1) : 1,
+            Emissive = GetFloats(material, "emissiveFactor", 3) is { } emissive ? new Vector3(emissive) : Vector3.Zero,
+            NormalScale = material.TryGetProperty("normalTexture", out var normal) ? GetFloat(normal, "scale", 1) : 1,
+            OcclusionStrength = material.TryGetProperty("occlusionTexture", out var occlusion) ? GetFloat(occlusion, "strength", 1) : 1,
+            AlphaMode = alphaMode switch
+            {
+                "OPAQUE" => GpuModelAlphaMode.Opaque,
+                "MASK" => GpuModelAlphaMode.Mask,
+                "BLEND" => GpuModelAlphaMode.Blend,
+                _ => throw new InvalidDataException($"The .glb file is damaged: a material has the alpha mode {alphaMode}.")
+            },
+            AlphaCutoff = GetFloat(material, "alphaCutoff", 0.5f),
+            IsDoubleSided = material.TryGetProperty("doubleSided", out var isDoubleSided) && isDoubleSided.GetBoolean(),
+            Sources = new GltfMaterialTextures(
+                hasSurface ? ReadTexture(surface, "baseColorTexture") : null,
+                hasSurface ? ReadTexture(surface, "metallicRoughnessTexture") : null,
+                ReadTexture(material, "emissiveTexture"),
+                ReadTexture(material, "normalTexture"),
+                ReadTexture(material, "occlusionTexture"))
+        };
+    }
+
+    private GltfTexture? ReadTexture(JsonElement owner, string name)
+    {
+        if (!owner.TryGetProperty(name, out var use))
+        {
+            return null;
+        }
+
+        if (GetInt(use, "texCoord", 0) != 0)
+        {
+            _ignored.Add("textures with a second UV map");
+            return null;
+        }
+
+        if (use.TryGetProperty("extensions", out var extensions) && extensions.TryGetProperty("KHR_texture_transform", out _))
+        {
+            // Without it, the texture would be in the wrong place or of the wrong size
+            _ignored.Add("textures that are moved or scaled by their material");
+            return null;
+        }
+
+        var texture = _root.GetProperty("textures")[use.GetProperty("index").GetInt32()];
+        if (!texture.TryGetProperty("source", out var source))
+        {
+            // The image is in an extension, such as for WebP
+            _ignored.Add("textures that aren't PNG or JPEG");
+            return null;
+        }
+
+        var sampler = texture.TryGetProperty("sampler", out var index) ? ReadSampler(_root.GetProperty("samplers")[index.GetInt32()]) : DefaultSampler;
+        return new GltfTexture(ReadImage(source.GetInt32()), sampler);
+    }
+
+    private static GltfSampler ReadSampler(JsonElement sampler)
+    {
+        // The numbers are OpenGL's
+        var minification = GetInt(sampler, "minFilter", 9987);
+        return new GltfSampler(
+            GetInt(sampler, "magFilter", 9729) == 9728 ? GpuSamplerFilterMode.Nearest : GpuSamplerFilterMode.Linear,
+            minification is 9728 or 9984 or 9986 ? GpuSamplerFilterMode.Nearest : GpuSamplerFilterMode.Linear,
+            minification is 9986 or 9987 ? GpuSamplerMipmapMode.Linear : GpuSamplerMipmapMode.Nearest,
+            minification is not (9728 or 9729),
+            GetAddressMode(GetInt(sampler, "wrapS", 10497)),
+            GetAddressMode(GetInt(sampler, "wrapT", 10497)));
+    }
+
+    private static GpuSamplerAddressMode GetAddressMode(int value)
+    {
+        return value switch
+        {
+            33071 => GpuSamplerAddressMode.ClampToEdge,
+            33648 => GpuSamplerAddressMode.MirroredRepeat,
+            _ => GpuSamplerAddressMode.Repeat
+        };
+    }
+
+    // Only the images that a material uses
+    private int ReadImage(int index)
+    {
+        if (_imageIndices.TryGetValue(index, out var result))
+        {
+            return result;
+        }
+
+        var image = _root.GetProperty("images")[index];
+        if (!image.TryGetProperty("bufferView", out var view))
+        {
+            throw new InvalidDataException("It has images in other files, which isn't supported.");
+        }
+
+        result = _images.Count;
+        var name = GetName(image);
+        _images.Add(new GltfImage(name.Length > 0 ? name : $"{index}", GetBufferView(view.GetInt32(), out _)));
+        _imageIndices.Add(index, result);
+        return result;
     }
 
     private void ReadMesh(string name, int meshIndex, int node, int skin)
@@ -305,7 +408,7 @@ internal sealed class GltfReader
             var material = GetInt(primitive, "material", -1);
             _parts.Add(new GpuModelPart(
                 name,
-                material >= 0 ? _materials[material] : DefaultMaterial,
+                material >= 0 ? _materials[material] : _defaultMaterial ??= new GpuModelMaterial(),
                 transform,
                 range.First,
                 range.Count,
@@ -632,22 +735,28 @@ internal sealed class GltfReader
         }
 
         var count = accessor.GetProperty("count").GetInt32();
-        var view = _root.GetProperty("bufferViews")[viewIndex.GetInt32()];
-        var buffer = view.GetProperty("buffer").GetInt32();
-        if (buffer != 0 || _root.GetProperty("buffers")[0].TryGetProperty("uri", out _))
-        {
-            throw new InvalidDataException("It has data in other files, which isn't supported.");
-        }
-
+        var viewData = GetBufferView(viewIndex.GetInt32(), out var view);
         var elementSize = GetComponentSize(componentType) * size;
         var stride = GetInt(view, "byteStride", elementSize);
-        var data = _binary.Slice(GetInt(view, "byteOffset", 0), view.GetProperty("byteLength").GetInt32())[GetInt(accessor, "byteOffset", 0)..];
+        var data = viewData[GetInt(accessor, "byteOffset", 0)..];
         if (count < 1 || stride < elementSize || ((long)(count - 1) * stride) + elementSize > data.Length)
         {
             throw new InvalidDataException("The .glb file is damaged: a mesh's data is outside of the file.");
         }
 
         return (accessor, data, stride, count);
+    }
+
+    private ReadOnlyMemory<byte> GetBufferView(int index, out JsonElement view)
+    {
+        view = _root.GetProperty("bufferViews")[index];
+        var buffer = view.GetProperty("buffer").GetInt32();
+        if (buffer != 0 || _root.GetProperty("buffers")[0].TryGetProperty("uri", out _))
+        {
+            throw new InvalidDataException("It has data in other files, which isn't supported.");
+        }
+
+        return _binary.Slice(GetInt(view, "byteOffset", 0), view.GetProperty("byteLength").GetInt32());
     }
 
     private static int GetComponentSize(int componentType)

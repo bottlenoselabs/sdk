@@ -115,10 +115,11 @@ public sealed unsafe class GpuRenderPass : Poolable<GpuRenderPass>
     /// </summary>
     /// <param name="texture">The texture.</param>
     /// <param name="sampler">The sampler.</param>
+    /// <param name="slotIndex">The index of the pair among the fragment shader's textures and samplers.</param>
     /// <exception cref="ArgumentException">
     ///     <paramref name="texture" /> usage flags are not <see cref="GpuTextureUsages.Sampler" />.
     /// </exception>
-    public void BindFragmentSampler(GpuTexture? texture, GpuSampler? sampler)
+    public void BindFragmentSampler(GpuTexture? texture, GpuSampler? sampler, int slotIndex = 0)
     {
         ArgumentNullException.ThrowIfNull(texture);
         ArgumentNullException.ThrowIfNull(sampler);
@@ -131,7 +132,7 @@ public sealed unsafe class GpuRenderPass : Poolable<GpuRenderPass>
         var samplerBinding = default(SDL_GPUTextureSamplerBinding);
         samplerBinding.texture = (SDL_GPUTexture*)texture.Handle;
         samplerBinding.sampler = (SDL_GPUSampler*)sampler.Handle;
-        SDL_BindGPUFragmentSamplers(Handle, 0, &samplerBinding, 1);
+        SDL_BindGPUFragmentSamplers(Handle, (uint)slotIndex, &samplerBinding, 1);
     }
 
     /// <summary>

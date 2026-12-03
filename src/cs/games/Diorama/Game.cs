@@ -171,7 +171,12 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
         {
             // The pose has where the part is in the model. The model itself only turns, and so do its normals
             commandBuffer.PushVertexShaderUniformData(new VertexUniforms(world * view * projection, world, part.FirstJoint));
-            commandBuffer.PushFragmentShaderUniformData(new FragmentUniforms(part.Material.BaseColor, new Vector4(part.Material.Emissive, 0)));
+            // Only materials with holes have a cutoff. See-through ones are drawn opaque here
+            var material = part.Material;
+            var alphaCutoff = material.AlphaMode == GpuModelAlphaMode.Mask ? material.AlphaCutoff : 0;
+            commandBuffer.PushFragmentShaderUniformData(new FragmentUniforms(material.BaseColor, new Vector4(material.Emissive, 0), alphaCutoff));
+            renderPass.BindModelTexture(material.BaseColorTexture, 0);
+            renderPass.BindModelTexture(material.EmissiveTexture, 1);
             renderPass.DrawModelPart(part);
         }
 

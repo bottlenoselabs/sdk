@@ -53,6 +53,72 @@ public sealed class GltfReaderTests
     }
 
     [Fact]
+    public void ReadsTextures()
+    {
+        var model = GltfReader.Read(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Models", "Textured.glb")));
+        Assert.Empty(model.Ignored);
+        var materials = model.Parts.ToDictionary(part => part.Name, part => part.Material);
+        Assert.Equal(("Quarters", (64, 64)), GetImage("Png"));
+        Assert.Equal(("Checks", (64, 64)), GetImage("Jpeg"));
+        Assert.Equal(("Holes", (32, 32)), GetImage("Holes"));
+
+        // Blender's Closest and Linear
+        Assert.Equal(GpuSamplerFilterMode.Nearest, materials["Jpeg"].Sources.BaseColor!.Sampler.Magnification);
+        Assert.Equal(GltfReader.DefaultSampler, materials["Png"].Sources.BaseColor!.Sampler);
+        Assert.Equal((GpuModelAlphaMode.Opaque, GpuModelAlphaMode.Mask), (materials["Png"].AlphaMode, materials["Holes"].AlphaMode));
+        Assert.Null(materials["Png"].Sources.Normal);
+
+        // The top of a texture is at 0, and Y is up in the model
+        Assert.All(
+            model.Indices.Select(index => model.Vertices[index]),
+            vertex => Assert.Equal(1 - vertex.Position.Y, vertex.TexCoord.Y, 0.001f));
+
+        (string Name, (int Width, int Height) Size) GetImage(string part)
+        {
+            var image = model.Images[materials[part].Sources.BaseColor!.Image];
+            return (image.Name, GltfImageDecoder.GetSize(image));
+        }
+    }
+
+    [Fact]
+    public void ReadsHowTexturesAreUsed()
+    {
+        var model = Read(Triangle, """
+            "nodes": [{ "mesh": 0 }],
+            "materials": [{
+              "pbrMetallicRoughness": { "baseColorTexture": { "index": 0 }, "metallicRoughnessTexture": { "index": 1 } },
+              "normalTexture": { "index": 0, "scale": 0.5 },
+              "occlusionTexture": { "index": 0, "texCoord": 1, "strength": 0.25 },
+              "emissiveTexture": { "index": 0, "extensions": { "KHR_texture_transform": { "scale": [2, 2] } } }
+            }],
+            "textures": [{ "source": 1, "sampler": 0 }, { "extensions": { "EXT_texture_webp": { "source": 0 } } }],
+            "samplers": [{ "minFilter": 9729, "wrapS": 33071, "wrapT": 33648 }],
+            "images": [{}, { "bufferView": 0, "mimeType": "image/png" }]
+            """);
+        var material = model.Materials[0];
+        Assert.Equal((0.5f, 0.25f), (material.NormalScale, material.OcclusionStrength));
+        Assert.Equal(material.Sources.BaseColor, material.Sources.Normal);
+        Assert.Equal("1", Assert.Single(model.Images).Name);
+        var sampler = material.Sources.BaseColor!.Sampler;
+        Assert.Equal((GpuSamplerAddressMode.ClampToEdge, GpuSamplerAddressMode.MirroredRepeat), (sampler.AddressU, sampler.AddressV));
+        Assert.Equal((GpuSamplerFilterMode.Linear, false), (sampler.Minification, sampler.HasMipmaps));
+
+        // Those that would look wrong are left out, and say so
+        Assert.Null(material.Sources.MetallicRoughness ?? material.Sources.Occlusion ?? material.Sources.Emissive);
+        Assert.Equal(3, model.Ignored.Length);
+    }
+
+    [Theory]
+    [InlineData(new byte[] { })]
+    [InlineData(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A })]
+    [InlineData(new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0, 4, 0, 0, 0xFF, 0xD9, 0, 0, 0 })]
+    [InlineData(new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0, 0, 0, 0, 0, 0, 0 })]
+    public void ImagesThatAreNotImagesSaySo(byte[] file)
+    {
+        Assert.Contains("Cat", Assert.Throws<InvalidDataException>(() => GltfImageDecoder.GetSize(new GltfImage("Cat", file))).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ObjectsMoveWithTheirParents()
     {
         var model = Read(Triangle, """
@@ -102,6 +168,7 @@ public sealed class GltfReaderTests
     [Theory]
     [InlineData("Crate.glb")]
     [InlineData("Worm.glb")]
+    [InlineData("Textured.glb")]
     public void DamagedFilesOnlyThrowInvalidData(string name)
     {
         Assert.Throws<InvalidDataException>(() => GltfReader.Read("not a model"u8.ToArray()));
