@@ -174,9 +174,11 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
             // Only materials with holes have a cutoff. See-through ones are drawn opaque here
             var material = part.Material;
             var alphaCutoff = material.AlphaMode == GpuModelAlphaMode.Mask ? material.AlphaCutoff : 0;
-            commandBuffer.PushFragmentShaderUniformData(new FragmentUniforms(material.BaseColor, new Vector4(material.Emissive, 0), alphaCutoff));
+            commandBuffer.PushFragmentShaderUniformData(
+                new FragmentUniforms(material.BaseColor, new Vector4(material.Emissive, 0), alphaCutoff, material.NormalScale));
             renderPass.BindModelTexture(material.BaseColorTexture, 0);
             renderPass.BindModelTexture(material.EmissiveTexture, 1);
+            renderPass.BindModelTexture(material.NormalTexture, 2);
             renderPass.DrawModelPart(part);
         }
 

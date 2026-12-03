@@ -31,7 +31,7 @@ def fail(message):
     sys.exit(1)
 
 
-def export(glb_path):
+def export(glb_path, is_script):
     # Applying modifiers drops shape keys, so a file that has shape keys keeps them instead
     has_shape_keys = any(mesh.shape_keys is not None for mesh in bpy.data.meshes)
     bpy.ops.export_scene.gltf(
@@ -40,6 +40,8 @@ def export(glb_path):
         export_apply=not has_shape_keys,
         # Leaves out objects disabled in renders, such as the cutters of boolean modifiers and reference images
         use_renderable=True,
+        # A script's vertex colors always count; in a .blend file, when the material uses them
+        export_vertex_color="ACTIVE" if is_script else "MATERIAL",
         export_cameras=False,
         export_lights=False,
     )
@@ -47,8 +49,9 @@ def export(glb_path):
 
 def main():
     source_path, glb_path, folder = sys.argv[sys.argv.index("--") + 1:]
+    is_script = not source_path.lower().endswith(".blend")
     try:
-        if source_path.lower().endswith(".blend"):
+        if not is_script:
             bpy.ops.wm.open_mainfile(filepath=source_path, load_ui=False, use_scripts=False)
         else:
             bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -58,7 +61,7 @@ def main():
         if not any(not item.hide_render and item.type in SURFACE_TYPES for item in bpy.context.scene.objects):
             fail("nothing to export: the model has no object with a surface that's exported (in Blender: enabled in renders)")
 
-        export(glb_path)
+        export(glb_path, is_script)
     except (ValueError, RuntimeError) as error:
         fail(str(error))
     except Exception:

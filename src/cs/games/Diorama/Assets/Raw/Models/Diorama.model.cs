@@ -12,13 +12,20 @@ var rock = new Material("Rock", new Vector3(0.3f, 0.28f, 0.27f));
 var plaster = new Material("Plaster", new Vector3(0.8f, 0.72f, 0.58f));
 var tiles = new Material("Tiles", new Vector3(0.5f, 0.13f, 0.08f));
 var wood = new Material("Wood", new Vector3(0.4f, 0.22f, 0.1f));
-var planks = new Material("Planks", Vector3.One) { Texture = "../Textures/Crate.png", IsTextureSharp = true };
+var planks = new Material("Planks", Vector3.One)
+{
+    Texture = "../Textures/Crate.png",
+    NormalTexture = "../Textures/CrateNormal.png",
+    IsTextureSharp = true
+};
 var needles = new Material("Needles", new Vector3(0.06f, 0.25f, 0.12f));
 var cloth = new Material("Cloth", new Vector3(0.15f, 0.25f, 0.7f));
 var window = new Material("Window", new Vector3(0.95f, 0.75f, 0.3f)) { Roughness = 0.2f };
 
 var model = new Model();
-model.AddMesh("Island", Mesh.CreateRevolved([(0, -2.2f), (1.6f, -1.6f), (3.2f, -0.5f), (3.8f, -0.15f)], 14), rock);
+var island = Mesh.CreateRevolved([(0, -2.2f), (1.6f, -1.6f), (3.2f, -0.5f), (3.8f, -0.15f)], 14);
+island.SetColors(position => Vector3.One * Math.Clamp(1 + (position.Z * 0.35f), 0, 1));
+model.AddMesh("Island", island, rock);
 model.AddMesh("Grass", Mesh.CreateRevolved([(3.8f, -0.15f), (3.9f, -0.05f), (3.7f, 0)], 14), grass);
 
 var hut = model.AddMesh("Hut", Mesh.CreateBox(new Vector3(1.8f, 1.5f, 1.3f)), plaster);
@@ -62,7 +69,10 @@ void AddTree(Vector3 position, float size)
     trunk.Scale = new Vector3(size);
     for (var i = 0; i < 3; i++)
     {
-        var layer = model.AddMesh($"Needles{number}_{i}", Mesh.CreateCone(0.7f - (i * 0.17f), 0.8f, 8), needles);
+        // Darker at the bottom, where less light gets in
+        var cone = Mesh.CreateCone(0.7f - (i * 0.17f), 0.8f, 8);
+        cone.SetColors(position => Vector3.One * (position.Z < 0 ? 0.45f : 1));
+        var layer = model.AddMesh($"Needles{number}_{i}", cone, needles);
         layer.Parent = trunk;
         layer.Position = new Vector3(0, 0, 0.5f + (i * 0.42f));
     }

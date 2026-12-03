@@ -30,7 +30,18 @@ public sealed class Material(string name, Vector3 color)
     public string? Texture { get; set; }
 
     /// <summary>
-    ///     Gets or sets whether the texture's pixels stay sharp squares up close, as in pixel art, instead of blurring together.
+    ///     Gets or sets the path of a normal map, an image of which way small bumps face: a .png or .jpg file, relative to the script. It
+    ///     goes where <see cref="Texture" /> does. Green is up, as in Blender and OpenGL; in one made for DirectX, bumps look like dents.
+    /// </summary>
+    public string? NormalTexture { get; set; }
+
+    /// <summary>
+    ///     Gets or sets how strong the bumps of <see cref="NormalTexture" /> are: 0 for flat, 1 for as they are in the image.
+    /// </summary>
+    public float NormalStrength { get; set; } = 1;
+
+    /// <summary>
+    ///     Gets or sets whether the textures' pixels stay sharp squares up close, as in pixel art, instead of blurring together.
     /// </summary>
     public bool IsTextureSharp { get; set; }
 

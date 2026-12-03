@@ -43,6 +43,10 @@ public sealed class ModelTests
         AssertInvalid(model, "The texture of the material Wood isn't a .png or .jpg file: Wood.webp");
 
         wood.Texture = "../Wood.PNG";
+        wood.NormalTexture = "Bumps.exr";
+        AssertInvalid(model, "The normal texture of the material Wood isn't a .png or .jpg file: Bumps.exr");
+
+        wood.NormalTexture = "Bumps.jpg";
         item.Mesh.Faces[2] = item.Mesh.Faces[2] with { TexCoords = [Vector2.Zero] };
         AssertInvalid(model, "has a face with 4 vertices but 1 texture coordinates");
 
@@ -50,7 +54,34 @@ public sealed class ModelTests
         item.Mesh.Faces[2] = item.Mesh.Faces[2] with { TexCoords = null };
         var json = Write(model);
         Assert.Equal("../Wood.PNG", json.GetProperty("materials")[0].GetProperty("texture").GetString());
+        Assert.Equal("Bumps.jpg", json.GetProperty("materials")[0].GetProperty("normal_texture").GetString());
         Assert.Equal(6 * 4 * 2, json.GetProperty("objects")[0].GetProperty("mesh").GetProperty("face_uvs").GetArrayLength());
+    }
+
+    [Fact]
+    public void ColorsAreChecked()
+    {
+        var model = new Model();
+        var mesh = Mesh.CreateBox(Vector3.One);
+        model.AddMesh("A", mesh);
+        Assert.Equal(JsonValueKind.Null, GetColors().ValueKind);
+
+        mesh.Faces[2] = mesh.Faces[2] with { Colors = [Vector3.One] };
+        AssertInvalid(model, "has a face with 4 vertices but 1 colors");
+        foreach (var value in new[] { -0.1f, 1.1f, float.NaN })
+        {
+            mesh.Faces[2] = mesh.Faces[2] with { Colors = [.. Enumerable.Repeat(new Vector3(0, value, 0), 4)] };
+            AssertInvalid(model, "which isn't from 0 to 1");
+        }
+
+        // Faces without colors are white, when another has them
+        mesh.Faces[2] = mesh.Faces[2] with { Colors = [.. Enumerable.Repeat(new Vector3(0, 0.5f, 0), 4)] };
+        var colors = GetColors().EnumerateArray().Select(item => item.GetSingle()).ToList();
+        Assert.Equal(6 * 4 * 4, colors.Count);
+        Assert.All(colors[..32], value => Assert.Equal(1, value));
+        Assert.Equal([0, 0.5f, 0, 1], colors[32..36]);
+
+        JsonElement GetColors() => Write(model).GetProperty("objects")[0].GetProperty("mesh").GetProperty("face_colors");
     }
 
     [Fact]

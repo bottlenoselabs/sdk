@@ -24,6 +24,7 @@ struct Output
     float3 Normal : TEXCOORD0;
     float4 Color : TEXCOORD1;
     float2 TexCoord : TEXCOORD2;
+    float3 WorldPosition : TEXCOORD3;
     float4 Position : SV_Position;
 };
 
@@ -49,6 +50,8 @@ Output main(Input input)
     output.Normal = mul(NormalTransform, float4(normalize(normal), 0.0f)).xyz;
     output.Color = input.Color;
     output.TexCoord = input.TexCoord;
+    // NormalTransform only turns, so it's right for positions too
+    output.WorldPosition = mul(NormalTransform, float4(position, 1.0f)).xyz;
     output.Position = mul(Transform, float4(position, 1.0f));
     return output;
 }

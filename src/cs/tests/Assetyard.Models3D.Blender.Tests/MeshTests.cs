@@ -89,6 +89,14 @@ public sealed class MeshTests
     }
 
     [Fact]
+    public void ColorsFollowPositions()
+    {
+        var mesh = Mesh.CreateBox(Vector3.One);
+        mesh.SetColors(position => position + new Vector3(0.5f));
+        Assert.All(mesh.Faces, face => Assert.Equal(face.Vertices.Select(vertex => mesh.Vertices[vertex] + new Vector3(0.5f)), face.Colors!));
+    }
+
+    [Fact]
     public void GridsFaceUp()
     {
         var mesh = Mesh.CreateGrid(new Vector2(4, 2), 4, 2);

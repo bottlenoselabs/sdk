@@ -85,7 +85,7 @@ grep -q "Blender not found at" cook.log && grep -q "; 5 failed" cook.log ||
 # The scripts run with the packed library, and describe their models
 for model in Box Crate House Tree Worm; do
     ASSETYARD_MODEL_OUTPUT="$model.json" dotnet run --file "Assets/Raw/Models/$model.model.cs" --property:PublishAot=false
-    grep -q '"format":2' "$model.json" || { echo "$model.model.cs didn't describe a model" >&2; exit 1; }
+    grep -q '"format":3' "$model.json" || { echo "$model.model.cs didn't describe a model" >&2; exit 1; }
 done
 
 blender="${ASSETYARD_BLENDER:-$(command -v blender || true)}"
@@ -115,11 +115,24 @@ grep -a -q '"skins"' "$cooked/Models/Worm.glb" && grep -a -q '"Wiggle"' "$cooked
     { echo "Worm.glb should have a skin and the Wiggle and Stretch animations" >&2; exit 1; }
 if grep -a -q '"Cutter"' "$cooked/Models/Crate.glb"; then echo "Crate.glb has the cutter, which is disabled in renders" >&2; exit 1; fi
 
-# The image is in the .glb once, for both materials, with its sharp pixels and the barrel's color
+# The color image is in the .glb once, for both materials, and the normal map is too; with sharp pixels and the barrel's color
 grep -a -q '"image/png"' "$cooked/Models/Box.glb" && grep -a -q '"magFilter":9728' "$cooked/Models/Box.glb" &&
     grep -a -q '"baseColorFactor":\[0.5,0.25,0.25,1\]' "$cooked/Models/Box.glb" &&
-    [[ "$(grep -a -o '"image/png"' "$cooked/Models/Box.glb" | wc -l | tr -d ' ')" == "1" ]] ||
-    { echo "Box.glb doesn't have the texture as its script describes it" >&2; exit 1; }
+    [[ "$(grep -a -o '"image/png"' "$cooked/Models/Box.glb" | wc -l | tr -d ' ')" == "2" ]] &&
+    grep -a -q '"normalTexture":{"index":[0-9]*,"scale":0.5}' "$cooked/Models/Box.glb" ||
+    { echo "Box.glb doesn't have the textures as its script describes it" >&2; exit 1; }
+
+# The crate's colors are from 0.5 to 1 everywhere: what its cutter cut, which has no colors of its own, is white and not black
+cat > colors.py << 'PYTHON'
+import sys
+import bpy
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath=sys.argv[-1])
+values = [value for mesh in bpy.data.meshes for item in mesh.color_attributes[0].data for value in item.color]
+assert abs(min(values) - 0.5) < 0.01 and max(values) > 0.99, (min(values), max(values))
+PYTHON
+"$blender" --background --factory-startup --python-exit-code 1 --python colors.py -- "$work/$cooked/Models/Crate.glb" > colors.log 2>&1 ||
+    { echo "Crate.glb doesn't have the colors that its script describes:" >&2; cat colors.log >&2; exit 1; }
 
 # Broken scripts, one that doesn't compile, one that throws, and one with a modifier that Blender refuses: exit code 1, errors that
 # say where, and the previous cooked file stays
