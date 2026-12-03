@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generates the C# bindings for SDL (src/cs/production/SDL/Interop/Generated) from the headers in the ext/SDL submodule, with the
+# Generates the C# bindings for SDL (src/cs/production/Engine/SDL/Interop/Generated) from the headers in the ext/SDL submodule, with the
 # c2ffi and c2cs tools pinned in dotnet-tools.json.
 #
 # Usage: bindgen/SDL/bindgen.sh <step>
@@ -70,7 +70,7 @@ case "${1:-}" in
         ;;
     generate)
         require_file ./ffi-x/cross-platform.json "the merge step"
-        generated="$root/src/cs/production/SDL/Interop/Generated"
+        generated="$root/src/cs/production/Engine/SDL/Interop/Generated"
         rm -f "$generated"/*.g.cs
         dotnet tool run c2cs generate --config ./config-generate-cs.json
         require_file "$generated/Interop.g.cs" "c2cs generate"

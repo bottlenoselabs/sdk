@@ -24,7 +24,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../production/SDL.Models3D.Gltf/SDL.Models3D.Gltf.csproj" />
+    <ProjectReference Include="../../production/Engine/SDL.Models3D.Gltf/SDL.Models3D.Gltf.csproj" />
   </ItemGroup>
 
 </Project>

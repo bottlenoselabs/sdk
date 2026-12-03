@@ -4,7 +4,7 @@
 // Diorama: a 3D model from a C# script, lit and turning, for trying models, their hot reload, and the editor. Needs Blender. Cook the assets
 // once, then run the game in Debug, and edit Assets/Raw/Models/Diorama.model.cs while it runs. The editor cooks it again:
 //
-//   dotnet run --project src/cs/production/Assetyard -- cook src/cs/games/Diorama
+//   dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/games/Diorama
 //   dotnet run --project src/cs/games/Diorama
 //
 // F1 shows and hides the editor, which needs the native ImGui library: run ext/build-imgui.sh once. Drag a window's title to dock it, or to take

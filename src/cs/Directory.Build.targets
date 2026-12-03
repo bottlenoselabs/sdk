@@ -1,6 +1,6 @@
 <Project>
 
-  <Import Project="$(MSBuildThisFileDirectory)production/Sdk/Sdk.targets" />
+  <Import Project="$(MSBuildThisFileDirectory)production/Sdk/Content/Sdk.targets" />
 
   <!-- Package icon and readme of this repository's packages -->
   <ItemGroup Condition=" '$(IsPackable)' == 'true' ">

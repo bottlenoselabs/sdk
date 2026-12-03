@@ -19,7 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../production/SDL.ImGui/SDL.ImGui.csproj" />
+    <ProjectReference Include="../../production/Engine/SDL.ImGui/SDL.ImGui.csproj" />
   </ItemGroup>
 
 </Project>

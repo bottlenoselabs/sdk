@@ -1,10 +1,10 @@
 <Project>
 
-  <!-- Shared SDK content: content/ inside the NuGet package, or production/Sdk/ in this repository -->
+  <!-- Shared SDK content: content/ inside the NuGet package, or production/Sdk/Content/ in this repository -->
   <PropertyGroup>
     <BottlenoseLabsSdkName>bottlenoselabs.Sdk.WebApi</BottlenoseLabsSdkName>
     <_BottlenoseLabsSdkContentDirectoryPath Condition="Exists('$(MSBuildThisFileDirectory)../content/Sdk.props')">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../content'))</_BottlenoseLabsSdkContentDirectoryPath>
-    <_BottlenoseLabsSdkContentDirectoryPath Condition=" '$(_BottlenoseLabsSdkContentDirectoryPath)' == '' ">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../Sdk'))</_BottlenoseLabsSdkContentDirectoryPath>
+    <_BottlenoseLabsSdkContentDirectoryPath Condition=" '$(_BottlenoseLabsSdkContentDirectoryPath)' == '' ">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../Content'))</_BottlenoseLabsSdkContentDirectoryPath>
   </PropertyGroup>
 
   <Import Project="$(_BottlenoseLabsSdkContentDirectoryPath)/Sdk.props" />

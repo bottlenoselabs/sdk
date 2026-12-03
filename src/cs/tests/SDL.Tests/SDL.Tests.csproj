@@ -21,9 +21,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../production/SDL/SDL.csproj" />
+    <ProjectReference Include="../../production/Engine/SDL/SDL.csproj" />
     <!-- As an analyzer, for this project's own [GpuVertex] structs, and as a reference, for compiling snippets with it -->
-    <ProjectReference Include="../../production/SDL.Generators/SDL.Generators.csproj" OutputItemType="Analyzer" />
+    <ProjectReference Include="../../production/Engine/SDL.Generators/SDL.Generators.csproj" OutputItemType="Analyzer" />
   </ItemGroup>
 
 </Project>

@@ -41,7 +41,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         if (!_device.TryLoadGraphicsShader("Shaders/Lava.vert", out _vertexShader) ||
             !_device.TryLoadGraphicsShader("Shaders/Lava.frag", out _fragmentShader))
         {
-            ExitWithError("The shaders aren't cooked. Cook them with: dotnet run --project src/cs/production/Assetyard -- cook src/cs/games/Lava");
+            ExitWithError("The shaders aren't cooked. Cook them with: dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/games/Lava");
             return;
         }
 

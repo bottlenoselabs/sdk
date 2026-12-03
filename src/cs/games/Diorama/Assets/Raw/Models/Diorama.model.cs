@@ -2,7 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 // A small round island with a hut, trees, crates, tufts of grass, a tree under glass, and a flag that waves next to a bouncing ball. Change something and save it while the game runs
-#:project ../../../../../production/Assetyard.Models3D.Blender/Assetyard.Models3D.Blender.csproj
+#:project ../../../../../production/Assetyard/Assetyard.Models3D.Blender/Assetyard.Models3D.Blender.csproj
 
 using System.Numerics;
 using bottlenoselabs.Assetyard.Models3D.Blender;

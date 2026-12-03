@@ -1,7 +1,7 @@
 <Project>
 
   <!-- Games in this repository, for trying out the SDKs and SDL while working on them. Each uses bottlenoselabs.Sdk.GameApp from
-       source: its project file imports production/Sdk.GameApp/Sdk/ directly, which imports the shared SDK content itself, so this
+       source: its project file imports production/Sdk/Sdk.GameApp/Sdk/ directly, which imports the shared SDK content itself, so this
        file doesn't import src/cs/Directory.Build.props. SDL comes from source too, see Directory.Build.targets -->
   <PropertyGroup>
     <_BottlenoseLabsUseSdlFromSource>true</_BottlenoseLabsUseSdlFromSource>

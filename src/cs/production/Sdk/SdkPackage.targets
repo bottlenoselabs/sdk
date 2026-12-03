@@ -19,8 +19,7 @@
     <!-- Entry points that MSBuild finds by the package name: this project's own Sdk/ folder -->
     <None Include="$(MSBuildProjectDirectory)/Sdk/Sdk.props;$(MSBuildProjectDirectory)/Sdk/Sdk.targets" Pack="true" PackagePath="Sdk/" />
     <!-- Shared content the entry points import -->
-    <None Include="$(MSBuildThisFileDirectory)Sdk/**/*.props;$(MSBuildThisFileDirectory)Sdk/**/*.targets;$(MSBuildThisFileDirectory)Sdk/**/*.globalconfig;$(MSBuildThisFileDirectory)Sdk/**/*.manifest;$(MSBuildThisFileDirectory)Sdk/**/*.ps1;$(MSBuildThisFileDirectory)Sdk/**/*.sh;$(MSBuildThisFileDirectory)Sdk/**/DefaultIcon.png"
-          Exclude="$(MSBuildThisFileDirectory)Sdk/Sdk/**;$(MSBuildThisFileDirectory)Sdk/bin/**;$(MSBuildThisFileDirectory)Sdk/obj/**"
+    <None Include="$(MSBuildThisFileDirectory)Content/**/*.props;$(MSBuildThisFileDirectory)Content/**/*.targets;$(MSBuildThisFileDirectory)Content/**/*.globalconfig;$(MSBuildThisFileDirectory)Content/**/*.manifest;$(MSBuildThisFileDirectory)Content/**/*.ps1;$(MSBuildThisFileDirectory)Content/**/*.sh;$(MSBuildThisFileDirectory)Content/**/DefaultIcon.png"
           Pack="true" PackagePath="content/" Visible="false" />
   </ItemGroup>
 

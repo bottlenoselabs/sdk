@@ -20,8 +20,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../production/Assetyard.Models3D.Blender/Assetyard.Models3D.Blender.csproj" />
-    <None Include="../../production/Assetyard/Blender/modifiers.py" Link="Blender/modifiers.py" CopyToOutputDirectory="PreserveNewest" />
+    <ProjectReference Include="../../production/Assetyard/Assetyard.Models3D.Blender/Assetyard.Models3D.Blender.csproj" />
+    <None Include="../../production/Assetyard/Assetyard.Tool/Blender/modifiers.py" Link="Blender/modifiers.py" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Blender/check_modifiers.py" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

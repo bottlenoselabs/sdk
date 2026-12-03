@@ -28,7 +28,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../production/ImGui/ImGui.csproj" />
+    <ProjectReference Include="../../production/Engine/ImGui/ImGui.csproj" />
   </ItemGroup>
 
 </Project>
