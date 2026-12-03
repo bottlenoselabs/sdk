@@ -49,7 +49,7 @@ float4 baseColor = BaseColor * color * BaseColorTexture.Sample(BaseColorSampler,
 - Textures have mipmaps, and repeat and filter as set in the file: in Blender, the image's Linear or Closest.
 - Base color and emissive textures have an sRGB format, so shaders read them as linear, like the material's values.
 - `Material.AlphaMode` says whether the opacity cuts holes (use `discard` below `AlphaCutoff`), blends, or means nothing.
-- Vertices have no tangents. A shader that uses normal maps can get them from `ddx` and `ddy` of the position and UV, as [Diorama's](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/games/Diorama/Assets/Raw/Shaders/Model.frag.hlsl) does.
+- Vertices have no tangents. A shader that uses normal maps can get them from `ddx` and `ddy` of the position and UV, as [Diorama's shader](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/games/Diorama/Assets/Raw/Shaders/Model.frag.hlsl) does. It uses all of the textures.
 
 ## Skeletons and animations
 

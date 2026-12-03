@@ -17,4 +17,12 @@ internal record struct VertexUniforms(Matrix4x4 Transform, Matrix4x4 NormalTrans
 ///     What the fragment shader is given for each part: the same as in Model.frag.hlsl.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
-internal record struct FragmentUniforms(Rgba32F BaseColor, Vector4 Emissive, float AlphaCutoff, float NormalScale);
+internal record struct FragmentUniforms(
+    Rgba32F BaseColor,
+    Vector4 Emissive,
+    Vector3 CameraPosition,
+    float AlphaCutoff,
+    float NormalScale,
+    float Metallic,
+    float Roughness,
+    float OcclusionStrength);

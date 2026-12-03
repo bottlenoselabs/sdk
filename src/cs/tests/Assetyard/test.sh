@@ -85,7 +85,7 @@ grep -q "Blender not found at" cook.log && grep -q "; 5 failed" cook.log ||
 # The scripts run with the packed library, and describe their models
 for model in Box Crate House Tree Worm; do
     ASSETYARD_MODEL_OUTPUT="$model.json" dotnet run --file "Assets/Raw/Models/$model.model.cs" --property:PublishAot=false
-    grep -q '"format":3' "$model.json" || { echo "$model.model.cs didn't describe a model" >&2; exit 1; }
+    grep -q '"format":4' "$model.json" || { echo "$model.model.cs didn't describe a model" >&2; exit 1; }
 done
 
 blender="${ASSETYARD_BLENDER:-$(command -v blender || true)}"
@@ -115,10 +115,12 @@ grep -a -q '"skins"' "$cooked/Models/Worm.glb" && grep -a -q '"Wiggle"' "$cooked
     { echo "Worm.glb should have a skin and the Wiggle and Stretch animations" >&2; exit 1; }
 if grep -a -q '"Cutter"' "$cooked/Models/Crate.glb"; then echo "Crate.glb has the cutter, which is disabled in renders" >&2; exit 1; fi
 
-# The color image is in the .glb once, for both materials, and the normal map is too; with sharp pixels and the barrel's color
+# Each of the four images is in the .glb once, though two materials or several textures use it; with sharp pixels and the barrel's color
 grep -a -q '"image/png"' "$cooked/Models/Box.glb" && grep -a -q '"magFilter":9728' "$cooked/Models/Box.glb" &&
     grep -a -q '"baseColorFactor":\[0.5,0.25,0.25,1\]' "$cooked/Models/Box.glb" &&
-    [[ "$(grep -a -o '"image/png"' "$cooked/Models/Box.glb" | wc -l | tr -d ' ')" == "2" ]] &&
+    [[ "$(grep -a -o '"image/png"' "$cooked/Models/Box.glb" | wc -l | tr -d ' ')" == "4" ]] &&
+    grep -a -q '"occlusionTexture"' "$cooked/Models/Box.glb" && grep -a -q '"metallicRoughnessTexture"' "$cooked/Models/Box.glb" &&
+    grep -a -q '"emissiveTexture"' "$cooked/Models/Box.glb" && grep -a -q '"emissiveFactor":\[1,0.5,0.25\]' "$cooked/Models/Box.glb" &&
     grep -a -q '"normalTexture":{"index":[0-9]*,"scale":0.5}' "$cooked/Models/Box.glb" ||
     { echo "Box.glb doesn't have the textures as its script describes it" >&2; exit 1; }
 
