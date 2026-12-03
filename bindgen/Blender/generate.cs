@@ -338,7 +338,7 @@ static string Header()
         using System.Collections.Generic;
         using System.Numerics;
 
-        namespace bottlenoselabs.Assetyard.Modeling.Blender;
+        namespace bottlenoselabs.Assetyard.Models3D.Blender;
 
 
         """;

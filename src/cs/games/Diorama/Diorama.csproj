@@ -13,6 +13,11 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="11.0.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- From source, as SDL is; see games/Directory.Build.targets -->
+    <ProjectReference Include="../../production/SDL.Models3D.Gltf/SDL.Models3D.Gltf.csproj" />
+  </ItemGroup>
+
   <Import Project="../../production/Sdk.GameApp/Sdk/Sdk.targets" />
 
 </Project>

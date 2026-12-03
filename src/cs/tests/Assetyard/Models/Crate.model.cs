@@ -2,11 +2,11 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 // A low-poly prop: a wooden crate with beveled edges, hollowed out by a boolean modifier
-#:package bottlenoselabs.Assetyard.Modeling.Blender@*-*
+#:package bottlenoselabs.Assetyard.Models3D.Blender@*-*
 #:include Palette.cs
 
 using System.Numerics;
-using bottlenoselabs.Assetyard.Modeling.Blender;
+using bottlenoselabs.Assetyard.Models3D.Blender;
 
 const float Size = 1;
 

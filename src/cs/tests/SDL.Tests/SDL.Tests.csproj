@@ -21,11 +21,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Cooked with Blender from tests/Assetyard/Models, for reading .glb files on computers without it -->
-    <None Update="Models/*.glb" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="../../production/SDL/SDL.csproj" />
     <!-- As an analyzer, for this project's own [GpuVertex] structs, and as a reference, for compiling snippets with it -->
     <ProjectReference Include="../../production/SDL.Generators/SDL.Generators.csproj" OutputItemType="Analyzer" />

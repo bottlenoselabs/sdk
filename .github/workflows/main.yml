@@ -47,7 +47,7 @@ jobs:
         # The classes for Blender's modifiers match bindgen/Blender/rna.json. The same everywhere, so only on Linux
         if [[ "$RUNNER_OS" == Linux ]]; then
           ./bindgen/Blender/bindgen.sh generate
-          changes="$(git status --porcelain -- src/cs/production/Assetyard.Modeling.Blender/Generated)"
+          changes="$(git status --porcelain -- src/cs/production/Assetyard.Models3D.Blender/Generated)"
           [[ -z "$changes" ]] || { echo "Run bindgen/Blender/bindgen.sh generate and commit the result:" >&2; echo "$changes" >&2; exit 1; }
         fi
 
@@ -122,7 +122,7 @@ jobs:
         env:
           VERSION: ${{ steps.release.outputs.version }}
         run: |
-          for id in bottlenoselabs.Sdk bottlenoselabs.Sdk.WebApi bottlenoselabs.Sdk.WebApp bottlenoselabs.Sdk.GameApp bottlenoselabs.Templates bottlenoselabs.SDL bottlenoselabs.SDL.Native bottlenoselabs.SDL.ShaderCross.Native bottlenoselabs.Assetyard bottlenoselabs.Assetyard.linux-x64 bottlenoselabs.Assetyard.Modeling.Blender; do
+          for id in bottlenoselabs.Sdk bottlenoselabs.Sdk.WebApi bottlenoselabs.Sdk.WebApp bottlenoselabs.Sdk.GameApp bottlenoselabs.Templates bottlenoselabs.SDL bottlenoselabs.SDL.Models3D.Gltf bottlenoselabs.SDL.Native bottlenoselabs.SDL.ShaderCross.Native bottlenoselabs.Assetyard bottlenoselabs.Assetyard.linux-x64 bottlenoselabs.Assetyard.Models3D.Blender; do
             test -f "./nupkg/$id.$VERSION.nupkg" || { echo "Missing ./nupkg/$id.$VERSION.nupkg" >&2; exit 1; }
           done
 
@@ -154,7 +154,7 @@ jobs:
           # Every platform package, each with its own SDL_shadercross, as a release packs them
           dotnet pack src/cs/production/Assetyard --nologo --verbosity minimal --configuration Release -p:RequireShaderCrossTools=true
           # The library that model scripts use
-          dotnet pack src/cs/production/Assetyard.Modeling.Blender --nologo --verbosity minimal --configuration Release
+          dotnet pack src/cs/production/Assetyard.Models3D.Blender --nologo --verbosity minimal --configuration Release
           for rid in win-x64 win-arm64 osx-x64 osx-arm64 linux-x64 linux-arm64; do
             package="$(ls nupkg/bottlenoselabs.Assetyard."$rid".*.nupkg)"
             tool=shadercross; [[ "$rid" == win-* ]] && tool=shadercross.exe

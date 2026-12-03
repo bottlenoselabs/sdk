@@ -263,6 +263,7 @@ public abstract unsafe partial class Application : Disposable
 
         foreach (var path in changes)
         {
+            Assets.RaiseChanged(path);
             OnAssetChanged(path);
         }
     }

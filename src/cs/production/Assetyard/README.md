@@ -53,13 +53,13 @@ Make 3D models with [Blender](https://www.blender.org), in either of two ways. B
 | `Crate.blend` | A model you make in Blender | `Crate.glb` |
 | `Tree.model.cs` | A C# script that describes a model, which Blender then makes | `Tree.glb` |
 
-A script is a [single-file C# app](https://learn.microsoft.com/dotnet/core/sdk/file-based-apps) that uses the package [`bottlenoselabs.Assetyard.Modeling.Blender`](https://www.nuget.org/packages/bottlenoselabs.Assetyard.Modeling.Blender), in the same version as Assetyard:
+A script is a [single-file C# app](https://learn.microsoft.com/dotnet/core/sdk/file-based-apps) that uses the package [`bottlenoselabs.Assetyard.Models3D.Blender`](https://www.nuget.org/packages/bottlenoselabs.Assetyard.Models3D.Blender), in the same version as Assetyard:
 
 ```csharp
-#:package bottlenoselabs.Assetyard.Modeling.Blender@<version>
+#:package bottlenoselabs.Assetyard.Models3D.Blender@<version>
 
 using System.Numerics;
-using bottlenoselabs.Assetyard.Modeling.Blender;
+using bottlenoselabs.Assetyard.Models3D.Blender;
 
 var model = new Model();
 var wood = new Material("Wood", new Vector3(0.45f, 0.26f, 0.12f));
@@ -84,6 +84,8 @@ In `.blend` files:
 A script that fails prints the error with its file and line, and keeps its previous cooked file.
 
 Assetyard doesn't include Blender. It looks for it in `PATH`, then in the usual folder on macOS and Windows; set the `ASSETYARD_BLENDER` environment variable to the path of another one. Only cooking models needs it, and that includes CI: install Blender there before assets are cooked.
+
+To load a cooked model in a game that uses SDL, use [`bottlenoselabs.SDL.Models3D.Gltf`](https://www.nuget.org/packages/bottlenoselabs.SDL.Models3D.Gltf).
 
 ## Platforms
 

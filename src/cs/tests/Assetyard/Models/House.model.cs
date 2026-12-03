@@ -2,11 +2,11 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 // A building and the terrain it stands on: walls, a roof, and a hilly grid that's flat under the house
-#:package bottlenoselabs.Assetyard.Modeling.Blender@*-*
+#:package bottlenoselabs.Assetyard.Models3D.Blender@*-*
 #:include Palette.cs
 
 using System.Numerics;
-using bottlenoselabs.Assetyard.Modeling.Blender;
+using bottlenoselabs.Assetyard.Models3D.Blender;
 
 const float Width = 4;
 const float Depth = 3;

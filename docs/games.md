@@ -92,15 +92,22 @@ Load assets through `Application.Assets`, by their path in the cooked assets:
 
 ```csharp
 device.TryLoadGraphicsShader("Shaders/Sprite.frag", out var shader);   // picks .msl, .dxil or .spv for the GPU driver
-device.TryLoadModel("Models/Crate.glb", out var model);
 var path = Assets.GetFullPath("Textures/player.png");
 ```
 
-`TryLoadModel` loads meshes, objects, plain colors, vertex colors and UV maps, but not textures, skeletons or animations: for those, use a glTF library. [How to draw a model](../src/cs/production/SDL/README.md#3d-models).
+### 3D models
+
+`bottlenoselabs.SDL` doesn't load 3D models itself. Add the package [`bottlenoselabs.SDL.Models3D.Gltf`](../src/cs/production/SDL.Models3D.Gltf/README.md), in the same version as the SDK, to load and draw `.glb` files:
+
+```csharp
+device.TryLoadModel("Models/Crate.glb", out var model);
+```
+
+It loads meshes, objects, plain colors, vertex colors and UV maps, but not textures, skeletons or animations.
 
 ### Hot reload
 
-In Debug, the game loads its assets straight from the project's `Assets/Cooked`, and watches it. Run `dotnet assetyard watch` next to the game: when you save a shader, it's cooked again, and at the start of the next frame the game reloads it and creates the pipelines that use it again. Your code keeps the same `GpuGraphicsPipeline` objects. A shader that doesn't compile keeps the old one, and Assetyard shows the error. Models are reloaded the same way, into the same `GpuModel`. For other assets, override `OnAssetChanged(string path)` in your `Application`.
+In Debug, the game loads its assets straight from the project's `Assets/Cooked`, and watches it. Run `dotnet assetyard watch` next to the game: when you save a shader, it's cooked again, and at the start of the next frame the game reloads it and creates the pipelines that use it again. Your code keeps the same `GpuGraphicsPipeline` objects. A shader that doesn't compile keeps the old one, and Assetyard shows the error. Models loaded with `bottlenoselabs.SDL.Models3D.Gltf` are reloaded the same way, into the same `GpuModel`. For other assets, override `OnAssetChanged(string path)` in your `Application`.
 
 Release builds load the copy next to the executable, and never watch. To turn hot reload off in Debug, set `ApplicationOptions.IsEnabledAssetHotReload` to `false`.
 

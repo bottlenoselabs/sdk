@@ -2,7 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Numerics;
-using bottlenoselabs.Assetyard.Modeling.Blender;
+using bottlenoselabs.Assetyard.Models3D.Blender;
 
 /// <summary>
 ///     Colors that the model scripts share, with #:include.

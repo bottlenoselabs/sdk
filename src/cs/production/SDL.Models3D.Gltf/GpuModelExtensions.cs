@@ -1,0 +1,77 @@
+// Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
+
+using System.Diagnostics.CodeAnalysis;
+
+namespace bottlenoselabs.SDL.Models3D.Gltf;
+
+// Disposing on all paths: the rule doesn't see that a model owns its buffers, and that they're only created when loading succeeds
+#pragma warning disable CA2000
+
+/// <summary>
+///     Loads and draws 3D models with <see cref="GpuDevice" /> and <see cref="GpuRenderPass" />.
+/// </summary>
+[PublicAPI]
+public static class GpuModelExtensions
+{
+    /// <summary>
+    ///     Attempts to load a 3D model from the cooked assets: a .glb file (binary glTF), such as Assetyard cooks from a .blend file or a
+    ///     .model.cs script. With hot reload, the model is reloaded when its asset is cooked again.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         Loads triangles, objects, colors and UV maps. Textures, skeletons and animations aren't loaded: a model that has them is at
+    ///         rest and has its materials' plain colors, and a warning is logged.
+    ///     </para>
+    /// </remarks>
+    /// <param name="device">The device to load the model to.</param>
+    /// <param name="path">The model's path relative to <see cref="Assets.Directory" />, such as <c>Models/Crate.glb</c>.</param>
+    /// <param name="model">If successful, the model; otherwise, <c>null</c>.</param>
+    /// <returns><c>true</c> if the model was loaded; otherwise, <c>false</c>, and the reason is logged.</returns>
+    public static bool TryLoadModel(this GpuDevice device, string path, [NotNullWhen(true)] out GpuModel? model)
+    {
+        ArgumentNullException.ThrowIfNull(device);
+        ArgumentNullException.ThrowIfNull(path);
+
+        var application = Application.Current;
+        if (!GpuModelLoader.TryLoad(device, application.Assets, application.Logger, path, out var source, out var vertexBuffer, out var indexBuffer))
+        {
+            model = null;
+            return false;
+        }
+
+        model = new GpuModel(device, application.Assets, application.Logger, path, source, vertexBuffer, indexBuffer);
+        return true;
+    }
+
+    /// <summary>
+    ///     Binds the vertices and indices of a model, to draw its parts with <see cref="DrawModelPart" />. The pipeline's vertices are
+    ///     <see cref="GpuModelVertex" />.
+    /// </summary>
+    /// <param name="renderPass">The render pass.</param>
+    /// <param name="model">The model.</param>
+    public static void BindModel(this GpuRenderPass renderPass, GpuModel model)
+    {
+        ArgumentNullException.ThrowIfNull(renderPass);
+        ArgumentNullException.ThrowIfNull(model);
+
+        renderPass.BindVertexBuffer(model.VertexBuffer);
+        renderPass.BindIndexBuffer(model.IndexBuffer, 0, sizeof(uint));
+    }
+
+    /// <summary>
+    ///     Draws a part of the model that was bound with <see cref="BindModel" />. The part's transform and material are for the game to
+    ///     give to its shaders first.
+    /// </summary>
+    /// <param name="renderPass">The render pass.</param>
+    /// <param name="part">The part.</param>
+    /// <param name="instanceCount">The number of instances to draw.</param>
+    /// <exception cref="InvalidOperationException">No graphics pipeline is bound.</exception>
+    public static void DrawModelPart(this GpuRenderPass renderPass, GpuModelPart part, int instanceCount = 1)
+    {
+        ArgumentNullException.ThrowIfNull(renderPass);
+        ArgumentNullException.ThrowIfNull(part);
+
+        renderPass.DrawPrimitivesIndexed(part.IndexCount, instanceCount, part.FirstIndex, 0, 0);
+    }
+}

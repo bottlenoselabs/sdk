@@ -2,10 +2,10 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 // A small round island with a hut, trees and crates. Change something and save it while the game runs
-#:project ../../../../../production/Assetyard.Modeling.Blender/Assetyard.Modeling.Blender.csproj
+#:project ../../../../../production/Assetyard.Models3D.Blender/Assetyard.Models3D.Blender.csproj
 
 using System.Numerics;
-using bottlenoselabs.Assetyard.Modeling.Blender;
+using bottlenoselabs.Assetyard.Models3D.Blender;
 
 var grass = new Material("Grass", new Vector3(0.2f, 0.42f, 0.12f));
 var rock = new Material("Rock", new Vector3(0.3f, 0.28f, 0.27f));

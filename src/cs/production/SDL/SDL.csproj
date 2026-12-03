@@ -49,10 +49,6 @@
     <PackageReference Include="JetBrains.Annotations" Version="2026.2.0" PrivateAssets="all" />
   </ItemGroup>
 
-  <ItemGroup>
-    <InternalsVisibleTo Include="SDL.Tests" />
-  </ItemGroup>
-
   <!-- Partial types split across files -->
   <ItemGroup>
     <Compile Update="Application.Static.cs" DependentUpon="Application.cs" />

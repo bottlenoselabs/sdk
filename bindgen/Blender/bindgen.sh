@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generates the C# classes for Blender's modifiers (src/cs/production/Assetyard.Modeling.Blender/Generated) from RNA, Blender's description of
+# Generates the C# classes for Blender's modifiers (src/cs/production/Assetyard.Models3D.Blender/Generated) from RNA, Blender's description of
 # its own API.
 #
 # Usage: bindgen/Blender/bindgen.sh <step>
@@ -18,7 +18,7 @@ case "${1:-}" in
         "${ASSETYARD_BLENDER:-blender}" --background --factory-startup --python-exit-code 1 --python ./extract.py -- "$directory/rna.json"
         ;;
     generate)
-        dotnet run ./generate.cs -- ./rna.json "$root/src/cs/production/Assetyard.Modeling.Blender/Generated"
+        dotnet run ./generate.cs -- ./rna.json "$root/src/cs/production/Assetyard.Models3D.Blender/Generated"
         ;;
     *)
         echo "Usage: bindgen/Blender/bindgen.sh extract|generate" >&2

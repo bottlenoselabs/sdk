@@ -2,11 +2,11 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 // An animated character: a body that a chain of bones moves, with a looping Wiggle animation and a Stretch animation
-#:package bottlenoselabs.Assetyard.Modeling.Blender@*-*
+#:package bottlenoselabs.Assetyard.Models3D.Blender@*-*
 #:include Palette.cs
 
 using System.Numerics;
-using bottlenoselabs.Assetyard.Modeling.Blender;
+using bottlenoselabs.Assetyard.Models3D.Blender;
 
 const int BoneCount = 4;
 const float BoneLength = 0.5f;

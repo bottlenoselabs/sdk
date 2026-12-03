@@ -1,0 +1,30 @@
+<!-- Unit tests for bottlenoselabs.SDL.Models3D.Gltf, from source. `dotnet test` runs them, from src/cs. They don't need a GPU -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>bottlenoselabs.SDL.Models3D.Gltf.Tests</RootNamespace>
+    <!-- xUnit v3 test projects are executables -->
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <!-- Tests are named for what they check; XML docs on them would only repeat that. (The documentation file stays on: the
+         unnecessary-using check needs it) -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Runs on Microsoft.Testing.Platform, which global.json picks for `dotnet test` -->
+    <PackageReference Include="xunit.v3" Version="4.0.3" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Cooked with Blender from tests/Assetyard/Models, for reading .glb files on computers without it -->
+    <None Update="Models/*.glb" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../production/SDL.Models3D.Gltf/SDL.Models3D.Gltf.csproj" />
+  </ItemGroup>
+
+</Project>

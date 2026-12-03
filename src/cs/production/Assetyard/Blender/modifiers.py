@@ -1,7 +1,7 @@
 # Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 # Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-"""Adds the modifiers that bottlenoselabs.Assetyard.Modeling.Blender describes as JSON (Modifier.cs) to objects in Blender."""
+"""Adds the modifiers that bottlenoselabs.Assetyard.Models3D.Blender describes as JSON (Modifier.cs) to objects in Blender."""
 
 import bpy
 

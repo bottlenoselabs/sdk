@@ -87,7 +87,7 @@ public sealed unsafe partial class GpuDevice
     }
 
     /// <summary>
-    ///     Reloads the models and shaders whose assets changed, and creates the pipelines that use them again. Called by
+    ///     Reloads the shaders whose assets changed, and creates the pipelines that use them again. Called by
     ///     <see cref="Application" /> at the start of a frame, with the paths of the cooked files that changed. Assetyard writes a
     ///     shader's <c>.json</c> last, so it's the one to look for.
     /// </summary>
@@ -95,7 +95,6 @@ public sealed unsafe partial class GpuDevice
     {
         foreach (var path in changedPaths)
         {
-            ReloadModels(path);
             if (!path.EndsWith(ShaderInfoExtension, StringComparison.Ordinal))
             {
                 continue;

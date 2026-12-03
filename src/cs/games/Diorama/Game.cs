@@ -3,6 +3,7 @@
 
 using System.Numerics;
 using bottlenoselabs.SDL;
+using bottlenoselabs.SDL.Models3D.Gltf;
 using Microsoft.Extensions.Logging;
 
 namespace Diorama;

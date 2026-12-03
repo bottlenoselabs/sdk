@@ -38,14 +38,16 @@ src/cs/
     SDL/                 bottlenoselabs.SDL: the idiomatic C# API for SDL ("safe" API)
       Interop/           The bindings ("unsafe" API), 1:1 with SDL's C API; Generated/ is written by bindgen
     SDL.Generators/      Source generators that bottlenoselabs.SDL carries as analyzers: [GpuVertex]
+    SDL.Models3D.Gltf/   bottlenoselabs.SDL.Models3D.Gltf: loads 3D models from .glb files, with SDL's public API only
     SDL.Native/          bottlenoselabs.SDL.Native: the native SDL library for every platform
     SDL.ShaderCross.Native/  bottlenoselabs.SDL.ShaderCross.Native: the native SDL_shadercross library for every platform
     Templates/           bottlenoselabs.Templates: the bl-game, bl-webapp and bl-lib templates
     Assetyard/           bottlenoselabs.Assetyard: the .NET tool that cooks a game's assets, such as shaders and models
-    Assetyard.Modeling.Blender/  bottlenoselabs.Assetyard.Modeling.Blender: the library C# model scripts use; Generated/ is written by bindgen
+    Assetyard.Models3D.Blender/  bottlenoselabs.Assetyard.Models3D.Blender: the library C# model scripts use; Generated/ is written by bindgen
   games/                 Small games for trying out the GameApp SDK and SDL from source: Paddles, Lava for shader hot reload, and Diorama for 3D models
   tests/SDL.Tests/       Unit tests for SDL and its source generators, from source: `dotnet test` in src/cs
-  tests/Assetyard.Modeling.Blender.Tests/  Unit tests for Assetyard.Modeling.Blender; some need Blender, and are skipped without it
+  tests/SDL.Models3D.Gltf.Tests/  Unit tests for SDL.Models3D.Gltf, from source
+  tests/Assetyard.Models3D.Blender.Tests/  Unit tests for Assetyard.Models3D.Blender; some need Blender, and are skipped without it
   tests/Consumers/       Test projects that use the packed SDKs, and test.sh
   tests/Assetyard/       Raw assets for Assetyard to cook, and test.sh, which installs the packed tool and runs it
   tests/ShaderCrossNative/  An app that compiles a shader with the packed SDL.ShaderCross.Native, and test.sh
@@ -104,7 +106,7 @@ The script:
 
 When you add or change a setting, add a check for it to `Directory.Build.targets`.
 
-Unit tests, for SDL and its source generators, run with `dotnet test` from `src/cs`. CI runs them after the build.
+Unit tests, for SDL, its source generators and the 3D model libraries, run with `dotnet test` from `src/cs`. CI runs them after the build.
 
 CI runs the script on Windows and Linux for every pull request, and on macOS too after a merge to `main`: macOS runners are scarce on GitHub's free plan and pull requests could wait for one for a long time. Windows and macOS run it with `TEST_SCOPE=platform`, which only runs what depends on the operating system (the console, web API and game consumers: NativeAOT, platform packaging and native libraries); the web app and the templates are the same on every operating system, so only Linux runs them. Every operating system also runs `src/cs/tests/Assetyard/test.sh`, with its own SDL_shadercross. CI publishes the game consumer with `cs-game-publish.yml` on Linux and runs the AppImage it produces. Pull requests that only change docs (`*.md`, `docs/`) skip CI. If a macOS job on `main` is cancelled because no runner picked it up, rerun the failed jobs later.
 
@@ -133,7 +135,7 @@ dotnet run --project src/cs/production/Assetyard -- watch src/cs/games/Lava
 dotnet run --project src/cs/games/Lava                                  # In another terminal; then edit Assets/Raw/Shaders/
 ```
 
-`src/cs/games/Diorama` draws a 3D model made by a C# script, for trying `TryLoadModel` and models' hot reload. It needs a GPU, and [Blender](https://www.blender.org) to cook the model, so CI only builds it and cooks its shaders:
+`src/cs/games/Diorama` draws a 3D model made by a C# script, for trying `SDL.Models3D.Gltf` and models' hot reload. It needs a GPU, and [Blender](https://www.blender.org) to cook the model, so CI only builds it and cooks its shaders:
 
 ```bash
 dotnet run --project src/cs/production/Assetyard -- watch src/cs/games/Diorama
@@ -177,13 +179,13 @@ To try it from source, build it and run `dotnet artifacts/bin/Assetyard/debug/As
 ```bash
 ext/build-shadercross.sh                          # Once: SDL_shadercross for this computer, in lib/shadercross/
 dotnet pack src/cs/production/Assetyard
-dotnet pack src/cs/production/Assetyard.Modeling.Blender
+dotnet pack src/cs/production/Assetyard.Models3D.Blender
 src/cs/tests/Assetyard/test.sh
 ```
 
 ### Blender's modifiers
 
-`src/cs/production/Assetyard.Modeling.Blender` has a C# class for each of Blender's modifiers that a script can use with settings alone. Blender has no C API to generate them from, but it describes its own API while it runs, which it calls RNA. `bindgen/Blender/bindgen.sh` works in two steps:
+`src/cs/production/Assetyard.Models3D.Blender` has a C# class for each of Blender's modifiers that a script can use with settings alone. Blender has no C API to generate them from, but it describes its own API while it runs, which it calls RNA. `bindgen/Blender/bindgen.sh` works in two steps:
 
 ```bash
 bindgen/Blender/bindgen.sh extract     # Read the modifiers of this computer's Blender into bindgen/Blender/rna.json
@@ -192,7 +194,7 @@ bindgen/Blender/bindgen.sh generate    # Write the C# classes from rna.json; doe
 
 Don't edit `Generated/` by hand. Commit it together with `rna.json`; CI fails if they don't match. The modifiers that are left out, and why, are at the top of `generate.cs`. Blender's descriptions of its settings are left out too: they're text from its GPL source, and this repository is MIT.
 
-To upgrade Blender, run both steps with the new version, then `dotnet test --project tests/Assetyard.Modeling.Blender.Tests` from `src/cs`. It sets every setting of every modifier, and checks in Blender that each one arrives. CI has no Blender and skips that test, so run it on your computer.
+To upgrade Blender, run both steps with the new version, then `dotnet test --project tests/Assetyard.Models3D.Blender.Tests` from `src/cs`. It sets every setting of every modifier, and checks in Blender that each one arrives. CI has no Blender and skips that test, so run it on your computer.
 
 ## SDL_shadercross
 

@@ -5,7 +5,7 @@ namespace bottlenoselabs.Assetyard;
 
 /// <summary>
 ///     Cooks 3D models with Blender: <c>&lt;name&gt;.blend</c>, or <c>&lt;name&gt;.model.cs</c>, a C# script that describes
-///     the model with bottlenoselabs.Assetyard.Modeling.Blender, to <c>&lt;name&gt;.glb</c> (binary glTF).
+///     the model with bottlenoselabs.Assetyard.Models3D.Blender, to <c>&lt;name&gt;.glb</c> (binary glTF).
 /// </summary>
 internal static class ModelCooker
 {

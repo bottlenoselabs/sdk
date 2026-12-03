@@ -1,7 +1,7 @@
 # Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 # Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-"""Makes the model that a .model.cs script describes as JSON, with bottlenoselabs.Assetyard.Modeling.Blender (Model.cs), in Blender's
+"""Makes the model that a .model.cs script describes as JSON, with bottlenoselabs.Assetyard.Models3D.Blender (Model.cs), in Blender's
 scene.
 """
 
@@ -16,7 +16,7 @@ FORMAT = 1
 def build(description):
     if description["format"] != FORMAT:
         raise ValueError(
-            "the script's bottlenoselabs.Assetyard.Modeling.Blender package is for another version of Assetyard; use the same version of both"
+            "the script's bottlenoselabs.Assetyard.Models3D.Blender package is for another version of Assetyard; use the same version of both"
         )
 
     scene = bpy.context.scene
