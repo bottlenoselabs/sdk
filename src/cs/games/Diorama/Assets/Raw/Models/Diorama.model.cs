@@ -1,7 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// A small round island with a hut, trees and crates. Change something and save it while the game runs
+// A small round island with a hut, trees, crates, and a flag that waves next to a bouncing ball. Change something and save it while the game runs
 #:project ../../../../../production/Assetyard.Models3D.Blender/Assetyard.Models3D.Blender.csproj
 
 using System.Numerics;
@@ -13,6 +13,7 @@ var plaster = new Material("Plaster", new Vector3(0.8f, 0.72f, 0.58f));
 var tiles = new Material("Tiles", new Vector3(0.5f, 0.13f, 0.08f));
 var wood = new Material("Wood", new Vector3(0.4f, 0.22f, 0.1f));
 var needles = new Material("Needles", new Vector3(0.06f, 0.25f, 0.12f));
+var cloth = new Material("Cloth", new Vector3(0.15f, 0.25f, 0.7f));
 var window = new Material("Window", new Vector3(0.95f, 0.75f, 0.3f)) { Roughness = 0.2f };
 
 var model = new Model();
@@ -37,6 +38,12 @@ AddTree(new Vector3(0.9f, 2.7f, 0), 0.9f);
 AddCrate(new Vector3(1.2f, -1.3f, 0.25f), 0.3f);
 AddCrate(new Vector3(1.8f, -1.1f, 0.25f), -0.2f);
 AddCrate(new Vector3(1.5f, -1.2f, 0.75f), 0.7f);
+
+// What the game plays, in a loop of 2 seconds
+var idle = model.AddAnimation("Idle");
+idle.Interpolation = Interpolation.Smooth;
+AddFlag(new Vector3(0.6f, -2.4f, 0));
+AddBall(new Vector3(-1.4f, -2, 0));
 model.Save();
 
 void AddToHut(string name, Vector3 size, Vector3 position, Material material)
@@ -66,4 +73,66 @@ void AddCrate(Vector3 position, float angle)
     crate.Position = position;
     crate.Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, angle);
     crate.Modifiers.Add(new BevelModifier { Width = 0.03f });
+}
+
+// A cloth on a pole, that a row of bones moves
+void AddFlag(Vector3 position)
+{
+    const int bones = 5;
+    const float boneLength = 0.24f;
+    const float length = bones * boneLength;
+    var pole = model.AddMesh("Pole", Mesh.CreateCylinder(0.04f, 2, 8), wood);
+    pole.Position = position + new Vector3(0, 0, 1);
+
+    var skeleton = model.AddSkeleton("Flag");
+    skeleton.Position = position + new Vector3(0, 0, 1.6f);
+    Bone? parent = null;
+    for (var i = 0; i < bones; i++)
+    {
+        parent = skeleton.AddBone($"Cloth{i}", new Vector3(i * boneLength, 0, 0), new Vector3((i + 1) * boneLength, 0, 0), parent);
+    }
+
+    // Standing up, from the pole to the right
+    var mesh = Mesh.CreateGrid(new Vector2(length, 0.7f), bones * 3, 1);
+    for (var i = 0; i < mesh.Vertices.Count; i++)
+    {
+        mesh.Vertices[i] = new Vector3(mesh.Vertices[i].X + (length / 2), 0, mesh.Vertices[i].Y);
+    }
+
+    var flag = model.AddMesh("Cloth", mesh, cloth);
+    flag.Modifiers.Add(new SolidifyModifier { Thickness = 0.03f });
+    flag.Skeleton = skeleton;
+    for (var vertex = 0; vertex < mesh.Vertices.Count; vertex++)
+    {
+        // Each vertex follows the two bones whose middles it's between
+        var place = Math.Clamp((mesh.Vertices[vertex].X / boneLength) - 0.5f, 0, bones - 1);
+        for (var i = 0; i < bones; i++)
+        {
+            if (MathF.Abs(place - i) < 1)
+            {
+                flag.SetBoneWeight(skeleton.Bones[i], vertex, 1 - MathF.Abs(place - i));
+            }
+        }
+    }
+
+    // Two waves in each loop, that move away from the pole. The bones lie along X, with Blender's Z up as their own Z
+    for (var step = 0; step <= 16; step++)
+    {
+        for (var i = 0; i < bones; i++)
+        {
+            var angle = 0.45f * MathF.Sin((MathF.Tau * step / 8) - (i * 1.2f));
+            idle.SetRotation(skeleton.Bones[i], step / 8f, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, angle));
+        }
+    }
+}
+
+// An object that moves without bones
+void AddBall(Vector3 position)
+{
+    var ball = model.AddMesh("Ball", Mesh.CreateIcosphere(0.25f, 2), window);
+    ball.Position = position + new Vector3(0, 0, 0.25f);
+    for (var step = 0; step <= 4; step++)
+    {
+        idle.SetPosition(ball, step / 2f, ball.Position + new Vector3(0, 0, step % 2 == 0 ? 0 : 0.9f));
+    }
 }

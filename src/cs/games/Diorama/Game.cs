@@ -20,6 +20,8 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
     private GpuGraphicsPipeline? _pipeline;
     private GpuTexture? _depthTexture;
     private GpuModel? _model;
+    private GpuModelPose? _pose;
+    private TimeSpan _time;
     private float _angle = 0.6f;
 
     /// <summary>
@@ -46,6 +48,8 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
             ExitWithError("The assets aren't cooked. Cook them with: dotnet run --project src/cs/production/Assetyard -- cook src/cs/games/Diorama");
             return;
         }
+
+        _pose = _model.CreatePose();
 
         using var pipelineOptions = new GpuGraphicsPipelineOptions
         {
@@ -79,12 +83,13 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
 
     protected override void OnUpdate(TimeSpan deltaTime)
     {
+        _time += deltaTime;
         _angle += (float)deltaTime.TotalSeconds * 0.4f;
     }
 
     protected override void OnDraw(TimeSpan deltaTime)
     {
-        if (_device == null || _pipeline == null || _model == null)
+        if (_device == null || _pipeline == null || _pose == null)
         {
             return;
         }
@@ -112,6 +117,7 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
 
     protected override void OnExit()
     {
+        _pose?.Dispose();
         _model?.Dispose();
         _depthTexture?.Dispose();
         _pipeline?.Dispose();
@@ -124,7 +130,10 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
 
     private void Draw(GpuCommandBuffer commandBuffer, GpuTexture target)
     {
-        if (!TryUpdateDepthTexture(target.Width, target.Height))
+        // Before the render pass, which can't copy. The model has no such animation while its script is being changed, for example: then
+        // it stays as it is
+        _pose!.TrySetAnimation("Idle", _time);
+        if (!TryUpdateDepthTexture(target.Width, target.Height) || !_pose.TryUpload(commandBuffer))
         {
             return;
         }
@@ -153,16 +162,15 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
         var radius = Math.Max(Vector3.Distance(_model.BoundsMin, _model.BoundsMax) / 2, 0.01f);
         var view = Matrix4x4.CreateLookAt(center + (Vector3.Normalize(new Vector3(0, 0.6f, 1)) * radius * 2.6f), center, Vector3.UnitY);
         var projection = Matrix4x4.CreatePerspectiveFieldOfView(0.8f, (float)target.Width / target.Height, radius * 0.1f, radius * 10);
-        var turn = Matrix4x4.CreateRotationY(_angle, center);
+        var world = Matrix4x4.CreateRotationY(_angle, center);
 
         renderPass.BindPipeline(_pipeline);
         renderPass.BindModel(_model);
+        renderPass.BindModelPose(_pose);
         foreach (var part in _model.Parts)
         {
-            var world = part.Transform * turn;
-            // Normals stay at right angles to a stretched surface with the inverse of the transform, transposed
-            _ = Matrix4x4.Invert(world, out var inverse);
-            commandBuffer.PushVertexShaderUniformData(new VertexUniforms(world * view * projection, Matrix4x4.Transpose(inverse)));
+            // The pose has where the part is in the model. The model itself only turns, and so do its normals
+            commandBuffer.PushVertexShaderUniformData(new VertexUniforms(world * view * projection, world, part.FirstJoint));
             commandBuffer.PushFragmentShaderUniformData(new FragmentUniforms(part.Material.BaseColor, new Vector4(part.Material.Emissive, 0)));
             renderPass.DrawModelPart(part);
         }

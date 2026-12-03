@@ -10,7 +10,7 @@
     <!-- Games publish with NativeAOT: report trimming and NativeAOT problems when this library builds, not when a game publishes -->
     <IsAotCompatible>true</IsAotCompatible>
     <IsPackable>true</IsPackable>
-    <PackageDescription>Load 3D models from .glb files (binary glTF), and draw them with the SDL GPU API of bottlenoselabs.SDL. Models that Assetyard (bottlenoselabs.Assetyard) cooks again are reloaded while the game runs.</PackageDescription>
+    <PackageDescription>Load 3D models from .glb files (binary glTF), with their skeletons and animations, and draw them with the SDL GPU API of bottlenoselabs.SDL. Models that Assetyard (bottlenoselabs.Assetyard) cooks again are reloaded while the game runs.</PackageDescription>
     <PackageTags>SDL;SDL3;game;gpu;3D;models;glTF;glb</PackageTags>
     <!-- This package's own readme, not the repository's -->
     <_UseRepositoryPackageReadme>false</_UseRepositoryPackageReadme>

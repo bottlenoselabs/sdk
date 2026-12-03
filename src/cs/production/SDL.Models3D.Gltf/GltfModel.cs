@@ -11,6 +11,10 @@ namespace bottlenoselabs.SDL.Models3D.Gltf;
 /// <param name="Parts">The parts.</param>
 /// <param name="BoundsMin">The lowest X, Y and Z.</param>
 /// <param name="BoundsMax">The highest X, Y and Z.</param>
+/// <param name="Nodes">The objects and bones.</param>
+/// <param name="NodeOrder">The nodes' indices, each after its parent's.</param>
+/// <param name="Joints">The joints of all parts.</param>
+/// <param name="Animations">The animations.</param>
 /// <param name="Ignored">What the file has that isn't loaded, such as "textures".</param>
 internal sealed record GltfModel(
     GpuModelVertex[] Vertices,
@@ -18,4 +22,8 @@ internal sealed record GltfModel(
     ImmutableArray<GpuModelPart> Parts,
     Vector3 BoundsMin,
     Vector3 BoundsMax,
+    GltfNode[] Nodes,
+    int[] NodeOrder,
+    GltfJoint[] Joints,
+    ImmutableArray<GpuModelAnimation> Animations,
     ImmutableArray<string> Ignored);

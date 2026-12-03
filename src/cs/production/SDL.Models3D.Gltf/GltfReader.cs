@@ -7,7 +7,7 @@ using System.Text.Json;
 namespace bottlenoselabs.SDL.Models3D.Gltf;
 
 /// <summary>
-///     Reads the meshes, objects and materials of a .glb file: binary
+///     Reads the meshes, objects, materials, skeletons and animations of a .glb file: binary
 ///     <see href="https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html">glTF 2.0</see>.
 /// </summary>
 internal sealed class GltfReader
@@ -16,9 +16,6 @@ internal sealed class GltfReader
     private const uint ChunkJson = 0x4E4F534A; // "JSON"
     private const uint ChunkBinary = 0x004E4942; // "BIN\0"
     private const int ModeTriangles = 4;
-
-    // Deeper than any real model; a file with a loop of nodes would never end
-    private const int MaxNodeDepth = 256;
 
     // glTF's, for a mesh without a material
     private static readonly GpuModelMaterial DefaultMaterial = new(string.Empty, new Rgba32F(1, 1, 1, 1), 1, 1, Vector3.Zero, false);
@@ -29,7 +26,13 @@ internal sealed class GltfReader
     private readonly List<uint> _indices = [];
     private readonly List<GpuModelPart> _parts = [];
     private readonly List<GpuModelMaterial> _materials = [];
-    private readonly Dictionary<(int Mesh, int Primitive, bool IsMirrored), (int First, int Count)> _ranges = [];
+    private readonly Dictionary<(int Mesh, int Primitive, bool IsMirrored, int JointCount), (int First, int Count)> _ranges = [];
+    private readonly Dictionary<(int Skin, int Node), int> _firstJoints = [];
+    private readonly List<GltfJoint> _joints = [];
+    private readonly HashSet<string> _ignored = [];
+    private GltfNode[] _nodes = [];
+    private int[] _nodeOrder = [];
+    private Matrix4x4[] _matrices = [];
     private Vector3 _min = new(float.PositiveInfinity);
     private Vector3 _max = new(float.NegativeInfinity);
 
@@ -126,18 +129,21 @@ internal sealed class GltfReader
         return result.Length == count ? result : throw new InvalidDataException($"The .glb file is damaged: {name} has {result.Length} numbers.");
     }
 
-    private static Matrix4x4 GetTransform(JsonElement node)
+    private static GltfNode ReadNode(JsonElement node, int parent)
     {
-        // glTF's matrices are for column vectors, and stored by column; .NET's are for row vectors, and stored by row: the same order
-        if (GetFloats(node, "matrix", 16) is { } m)
-        {
-            return new Matrix4x4(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11], m[12], m[13], m[14], m[15]);
-        }
-
         var scale = GetFloats(node, "scale", 3) is { } s ? new Vector3(s) : Vector3.One;
         var rotation = GetFloats(node, "rotation", 4) is { } r ? new Quaternion(r[0], r[1], r[2], r[3]) : Quaternion.Identity;
         var translation = GetFloats(node, "translation", 3) is { } t ? new Vector3(t) : Vector3.Zero;
-        return Matrix4x4.CreateScale(scale) * Matrix4x4.CreateFromQuaternion(rotation) * Matrix4x4.CreateTranslation(translation);
+        return new GltfNode(
+            parent,
+            new GltfTransform(translation, rotation, scale),
+            GetFloats(node, "matrix", 16) is { } matrix ? GetMatrix(matrix) : null);
+    }
+
+    private static Matrix4x4 GetMatrix(ReadOnlySpan<float> m)
+    {
+        // glTF's matrices are for column vectors, and stored by column; .NET's are for row vectors, and stored by row: the same order
+        return new Matrix4x4(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11], m[12], m[13], m[14], m[15]);
     }
 
     private GltfModel Read()
@@ -154,9 +160,13 @@ internal sealed class GltfReader
         }
 
         var nodes = GetItems("nodes");
-        foreach (var node in GetRootNodes(nodes))
+        ReadNodes(nodes);
+        foreach (var node in GetNodesInScene(nodes))
         {
-            ReadNode(nodes, node, Matrix4x4.Identity, 0);
+            if (nodes[node].TryGetProperty("mesh", out var mesh))
+            {
+                ReadMesh(GetName(nodes[node]), mesh.GetInt32(), node, GetInt(nodes[node], "skin", -1));
+            }
         }
 
         if (_parts.Count == 0)
@@ -164,16 +174,23 @@ internal sealed class GltfReader
             throw new InvalidDataException("It has no meshes.");
         }
 
-        var ignored = ImmutableArray.CreateBuilder<string>();
-        foreach (var name in new[] { "textures", "skins", "animations" })
+        var animations = GetItems("animations").Select(ReadAnimation).ToImmutableArray();
+        if (GetItems("textures").Length > 0)
         {
-            if (GetItems(name).Length > 0)
-            {
-                ignored.Add(name);
-            }
+            _ignored.Add("textures");
         }
 
-        return new GltfModel([.. _vertices], [.. _indices], [.. _parts], _min, _max, ignored.ToImmutable());
+        return new GltfModel(
+            [.. _vertices],
+            [.. _indices],
+            [.. _parts],
+            _min,
+            _max,
+            _nodes,
+            _nodeOrder,
+            [.. _joints],
+            animations,
+            [.. _ignored.Order(StringComparer.Ordinal)]);
     }
 
     private JsonElement[] GetItems(string name)
@@ -181,22 +198,65 @@ internal sealed class GltfReader
         return _root.TryGetProperty(name, out var items) ? [.. items.EnumerateArray()] : [];
     }
 
-    private IEnumerable<int> GetRootNodes(JsonElement[] nodes)
+    private static IEnumerable<int> GetChildren(JsonElement node)
     {
-        var scenes = GetItems("scenes");
-        if (scenes.Length > 0)
+        return node.TryGetProperty("children", out var children) ? children.EnumerateArray().Select(child => child.GetInt32()) : [];
+    }
+
+    private void ReadNodes(JsonElement[] nodes)
+    {
+        var parents = new int[nodes.Length];
+        Array.Fill(parents, -1);
+        for (var i = 0; i < nodes.Length; i++)
         {
-            var scene = scenes[GetInt(_root, "scene", 0)];
-            return scene.TryGetProperty("nodes", out var items) ? [.. items.EnumerateArray().Select(item => item.GetInt32())] : [];
+            foreach (var child in GetChildren(nodes[i]))
+            {
+                parents[child] = parents[child] < 0 ? i : throw new InvalidDataException("The .glb file is damaged: a node has several parents.");
+            }
         }
 
-        // Without a scene: the nodes that aren't in another
-        var children = nodes
-            .Where(node => node.TryGetProperty("children", out _))
-            .SelectMany(node => node.GetProperty("children").EnumerateArray())
-            .Select(item => item.GetInt32())
-            .ToHashSet();
-        return Enumerable.Range(0, nodes.Length).Where(i => !children.Contains(i));
+        // From the nodes without a parent to their children, and so on. Nodes in a loop all have a parent, so they're never reached
+        var order = Enumerable.Range(0, nodes.Length).Where(i => parents[i] < 0).ToList();
+        for (var i = 0; i < order.Count; i++)
+        {
+            order.AddRange(GetChildren(nodes[order[i]]));
+        }
+
+        if (order.Count != nodes.Length)
+        {
+            throw new InvalidDataException("The .glb file is damaged: its nodes are in a loop.");
+        }
+
+        _nodes = [.. nodes.Select((node, i) => ReadNode(node, parents[i]))];
+        _nodeOrder = [.. order];
+        _matrices = new Matrix4x4[nodes.Length];
+        GltfPose.GetMatrices(_nodes, _nodeOrder, [.. _nodes.Select(node => node.Rest)], _matrices);
+    }
+
+    private IEnumerable<int> GetNodesInScene(JsonElement[] nodes)
+    {
+        var scenes = GetItems("scenes");
+        if (scenes.Length == 0)
+        {
+            return _nodeOrder;
+        }
+
+        var scene = scenes[GetInt(_root, "scene", 0)];
+        var isInScene = new bool[nodes.Length];
+        if (scene.TryGetProperty("nodes", out var roots))
+        {
+            foreach (var root in roots.EnumerateArray())
+            {
+                isInScene[root.GetInt32()] = true;
+            }
+        }
+
+        foreach (var i in _nodeOrder)
+        {
+            isInScene[i] |= _nodes[i].Parent >= 0 && isInScene[_nodes[i].Parent];
+        }
+
+        return _nodeOrder.Where(i => isInScene[i]);
     }
 
     private static GpuModelMaterial ReadMaterial(JsonElement material)
@@ -214,40 +274,26 @@ internal sealed class GltfReader
             material.TryGetProperty("doubleSided", out var isDoubleSided) && isDoubleSided.GetBoolean());
     }
 
-    private void ReadNode(JsonElement[] nodes, int index, Matrix4x4 parentTransform, int depth)
+    private void ReadMesh(string name, int meshIndex, int node, int skin)
     {
-        if (depth > MaxNodeDepth)
-        {
-            throw new InvalidDataException("The .glb file is damaged: its nodes are in a loop.");
-        }
-
-        var node = nodes[index];
-        var transform = GetTransform(node) * parentTransform;
-        if (node.TryGetProperty("mesh", out var mesh))
-        {
-            ReadMesh(GetName(node), mesh.GetInt32(), transform);
-        }
-
-        if (node.TryGetProperty("children", out var children))
-        {
-            foreach (var child in children.EnumerateArray())
-            {
-                ReadNode(nodes, child.GetInt32(), transform, depth + 1);
-            }
-        }
-    }
-
-    private void ReadMesh(string name, int meshIndex, Matrix4x4 transform)
-    {
-        // A mirrored object's faces turn around, so their indices do too. Objects with the same mesh share everything else
-        var isMirrored = transform.GetDeterminant() < 0;
-        var primitiveIndex = 0;
+        var primitiveIndex = -1;
         foreach (var primitive in _root.GetProperty("meshes")[meshIndex].GetProperty("primitives").EnumerateArray())
         {
-            var key = (meshIndex, primitiveIndex++, isMirrored);
+            primitiveIndex++;
+            var isSkinned = skin >= 0 && primitive.GetProperty("attributes").TryGetProperty("JOINTS_0", out _);
+            var firstJoint = isSkinned ? GetFirstJointOfSkin(skin) : GetFirstJointOfNode(node);
+            var jointCount = isSkinned ? _root.GetProperty("skins")[skin].GetProperty("joints").GetArrayLength() : 0;
+
+            // Bones move a mesh from how it was bound to them, whatever its own node says. At rest they usually haven't moved it, so all
+            // of them have the same matrix
+            var transform = _joints[firstJoint].InverseBind * _matrices[_joints[firstJoint].Node];
+
+            // A mirrored object's faces turn around, so their indices do too. Objects with the same mesh share everything else
+            var isMirrored = transform.GetDeterminant() < 0;
+            var key = (meshIndex, primitiveIndex, isMirrored, jointCount);
             if (!_ranges.TryGetValue(key, out var range))
             {
-                range = ReadPrimitive(primitive, isMirrored);
+                range = ReadPrimitive(primitive, isMirrored, jointCount);
                 _ranges.Add(key, range);
             }
 
@@ -262,17 +308,131 @@ internal sealed class GltfReader
                 material >= 0 ? _materials[material] : DefaultMaterial,
                 transform,
                 range.First,
-                range.Count));
+                range.Count,
+                firstJoint));
             for (var i = range.First; i < range.First + range.Count; i++)
             {
-                var position = Vector3.Transform(_vertices[(int)_indices[i]].Position, transform);
+                var vertex = _vertices[(int)_indices[i]];
+                var position = isSkinned ? GetPositionAtRest(vertex, firstJoint) : Vector3.Transform(vertex.Position, transform);
                 _min = Vector3.Min(_min, position);
                 _max = Vector3.Max(_max, position);
             }
         }
     }
 
-    private (int First, int Count) ReadPrimitive(JsonElement primitive, bool isMirrored)
+    private Vector3 GetPositionAtRest(in GpuModelVertex vertex, int firstJoint)
+    {
+        var position = vertex.Position;
+        var (joints, weights) = (vertex.Joints, vertex.Weights);
+        return (Move(joints.X, weights.X) + Move(joints.Y, weights.Y) + Move(joints.Z, weights.Z) + Move(joints.W, weights.W)) / ushort.MaxValue;
+
+        Vector3 Move(ushort index, ushort weight)
+        {
+            var joint = _joints[firstJoint + index];
+            return weight == 0 ? Vector3.Zero : Vector3.Transform(position, joint.InverseBind * _matrices[joint.Node]) * weight;
+        }
+    }
+
+    // An object without bones has one joint: itself
+    private int GetFirstJointOfNode(int node)
+    {
+        if (!_firstJoints.TryGetValue((-1, node), out var first))
+        {
+            first = _joints.Count;
+            _joints.Add(new GltfJoint(node, Matrix4x4.Identity));
+            _firstJoints.Add((-1, node), first);
+        }
+
+        return first;
+    }
+
+    private int GetFirstJointOfSkin(int skinIndex)
+    {
+        if (_firstJoints.TryGetValue((skinIndex, -1), out var first))
+        {
+            return first;
+        }
+
+        var skin = _root.GetProperty("skins")[skinIndex];
+        var nodes = skin.GetProperty("joints").EnumerateArray().Select(item => item.GetInt32()).ToArray();
+        var size = 16;
+        var matrices = skin.TryGetProperty("inverseBindMatrices", out var accessor) ? ReadAccessor(accessor.GetInt32(), out size) : null;
+        if (nodes.Length is 0 or > ushort.MaxValue ||
+            nodes.Any(node => node < 0 || node >= _nodes.Length) ||
+            size != 16 ||
+            (matrices != null && matrices.Length / size < nodes.Length))
+        {
+            throw new InvalidDataException("The .glb file is damaged: the bones of a skeleton don't fit together.");
+        }
+
+        first = _joints.Count;
+        for (var i = 0; i < nodes.Length; i++)
+        {
+            _joints.Add(new GltfJoint(nodes[i], matrices == null ? Matrix4x4.Identity : GetMatrix(matrices.AsSpan(i * size, size))));
+        }
+
+        _firstJoints.Add((skinIndex, -1), first);
+        return first;
+    }
+
+    private GpuModelAnimation ReadAnimation(JsonElement animation)
+    {
+        var channels = ImmutableArray.CreateBuilder<GltfChannel>();
+        var samplers = animation.GetProperty("samplers");
+        foreach (var channel in animation.GetProperty("channels").EnumerateArray())
+        {
+            var target = channel.GetProperty("target");
+            GltfProperty? property = target.GetProperty("path").GetString() switch
+            {
+                "translation" => GltfProperty.Translation,
+                "rotation" => GltfProperty.Rotation,
+                "scale" => GltfProperty.Scale,
+                _ => null
+            };
+            // Others are for morph targets, which the mesh has too, and for extensions
+            if (property is { } known && target.TryGetProperty("node", out var node))
+            {
+                channels.Add(ReadChannel(samplers[channel.GetProperty("sampler").GetInt32()], node.GetInt32(), known));
+            }
+        }
+
+        var duration = channels.Count == 0 ? 0 : channels.Max(channel => channel.Times[^1]);
+        return new GpuModelAnimation(GetName(animation), TimeSpan.FromSeconds(duration), channels.ToImmutable());
+    }
+
+    private GltfChannel ReadChannel(JsonElement sampler, int node, GltfProperty property)
+    {
+        var interpolation = sampler.TryGetProperty("interpolation", out var value) ? value.GetString() : "LINEAR";
+        var kind = interpolation switch
+        {
+            "LINEAR" => GltfInterpolation.Linear,
+            "STEP" => GltfInterpolation.Step,
+            "CUBICSPLINE" => GltfInterpolation.CubicSpline,
+            _ => throw new InvalidDataException($"It has an animation with an interpolation that isn't supported: {interpolation}.")
+        };
+        var times = ReadAccessor(sampler.GetProperty("input").GetInt32(), out var timeSize);
+        var numbers = ReadAccessor(sampler.GetProperty("output").GetInt32(), out var size);
+        var valueCount = times.Length * (kind == GltfInterpolation.CubicSpline ? 3 : 1);
+        if (node < 0 || node >= _nodes.Length ||
+            timeSize != 1 ||
+            size != (property == GltfProperty.Rotation ? 4 : 3) ||
+            numbers.Length / size != valueCount ||
+            times.Any(time => !float.IsFinite(time) || time < 0) ||
+            !times.SequenceEqual(times.Order()))
+        {
+            throw new InvalidDataException("The .glb file is damaged: the keyframes of an animation don't fit together.");
+        }
+
+        var values = new Vector4[valueCount];
+        for (var i = 0; i < values.Length; i++)
+        {
+            values[i] = new Vector4(new Vector3(numbers.AsSpan(i * size, 3)), size == 4 ? numbers[(i * size) + 3] : 0);
+        }
+
+        return new GltfChannel(node, property, kind, times, values);
+    }
+
+    private (int First, int Count) ReadPrimitive(JsonElement primitive, bool isMirrored, int jointCount)
     {
         var mode = GetInt(primitive, "mode", ModeTriangles);
         if (mode != ModeTriangles)
@@ -303,6 +463,12 @@ internal sealed class GltfReader
             vertices[i].Color = colors == null
                 ? Vector4.One
                 : new Vector4(new Vector3(colors.AsSpan(i * colorSize, 3)), colorSize == 4 ? colors[(i * colorSize) + 3] : 1);
+        }
+
+        ReadJoints(attributes, jointCount, vertices);
+        if (primitive.TryGetProperty("targets", out _))
+        {
+            _ignored.Add("morph targets");
         }
 
         var indices = primitive.TryGetProperty("indices", out var accessor)
@@ -338,6 +504,55 @@ internal sealed class GltfReader
         }
 
         return (firstIndex, indices.Length);
+    }
+
+    private void ReadJoints(JsonElement attributes, int jointCount, GpuModelVertex[] vertices)
+    {
+        if (jointCount == 0)
+        {
+            foreach (ref var vertex in vertices.AsSpan())
+            {
+                vertex.Weights = new UShort4(ushort.MaxValue, 0, 0, 0);
+            }
+
+            return;
+        }
+
+        if (attributes.TryGetProperty("JOINTS_1", out _))
+        {
+            _ignored.Add("more than four bones for a vertex");
+        }
+
+        var (_, data, stride, count) = GetAccessor(attributes.GetProperty("JOINTS_0").GetInt32(), out var componentType, out var size);
+        var weights = ReadAccessor(attributes.GetProperty("WEIGHTS_0").GetInt32(), out var weightSize);
+        if (size != 4 || weightSize != 4 || componentType is not (5121 or 5123) || count != vertices.Length || weights.Length / 4 != count)
+        {
+            throw new InvalidDataException("The .glb file is damaged: the bones of a mesh don't fit its vertices.");
+        }
+
+        Span<ushort> joints = stackalloc ushort[4];
+        for (var i = 0; i < count; i++)
+        {
+            var element = data.Span[(i * stride)..];
+            var weight = Vector4.Max(new Vector4(weights.AsSpan(i * 4, 4)), Vector4.Zero);
+            for (var j = 0; j < 4; j++)
+            {
+                joints[j] = componentType == 5121 ? element[j] : BinaryPrimitives.ReadUInt16LittleEndian(element[(j * 2)..]);
+                if (joints[j] >= jointCount)
+                {
+                    // Checked here, because the GPU doesn't. Without a weight, it doesn't matter which one it is
+                    joints[j] = weight[j] > 0
+                        ? throw new InvalidDataException($"The .glb file is damaged: bone {joints[j]} of {jointCount}.")
+                        : (ushort)0;
+                }
+            }
+
+            var sum = Vector4.Dot(weight, Vector4.One);
+            weight = sum > 0 && float.IsFinite(sum) ? weight / sum * ushort.MaxValue : new Vector4(ushort.MaxValue, 0, 0, 0);
+            vertices[i].Joints = new UShort4(joints[0], joints[1], joints[2], joints[3]);
+            vertices[i].Weights = new UShort4(
+                (ushort)MathF.Round(weight.X), (ushort)MathF.Round(weight.Y), (ushort)MathF.Round(weight.Z), (ushort)MathF.Round(weight.W));
+        }
     }
 
     private float[]? ReadAttribute(JsonElement attributes, string name, out int size)
@@ -386,9 +601,11 @@ internal sealed class GltfReader
                 result[(i * size) + j] = (componentType, isNormalized) switch
                 {
                     (5126, _) => BinaryPrimitives.ReadSingleLittleEndian(component),
+                    (5120, true) => MathF.Max((sbyte)component[0] / 127f, -1),
                     (5121, true) => component[0] / 255f,
+                    (5122, true) => MathF.Max(BinaryPrimitives.ReadInt16LittleEndian(component) / 32767f, -1),
                     (5123, true) => BinaryPrimitives.ReadUInt16LittleEndian(component) / 65535f,
-                    _ => throw new InvalidDataException($"It has vertices with numbers of a type that isn't supported (glTF component type {componentType}).")
+                    _ => throw new InvalidDataException($"It has numbers of a type that isn't supported (glTF component type {componentType}).")
                 };
             }
         }
@@ -406,6 +623,7 @@ internal sealed class GltfReader
             "VEC2" => 2,
             "VEC3" => 3,
             "VEC4" => 4,
+            "MAT4" => 16,
             var type => throw new InvalidDataException($"The .glb file is damaged: a mesh has data of type {type}.")
         };
         if (accessor.TryGetProperty("sparse", out _) || !accessor.TryGetProperty("bufferView", out var viewIndex))

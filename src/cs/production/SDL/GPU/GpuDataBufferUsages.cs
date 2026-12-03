@@ -23,5 +23,10 @@ public enum GpuDataBufferUsages
     /// <summary>
     ///     Indices of vertices, with <see cref="GpuRenderPass.BindIndexBuffer" />.
     /// </summary>
-    Index = 1 << 1
+    Index = 1 << 1,
+
+    /// <summary>
+    ///     Data that vertex shaders read, with <see cref="GpuRenderPass.BindVertexStorageBuffer" />.
+    /// </summary>
+    GraphicsStorageRead = 1 << 2
 }

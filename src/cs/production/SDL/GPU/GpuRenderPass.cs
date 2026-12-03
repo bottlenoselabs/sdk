@@ -97,6 +97,20 @@ public sealed unsafe class GpuRenderPass : Poolable<GpuRenderPass>
     }
 
     /// <summary>
+    ///     Binds a storage buffer for vertex shaders to read in subsequent draw calls. In HLSL, it's a <c>ByteAddressBuffer</c> in
+    ///     <c>space0</c>, and its register comes after those of the vertex shader's textures.
+    /// </summary>
+    /// <param name="buffer">The buffer, created with <see cref="GpuDataBufferUsages.GraphicsStorageRead" />.</param>
+    /// <param name="slotIndex">The index of the buffer among the vertex shader's storage buffers.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="buffer" /> is null.</exception>
+    public void BindVertexStorageBuffer(GpuDataBuffer? buffer, int slotIndex = 0)
+    {
+        ArgumentNullException.ThrowIfNull(buffer);
+        var handle = (SDL_GPUBuffer*)buffer.Handle;
+        SDL_BindGPUVertexStorageBuffers(Handle, (uint)slotIndex, &handle, 1);
+    }
+
+    /// <summary>
     ///     Binds a texture and sampler pairs for use with a fragment shader.
     /// </summary>
     /// <param name="texture">The texture.</param>

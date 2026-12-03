@@ -39,11 +39,15 @@ public sealed class GltfReaderTests
     }
 
     [Fact]
-    public void ReadsACharacterAtRest()
+    public void ReadsACharacter()
     {
         var model = GltfReader.Read(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Models", "Worm.glb")));
         Assert.Equal("Body", Assert.Single(model.Parts).Name);
-        Assert.Equal(["skins", "animations"], model.Ignored);
+        Assert.Empty(model.Ignored);
+        Assert.Equal(4, model.Joints.Length);
+        Assert.Equal(["Stretch", "Wiggle"], model.Animations.Select(animation => animation.Name).Order());
+        Assert.All(model.Animations, animation => Assert.Equal(1, animation.Duration.TotalSeconds, 0.001));
+        Assert.All(model.Vertices, vertex => Assert.InRange(vertex.Weights.X + vertex.Weights.Y + vertex.Weights.Z + vertex.Weights.W, 65533, 65537));
         Assert.Equal(0, model.BoundsMin.Y, 0.001f);
         Assert.Equal(2, model.BoundsMax.Y, 0.001f);
     }
@@ -95,13 +99,15 @@ public sealed class GltfReaderTests
         Assert.Contains(message, Assert.Throws<InvalidDataException>(() => Read(Triangle, json)).Message, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void DamagedFilesOnlyThrowInvalidData()
+    [Theory]
+    [InlineData("Crate.glb")]
+    [InlineData("Worm.glb")]
+    public void DamagedFilesOnlyThrowInvalidData(string name)
     {
         Assert.Throws<InvalidDataException>(() => GltfReader.Read("not a model"u8.ToArray()));
 
         // Cut off, or with any one byte changed: either still a model, or an error that TryLoadModel logs
-        var file = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Models", "Crate.glb"));
+        var file = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Models", name));
 #pragma warning disable CA5394 // Not for security: the same bytes each time
         var random = new Random(1);
         for (var i = 0; i < 3000; i++)
@@ -110,7 +116,7 @@ public sealed class GltfReaderTests
             if (damaged.Length == file.Length)
             {
                 // Mostly in the JSON, at the start
-                damaged[random.Next(i % 3 == 1 ? 2000 : file.Length)] = (byte)random.Next(256);
+                damaged[random.Next(i % 3 == 1 ? 5000 : file.Length)] = (byte)random.Next(256);
             }
 #pragma warning restore CA5394
 
@@ -118,6 +124,16 @@ public sealed class GltfReaderTests
             {
                 var model = GltfReader.Read(damaged);
                 Assert.All(model.Indices, index => Assert.True(index < model.Vertices.Length));
+                Assert.All(model.Vertices, vertex => Assert.True(vertex.Joints.X < model.Joints.Length && vertex.Joints.W < model.Joints.Length));
+
+                // What was read can be played too
+                var pose = new GltfPose(model);
+                foreach (var animation in model.Animations)
+                {
+                    Assert.True(pose.TryBlend(animation.Name, TimeSpan.FromSeconds(0.3), 0.5f, true));
+                }
+
+                pose.GetJoints(new GpuModelJoint[model.Joints.Length]);
             }
             catch (InvalidDataException)
             {

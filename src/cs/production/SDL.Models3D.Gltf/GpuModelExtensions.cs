@@ -20,8 +20,8 @@ public static class GpuModelExtensions
     /// </summary>
     /// <remarks>
     ///     <para>
-    ///         Loads triangles, objects, colors and UV maps. Textures, skeletons and animations aren't loaded: a model that has them is at
-    ///         rest and has its materials' plain colors, and a warning is logged.
+    ///         Loads triangles, objects, colors, UV maps, skeletons and animations. Textures and morph targets (Blender's shape keys)
+    ///         aren't loaded: a warning is logged for a model that has them.
     ///     </para>
     /// </remarks>
     /// <param name="device">The device to load the model to.</param>
@@ -57,6 +57,22 @@ public static class GpuModelExtensions
 
         renderPass.BindVertexBuffer(model.VertexBuffer);
         renderPass.BindIndexBuffer(model.IndexBuffer, 0, sizeof(uint));
+    }
+
+    /// <summary>
+    ///     Binds a pose, for the vertex shader to move the vertices of the model's parts with. In HLSL, it's a <c>ByteAddressBuffer</c> in
+    ///     <c>space0</c>; the package's readme has the code that reads it.
+    /// </summary>
+    /// <param name="renderPass">The render pass.</param>
+    /// <param name="pose">The pose, copied to the GPU this frame with <see cref="GpuModelPose.TryUpload" />.</param>
+    /// <param name="slotIndex">The index of the buffer among the vertex shader's storage buffers.</param>
+    /// <exception cref="InvalidOperationException">The pose wasn't copied to the GPU.</exception>
+    public static void BindModelPose(this GpuRenderPass renderPass, GpuModelPose pose, int slotIndex = 0)
+    {
+        ArgumentNullException.ThrowIfNull(renderPass);
+        ArgumentNullException.ThrowIfNull(pose);
+
+        renderPass.BindVertexStorageBuffer(pose.GetJointBuffer(), slotIndex);
     }
 
     /// <summary>
