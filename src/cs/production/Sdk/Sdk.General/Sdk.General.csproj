@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <!-- Not the project's name: the package is bottlenoselabs.Sdk -->
+    <AssemblyName>Sdk</AssemblyName>
     <PackageDescription>The MSBuild SDK for C# libraries and apps at Bottlenose Labs. Wraps Microsoft.NET.Sdk.</PackageDescription>
   </PropertyGroup>
 

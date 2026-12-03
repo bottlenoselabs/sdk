@@ -23,8 +23,8 @@
     <Project Path="production/Engine/SDL.Testing/SDL.Testing.csproj" />
   </Folder>
   <Folder Name="/production/Sdk/">
-    <Project Path="production/Sdk/Sdk/Sdk.csproj" />
     <Project Path="production/Sdk/Sdk.GameApp/Sdk.GameApp.csproj" />
+    <Project Path="production/Sdk/Sdk.General/Sdk.General.csproj" />
     <Project Path="production/Sdk/Sdk.WebApi/Sdk.WebApi.csproj" />
     <Project Path="production/Sdk/Sdk.WebApp/Sdk.WebApp.csproj" />
   </Folder>

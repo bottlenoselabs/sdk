@@ -36,7 +36,7 @@ src/cs/
         Publish/           Publish settings (used by Sdk.GameApp and Sdk.WebApi)
         WebApp/            Blazor WebAssembly and MudBlazor (used by Sdk.WebApp only)
         NuGet/             Package defaults
-      Sdk/Sdk/             The entry points MSBuild imports for bottlenoselabs.Sdk
+      Sdk.General/Sdk/     The entry points MSBuild imports for bottlenoselabs.Sdk
       Sdk.WebApi/Sdk/      The entry points for bottlenoselabs.Sdk.WebApi
       Sdk.WebApp/Sdk/      The entry points for bottlenoselabs.Sdk.WebApp
       Sdk.GameApp/Sdk/     The entry points for bottlenoselabs.Sdk.GameApp
