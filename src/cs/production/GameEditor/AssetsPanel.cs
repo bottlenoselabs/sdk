@@ -92,8 +92,6 @@ internal sealed class AssetsPanel : IDisposable
             return;
         }
 
-        Gui.Checkbox("Only failed", ref _isShowingOnlyFailed);
-        Gui.SameLine();
         if (_assets.CookingCount > 0)
         {
             Gui.Text($"Cooking {_assets.CookingCount} of {_assets.Assets.Count}", CookingColor);
@@ -110,6 +108,8 @@ internal sealed class AssetsPanel : IDisposable
         {
             Gui.Text($"{_assets.Assets.Count} assets, cooked again when they're saved");
         }
+
+        Gui.Checkbox("Only failed", ref _isShowingOnlyFailed);
     }
 
     private void ShowErrors()
