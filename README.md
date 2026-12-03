@@ -31,10 +31,11 @@ Use one in your `.csproj`:
 | `bottlenoselabs.SDL` | [SDL 3](https://github.com/libsdl-org/SDL) for C#: an idiomatic API and 1:1 bindings | `bottlenoselabs.Sdk.GameApp` |
 | `bottlenoselabs.SDL.Native` | SDL's native library for Windows, macOS and Linux | `bottlenoselabs.SDL` |
 | `bottlenoselabs.SDL.ShaderCross.Native` | [SDL_shadercross](https://github.com/libsdl-org/SDL_shadercross)'s native library, for apps that compile shaders while they run | You, when you need it |
+| `bottlenoselabs.Assetyard.Modeling.Blender` | Describe 3D models in C#, which Assetyard cooks with Blender | Your model scripts, with `#:package` |
 
 | Tool | What it is | Install |
 | --- | --- | --- |
-| `bottlenoselabs.Assetyard` | Cooks a game's assets, such as shaders, from `Assets/Raw` into `Assets/Cooked`: once, or while the game runs | `dotnet tool install bottlenoselabs.Assetyard` |
+| `bottlenoselabs.Assetyard` | Cooks a game's assets, such as shaders and 3D models, from `Assets/Raw` into `Assets/Cooked`: once, or while the game runs | `dotnet tool install bottlenoselabs.Assetyard` |
 
 ## Quick start
 

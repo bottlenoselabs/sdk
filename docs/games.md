@@ -64,7 +64,7 @@ On macOS, a game run from a terminal (`dotnet run`) is brought to the front when
 
 ## Assets
 
-Put the files you edit, such as shaders, images and sounds, in `Assets/Raw` next to the project file. [Assetyard](../src/cs/production/Assetyard/README.md) cooks them into `Assets/Cooked`, with the same folders and file names: HLSL shaders into the formats SDL's GPU API needs, and anything else copied as it is.
+Put the files you edit, such as shaders, images and sounds, in `Assets/Raw` next to the project file. [Assetyard](../src/cs/production/Assetyard/README.md) cooks them into `Assets/Cooked`, with the same folders and file names: HLSL shaders into the formats SDL's GPU API needs, 3D models made with Blender (`.blend` files, or `.model.cs` scripts in C#) into `.glb` files, and anything else copied as it is. [Models](../src/cs/production/Assetyard/README.md#models) need Blender installed, and `bottlenoselabs.SDL` doesn't load `.glb` files yet: use a glTF library.
 
 ```text
 src/cs/MyGame/

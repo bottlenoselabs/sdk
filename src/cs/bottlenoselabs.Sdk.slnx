@@ -5,6 +5,7 @@
   </Folder>
   <Folder Name="/production/">
     <Project Path="production/Assetyard/Assetyard.csproj" />
+    <Project Path="production/Assetyard.Modeling.Blender/Assetyard.Modeling.Blender.csproj" />
     <Project Path="production/Sdk/Sdk.csproj" />
     <Project Path="production/Sdk.GameApp/Sdk.GameApp.csproj" />
     <Project Path="production/Sdk.WebApi/Sdk.WebApi.csproj" />
@@ -16,6 +17,7 @@
     <Project Path="production/Templates/Templates.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Assetyard.Modeling.Blender.Tests/Assetyard.Modeling.Blender.Tests.csproj" />
     <Project Path="tests/SDL.Tests/SDL.Tests.csproj" />
   </Folder>
 </Solution>

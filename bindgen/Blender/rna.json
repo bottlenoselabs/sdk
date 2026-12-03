@@ -1,0 +1,6882 @@
+{
+ "blender": "5.3",
+ "modifiers": [
+  {
+   "type": "DATA_TRANSFER",
+   "class": "DataTransferModifier",
+   "label": "Data Transfer",
+   "settings": [
+    {
+     "name": "object",
+     "label": "Source Object",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "use_object_transform",
+     "label": "Object Transform",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_vert_data",
+     "label": "Vertex Data",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_edge_data",
+     "label": "Edge Data",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_loop_data",
+     "label": "Face Corner Data",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_poly_data",
+     "label": "Face Data",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "data_types_verts",
+     "label": "Vertex Data Types",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "VGROUP_WEIGHTS",
+       "label": "Vertex Groups"
+      },
+      {
+       "name": "BEVEL_WEIGHT_VERT",
+       "label": "Bevel Weight"
+      },
+      {
+       "name": "COLOR_VERTEX",
+       "label": "Colors"
+      }
+     ],
+     "flags": true,
+     "default": []
+    },
+    {
+     "name": "data_types_edges",
+     "label": "Edge Data Types",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "SHARP_EDGE",
+       "label": "Sharp"
+      },
+      {
+       "name": "SEAM",
+       "label": "UV Seam"
+      },
+      {
+       "name": "CREASE",
+       "label": "Crease"
+      },
+      {
+       "name": "BEVEL_WEIGHT_EDGE",
+       "label": "Bevel Weight"
+      },
+      {
+       "name": "FREESTYLE_EDGE",
+       "label": "Freestyle"
+      }
+     ],
+     "flags": true,
+     "default": []
+    },
+    {
+     "name": "data_types_loops",
+     "label": "Face Corner Data Types",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "CUSTOM_NORMAL",
+       "label": "Custom Normals"
+      },
+      {
+       "name": "COLOR_CORNER",
+       "label": "Colors"
+      },
+      {
+       "name": "UV",
+       "label": "UVs"
+      }
+     ],
+     "flags": true,
+     "default": []
+    },
+    {
+     "name": "data_types_polys",
+     "label": "Poly Data Types",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "SMOOTH",
+       "label": "Smooth"
+      },
+      {
+       "name": "FREESTYLE_FACE",
+       "label": "Freestyle Mark"
+      }
+     ],
+     "flags": true,
+     "default": []
+    },
+    {
+     "name": "vert_mapping",
+     "label": "Vertex Mapping",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "TOPOLOGY",
+       "label": "Topology"
+      },
+      {
+       "name": "NEAREST",
+       "label": "Nearest Vertex"
+      },
+      {
+       "name": "EDGE_NEAREST",
+       "label": "Nearest Edge Vertex"
+      },
+      {
+       "name": "EDGEINTERP_NEAREST",
+       "label": "Nearest Edge Interpolated"
+      },
+      {
+       "name": "POLY_NEAREST",
+       "label": "Nearest Face Vertex"
+      },
+      {
+       "name": "POLYINTERP_NEAREST",
+       "label": "Nearest Face Interpolated"
+      },
+      {
+       "name": "POLYINTERP_VNORPROJ",
+       "label": "Projected Face Interpolated"
+      }
+     ],
+     "default": "NEAREST"
+    },
+    {
+     "name": "edge_mapping",
+     "label": "Edge Mapping",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "TOPOLOGY",
+       "label": "Topology"
+      },
+      {
+       "name": "VERT_NEAREST",
+       "label": "Nearest Vertices"
+      },
+      {
+       "name": "NEAREST",
+       "label": "Nearest Edge"
+      },
+      {
+       "name": "POLY_NEAREST",
+       "label": "Nearest Face Edge"
+      },
+      {
+       "name": "EDGEINTERP_VNORPROJ",
+       "label": "Projected Edge Interpolated"
+      }
+     ],
+     "default": "NEAREST"
+    },
+    {
+     "name": "loop_mapping",
+     "label": "Face Corner Mapping",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "TOPOLOGY",
+       "label": "Topology"
+      },
+      {
+       "name": "NEAREST_NORMAL",
+       "label": "Nearest Corner and Best Matching Normal"
+      },
+      {
+       "name": "NEAREST_POLYNOR",
+       "label": "Nearest Corner and Best Matching Face Normal"
+      },
+      {
+       "name": "NEAREST_POLY",
+       "label": "Nearest Corner of Nearest Face"
+      },
+      {
+       "name": "POLYINTERP_NEAREST",
+       "label": "Nearest Face Interpolated"
+      },
+      {
+       "name": "POLYINTERP_LNORPROJ",
+       "label": "Projected Face Interpolated"
+      }
+     ],
+     "default": "NEAREST_POLYNOR"
+    },
+    {
+     "name": "poly_mapping",
+     "label": "Face Mapping",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "TOPOLOGY",
+       "label": "Topology"
+      },
+      {
+       "name": "NEAREST",
+       "label": "Nearest Face"
+      },
+      {
+       "name": "NORMAL",
+       "label": "Best Normal-Matching"
+      },
+      {
+       "name": "POLYINTERP_PNORPROJ",
+       "label": "Projected Face Interpolated"
+      }
+     ],
+     "default": "NEAREST"
+    },
+    {
+     "name": "use_max_distance",
+     "label": "Only Neighbor Geometry",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "max_distance",
+     "label": "Max Distance",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 1.0
+    },
+    {
+     "name": "ray_radius",
+     "label": "Ray Radius",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 0.0
+    },
+    {
+     "name": "islands_precision",
+     "label": "Islands Precision",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.0
+    },
+    {
+     "name": "layers_vgroup_select_src",
+     "label": "Source Layers Selection",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "ACTIVE",
+       "label": "Active Layer"
+      },
+      {
+       "name": "ALL",
+       "label": "All Layers"
+      },
+      {
+       "name": "BONE_SELECT",
+       "label": "Selected Pose Bones"
+      },
+      {
+       "name": "BONE_DEFORM",
+       "label": "Deform Pose Bones"
+      }
+     ],
+     "default": "ALL"
+    },
+    {
+     "name": "layers_vcol_vert_select_src",
+     "label": "Source Layers Selection",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "ACTIVE",
+       "label": "Active Layer"
+      },
+      {
+       "name": "ALL",
+       "label": "All Layers"
+      },
+      {
+       "name": "BONE_SELECT",
+       "label": "Selected Pose Bones"
+      },
+      {
+       "name": "BONE_DEFORM",
+       "label": "Deform Pose Bones"
+      }
+     ],
+     "default": "ALL"
+    },
+    {
+     "name": "layers_vcol_loop_select_src",
+     "label": "Source Layers Selection",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "ACTIVE",
+       "label": "Active Layer"
+      },
+      {
+       "name": "ALL",
+       "label": "All Layers"
+      },
+      {
+       "name": "BONE_SELECT",
+       "label": "Selected Pose Bones"
+      },
+      {
+       "name": "BONE_DEFORM",
+       "label": "Deform Pose Bones"
+      }
+     ],
+     "default": "ALL"
+    },
+    {
+     "name": "layers_uv_select_src",
+     "label": "Source Layers Selection",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "ACTIVE",
+       "label": "Active Layer"
+      },
+      {
+       "name": "ALL",
+       "label": "All Layers"
+      },
+      {
+       "name": "BONE_SELECT",
+       "label": "Selected Pose Bones"
+      },
+      {
+       "name": "BONE_DEFORM",
+       "label": "Deform Pose Bones"
+      }
+     ],
+     "default": "ALL"
+    },
+    {
+     "name": "layers_vgroup_select_dst",
+     "label": "Destination Layers Matching",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "ACTIVE",
+       "label": "Active Layer"
+      },
+      {
+       "name": "NAME",
+       "label": "By Name"
+      },
+      {
+       "name": "INDEX",
+       "label": "By Order"
+      }
+     ],
+     "default": "NAME"
+    },
+    {
+     "name": "layers_vcol_vert_select_dst",
+     "label": "Destination Layers Matching",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "ACTIVE",
+       "label": "Active Layer"
+      },
+      {
+       "name": "NAME",
+       "label": "By Name"
+      },
+      {
+       "name": "INDEX",
+       "label": "By Order"
+      }
+     ],
+     "default": "NAME"
+    },
+    {
+     "name": "layers_vcol_loop_select_dst",
+     "label": "Destination Layers Matching",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "ACTIVE",
+       "label": "Active Layer"
+      },
+      {
+       "name": "NAME",
+       "label": "By Name"
+      },
+      {
+       "name": "INDEX",
+       "label": "By Order"
+      }
+     ],
+     "default": "NAME"
+    },
+    {
+     "name": "layers_uv_select_dst",
+     "label": "Destination Layers Matching",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "ACTIVE",
+       "label": "Active Layer"
+      },
+      {
+       "name": "NAME",
+       "label": "By Name"
+      },
+      {
+       "name": "INDEX",
+       "label": "By Order"
+      }
+     ],
+     "default": "NAME"
+    },
+    {
+     "name": "mix_mode",
+     "label": "Mix Mode",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "REPLACE",
+       "label": "Replace"
+      },
+      {
+       "name": "ABOVE_THRESHOLD",
+       "label": "Above Threshold"
+      },
+      {
+       "name": "BELOW_THRESHOLD",
+       "label": "Below Threshold"
+      },
+      {
+       "name": "MIX",
+       "label": "Mix"
+      },
+      {
+       "name": "ADD",
+       "label": "Add"
+      },
+      {
+       "name": "SUB",
+       "label": "Subtract"
+      },
+      {
+       "name": "MUL",
+       "label": "Multiply"
+      }
+     ],
+     "default": "REPLACE"
+    },
+    {
+     "name": "mix_factor",
+     "label": "Mix Factor",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 1.0
+    },
+    {
+     "name": "vertex_group",
+     "label": "Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "invert_vertex_group",
+     "label": "Invert",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    }
+   ]
+  },
+  {
+   "type": "MESH_CACHE",
+   "class": "MeshCacheModifier",
+   "label": "Mesh Cache",
+   "settings": [
+    {
+     "name": "cache_format",
+     "label": "Format",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "MDD",
+       "label": "MDD"
+      },
+      {
+       "name": "PC2",
+       "label": "PC2"
+      }
+     ],
+     "default": "MDD"
+    },
+    {
+     "name": "interpolation",
+     "label": "Interpolation",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "NONE",
+       "label": "None"
+      },
+      {
+       "name": "LINEAR",
+       "label": "Linear"
+      }
+     ],
+     "default": "LINEAR"
+    },
+    {
+     "name": "time_mode",
+     "label": "Time Mode",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "FRAME",
+       "label": "Frame"
+      },
+      {
+       "name": "TIME",
+       "label": "Time"
+      },
+      {
+       "name": "FACTOR",
+       "label": "Factor"
+      }
+     ],
+     "default": "FRAME"
+    },
+    {
+     "name": "play_mode",
+     "label": "Play Mode",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "SCENE",
+       "label": "Scene"
+      },
+      {
+       "name": "CUSTOM",
+       "label": "Custom"
+      }
+     ],
+     "default": "SCENE"
+    },
+    {
+     "name": "deform_mode",
+     "label": "Deform Mode",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "OVERWRITE",
+       "label": "Overwrite"
+      },
+      {
+       "name": "INTEGRATE",
+       "label": "Integrate"
+      }
+     ],
+     "default": "OVERWRITE"
+    },
+    {
+     "name": "filepath",
+     "label": "File Path",
+     "type": "STRING",
+     "subtype": "FILE_PATH"
+    },
+    {
+     "name": "factor",
+     "label": "Influence",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 1.0
+    },
+    {
+     "name": "vertex_group",
+     "label": "Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "invert_vertex_group",
+     "label": "Invert",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "forward_axis",
+     "label": "Forward",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "POS_X",
+       "label": "+X"
+      },
+      {
+       "name": "POS_Y",
+       "label": "+Y"
+      },
+      {
+       "name": "POS_Z",
+       "label": "+Z"
+      },
+      {
+       "name": "NEG_X",
+       "label": "-X"
+      },
+      {
+       "name": "NEG_Y",
+       "label": "-Y"
+      },
+      {
+       "name": "NEG_Z",
+       "label": "-Z"
+      }
+     ],
+     "default": "POS_Y"
+    },
+    {
+     "name": "up_axis",
+     "label": "Up",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "POS_X",
+       "label": "+X"
+      },
+      {
+       "name": "POS_Y",
+       "label": "+Y"
+      },
+      {
+       "name": "POS_Z",
+       "label": "+Z"
+      },
+      {
+       "name": "NEG_X",
+       "label": "-X"
+      },
+      {
+       "name": "NEG_Y",
+       "label": "-Y"
+      },
+      {
+       "name": "NEG_Z",
+       "label": "-Z"
+      }
+     ],
+     "default": "POS_Z"
+    },
+    {
+     "name": "flip_axis",
+     "label": "Flip Axis",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "dimensions": [
+      3
+     ],
+     "default": [
+      false,
+      false,
+      false
+     ]
+    },
+    {
+     "name": "frame_start",
+     "label": "Frame Start",
+     "type": "FLOAT",
+     "subtype": "TIME",
+     "min": -1048574.0,
+     "max": 1048574.0,
+     "default": 0.0
+    },
+    {
+     "name": "frame_scale",
+     "label": "Frame Scale",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": 0.0,
+     "max": 100.0,
+     "default": 1.0
+    },
+    {
+     "name": "eval_frame",
+     "label": "Evaluation Frame",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": 0.0,
+     "max": 1048574.0,
+     "default": 0.0
+    },
+    {
+     "name": "eval_time",
+     "label": "Evaluation Time",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 0.0
+    },
+    {
+     "name": "eval_factor",
+     "label": "Evaluation Factor",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.0
+    }
+   ]
+  },
+  {
+   "type": "MESH_SEQUENCE_CACHE",
+   "class": "MeshSequenceCacheModifier",
+   "label": "Mesh Sequence Cache",
+   "settings": [
+    {
+     "name": "cache_file",
+     "label": "Cache File",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "CacheFile"
+    },
+    {
+     "name": "object_path",
+     "label": "Object Path",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "read_data",
+     "label": "Read Data",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "VERT",
+       "label": "Vertex"
+      },
+      {
+       "name": "POLY",
+       "label": "Faces"
+      },
+      {
+       "name": "UV",
+       "label": "UV"
+      },
+      {
+       "name": "COLOR",
+       "label": "Color"
+      },
+      {
+       "name": "ATTRIBUTES",
+       "label": "Attributes"
+      }
+     ],
+     "flags": true,
+     "default": [
+      "VERT",
+      "POLY",
+      "UV",
+      "COLOR",
+      "ATTRIBUTES"
+     ]
+    },
+    {
+     "name": "use_vertex_interpolation",
+     "label": "Vertex Interpolation",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "velocity_scale",
+     "label": "Velocity Scale",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 1.0
+    }
+   ]
+  },
+  {
+   "type": "NORMAL_EDIT",
+   "class": "NormalEditModifier",
+   "label": "Normal Edit",
+   "settings": [
+    {
+     "name": "mode",
+     "label": "Mode",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "RADIAL",
+       "label": "Radial"
+      },
+      {
+       "name": "DIRECTIONAL",
+       "label": "Directional"
+      }
+     ],
+     "default": "RADIAL"
+    },
+    {
+     "name": "offset",
+     "label": "Offset",
+     "type": "FLOAT",
+     "subtype": "COORDINATES",
+     "dimensions": [
+      3
+     ],
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "name": "mix_mode",
+     "label": "Mix Mode",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "COPY",
+       "label": "Copy"
+      },
+      {
+       "name": "ADD",
+       "label": "Add"
+      },
+      {
+       "name": "SUB",
+       "label": "Subtract"
+      },
+      {
+       "name": "MUL",
+       "label": "Multiply"
+      }
+     ],
+     "default": "COPY"
+    },
+    {
+     "name": "mix_factor",
+     "label": "Mix Factor",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 1.0
+    },
+    {
+     "name": "mix_limit",
+     "label": "Max Angle",
+     "type": "FLOAT",
+     "subtype": "ANGLE",
+     "min": 0.0,
+     "max": 3.1415927410125732,
+     "default": 3.1415927410125732
+    },
+    {
+     "name": "no_polynors_fix",
+     "label": "Lock Polygon Normals",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "vertex_group",
+     "label": "Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "invert_vertex_group",
+     "label": "Invert",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "target",
+     "label": "Target",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "use_direction_parallel",
+     "label": "Parallel Normals",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    }
+   ]
+  },
+  {
+   "type": "WEIGHTED_NORMAL",
+   "class": "WeightedNormalModifier",
+   "label": "Weighted Normal",
+   "settings": [
+    {
+     "name": "weight",
+     "label": "Weight",
+     "type": "INT",
+     "subtype": "NONE",
+     "min": 1,
+     "max": 100,
+     "default": 50
+    },
+    {
+     "name": "mode",
+     "label": "Weighting Mode",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "FACE_AREA",
+       "label": "Face Area"
+      },
+      {
+       "name": "CORNER_ANGLE",
+       "label": "Corner Angle"
+      },
+      {
+       "name": "FACE_AREA_WITH_ANGLE",
+       "label": "Face Area & Angle"
+      }
+     ],
+     "default": "FACE_AREA"
+    },
+    {
+     "name": "thresh",
+     "label": "Threshold",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": 0.0,
+     "max": 10.0,
+     "default": 0.009999999776482582
+    },
+    {
+     "name": "keep_sharp",
+     "label": "Keep Sharp",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "vertex_group",
+     "label": "Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "invert_vertex_group",
+     "label": "Invert",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_face_influence",
+     "label": "Face Influence",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    }
+   ]
+  },
+  {
+   "type": "UV_PROJECT",
+   "class": "UVProjectModifier",
+   "label": "UV Project",
+   "settings": [
+    {
+     "name": "uv_layer",
+     "label": "UV Map",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "projector_count",
+     "label": "Number of Projectors",
+     "type": "INT",
+     "subtype": "NONE",
+     "min": 1,
+     "max": 10,
+     "default": 1
+    },
+    {
+     "name": "projectors",
+     "label": "Projectors",
+     "type": "COLLECTION",
+     "subtype": "NONE",
+     "readonly": true,
+     "target": "UVProjector"
+    },
+    {
+     "name": "aspect_x",
+     "label": "Aspect X",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": 1.0,
+     "max": 3.4028234663852886e+38,
+     "default": 1.0
+    },
+    {
+     "name": "aspect_y",
+     "label": "Aspect Y",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": 1.0,
+     "max": 3.4028234663852886e+38,
+     "default": 1.0
+    },
+    {
+     "name": "scale_x",
+     "label": "Scale X",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 1.0
+    },
+    {
+     "name": "scale_y",
+     "label": "Scale Y",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 1.0
+    }
+   ]
+  },
+  {
+   "type": "UV_WARP",
+   "class": "UVWarpModifier",
+   "label": "UV Warp",
+   "settings": [
+    {
+     "name": "axis_u",
+     "label": "U-Axis",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "X",
+       "label": "X"
+      },
+      {
+       "name": "Y",
+       "label": "Y"
+      },
+      {
+       "name": "Z",
+       "label": "Z"
+      }
+     ],
+     "default": "X"
+    },
+    {
+     "name": "axis_v",
+     "label": "V-Axis",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "X",
+       "label": "X"
+      },
+      {
+       "name": "Y",
+       "label": "Y"
+      },
+      {
+       "name": "Z",
+       "label": "Z"
+      }
+     ],
+     "default": "Y"
+    },
+    {
+     "name": "center",
+     "label": "UV Center",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "dimensions": [
+      2
+     ],
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": [
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "name": "offset",
+     "label": "Offset",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "dimensions": [
+      2
+     ],
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "name": "scale",
+     "label": "Scale",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "dimensions": [
+      2
+     ],
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": [
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "name": "rotation",
+     "label": "Rotation",
+     "type": "FLOAT",
+     "subtype": "ANGLE",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 0.0
+    },
+    {
+     "name": "object_from",
+     "label": "Object From",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "bone_from",
+     "label": "Bone From",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "object_to",
+     "label": "Object To",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "bone_to",
+     "label": "Bone To",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "vertex_group",
+     "label": "Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "invert_vertex_group",
+     "label": "Invert",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "uv_layer",
+     "label": "UV Map",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    }
+   ]
+  },
+  {
+   "type": "VERTEX_WEIGHT_EDIT",
+   "class": "VertexWeightEditModifier",
+   "label": "Vertex Weight Edit",
+   "settings": [
+    {
+     "name": "vertex_group",
+     "label": "Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "falloff_type",
+     "label": "Falloff Type",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "LINEAR",
+       "label": "Linear"
+      },
+      {
+       "name": "CURVE",
+       "label": "Custom Curve"
+      },
+      {
+       "name": "SHARP",
+       "label": "Sharp"
+      },
+      {
+       "name": "SMOOTH",
+       "label": "Smooth"
+      },
+      {
+       "name": "ROOT",
+       "label": "Root"
+      },
+      {
+       "name": "ICON_SPHERECURVE",
+       "label": "Sphere"
+      },
+      {
+       "name": "RANDOM",
+       "label": "Random"
+      },
+      {
+       "name": "STEP",
+       "label": "Median Step"
+      }
+     ],
+     "default": "LINEAR"
+    },
+    {
+     "name": "invert_falloff",
+     "label": "Invert Falloff",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "normalize",
+     "label": "Normalize Weights",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "map_curve",
+     "label": "Mapping Curve",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "readonly": true,
+     "target": "CurveMapping"
+    },
+    {
+     "name": "use_add",
+     "label": "Group Add",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_remove",
+     "label": "Group Remove",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "default_weight",
+     "label": "Default Weight",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.0
+    },
+    {
+     "name": "add_threshold",
+     "label": "Add Threshold",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": -1000.0,
+     "max": 1000.0,
+     "default": 0.009999999776482582
+    },
+    {
+     "name": "remove_threshold",
+     "label": "Remove Threshold",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": -1000.0,
+     "max": 1000.0,
+     "default": 0.009999999776482582
+    },
+    {
+     "name": "mask_constant",
+     "label": "Influence",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 1.0
+    },
+    {
+     "name": "mask_vertex_group",
+     "label": "Mask Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "invert_mask_vertex_group",
+     "label": "Invert",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "mask_texture",
+     "label": "Masking Tex",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Texture"
+    },
+    {
+     "name": "mask_tex_use_channel",
+     "label": "Use Channel",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "INT",
+       "label": "Intensity"
+      },
+      {
+       "name": "RED",
+       "label": "Red"
+      },
+      {
+       "name": "GREEN",
+       "label": "Green"
+      },
+      {
+       "name": "BLUE",
+       "label": "Blue"
+      },
+      {
+       "name": "HUE",
+       "label": "Hue"
+      },
+      {
+       "name": "SAT",
+       "label": "Saturation"
+      },
+      {
+       "name": "VAL",
+       "label": "Value"
+      },
+      {
+       "name": "ALPHA",
+       "label": "Alpha"
+      }
+     ],
+     "default": "INT"
+    },
+    {
+     "name": "mask_tex_mapping",
+     "label": "Texture Coordinates",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "LOCAL",
+       "label": "Local"
+      },
+      {
+       "name": "GLOBAL",
+       "label": "Global"
+      },
+      {
+       "name": "OBJECT",
+       "label": "Object"
+      },
+      {
+       "name": "UV",
+       "label": "UV"
+      }
+     ],
+     "default": "LOCAL"
+    },
+    {
+     "name": "mask_tex_uv_layer",
+     "label": "UV Map",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "mask_tex_map_object",
+     "label": "Texture Coordinate Object",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "mask_tex_map_bone",
+     "label": "Texture Coordinate Bone",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    }
+   ]
+  },
+  {
+   "type": "VERTEX_WEIGHT_MIX",
+   "class": "VertexWeightMixModifier",
+   "label": "Vertex Weight Mix",
+   "settings": [
+    {
+     "name": "vertex_group_a",
+     "label": "Vertex Group A",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "vertex_group_b",
+     "label": "Vertex Group B",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "invert_vertex_group_a",
+     "label": "Invert Weights A",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "invert_vertex_group_b",
+     "label": "Invert Weights B",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "default_weight_a",
+     "label": "Default Weight A",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.0
+    },
+    {
+     "name": "default_weight_b",
+     "label": "Default Weight B",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.0
+    },
+    {
+     "name": "mix_mode",
+     "label": "Mix Mode",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "SET",
+       "label": "Replace"
+      },
+      {
+       "name": "ADD",
+       "label": "Add"
+      },
+      {
+       "name": "SUB",
+       "label": "Subtract"
+      },
+      {
+       "name": "MUL",
+       "label": "Multiply"
+      },
+      {
+       "name": "DIV",
+       "label": "Divide"
+      },
+      {
+       "name": "DIF",
+       "label": "Difference"
+      },
+      {
+       "name": "AVG",
+       "label": "Average"
+      },
+      {
+       "name": "MIN",
+       "label": "Minimum"
+      },
+      {
+       "name": "MAX",
+       "label": "Maximum"
+      }
+     ],
+     "default": "SET"
+    },
+    {
+     "name": "mix_set",
+     "label": "Vertex Set",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "ALL",
+       "label": "All"
+      },
+      {
+       "name": "A",
+       "label": "VGroup A"
+      },
+      {
+       "name": "B",
+       "label": "VGroup B"
+      },
+      {
+       "name": "OR",
+       "label": "VGroup A or B"
+      },
+      {
+       "name": "AND",
+       "label": "VGroup A and B"
+      }
+     ],
+     "default": "AND"
+    },
+    {
+     "name": "normalize",
+     "label": "Normalize Weights",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "mask_constant",
+     "label": "Influence",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 1.0
+    },
+    {
+     "name": "mask_vertex_group",
+     "label": "Mask Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "invert_mask_vertex_group",
+     "label": "Invert",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "mask_texture",
+     "label": "Masking Tex",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Texture"
+    },
+    {
+     "name": "mask_tex_use_channel",
+     "label": "Use Channel",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "INT",
+       "label": "Intensity"
+      },
+      {
+       "name": "RED",
+       "label": "Red"
+      },
+      {
+       "name": "GREEN",
+       "label": "Green"
+      },
+      {
+       "name": "BLUE",
+       "label": "Blue"
+      },
+      {
+       "name": "HUE",
+       "label": "Hue"
+      },
+      {
+       "name": "SAT",
+       "label": "Saturation"
+      },
+      {
+       "name": "VAL",
+       "label": "Value"
+      },
+      {
+       "name": "ALPHA",
+       "label": "Alpha"
+      }
+     ],
+     "default": "INT"
+    },
+    {
+     "name": "mask_tex_mapping",
+     "label": "Texture Coordinates",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "LOCAL",
+       "label": "Local"
+      },
+      {
+       "name": "GLOBAL",
+       "label": "Global"
+      },
+      {
+       "name": "OBJECT",
+       "label": "Object"
+      },
+      {
+       "name": "UV",
+       "label": "UV"
+      }
+     ],
+     "default": "LOCAL"
+    },
+    {
+     "name": "mask_tex_uv_layer",
+     "label": "UV Map",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "mask_tex_map_object",
+     "label": "Texture Coordinate Object",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "mask_tex_map_bone",
+     "label": "Texture Coordinate Bone",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    }
+   ]
+  },
+  {
+   "type": "VERTEX_WEIGHT_PROXIMITY",
+   "class": "VertexWeightProximityModifier",
+   "label": "Vertex Weight Proximity",
+   "settings": [
+    {
+     "name": "vertex_group",
+     "label": "Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "proximity_mode",
+     "label": "Proximity Mode",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "OBJECT",
+       "label": "Object"
+      },
+      {
+       "name": "GEOMETRY",
+       "label": "Geometry"
+      }
+     ],
+     "default": "OBJECT"
+    },
+    {
+     "name": "proximity_geometry",
+     "label": "Proximity Geometry",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "VERTEX",
+       "label": "Vertex"
+      },
+      {
+       "name": "EDGE",
+       "label": "Edge"
+      },
+      {
+       "name": "FACE",
+       "label": "Face"
+      }
+     ],
+     "flags": true,
+     "default": [
+      "VERTEX"
+     ]
+    },
+    {
+     "name": "target",
+     "label": "Target Object",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "min_dist",
+     "label": "Lowest",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 0.0
+    },
+    {
+     "name": "max_dist",
+     "label": "Highest",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 1.0
+    },
+    {
+     "name": "falloff_type",
+     "label": "Falloff Type",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "LINEAR",
+       "label": "Linear"
+      },
+      {
+       "name": "CURVE",
+       "label": "Custom Curve"
+      },
+      {
+       "name": "SHARP",
+       "label": "Sharp"
+      },
+      {
+       "name": "SMOOTH",
+       "label": "Smooth"
+      },
+      {
+       "name": "ROOT",
+       "label": "Root"
+      },
+      {
+       "name": "ICON_SPHERECURVE",
+       "label": "Sphere"
+      },
+      {
+       "name": "RANDOM",
+       "label": "Random"
+      },
+      {
+       "name": "STEP",
+       "label": "Median Step"
+      }
+     ],
+     "default": "LINEAR"
+    },
+    {
+     "name": "invert_falloff",
+     "label": "Invert Falloff",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "normalize",
+     "label": "Normalize Weights",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "map_curve",
+     "label": "Mapping Curve",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "readonly": true,
+     "target": "CurveMapping"
+    },
+    {
+     "name": "mask_constant",
+     "label": "Influence",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 1.0
+    },
+    {
+     "name": "mask_vertex_group",
+     "label": "Mask Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "invert_mask_vertex_group",
+     "label": "Invert",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "mask_texture",
+     "label": "Masking Tex",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Texture"
+    },
+    {
+     "name": "mask_tex_use_channel",
+     "label": "Use Channel",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "INT",
+       "label": "Intensity"
+      },
+      {
+       "name": "RED",
+       "label": "Red"
+      },
+      {
+       "name": "GREEN",
+       "label": "Green"
+      },
+      {
+       "name": "BLUE",
+       "label": "Blue"
+      },
+      {
+       "name": "HUE",
+       "label": "Hue"
+      },
+      {
+       "name": "SAT",
+       "label": "Saturation"
+      },
+      {
+       "name": "VAL",
+       "label": "Value"
+      },
+      {
+       "name": "ALPHA",
+       "label": "Alpha"
+      }
+     ],
+     "default": "INT"
+    },
+    {
+     "name": "mask_tex_mapping",
+     "label": "Texture Coordinates",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "LOCAL",
+       "label": "Local"
+      },
+      {
+       "name": "GLOBAL",
+       "label": "Global"
+      },
+      {
+       "name": "OBJECT",
+       "label": "Object"
+      },
+      {
+       "name": "UV",
+       "label": "UV"
+      }
+     ],
+     "default": "LOCAL"
+    },
+    {
+     "name": "mask_tex_uv_layer",
+     "label": "UV Map",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "mask_tex_map_object",
+     "label": "Texture Coordinate Object",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "mask_tex_map_bone",
+     "label": "Texture Coordinate Bone",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    }
+   ]
+  },
+  {
+   "type": "ARRAY",
+   "class": "ArrayModifier",
+   "label": "Array",
+   "settings": [
+    {
+     "name": "fit_type",
+     "label": "Fit Type",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "FIXED_COUNT",
+       "label": "Fixed Count"
+      },
+      {
+       "name": "FIT_LENGTH",
+       "label": "Fit Length"
+      },
+      {
+       "name": "FIT_CURVE",
+       "label": "Fit Curve"
+      }
+     ],
+     "default": "FIXED_COUNT"
+    },
+    {
+     "name": "count",
+     "label": "Count",
+     "type": "INT",
+     "subtype": "NONE",
+     "min": 1,
+     "max": 2147483647,
+     "default": 2
+    },
+    {
+     "name": "fit_length",
+     "label": "Length",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": 0.0,
+     "max": 2147483648.0,
+     "default": 0.0
+    },
+    {
+     "name": "curve",
+     "label": "Curve",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "use_constant_offset",
+     "label": "Constant Offset",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "constant_offset_displace",
+     "label": "Constant Offset Displacement",
+     "type": "FLOAT",
+     "subtype": "TRANSLATION",
+     "dimensions": [
+      3
+     ],
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": [
+      1.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "name": "use_relative_offset",
+     "label": "Relative Offset",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "relative_offset_displace",
+     "label": "Relative Offset Displacement",
+     "type": "FLOAT",
+     "subtype": "XYZ",
+     "dimensions": [
+      3
+     ],
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": [
+      1.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "name": "use_merge_vertices",
+     "label": "Merge Vertices",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_merge_vertices_cap",
+     "label": "Merge End Vertices",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "merge_threshold",
+     "label": "Merge Distance",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 0.009999999776482582
+    },
+    {
+     "name": "use_object_offset",
+     "label": "Object Offset",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "offset_object",
+     "label": "Object Offset",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "start_cap",
+     "label": "Start Cap",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "end_cap",
+     "label": "End Cap",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "offset_u",
+     "label": "U Offset",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": -1.0,
+     "max": 1.0,
+     "default": 0.0
+    },
+    {
+     "name": "offset_v",
+     "label": "V Offset",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": -1.0,
+     "max": 1.0,
+     "default": 0.0
+    }
+   ]
+  },
+  {
+   "type": "BEVEL",
+   "class": "BevelModifier",
+   "label": "Bevel",
+   "settings": [
+    {
+     "name": "width",
+     "label": "Width",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 0.10000000149011612
+    },
+    {
+     "name": "width_pct",
+     "label": "Width Percent",
+     "type": "FLOAT",
+     "subtype": "PERCENTAGE",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 0.10000000149011612
+    },
+    {
+     "name": "segments",
+     "label": "Segments",
+     "type": "INT",
+     "subtype": "NONE",
+     "min": 1,
+     "max": 1000,
+     "default": 1
+    },
+    {
+     "name": "affect",
+     "label": "Affect",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "VERTICES",
+       "label": "Vertices"
+      },
+      {
+       "name": "EDGES",
+       "label": "Edges"
+      }
+     ],
+     "default": "EDGES"
+    },
+    {
+     "name": "limit_method",
+     "label": "Limit Method",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "NONE",
+       "label": "None"
+      },
+      {
+       "name": "ANGLE",
+       "label": "Angle"
+      },
+      {
+       "name": "WEIGHT",
+       "label": "Weight"
+      },
+      {
+       "name": "VGROUP",
+       "label": "Vertex Group"
+      }
+     ],
+     "default": "ANGLE"
+    },
+    {
+     "name": "edge_weight",
+     "label": "Edge Weight",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": "bevel_weight_edge"
+    },
+    {
+     "name": "vertex_weight",
+     "label": "Vertex Weight",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": "bevel_weight_vert"
+    },
+    {
+     "name": "angle_limit",
+     "label": "Angle",
+     "type": "FLOAT",
+     "subtype": "ANGLE",
+     "min": 0.0,
+     "max": 3.1415927410125732,
+     "default": 0.5235987901687622
+    },
+    {
+     "name": "vertex_group",
+     "label": "Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "invert_vertex_group",
+     "label": "Invert",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_clamp_overlap",
+     "label": "Clamp Overlap",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "offset_type",
+     "label": "Width Type",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "OFFSET",
+       "label": "Offset"
+      },
+      {
+       "name": "WIDTH",
+       "label": "Width"
+      },
+      {
+       "name": "DEPTH",
+       "label": "Depth"
+      },
+      {
+       "name": "PERCENT",
+       "label": "Percent"
+      },
+      {
+       "name": "ABSOLUTE",
+       "label": "Absolute"
+      }
+     ],
+     "default": "OFFSET"
+    },
+    {
+     "name": "profile_type",
+     "label": "Profile Type",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "SUPERELLIPSE",
+       "label": "Superellipse"
+      },
+      {
+       "name": "CUSTOM",
+       "label": "Custom"
+      }
+     ],
+     "default": "SUPERELLIPSE"
+    },
+    {
+     "name": "profile",
+     "label": "Profile",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.5
+    },
+    {
+     "name": "material",
+     "label": "Material Index",
+     "type": "INT",
+     "subtype": "NONE",
+     "min": -1,
+     "max": 32767,
+     "default": -1
+    },
+    {
+     "name": "loop_slide",
+     "label": "Loop Slide",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "mark_seam",
+     "label": "Mark Seams",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "mark_sharp",
+     "label": "Mark Sharp",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "harden_normals",
+     "label": "Harden Normals",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "face_strength_mode",
+     "label": "Face Strength",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "FSTR_NONE",
+       "label": "None"
+      },
+      {
+       "name": "FSTR_NEW",
+       "label": "New"
+      },
+      {
+       "name": "FSTR_AFFECTED",
+       "label": "Affected"
+      },
+      {
+       "name": "FSTR_ALL",
+       "label": "All"
+      }
+     ],
+     "default": "FSTR_NONE"
+    },
+    {
+     "name": "miter_outer",
+     "label": "Outer Miter",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "MITER_SHARP",
+       "label": "Sharp"
+      },
+      {
+       "name": "MITER_PATCH",
+       "label": "Patch"
+      },
+      {
+       "name": "MITER_ARC",
+       "label": "Arc"
+      }
+     ],
+     "default": "MITER_SHARP"
+    },
+    {
+     "name": "miter_inner",
+     "label": "Inner Miter",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "MITER_SHARP",
+       "label": "Sharp"
+      },
+      {
+       "name": "MITER_ARC",
+       "label": "Arc"
+      }
+     ],
+     "default": "MITER_SHARP"
+    },
+    {
+     "name": "spread",
+     "label": "Spread",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 0.10000000149011612
+    },
+    {
+     "name": "custom_profile",
+     "label": "Custom Profile Path",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "readonly": true,
+     "target": "CurveProfile"
+    },
+    {
+     "name": "vmesh_method",
+     "label": "Vertex Mesh Method",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "ADJ",
+       "label": "Grid Fill"
+      },
+      {
+       "name": "CUTOFF",
+       "label": "Cutoff"
+      }
+     ],
+     "default": "ADJ"
+    }
+   ]
+  },
+  {
+   "type": "BOOLEAN",
+   "class": "BooleanModifier",
+   "label": "Boolean",
+   "settings": [
+    {
+     "name": "object",
+     "label": "Object",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "collection",
+     "label": "Collection",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Collection"
+    },
+    {
+     "name": "operation",
+     "label": "Operation",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "INTERSECT",
+       "label": "Intersect"
+      },
+      {
+       "name": "UNION",
+       "label": "Union"
+      },
+      {
+       "name": "DIFFERENCE",
+       "label": "Difference"
+      }
+     ],
+     "default": "DIFFERENCE"
+    },
+    {
+     "name": "operand_type",
+     "label": "Operand Type",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "OBJECT",
+       "label": "Object"
+      },
+      {
+       "name": "COLLECTION",
+       "label": "Collection"
+      }
+     ],
+     "default": "OBJECT"
+    },
+    {
+     "name": "double_threshold",
+     "label": "Overlap Threshold",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 9.999999974752427e-07
+    },
+    {
+     "name": "solver",
+     "label": "Solver",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "FLOAT",
+       "label": "Float"
+      },
+      {
+       "name": "EXACT",
+       "label": "Exact"
+      },
+      {
+       "name": "MANIFOLD",
+       "label": "Manifold"
+      }
+     ],
+     "default": "EXACT"
+    },
+    {
+     "name": "use_self",
+     "label": "Self Intersection",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_hole_tolerant",
+     "label": "Hole Tolerant",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "material_mode",
+     "label": "Material Mode",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "INDEX",
+       "label": "Index Based"
+      },
+      {
+       "name": "TRANSFER",
+       "label": "Transfer"
+      }
+     ],
+     "default": "INDEX"
+    },
+    {
+     "name": "debug_options",
+     "label": "Debug",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "SEPARATE",
+       "label": "Separate"
+      },
+      {
+       "name": "NO_DISSOLVE",
+       "label": "No Dissolve"
+      },
+      {
+       "name": "NO_CONNECT_REGIONS",
+       "label": "No Connect Regions"
+      }
+     ],
+     "flags": true,
+     "default": []
+    }
+   ]
+  },
+  {
+   "type": "BUILD",
+   "class": "BuildModifier",
+   "label": "Build",
+   "settings": [
+    {
+     "name": "frame_start",
+     "label": "Start Frame",
+     "type": "FLOAT",
+     "subtype": "TIME",
+     "min": -1048574.0,
+     "max": 1048574.0,
+     "default": 1.0
+    },
+    {
+     "name": "frame_duration",
+     "label": "Length",
+     "type": "FLOAT",
+     "subtype": "TIME",
+     "min": 1.0,
+     "max": 1048574.0,
+     "default": 100.0
+    },
+    {
+     "name": "use_reverse",
+     "label": "Reversed",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_random_order",
+     "label": "Randomize",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "seed",
+     "label": "Seed",
+     "type": "INT",
+     "subtype": "NONE",
+     "min": 1,
+     "max": 1048574,
+     "default": 0
+    }
+   ]
+  },
+  {
+   "type": "DECIMATE",
+   "class": "DecimateModifier",
+   "label": "Decimate",
+   "settings": [
+    {
+     "name": "decimate_type",
+     "label": "Mode",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "COLLAPSE",
+       "label": "Collapse"
+      },
+      {
+       "name": "UNSUBDIV",
+       "label": "Un-Subdivide"
+      },
+      {
+       "name": "DISSOLVE",
+       "label": "Planar"
+      }
+     ],
+     "default": "COLLAPSE"
+    },
+    {
+     "name": "ratio",
+     "label": "Ratio",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 1.0
+    },
+    {
+     "name": "iterations",
+     "label": "Iterations",
+     "type": "INT",
+     "subtype": "UNSIGNED",
+     "min": 0,
+     "max": 32767,
+     "default": 0
+    },
+    {
+     "name": "angle_limit",
+     "label": "Angle Limit",
+     "type": "FLOAT",
+     "subtype": "ANGLE",
+     "min": 0.0,
+     "max": 3.1415927410125732,
+     "default": 0.0872664600610733
+    },
+    {
+     "name": "vertex_group",
+     "label": "Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "invert_vertex_group",
+     "label": "Invert",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_collapse_triangulate",
+     "label": "Triangulate",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_symmetry",
+     "label": "Symmetry",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "symmetry_axis",
+     "label": "Axis",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "X",
+       "label": "X"
+      },
+      {
+       "name": "Y",
+       "label": "Y"
+      },
+      {
+       "name": "Z",
+       "label": "Z"
+      }
+     ],
+     "default": "X"
+    },
+    {
+     "name": "vertex_group_factor",
+     "label": "Factor",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": 0.0,
+     "max": 1000.0,
+     "default": 1.0
+    },
+    {
+     "name": "use_dissolve_boundaries",
+     "label": "All Boundaries",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "delimit",
+     "label": "Delimit",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "NORMAL",
+       "label": "Normal"
+      },
+      {
+       "name": "MATERIAL",
+       "label": "Material"
+      },
+      {
+       "name": "SEAM",
+       "label": "Seam"
+      },
+      {
+       "name": "SHARP",
+       "label": "Sharp"
+      },
+      {
+       "name": "UV",
+       "label": "UVs"
+      }
+     ],
+     "flags": true,
+     "default": []
+    },
+    {
+     "name": "face_count",
+     "label": "Face Count",
+     "type": "INT",
+     "subtype": "NONE",
+     "readonly": true,
+     "min": -2147483648,
+     "max": 2147483647,
+     "default": 0
+    }
+   ]
+  },
+  {
+   "type": "EDGE_SPLIT",
+   "class": "EdgeSplitModifier",
+   "label": "Edge Split",
+   "settings": [
+    {
+     "name": "split_angle",
+     "label": "Split Angle",
+     "type": "FLOAT",
+     "subtype": "ANGLE",
+     "min": 0.0,
+     "max": 3.1415927410125732,
+     "default": 0.5235987901687622
+    },
+    {
+     "name": "use_edge_angle",
+     "label": "Use Edge Angle",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_edge_sharp",
+     "label": "Use Sharp Edges",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    }
+   ]
+  },
+  {
+   "type": "NODES",
+   "class": "NodesModifier",
+   "label": "Geometry Nodes",
+   "settings": [
+    {
+     "name": "node_group",
+     "label": "Node Group",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "NodeTree"
+    },
+    {
+     "name": "bake_directory",
+     "label": "Simulation Bake Directory",
+     "type": "STRING",
+     "subtype": "DIR_PATH"
+    },
+    {
+     "name": "bake_target",
+     "label": "Bake Target",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "PACKED",
+       "label": "Packed"
+      },
+      {
+       "name": "DISK",
+       "label": "Disk"
+      }
+     ],
+     "default": "PACKED"
+    },
+    {
+     "name": "bakes",
+     "label": "Bakes",
+     "type": "COLLECTION",
+     "subtype": "NONE",
+     "readonly": true,
+     "target": "NodesModifierBake"
+    },
+    {
+     "name": "show_group_selector",
+     "label": "Show Node Group",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "show_manage_panel",
+     "label": "Show Manage Panel",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "node_warnings",
+     "label": "node_warnings",
+     "type": "COLLECTION",
+     "subtype": "NONE",
+     "readonly": true,
+     "target": "NodesModifierWarning"
+    },
+    {
+     "name": "open_output_attributes_panel",
+     "label": "open_output_attributes_panel",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "open_manage_panel",
+     "label": "open_manage_panel",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "open_bake_panel",
+     "label": "open_bake_panel",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "open_named_attributes_panel",
+     "label": "open_named_attributes_panel",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "open_bake_data_blocks_panel",
+     "label": "open_bake_data_blocks_panel",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "open_warnings_panel",
+     "label": "open_warnings_panel",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "properties",
+     "label": "Properties",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "readonly": true,
+     "target": "NodesModifierProperties"
+    }
+   ]
+  },
+  {
+   "type": "MASK",
+   "class": "MaskModifier",
+   "label": "Mask",
+   "settings": [
+    {
+     "name": "mode",
+     "label": "Mode",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "VERTEX_GROUP",
+       "label": "Vertex Group"
+      },
+      {
+       "name": "ARMATURE",
+       "label": "Armature"
+      }
+     ],
+     "default": "VERTEX_GROUP"
+    },
+    {
+     "name": "armature",
+     "label": "Armature",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "vertex_group",
+     "label": "Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "invert_vertex_group",
+     "label": "Invert",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_smooth",
+     "label": "Smooth",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "threshold",
+     "label": "Threshold",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.0
+    }
+   ]
+  },
+  {
+   "type": "MIRROR",
+   "class": "MirrorModifier",
+   "label": "Mirror",
+   "settings": [
+    {
+     "name": "use_axis",
+     "label": "Mirror Axis",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "dimensions": [
+      3
+     ],
+     "default": [
+      true,
+      false,
+      false
+     ]
+    },
+    {
+     "name": "use_bisect_axis",
+     "label": "Bisect Axis",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "dimensions": [
+      3
+     ],
+     "default": [
+      false,
+      false,
+      false
+     ]
+    },
+    {
+     "name": "use_bisect_flip_axis",
+     "label": "Bisect Flip Axis",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "dimensions": [
+      3
+     ],
+     "default": [
+      false,
+      false,
+      false
+     ]
+    },
+    {
+     "name": "use_clip",
+     "label": "Clip",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_mirror_vertex_groups",
+     "label": "Mirror Vertex Groups",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_mirror_merge",
+     "label": "Merge Vertices",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_mirror_u",
+     "label": "Mirror U",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_mirror_v",
+     "label": "Mirror V",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_mirror_udim",
+     "label": "Mirror UDIM",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "mirror_offset_u",
+     "label": "Flip U Offset",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": -1.0,
+     "max": 1.0,
+     "default": 0.0
+    },
+    {
+     "name": "mirror_offset_v",
+     "label": "Flip V Offset",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": -1.0,
+     "max": 1.0,
+     "default": 0.0
+    },
+    {
+     "name": "offset_u",
+     "label": "U Offset",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": -10000.0,
+     "max": 10000.0,
+     "default": 0.0
+    },
+    {
+     "name": "offset_v",
+     "label": "V Offset",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": -10000.0,
+     "max": 10000.0,
+     "default": 0.0
+    },
+    {
+     "name": "merge_threshold",
+     "label": "Merge Distance",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 0.0010000000474974513
+    },
+    {
+     "name": "bisect_threshold",
+     "label": "Bisect Distance",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 0.0010000000474974513
+    },
+    {
+     "name": "mirror_object",
+     "label": "Mirror Object",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    }
+   ]
+  },
+  {
+   "type": "MULTIRES",
+   "class": "MultiresModifier",
+   "label": "Multiresolution",
+   "settings": [
+    {
+     "name": "uv_smooth",
+     "label": "UV Smooth",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "NONE",
+       "label": "None"
+      },
+      {
+       "name": "PRESERVE_CORNERS",
+       "label": "Keep Corners"
+      },
+      {
+       "name": "PRESERVE_CORNERS_AND_JUNCTIONS",
+       "label": "Keep Corners, Junctions"
+      },
+      {
+       "name": "PRESERVE_CORNERS_JUNCTIONS_AND_CONCAVE",
+       "label": "Keep Corners, Junctions, Concave"
+      },
+      {
+       "name": "PRESERVE_BOUNDARIES",
+       "label": "Keep Boundaries"
+      },
+      {
+       "name": "SMOOTH_ALL",
+       "label": "All"
+      }
+     ],
+     "default": "PRESERVE_BOUNDARIES"
+    },
+    {
+     "name": "quality",
+     "label": "Quality",
+     "type": "INT",
+     "subtype": "UNSIGNED",
+     "min": 1,
+     "max": 10,
+     "default": 4
+    },
+    {
+     "name": "boundary_smooth",
+     "label": "Boundary Smooth",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "PRESERVE_CORNERS",
+       "label": "Keep Corners"
+      },
+      {
+       "name": "ALL",
+       "label": "All"
+      }
+     ],
+     "default": "ALL"
+    },
+    {
+     "name": "levels",
+     "label": "Levels",
+     "type": "INT",
+     "subtype": "UNSIGNED",
+     "min": 0,
+     "max": 255,
+     "default": 0
+    },
+    {
+     "name": "sculpt_levels",
+     "label": "Sculpt Levels",
+     "type": "INT",
+     "subtype": "UNSIGNED",
+     "min": 0,
+     "max": 255,
+     "default": 0
+    },
+    {
+     "name": "render_levels",
+     "label": "Render Levels",
+     "type": "INT",
+     "subtype": "UNSIGNED",
+     "min": 0,
+     "max": 255,
+     "default": 0
+    },
+    {
+     "name": "total_levels",
+     "label": "Total Levels",
+     "type": "INT",
+     "subtype": "UNSIGNED",
+     "readonly": true,
+     "min": 0,
+     "max": 255,
+     "default": 0
+    },
+    {
+     "name": "is_external",
+     "label": "External",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "readonly": true,
+     "default": false
+    },
+    {
+     "name": "filepath",
+     "label": "File Path",
+     "type": "STRING",
+     "subtype": "FILE_PATH"
+    },
+    {
+     "name": "show_only_control_edges",
+     "label": "Optimal Display",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_creases",
+     "label": "Use Creases",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_custom_normals",
+     "label": "Use Custom Normals",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_sculpt_base_mesh",
+     "label": "Sculpt Base Mesh",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    }
+   ]
+  },
+  {
+   "type": "REMESH",
+   "class": "RemeshModifier",
+   "label": "Remesh",
+   "settings": [
+    {
+     "name": "mode",
+     "label": "Mode",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "BLOCKS",
+       "label": "Blocks"
+      },
+      {
+       "name": "SMOOTH",
+       "label": "Smooth"
+      },
+      {
+       "name": "SHARP",
+       "label": "Sharp"
+      },
+      {
+       "name": "VOXEL",
+       "label": "Voxel"
+      }
+     ],
+     "default": "VOXEL"
+    },
+    {
+     "name": "scale",
+     "label": "Scale",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": 0.0,
+     "max": 0.9900000095367432,
+     "default": 0.8999999761581421
+    },
+    {
+     "name": "threshold",
+     "label": "Threshold",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 1.0
+    },
+    {
+     "name": "octree_depth",
+     "label": "Octree Depth",
+     "type": "INT",
+     "subtype": "NONE",
+     "min": 1,
+     "max": 24,
+     "default": 4
+    },
+    {
+     "name": "sharpness",
+     "label": "Sharpness",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 1.0
+    },
+    {
+     "name": "voxel_size",
+     "label": "Voxel Size",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 0.10000000149011612
+    },
+    {
+     "name": "adaptivity",
+     "label": "Adaptivity",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 0.0
+    },
+    {
+     "name": "use_remove_disconnected",
+     "label": "Remove Disconnected",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_smooth_shade",
+     "label": "Smooth Shading",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    }
+   ]
+  },
+  {
+   "type": "SCREW",
+   "class": "ScrewModifier",
+   "label": "Screw",
+   "settings": [
+    {
+     "name": "object",
+     "label": "Object",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "steps",
+     "label": "Steps",
+     "type": "INT",
+     "subtype": "UNSIGNED",
+     "min": 1,
+     "max": 10000,
+     "default": 16
+    },
+    {
+     "name": "render_steps",
+     "label": "Render Steps",
+     "type": "INT",
+     "subtype": "UNSIGNED",
+     "min": 1,
+     "max": 10000,
+     "default": 16
+    },
+    {
+     "name": "iterations",
+     "label": "Iterations",
+     "type": "INT",
+     "subtype": "UNSIGNED",
+     "min": 1,
+     "max": 10000,
+     "default": 1
+    },
+    {
+     "name": "axis",
+     "label": "Axis",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "X",
+       "label": "X"
+      },
+      {
+       "name": "Y",
+       "label": "Y"
+      },
+      {
+       "name": "Z",
+       "label": "Z"
+      }
+     ],
+     "default": "Z"
+    },
+    {
+     "name": "angle",
+     "label": "Angle",
+     "type": "FLOAT",
+     "subtype": "ANGLE",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 6.2831854820251465
+    },
+    {
+     "name": "screw_offset",
+     "label": "Screw",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 0.0
+    },
+    {
+     "name": "merge_threshold",
+     "label": "Merge Distance",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 0.009999999776482582
+    },
+    {
+     "name": "use_normal_flip",
+     "label": "Flip",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_normal_calculate",
+     "label": "Calculate Order",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_object_screw_offset",
+     "label": "Object Screw",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_merge_vertices",
+     "label": "Merge Vertices",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_smooth_shade",
+     "label": "Smooth Shading",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_stretch_u",
+     "label": "Stretch U",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_stretch_v",
+     "label": "Stretch V",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    }
+   ]
+  },
+  {
+   "type": "SKIN",
+   "class": "SkinModifier",
+   "label": "Skin",
+   "settings": [
+    {
+     "name": "branch_smoothing",
+     "label": "Branch Smoothing",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.0
+    },
+    {
+     "name": "use_smooth_shade",
+     "label": "Smooth Shading",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_x_symmetry",
+     "label": "X",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_y_symmetry",
+     "label": "Y",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_z_symmetry",
+     "label": "Z",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    }
+   ]
+  },
+  {
+   "type": "SOLIDIFY",
+   "class": "SolidifyModifier",
+   "label": "Solidify",
+   "settings": [
+    {
+     "name": "solidify_mode",
+     "label": "Mode",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "EXTRUDE",
+       "label": "Simple"
+      },
+      {
+       "name": "NON_MANIFOLD",
+       "label": "Complex"
+      }
+     ],
+     "default": "EXTRUDE"
+    },
+    {
+     "name": "thickness",
+     "label": "Thickness",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 0.009999999776482582
+    },
+    {
+     "name": "thickness_clamp",
+     "label": "Clamp",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": 0.0,
+     "max": 100.0,
+     "default": 0.0
+    },
+    {
+     "name": "use_thickness_angle_clamp",
+     "label": "Angle Clamp",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "thickness_vertex_group",
+     "label": "Vertex Group Factor",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.0
+    },
+    {
+     "name": "offset",
+     "label": "Offset",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": -1.0
+    },
+    {
+     "name": "edge_crease_inner",
+     "label": "Inner Crease",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.0
+    },
+    {
+     "name": "edge_crease_outer",
+     "label": "Outer Crease",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.0
+    },
+    {
+     "name": "edge_crease_rim",
+     "label": "Rim Crease",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.0
+    },
+    {
+     "name": "material_offset",
+     "label": "Material Offset",
+     "type": "INT",
+     "subtype": "NONE",
+     "min": -32768,
+     "max": 32767,
+     "default": 0
+    },
+    {
+     "name": "material_offset_rim",
+     "label": "Rim Material Offset",
+     "type": "INT",
+     "subtype": "NONE",
+     "min": -32768,
+     "max": 32767,
+     "default": 0
+    },
+    {
+     "name": "vertex_group",
+     "label": "Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "shell_vertex_group",
+     "label": "Shell Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "rim_vertex_group",
+     "label": "Rim Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "use_rim",
+     "label": "Fill Rim",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_even_offset",
+     "label": "Even Thickness",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_quality_normals",
+     "label": "High Quality Normals",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "invert_vertex_group",
+     "label": "Vertex Group Invert",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_flat_faces",
+     "label": "Flat Faces",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_flip_normals",
+     "label": "Flip Normals",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_rim_only",
+     "label": "Only Rim",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "nonmanifold_thickness_mode",
+     "label": "Thickness Mode",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "FIXED",
+       "label": "Fixed"
+      },
+      {
+       "name": "EVEN",
+       "label": "Even"
+      },
+      {
+       "name": "CONSTRAINTS",
+       "label": "Constraints"
+      }
+     ],
+     "default": "CONSTRAINTS"
+    },
+    {
+     "name": "nonmanifold_boundary_mode",
+     "label": "Boundary Shape",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "NONE",
+       "label": "None"
+      },
+      {
+       "name": "ROUND",
+       "label": "Round"
+      },
+      {
+       "name": "FLAT",
+       "label": "Flat"
+      }
+     ],
+     "default": "NONE"
+    },
+    {
+     "name": "nonmanifold_merge_threshold",
+     "label": "Merge Threshold",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 9.999999747378752e-05
+    },
+    {
+     "name": "bevel_convex",
+     "label": "Bevel Convex",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": -1.0,
+     "max": 1.0,
+     "default": 0.0
+    }
+   ]
+  },
+  {
+   "type": "SUBSURF",
+   "class": "SubsurfModifier",
+   "label": "Subdivision Surface",
+   "settings": [
+    {
+     "name": "uv_smooth",
+     "label": "UV Smooth",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "NONE",
+       "label": "None"
+      },
+      {
+       "name": "PRESERVE_CORNERS",
+       "label": "Keep Corners"
+      },
+      {
+       "name": "PRESERVE_CORNERS_AND_JUNCTIONS",
+       "label": "Keep Corners, Junctions"
+      },
+      {
+       "name": "PRESERVE_CORNERS_JUNCTIONS_AND_CONCAVE",
+       "label": "Keep Corners, Junctions, Concave"
+      },
+      {
+       "name": "PRESERVE_BOUNDARIES",
+       "label": "Keep Boundaries"
+      },
+      {
+       "name": "SMOOTH_ALL",
+       "label": "All"
+      }
+     ],
+     "default": "PRESERVE_BOUNDARIES"
+    },
+    {
+     "name": "quality",
+     "label": "Quality",
+     "type": "INT",
+     "subtype": "UNSIGNED",
+     "min": 1,
+     "max": 10,
+     "default": 3
+    },
+    {
+     "name": "boundary_smooth",
+     "label": "Boundary Smooth",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "PRESERVE_CORNERS",
+       "label": "Keep Corners"
+      },
+      {
+       "name": "ALL",
+       "label": "All"
+      }
+     ],
+     "default": "ALL"
+    },
+    {
+     "name": "subdivision_type",
+     "label": "Subdivision Type",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "CATMULL_CLARK",
+       "label": "Catmull-Clark"
+      },
+      {
+       "name": "SIMPLE",
+       "label": "Simple"
+      }
+     ],
+     "default": "CATMULL_CLARK"
+    },
+    {
+     "name": "levels",
+     "label": "Levels",
+     "type": "INT",
+     "subtype": "UNSIGNED",
+     "min": 0,
+     "max": 11,
+     "default": 1
+    },
+    {
+     "name": "render_levels",
+     "label": "Render Levels",
+     "type": "INT",
+     "subtype": "UNSIGNED",
+     "min": 0,
+     "max": 11,
+     "default": 2
+    },
+    {
+     "name": "show_only_control_edges",
+     "label": "Optimal Display",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_creases",
+     "label": "Use Creases",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_custom_normals",
+     "label": "Use Custom Normals",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_limit_surface",
+     "label": "Use Limit Surface",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_adaptive_subdivision",
+     "label": "Use Adaptive Subdivision",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "adaptive_space",
+     "label": "Adaptive Space",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "PIXEL",
+       "label": "Pixel"
+      },
+      {
+       "name": "OBJECT",
+       "label": "Object"
+      }
+     ],
+     "default": "PIXEL"
+    },
+    {
+     "name": "adaptive_pixel_size",
+     "label": "Pixel Size",
+     "type": "FLOAT",
+     "subtype": "PIXEL",
+     "min": 0.10000000149011612,
+     "max": 1000.0,
+     "default": 1.0
+    },
+    {
+     "name": "adaptive_object_edge_length",
+     "label": "Edge Length",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": 9.999999747378752e-05,
+     "max": 1000.0,
+     "default": 0.009999999776482582
+    },
+    {
+     "name": "open_adaptive_subdivision_panel",
+     "label": "open_adaptive_subdivision_panel",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "open_advanced_panel",
+     "label": "open_advanced_panel",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    }
+   ]
+  },
+  {
+   "type": "TRIANGULATE",
+   "class": "TriangulateModifier",
+   "label": "Triangulate",
+   "settings": [
+    {
+     "name": "quad_method",
+     "label": "Quad Method",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "BEAUTY",
+       "label": "Beauty"
+      },
+      {
+       "name": "FIXED",
+       "label": "Fixed"
+      },
+      {
+       "name": "FIXED_ALTERNATE",
+       "label": "Fixed Alternate"
+      },
+      {
+       "name": "SHORTEST_DIAGONAL",
+       "label": "Shortest Diagonal"
+      },
+      {
+       "name": "LONGEST_DIAGONAL",
+       "label": "Longest Diagonal"
+      }
+     ],
+     "default": "SHORTEST_DIAGONAL"
+    },
+    {
+     "name": "ngon_method",
+     "label": "N-gon Method",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "BEAUTY",
+       "label": "Beauty"
+      },
+      {
+       "name": "CLIP",
+       "label": "Clip"
+      }
+     ],
+     "default": "BEAUTY"
+    },
+    {
+     "name": "min_vertices",
+     "label": "Minimum Vertices",
+     "type": "INT",
+     "subtype": "UNSIGNED",
+     "min": 4,
+     "max": 2147483647,
+     "default": 4
+    },
+    {
+     "name": "keep_custom_normals",
+     "label": "Keep Normals",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    }
+   ]
+  },
+  {
+   "type": "VOLUME_TO_MESH",
+   "class": "VolumeToMeshModifier",
+   "label": "Volume to Mesh",
+   "settings": [
+    {
+     "name": "object",
+     "label": "Object",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "threshold",
+     "label": "Threshold",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 0.10000000149011612
+    },
+    {
+     "name": "adaptivity",
+     "label": "Adaptivity",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.0
+    },
+    {
+     "name": "use_smooth_shade",
+     "label": "Smooth Shading",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "grid_name",
+     "label": "Grid Name",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": "density"
+    },
+    {
+     "name": "resolution_mode",
+     "label": "Resolution Mode",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "GRID",
+       "label": "Grid"
+      },
+      {
+       "name": "VOXEL_AMOUNT",
+       "label": "Voxel Amount"
+      },
+      {
+       "name": "VOXEL_SIZE",
+       "label": "Voxel Size"
+      }
+     ],
+     "default": "GRID"
+    },
+    {
+     "name": "voxel_size",
+     "label": "Voxel Size",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 0.10000000149011612
+    },
+    {
+     "name": "voxel_amount",
+     "label": "Voxel Amount",
+     "type": "INT",
+     "subtype": "NONE",
+     "min": 0,
+     "max": 2147483647,
+     "default": 32
+    }
+   ]
+  },
+  {
+   "type": "WELD",
+   "class": "WeldModifier",
+   "label": "Weld",
+   "settings": [
+    {
+     "name": "mode",
+     "label": "Mode",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "ALL",
+       "label": "All"
+      },
+      {
+       "name": "CONNECTED",
+       "label": "Connected"
+      }
+     ],
+     "default": "ALL"
+    },
+    {
+     "name": "merge_threshold",
+     "label": "Merge Distance",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 0.0010000000474974513
+    },
+    {
+     "name": "vertex_group",
+     "label": "Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "invert_vertex_group",
+     "label": "Invert",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "loose_edges",
+     "label": "Only Loose Edges",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    }
+   ]
+  },
+  {
+   "type": "WIREFRAME",
+   "class": "WireframeModifier",
+   "label": "Wireframe",
+   "settings": [
+    {
+     "name": "thickness",
+     "label": "Thickness",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 0.019999999552965164
+    },
+    {
+     "name": "thickness_vertex_group",
+     "label": "Vertex Group Factor",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.0
+    },
+    {
+     "name": "offset",
+     "label": "Offset",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 0.0
+    },
+    {
+     "name": "use_replace",
+     "label": "Replace",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_boundary",
+     "label": "Boundary",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_even_offset",
+     "label": "Offset Even",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_relative_offset",
+     "label": "Offset Relative",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_crease",
+     "label": "Offset Relative",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "crease_weight",
+     "label": "Weight",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 1.0
+    },
+    {
+     "name": "material_offset",
+     "label": "Material Offset",
+     "type": "INT",
+     "subtype": "NONE",
+     "min": -32768,
+     "max": 32767,
+     "default": 0
+    },
+    {
+     "name": "vertex_group",
+     "label": "Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "invert_vertex_group",
+     "label": "Invert",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    }
+   ]
+  },
+  {
+   "type": "ARMATURE",
+   "class": "ArmatureModifier",
+   "label": "Armature",
+   "settings": [
+    {
+     "name": "object",
+     "label": "Object",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "use_bone_envelopes",
+     "label": "Use Bone Envelopes",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_vertex_groups",
+     "label": "Use Vertex Groups",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_deform_preserve_volume",
+     "label": "Preserve Volume",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_multi_modifier",
+     "label": "Multi Modifier",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "vertex_group",
+     "label": "Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "invert_vertex_group",
+     "label": "Invert",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    }
+   ]
+  },
+  {
+   "type": "CAST",
+   "class": "CastModifier",
+   "label": "Cast",
+   "settings": [
+    {
+     "name": "cast_type",
+     "label": "Shape",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "SPHERE",
+       "label": "Sphere"
+      },
+      {
+       "name": "CYLINDER",
+       "label": "Cylinder"
+      },
+      {
+       "name": "CUBOID",
+       "label": "Cuboid"
+      }
+     ],
+     "default": "SPHERE"
+    },
+    {
+     "name": "object",
+     "label": "Object",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "invert_vertex_group",
+     "label": "Invert",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_x",
+     "label": "X",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_y",
+     "label": "Y",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_z",
+     "label": "Z",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_radius_as_size",
+     "label": "Size from Radius",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_transform",
+     "label": "Use Transform",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "factor",
+     "label": "Factor",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 0.5
+    },
+    {
+     "name": "radius",
+     "label": "Radius",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 0.0
+    },
+    {
+     "name": "size",
+     "label": "Size",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 0.0
+    },
+    {
+     "name": "vertex_group",
+     "label": "Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    }
+   ]
+  },
+  {
+   "type": "CURVE",
+   "class": "CurveModifier",
+   "label": "Curve",
+   "settings": [
+    {
+     "name": "object",
+     "label": "Object",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "vertex_group",
+     "label": "Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "invert_vertex_group",
+     "label": "Invert",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "deform_axis",
+     "label": "Deform Axis",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "POS_X",
+       "label": "X"
+      },
+      {
+       "name": "POS_Y",
+       "label": "Y"
+      },
+      {
+       "name": "POS_Z",
+       "label": "Z"
+      },
+      {
+       "name": "NEG_X",
+       "label": "-X"
+      },
+      {
+       "name": "NEG_Y",
+       "label": "-Y"
+      },
+      {
+       "name": "NEG_Z",
+       "label": "-Z"
+      }
+     ],
+     "default": "POS_X"
+    }
+   ]
+  },
+  {
+   "type": "DISPLACE",
+   "class": "DisplaceModifier",
+   "label": "Displace",
+   "settings": [
+    {
+     "name": "vertex_group",
+     "label": "Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "mid_level",
+     "label": "Midlevel",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 0.5
+    },
+    {
+     "name": "strength",
+     "label": "Strength",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 1.0
+    },
+    {
+     "name": "direction",
+     "label": "Direction",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "X",
+       "label": "X"
+      },
+      {
+       "name": "Y",
+       "label": "Y"
+      },
+      {
+       "name": "Z",
+       "label": "Z"
+      },
+      {
+       "name": "NORMAL",
+       "label": "Normal"
+      },
+      {
+       "name": "CUSTOM_NORMAL",
+       "label": "Custom Normal"
+      },
+      {
+       "name": "RGB_TO_XYZ",
+       "label": "RGB to XYZ"
+      }
+     ],
+     "default": "NORMAL"
+    },
+    {
+     "name": "space",
+     "label": "Space",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "LOCAL",
+       "label": "Local"
+      },
+      {
+       "name": "GLOBAL",
+       "label": "Global"
+      }
+     ],
+     "default": "LOCAL"
+    },
+    {
+     "name": "invert_vertex_group",
+     "label": "Invert",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "texture",
+     "label": "Texture",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Texture"
+    },
+    {
+     "name": "texture_coords",
+     "label": "Texture Coordinates",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "LOCAL",
+       "label": "Local"
+      },
+      {
+       "name": "GLOBAL",
+       "label": "Global"
+      },
+      {
+       "name": "OBJECT",
+       "label": "Object"
+      },
+      {
+       "name": "UV",
+       "label": "UV"
+      }
+     ],
+     "default": "LOCAL"
+    },
+    {
+     "name": "uv_layer",
+     "label": "UV Map",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "texture_coords_object",
+     "label": "Texture Coordinate Object",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "texture_coords_bone",
+     "label": "Texture Coordinate Bone",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    }
+   ]
+  },
+  {
+   "type": "HOOK",
+   "class": "HookModifier",
+   "label": "Hook",
+   "settings": [
+    {
+     "name": "strength",
+     "label": "Strength",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 1.0
+    },
+    {
+     "name": "falloff_type",
+     "label": "Falloff Type",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "NONE",
+       "label": "No Falloff"
+      },
+      {
+       "name": "CURVE",
+       "label": "Curve"
+      },
+      {
+       "name": "SMOOTH",
+       "label": "Smooth"
+      },
+      {
+       "name": "SPHERE",
+       "label": "Sphere"
+      },
+      {
+       "name": "ROOT",
+       "label": "Root"
+      },
+      {
+       "name": "INVERSE_SQUARE",
+       "label": "Inverse Square"
+      },
+      {
+       "name": "SHARP",
+       "label": "Sharp"
+      },
+      {
+       "name": "LINEAR",
+       "label": "Linear"
+      },
+      {
+       "name": "CONSTANT",
+       "label": "Constant"
+      }
+     ],
+     "default": "SMOOTH"
+    },
+    {
+     "name": "falloff_radius",
+     "label": "Radius",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 0.0
+    },
+    {
+     "name": "falloff_curve",
+     "label": "Falloff Curve",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "readonly": true,
+     "target": "CurveMapping"
+    },
+    {
+     "name": "center",
+     "label": "Hook Center",
+     "type": "FLOAT",
+     "subtype": "TRANSLATION",
+     "dimensions": [
+      3
+     ],
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "name": "matrix_inverse",
+     "label": "Matrix",
+     "type": "FLOAT",
+     "subtype": "MATRIX",
+     "dimensions": [
+      4,
+      4
+     ],
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": [
+      [
+       1.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       0.0,
+       1.0,
+       0.0,
+       0.0
+      ],
+      [
+       0.0,
+       0.0,
+       1.0,
+       0.0
+      ],
+      [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     ]
+    },
+    {
+     "name": "object",
+     "label": "Object",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "subtarget",
+     "label": "Sub-Target",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "use_falloff_uniform",
+     "label": "Uniform Falloff",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "vertex_group",
+     "label": "Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "vertex_indices",
+     "label": "Vertex Indices",
+     "type": "INT",
+     "subtype": "UNSIGNED",
+     "readonly": true,
+     "dimensions": [
+      64
+     ],
+     "min": 0,
+     "max": 2147483647,
+     "default": []
+    },
+    {
+     "name": "invert_vertex_group",
+     "label": "Invert",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    }
+   ]
+  },
+  {
+   "type": "LAPLACIANDEFORM",
+   "class": "LaplacianDeformModifier",
+   "label": "Laplacian Deform",
+   "settings": [
+    {
+     "name": "vertex_group",
+     "label": "Anchor Weights",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "iterations",
+     "label": "Repeat",
+     "type": "INT",
+     "subtype": "UNSIGNED",
+     "min": 0,
+     "max": 2147483647,
+     "default": 1
+    },
+    {
+     "name": "is_bind",
+     "label": "Bound",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "readonly": true,
+     "default": false
+    },
+    {
+     "name": "invert_vertex_group",
+     "label": "Invert",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    }
+   ]
+  },
+  {
+   "type": "LATTICE",
+   "class": "LatticeModifier",
+   "label": "Lattice",
+   "settings": [
+    {
+     "name": "object",
+     "label": "Object",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "vertex_group",
+     "label": "Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "invert_vertex_group",
+     "label": "Invert",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "strength",
+     "label": "Strength",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 1.0
+    }
+   ]
+  },
+  {
+   "type": "MESH_DEFORM",
+   "class": "MeshDeformModifier",
+   "label": "Mesh Deform",
+   "settings": [
+    {
+     "name": "object",
+     "label": "Object",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "is_bound",
+     "label": "Bound",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "readonly": true,
+     "default": false
+    },
+    {
+     "name": "invert_vertex_group",
+     "label": "Invert",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "vertex_group",
+     "label": "Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "precision",
+     "label": "Precision",
+     "type": "INT",
+     "subtype": "NONE",
+     "min": 2,
+     "max": 10,
+     "default": 5
+    },
+    {
+     "name": "use_dynamic_bind",
+     "label": "Dynamic",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    }
+   ]
+  },
+  {
+   "type": "SHRINKWRAP",
+   "class": "ShrinkwrapModifier",
+   "label": "Shrinkwrap",
+   "settings": [
+    {
+     "name": "wrap_method",
+     "label": "Wrap Method",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "NEAREST_SURFACEPOINT",
+       "label": "Nearest Surface Point"
+      },
+      {
+       "name": "PROJECT",
+       "label": "Project"
+      },
+      {
+       "name": "NEAREST_VERTEX",
+       "label": "Nearest Vertex"
+      },
+      {
+       "name": "TARGET_PROJECT",
+       "label": "Target Normal Project"
+      }
+     ],
+     "default": "NEAREST_SURFACEPOINT"
+    },
+    {
+     "name": "wrap_mode",
+     "label": "Snap Mode",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "ON_SURFACE",
+       "label": "On Surface"
+      },
+      {
+       "name": "INSIDE",
+       "label": "Inside"
+      },
+      {
+       "name": "OUTSIDE",
+       "label": "Outside"
+      },
+      {
+       "name": "OUTSIDE_SURFACE",
+       "label": "Outside Surface"
+      },
+      {
+       "name": "ABOVE_SURFACE",
+       "label": "Above Surface"
+      }
+     ],
+     "default": "ON_SURFACE"
+    },
+    {
+     "name": "cull_face",
+     "label": "Face Cull",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "OFF",
+       "label": "Off"
+      },
+      {
+       "name": "FRONT",
+       "label": "Front"
+      },
+      {
+       "name": "BACK",
+       "label": "Back"
+      }
+     ],
+     "default": "OFF"
+    },
+    {
+     "name": "target",
+     "label": "Target",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "auxiliary_target",
+     "label": "Auxiliary Target",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "vertex_group",
+     "label": "Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "offset",
+     "label": "Offset",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 0.0
+    },
+    {
+     "name": "project_limit",
+     "label": "Project Limit",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 0.0
+    },
+    {
+     "name": "use_project_x",
+     "label": "X",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_project_y",
+     "label": "Y",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_project_z",
+     "label": "Z",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "subsurf_levels",
+     "label": "Subdivision Levels",
+     "type": "INT",
+     "subtype": "NONE",
+     "min": 0,
+     "max": 6,
+     "default": 0
+    },
+    {
+     "name": "use_negative_direction",
+     "label": "Negative",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_positive_direction",
+     "label": "Positive",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_invert_cull",
+     "label": "Invert Cull",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "invert_vertex_group",
+     "label": "Invert",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    }
+   ]
+  },
+  {
+   "type": "SIMPLE_DEFORM",
+   "class": "SimpleDeformModifier",
+   "label": "Simple Deform",
+   "settings": [
+    {
+     "name": "deform_method",
+     "label": "Mode",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "TWIST",
+       "label": "Twist"
+      },
+      {
+       "name": "BEND",
+       "label": "Bend"
+      },
+      {
+       "name": "TAPER",
+       "label": "Taper"
+      },
+      {
+       "name": "STRETCH",
+       "label": "Stretch"
+      }
+     ],
+     "default": "TWIST"
+    },
+    {
+     "name": "vertex_group",
+     "label": "Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "deform_axis",
+     "label": "Axis",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "X",
+       "label": "X"
+      },
+      {
+       "name": "Y",
+       "label": "Y"
+      },
+      {
+       "name": "Z",
+       "label": "Z"
+      }
+     ],
+     "default": "X"
+    },
+    {
+     "name": "origin",
+     "label": "Origin",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "factor",
+     "label": "Factor",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 0.7853981852531433
+    },
+    {
+     "name": "angle",
+     "label": "Angle",
+     "type": "FLOAT",
+     "subtype": "ANGLE",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 0.7853981852531433
+    },
+    {
+     "name": "limits",
+     "label": "Limits",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "dimensions": [
+      2
+     ],
+     "min": 0.0,
+     "max": 1.0,
+     "default": [
+      0.0,
+      1.0
+     ]
+    },
+    {
+     "name": "lock_x",
+     "label": "X",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "lock_y",
+     "label": "Y",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "lock_z",
+     "label": "Z",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "invert_vertex_group",
+     "label": "Invert",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    }
+   ]
+  },
+  {
+   "type": "SMOOTH",
+   "class": "SmoothModifier",
+   "label": "Smooth",
+   "settings": [
+    {
+     "name": "use_x",
+     "label": "X",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_y",
+     "label": "Y",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_z",
+     "label": "Z",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "factor",
+     "label": "Factor",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 0.5
+    },
+    {
+     "name": "iterations",
+     "label": "Repeat",
+     "type": "INT",
+     "subtype": "UNSIGNED",
+     "min": 0,
+     "max": 32767,
+     "default": 1
+    },
+    {
+     "name": "vertex_group",
+     "label": "Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "invert_vertex_group",
+     "label": "Invert",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    }
+   ]
+  },
+  {
+   "type": "CORRECTIVE_SMOOTH",
+   "class": "CorrectiveSmoothModifier",
+   "label": "Smooth Corrective",
+   "settings": [
+    {
+     "name": "factor",
+     "label": "Lambda Factor",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 0.5
+    },
+    {
+     "name": "iterations",
+     "label": "Repeat",
+     "type": "INT",
+     "subtype": "UNSIGNED",
+     "min": 0,
+     "max": 32767,
+     "default": 5
+    },
+    {
+     "name": "scale",
+     "label": "Scale",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 1.0
+    },
+    {
+     "name": "rest_source",
+     "label": "Rest Source",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "ORCO",
+       "label": "Original Coords"
+      },
+      {
+       "name": "BIND",
+       "label": "Bind Coords"
+      }
+     ],
+     "default": "ORCO"
+    },
+    {
+     "name": "smooth_type",
+     "label": "Smooth Type",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "SIMPLE",
+       "label": "Simple"
+      },
+      {
+       "name": "LENGTH_WEIGHTED",
+       "label": "Length Weight"
+      }
+     ],
+     "default": "SIMPLE"
+    },
+    {
+     "name": "invert_vertex_group",
+     "label": "Invert",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "vertex_group",
+     "label": "Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "is_bind",
+     "label": "Bind current shape",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "readonly": true,
+     "default": false
+    },
+    {
+     "name": "use_only_smooth",
+     "label": "Only Smooth",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_pin_boundary",
+     "label": "Pin Boundaries",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    }
+   ]
+  },
+  {
+   "type": "LAPLACIANSMOOTH",
+   "class": "LaplacianSmoothModifier",
+   "label": "Smooth Laplacian",
+   "settings": [
+    {
+     "name": "use_x",
+     "label": "X",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_y",
+     "label": "Y",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_z",
+     "label": "Z",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_volume_preserve",
+     "label": "Preserve Volume",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_normalized",
+     "label": "Normalized",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "lambda_factor",
+     "label": "Lambda Factor",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 0.009999999776482582
+    },
+    {
+     "name": "lambda_border",
+     "label": "Lambda Border",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 0.009999999776482582
+    },
+    {
+     "name": "iterations",
+     "label": "Repeat",
+     "type": "INT",
+     "subtype": "UNSIGNED",
+     "min": 0,
+     "max": 32767,
+     "default": 1
+    },
+    {
+     "name": "vertex_group",
+     "label": "Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "invert_vertex_group",
+     "label": "Invert",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    }
+   ]
+  },
+  {
+   "type": "SURFACE_DEFORM",
+   "class": "SurfaceDeformModifier",
+   "label": "Surface Deform",
+   "settings": [
+    {
+     "name": "target",
+     "label": "Target",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "falloff",
+     "label": "Interpolation Falloff",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": 2.0,
+     "max": 16.0,
+     "default": 4.0
+    },
+    {
+     "name": "is_bound",
+     "label": "Bound",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "readonly": true,
+     "default": false
+    },
+    {
+     "name": "vertex_group",
+     "label": "Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "invert_vertex_group",
+     "label": "Invert",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_sparse_bind",
+     "label": "Sparse Bind",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "strength",
+     "label": "Strength",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": -100.0,
+     "max": 100.0,
+     "default": 1.0
+    }
+   ]
+  },
+  {
+   "type": "WARP",
+   "class": "WarpModifier",
+   "label": "Warp",
+   "settings": [
+    {
+     "name": "object_from",
+     "label": "Object From",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "bone_from",
+     "label": "Bone From",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "object_to",
+     "label": "Object To",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "bone_to",
+     "label": "Bone To",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "strength",
+     "label": "Strength",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 1.0
+    },
+    {
+     "name": "falloff_type",
+     "label": "Falloff Type",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "NONE",
+       "label": "No Falloff"
+      },
+      {
+       "name": "CURVE",
+       "label": "Curve"
+      },
+      {
+       "name": "SMOOTH",
+       "label": "Smooth"
+      },
+      {
+       "name": "SPHERE",
+       "label": "Sphere"
+      },
+      {
+       "name": "ROOT",
+       "label": "Root"
+      },
+      {
+       "name": "INVERSE_SQUARE",
+       "label": "Inverse Square"
+      },
+      {
+       "name": "SHARP",
+       "label": "Sharp"
+      },
+      {
+       "name": "LINEAR",
+       "label": "Linear"
+      },
+      {
+       "name": "CONSTANT",
+       "label": "Constant"
+      }
+     ],
+     "default": "SMOOTH"
+    },
+    {
+     "name": "falloff_radius",
+     "label": "Radius",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 1.0
+    },
+    {
+     "name": "falloff_curve",
+     "label": "Falloff Curve",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "readonly": true,
+     "target": "CurveMapping"
+    },
+    {
+     "name": "use_volume_preserve",
+     "label": "Preserve Volume",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "vertex_group",
+     "label": "Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "invert_vertex_group",
+     "label": "Invert",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "texture",
+     "label": "Texture",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Texture"
+    },
+    {
+     "name": "texture_coords",
+     "label": "Texture Coordinates",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "LOCAL",
+       "label": "Local"
+      },
+      {
+       "name": "GLOBAL",
+       "label": "Global"
+      },
+      {
+       "name": "OBJECT",
+       "label": "Object"
+      },
+      {
+       "name": "UV",
+       "label": "UV"
+      }
+     ],
+     "default": "LOCAL"
+    },
+    {
+     "name": "uv_layer",
+     "label": "UV Map",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "texture_coords_object",
+     "label": "Texture Coordinate Object",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "texture_coords_bone",
+     "label": "Texture Coordinate Bone",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    }
+   ]
+  },
+  {
+   "type": "WAVE",
+   "class": "WaveModifier",
+   "label": "Wave",
+   "settings": [
+    {
+     "name": "use_x",
+     "label": "X",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_y",
+     "label": "Y",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_cyclic",
+     "label": "Cyclic",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_normal",
+     "label": "Normals",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_normal_x",
+     "label": "X Normal",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_normal_y",
+     "label": "Y Normal",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_normal_z",
+     "label": "Z Normal",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "time_offset",
+     "label": "Time Offset",
+     "type": "FLOAT",
+     "subtype": "TIME",
+     "min": -1048574.0,
+     "max": 1048574.0,
+     "default": 0.0
+    },
+    {
+     "name": "lifetime",
+     "label": "Lifetime",
+     "type": "FLOAT",
+     "subtype": "TIME",
+     "min": -1048574.0,
+     "max": 1048574.0,
+     "default": 0.0
+    },
+    {
+     "name": "damping_time",
+     "label": "Damping Time",
+     "type": "FLOAT",
+     "subtype": "TIME",
+     "min": -1048574.0,
+     "max": 1048574.0,
+     "default": 10.0
+    },
+    {
+     "name": "falloff_radius",
+     "label": "Falloff Radius",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 0.0
+    },
+    {
+     "name": "start_position_x",
+     "label": "Start Position X",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 0.0
+    },
+    {
+     "name": "start_position_y",
+     "label": "Start Position Y",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 0.0
+    },
+    {
+     "name": "start_position_object",
+     "label": "Start Position Object",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "vertex_group",
+     "label": "Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "invert_vertex_group",
+     "label": "Invert",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "speed",
+     "label": "Speed",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 0.25
+    },
+    {
+     "name": "height",
+     "label": "Height",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 0.5
+    },
+    {
+     "name": "width",
+     "label": "Width",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 1.5
+    },
+    {
+     "name": "narrowness",
+     "label": "Narrowness",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 1.5
+    },
+    {
+     "name": "texture",
+     "label": "Texture",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Texture"
+    },
+    {
+     "name": "texture_coords",
+     "label": "Texture Coordinates",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "LOCAL",
+       "label": "Local"
+      },
+      {
+       "name": "GLOBAL",
+       "label": "Global"
+      },
+      {
+       "name": "OBJECT",
+       "label": "Object"
+      },
+      {
+       "name": "UV",
+       "label": "UV"
+      }
+     ],
+     "default": "LOCAL"
+    },
+    {
+     "name": "uv_layer",
+     "label": "UV Map",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "texture_coords_object",
+     "label": "Texture Coordinate Object",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "texture_coords_bone",
+     "label": "Texture Coordinate Bone",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    }
+   ]
+  },
+  {
+   "type": "CLOTH",
+   "class": "ClothModifier",
+   "label": "Cloth",
+   "settings": [
+    {
+     "name": "settings",
+     "label": "Cloth Settings",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "readonly": true,
+     "target": "ClothSettings"
+    },
+    {
+     "name": "collision_settings",
+     "label": "Cloth Collision Settings",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "readonly": true,
+     "target": "ClothCollisionSettings"
+    },
+    {
+     "name": "solver_result",
+     "label": "Solver Result",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "readonly": true,
+     "target": "ClothSolverResult"
+    },
+    {
+     "name": "point_cache",
+     "label": "Point Cache",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "readonly": true,
+     "target": "PointCache"
+    },
+    {
+     "name": "hair_grid_min",
+     "label": "Hair Grid Minimum",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "readonly": true,
+     "dimensions": [
+      3
+     ],
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "name": "hair_grid_max",
+     "label": "Hair Grid Maximum",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "readonly": true,
+     "dimensions": [
+      3
+     ],
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "name": "hair_grid_resolution",
+     "label": "Hair Grid Resolution",
+     "type": "INT",
+     "subtype": "NONE",
+     "readonly": true,
+     "dimensions": [
+      3
+     ],
+     "min": -2147483648,
+     "max": 2147483647,
+     "default": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "type": "COLLISION",
+   "class": "CollisionModifier",
+   "label": "Collision",
+   "settings": [
+    {
+     "name": "settings",
+     "label": "Settings",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "readonly": true,
+     "target": "CollisionSettings"
+    }
+   ]
+  },
+  {
+   "type": "DYNAMIC_PAINT",
+   "class": "DynamicPaintModifier",
+   "label": "Dynamic Paint",
+   "settings": [
+    {
+     "name": "canvas_settings",
+     "label": "Canvas Settings",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "readonly": true,
+     "target": "DynamicPaintCanvasSettings"
+    },
+    {
+     "name": "brush_settings",
+     "label": "Brush Settings",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "readonly": true,
+     "target": "DynamicPaintBrushSettings"
+    },
+    {
+     "name": "ui_type",
+     "label": "Type",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "CANVAS",
+       "label": "Canvas"
+      },
+      {
+       "name": "BRUSH",
+       "label": "Brush"
+      }
+     ],
+     "default": "CANVAS"
+    }
+   ]
+  },
+  {
+   "type": "EXPLODE",
+   "class": "ExplodeModifier",
+   "label": "Explode",
+   "settings": [
+    {
+     "name": "vertex_group",
+     "label": "Vertex Group",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "protect",
+     "label": "Protect",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.0
+    },
+    {
+     "name": "use_edge_cut",
+     "label": "Cut Edges",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "show_unborn",
+     "label": "Unborn",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "show_alive",
+     "label": "Alive",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "show_dead",
+     "label": "Dead",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_size",
+     "label": "Size",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "particle_uv",
+     "label": "Particle UV",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "invert_vertex_group",
+     "label": "Invert",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    }
+   ]
+  },
+  {
+   "type": "FLUID",
+   "class": "FluidModifier",
+   "label": "Fluid",
+   "settings": [
+    {
+     "name": "domain_settings",
+     "label": "Domain Settings",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "readonly": true,
+     "target": "FluidDomainSettings"
+    },
+    {
+     "name": "flow_settings",
+     "label": "Flow Settings",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "readonly": true,
+     "target": "FluidFlowSettings"
+    },
+    {
+     "name": "effector_settings",
+     "label": "Effector Settings",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "readonly": true,
+     "target": "FluidEffectorSettings"
+    },
+    {
+     "name": "fluid_type",
+     "label": "Type",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "NONE",
+       "label": "None"
+      },
+      {
+       "name": "DOMAIN",
+       "label": "Domain"
+      },
+      {
+       "name": "FLOW",
+       "label": "Flow"
+      },
+      {
+       "name": "EFFECTOR",
+       "label": "Effector"
+      }
+     ],
+     "default": "NONE"
+    }
+   ]
+  },
+  {
+   "type": "OCEAN",
+   "class": "OceanModifier",
+   "label": "Ocean",
+   "settings": [
+    {
+     "name": "geometry_mode",
+     "label": "Geometry",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "GENERATE",
+       "label": "Generate"
+      },
+      {
+       "name": "DISPLACE",
+       "label": "Displace"
+      }
+     ],
+     "default": "GENERATE"
+    },
+    {
+     "name": "size",
+     "label": "Size",
+     "type": "FLOAT",
+     "subtype": "UNSIGNED",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 1.0
+    },
+    {
+     "name": "repeat_x",
+     "label": "Repeat X",
+     "type": "INT",
+     "subtype": "UNSIGNED",
+     "min": 1,
+     "max": 1024,
+     "default": 1
+    },
+    {
+     "name": "repeat_y",
+     "label": "Repeat Y",
+     "type": "INT",
+     "subtype": "UNSIGNED",
+     "min": 1,
+     "max": 1024,
+     "default": 1
+    },
+    {
+     "name": "use_normals",
+     "label": "Generate Normals",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_foam",
+     "label": "Generate Foam",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_spray",
+     "label": "Generate Spray Map",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "invert_spray",
+     "label": "Invert Spray",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "spray_layer_name",
+     "label": "Spray Map",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "resolution",
+     "label": "Render Resolution",
+     "type": "INT",
+     "subtype": "UNSIGNED",
+     "min": 1,
+     "max": 1024,
+     "default": 7
+    },
+    {
+     "name": "viewport_resolution",
+     "label": "Viewport Resolution",
+     "type": "INT",
+     "subtype": "UNSIGNED",
+     "min": 1,
+     "max": 1024,
+     "default": 7
+    },
+    {
+     "name": "spatial_size",
+     "label": "Spatial Size",
+     "type": "INT",
+     "subtype": "NONE",
+     "min": -2147483648,
+     "max": 2147483647,
+     "default": 50
+    },
+    {
+     "name": "wind_velocity",
+     "label": "Wind Velocity",
+     "type": "FLOAT",
+     "subtype": "VELOCITY",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 30.0
+    },
+    {
+     "name": "damping",
+     "label": "Damping",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.5
+    },
+    {
+     "name": "wave_scale_min",
+     "label": "Smallest Wave",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 0.009999999776482582
+    },
+    {
+     "name": "wave_alignment",
+     "label": "Wave Alignment",
+     "type": "FLOAT",
+     "subtype": "UNSIGNED",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.0
+    },
+    {
+     "name": "wave_direction",
+     "label": "Wave Direction",
+     "type": "FLOAT",
+     "subtype": "ANGLE",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 0.0
+    },
+    {
+     "name": "wave_scale",
+     "label": "Wave Scale",
+     "type": "FLOAT",
+     "subtype": "UNSIGNED",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 1.0
+    },
+    {
+     "name": "depth",
+     "label": "Depth",
+     "type": "FLOAT",
+     "subtype": "DISTANCE",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 200.0
+    },
+    {
+     "name": "foam_coverage",
+     "label": "Foam Coverage",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": -3.4028234663852886e+38,
+     "max": 3.4028234663852886e+38,
+     "default": 0.0
+    },
+    {
+     "name": "bake_foam_fade",
+     "label": "Foam Fade",
+     "type": "FLOAT",
+     "subtype": "UNSIGNED",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 0.9800000190734863
+    },
+    {
+     "name": "foam_layer_name",
+     "label": "Foam Layer Name",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "choppiness",
+     "label": "Choppiness",
+     "type": "FLOAT",
+     "subtype": "UNSIGNED",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 1.0
+    },
+    {
+     "name": "time",
+     "label": "Time",
+     "type": "FLOAT",
+     "subtype": "UNSIGNED",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 1.0
+    },
+    {
+     "name": "spectrum",
+     "label": "Spectrum",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "PHILLIPS",
+       "label": "Turbulent Ocean"
+      },
+      {
+       "name": "PIERSON_MOSKOWITZ",
+       "label": "Established Ocean"
+      },
+      {
+       "name": "JONSWAP",
+       "label": "Established Ocean (Sharp Peaks)"
+      },
+      {
+       "name": "TEXEL_MARSEN_ARSLOE",
+       "label": "Shallow Water"
+      }
+     ],
+     "default": "PHILLIPS"
+    },
+    {
+     "name": "fetch_jonswap",
+     "label": "Fetch",
+     "type": "FLOAT",
+     "subtype": "UNSIGNED",
+     "min": 0.0,
+     "max": 3.4028234663852886e+38,
+     "default": 120.0
+    },
+    {
+     "name": "sharpen_peak_jonswap",
+     "label": "Sharpen Peak",
+     "type": "FLOAT",
+     "subtype": "UNSIGNED",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.0
+    },
+    {
+     "name": "random_seed",
+     "label": "Random Seed",
+     "type": "INT",
+     "subtype": "UNSIGNED",
+     "min": 0,
+     "max": 2147483647,
+     "default": 0
+    },
+    {
+     "name": "frame_start",
+     "label": "Bake Start",
+     "type": "INT",
+     "subtype": "TIME",
+     "min": -2147483648,
+     "max": 2147483647,
+     "default": 1
+    },
+    {
+     "name": "frame_end",
+     "label": "Bake End",
+     "type": "INT",
+     "subtype": "TIME",
+     "min": -2147483648,
+     "max": 2147483647,
+     "default": 250
+    },
+    {
+     "name": "is_cached",
+     "label": "Ocean is Cached",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "readonly": true,
+     "default": false
+    },
+    {
+     "name": "filepath",
+     "label": "Cache Path",
+     "type": "STRING",
+     "subtype": "DIR_PATH"
+    }
+   ]
+  },
+  {
+   "type": "PARTICLE_INSTANCE",
+   "class": "ParticleInstanceModifier",
+   "label": "Particle Instance",
+   "settings": [
+    {
+     "name": "object",
+     "label": "Object",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "Object"
+    },
+    {
+     "name": "particle_system_index",
+     "label": "Particle System Number",
+     "type": "INT",
+     "subtype": "NONE",
+     "min": 1,
+     "max": 32767,
+     "default": 1
+    },
+    {
+     "name": "particle_system",
+     "label": "Particle System",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "target": "ParticleSystem"
+    },
+    {
+     "name": "axis",
+     "label": "Axis",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "X",
+       "label": "X"
+      },
+      {
+       "name": "Y",
+       "label": "Y"
+      },
+      {
+       "name": "Z",
+       "label": "Z"
+      }
+     ],
+     "default": "Z"
+    },
+    {
+     "name": "space",
+     "label": "Space",
+     "type": "ENUM",
+     "subtype": "NONE",
+     "items": [
+      {
+       "name": "LOCAL",
+       "label": "Local"
+      },
+      {
+       "name": "WORLD",
+       "label": "World"
+      }
+     ],
+     "default": "WORLD"
+    },
+    {
+     "name": "use_normal",
+     "label": "Regular",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_children",
+     "label": "Children",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_path",
+     "label": "Path",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "show_unborn",
+     "label": "Unborn",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "show_alive",
+     "label": "Alive",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "show_dead",
+     "label": "Dead",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": true
+    },
+    {
+     "name": "use_preserve_shape",
+     "label": "Keep Shape",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "use_size",
+     "label": "Size",
+     "type": "BOOLEAN",
+     "subtype": "NONE",
+     "default": false
+    },
+    {
+     "name": "position",
+     "label": "Position",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 1.0
+    },
+    {
+     "name": "random_position",
+     "label": "Random Position",
+     "type": "FLOAT",
+     "subtype": "NONE",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.0
+    },
+    {
+     "name": "rotation",
+     "label": "Rotation",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.0
+    },
+    {
+     "name": "random_rotation",
+     "label": "Random Rotation",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.0
+    },
+    {
+     "name": "particle_amount",
+     "label": "Particle Amount",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 1.0
+    },
+    {
+     "name": "particle_offset",
+     "label": "Particle Offset",
+     "type": "FLOAT",
+     "subtype": "FACTOR",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.0
+    },
+    {
+     "name": "index_layer_name",
+     "label": "Index Layer Name",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    },
+    {
+     "name": "value_layer_name",
+     "label": "Value Layer Name",
+     "type": "STRING",
+     "subtype": "NONE",
+     "default": ""
+    }
+   ]
+  },
+  {
+   "type": "PARTICLE_SYSTEM",
+   "class": "ParticleSystemModifier",
+   "label": "Particle System",
+   "settings": [
+    {
+     "name": "particle_system",
+     "label": "Particle System",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "readonly": true,
+     "target": "ParticleSystem"
+    }
+   ]
+  },
+  {
+   "type": "SOFT_BODY",
+   "class": "SoftBodyModifier",
+   "label": "Soft Body",
+   "settings": [
+    {
+     "name": "settings",
+     "label": "Soft Body Settings",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "readonly": true,
+     "target": "SoftBodySettings"
+    },
+    {
+     "name": "point_cache",
+     "label": "Soft Body Point Cache",
+     "type": "POINTER",
+     "subtype": "NONE",
+     "readonly": true,
+     "target": "PointCache"
+    }
+   ]
+  },
+  {
+   "type": "SURFACE",
+   "class": "SurfaceModifier",
+   "label": "Surface",
+   "settings": []
+  }
+ ]
+}

@@ -12,6 +12,7 @@ Bugs and ideas go in [issues](https://github.com/bottlenoselabs/sdk/issues). For
   actions/cs-release/                           The release action, for other repositories
   workflows/main.yml, release.yml               This repository's own CI, which uses the reusable workflows and the action
 bindgen/SDL/             Generates the SDL C# bindings (bindgen.sh, with c2ffi and c2cs from dotnet-tools.json)
+bindgen/Blender/         Generates the C# classes for Blender's modifiers (bindgen.sh)
 ext/
   SDL/                   SDL's C source, a Git submodule pinned to an SDL release
   build-sdl.sh           Builds the native SDL library into lib/<runtime identifier>/
@@ -40,9 +41,11 @@ src/cs/
     SDL.Native/          bottlenoselabs.SDL.Native: the native SDL library for every platform
     SDL.ShaderCross.Native/  bottlenoselabs.SDL.ShaderCross.Native: the native SDL_shadercross library for every platform
     Templates/           bottlenoselabs.Templates: the bl-game, bl-webapp and bl-lib templates
-    Assetyard/           bottlenoselabs.Assetyard: the .NET tool that cooks a game's assets, such as shaders
+    Assetyard/           bottlenoselabs.Assetyard: the .NET tool that cooks a game's assets, such as shaders and models
+    Assetyard.Modeling.Blender/  bottlenoselabs.Assetyard.Modeling.Blender: the library C# model scripts use; Generated/ is written by bindgen
   games/                 Small games for trying out the GameApp SDK and SDL from source: Paddles, and Lava for shader hot reload
   tests/SDL.Tests/       Unit tests for SDL and its source generators, from source: `dotnet test` in src/cs
+  tests/Assetyard.Modeling.Blender.Tests/  Unit tests for Assetyard.Modeling.Blender; some need Blender, and are skipped without it
   tests/Consumers/       Test projects that use the packed SDKs, and test.sh
   tests/Assetyard/       Raw assets for Assetyard to cook, and test.sh, which installs the packed tool and runs it
   tests/ShaderCrossNative/  An app that compiles a shader with the packed SDL.ShaderCross.Native, and test.sh
@@ -156,17 +159,31 @@ git add ext/SDL
 
 ## Assetyard
 
-`src/cs/production/Assetyard` is a .NET tool that cooks a game's assets, from `Assets/Raw` into `Assets/Cooked` with the same folders and file names: `assetyard cook` once, or `assetyard watch` while the game runs. Shaders are the first kind of asset; it compiles them with SDL_shadercross (see below). Files with nothing to cook are copied as they are. Its README explains how games use it.
+`src/cs/production/Assetyard` is a .NET tool that cooks a game's assets, from `Assets/Raw` into `Assets/Cooked` with the same folders and file names: `assetyard cook` once, or `assetyard watch` while the game runs. It compiles shaders with SDL_shadercross (see below), and cooks models by running `Blender/cook_model.py` in the computer's Blender, which isn't in the packages. A C# model script runs first: `Model.Save` writes the model as JSON, and `Blender/model.py` makes it in Blender. When that JSON changes, change `Format` in `Model.cs`, `FORMAT` in `model.py`, and the check in `test.sh`. Files with nothing to cook are copied as they are. Its README explains how games use it.
 
 It's packed as one package per platform, plus a small one that points to them, so `dotnet tool install` downloads only the user's platform. Each platform package carries that platform's SDL_shadercross from `lib/shadercross/`, in `shadercross/` next to the tool. The packages are framework-dependent, so all six pack on any computer: a local pack only has SDL_shadercross for the platforms in `lib/shadercross/`, and releases set `RequireShaderCrossTools` to fail unless every package has its own.
 
-To try it from source, build it and run `dotnet artifacts/bin/Assetyard/debug/Assetyard.dll cook <folder>`. To try it as users install it, pack it and run `src/cs/tests/Assetyard/test.sh`, which CI also runs for Linux x64:
+To try it from source, build it and run `dotnet artifacts/bin/Assetyard/debug/Assetyard.dll cook <folder>`. To try it as users install it, pack it and run `src/cs/tests/Assetyard/test.sh`, which CI also runs for Linux x64. CI has no Blender, so it only runs the model scripts, and skips cooking them: run the script on a computer with Blender after changing that.
 
 ```bash
 ext/build-shadercross.sh                          # Once: SDL_shadercross for this computer, in lib/shadercross/
 dotnet pack src/cs/production/Assetyard
+dotnet pack src/cs/production/Assetyard.Modeling.Blender
 src/cs/tests/Assetyard/test.sh
 ```
+
+### Blender's modifiers
+
+`src/cs/production/Assetyard.Modeling.Blender` has a C# class for each of Blender's modifiers that a script can use with settings alone. Blender has no C API to generate them from, but it describes its own API while it runs, which it calls RNA. `bindgen/Blender/bindgen.sh` works in two steps:
+
+```bash
+bindgen/Blender/bindgen.sh extract     # Read the modifiers of this computer's Blender into bindgen/Blender/rna.json
+bindgen/Blender/bindgen.sh generate    # Write the C# classes from rna.json; doesn't need Blender
+```
+
+Don't edit `Generated/` by hand. Commit it together with `rna.json`; CI fails if they don't match. The modifiers that are left out, and why, are at the top of `generate.cs`. Blender's descriptions of its settings are left out too: they're text from its GPL source, and this repository is MIT.
+
+To upgrade Blender, run both steps with the new version, then `dotnet test --project tests/Assetyard.Modeling.Blender.Tests` from `src/cs`. It sets every setting of every modifier, and checks in Blender that each one arrives. CI has no Blender and skips that test, so run it on your computer.
 
 ## SDL_shadercross
 

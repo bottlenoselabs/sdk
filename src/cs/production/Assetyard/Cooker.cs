@@ -4,8 +4,8 @@
 namespace bottlenoselabs.Assetyard;
 
 /// <summary>
-///     Cooks assets from Assets/Raw into Assets/Cooked: shaders with <see cref="ShaderCooker" />, and every other file copied as it
-///     is, so Assets/Cooked always has everything the game loads.
+///     Cooks assets from Assets/Raw into Assets/Cooked: shaders with <see cref="ShaderCooker" />, models with
+///     <see cref="ModelCooker" />, and every other file copied as it is, so Assets/Cooked always has everything the game loads.
 /// </summary>
 internal static class Cooker
 {
@@ -63,12 +63,26 @@ internal static class Cooker
     }
 
     /// <summary>
+    ///     Cooks every model script of <paramref name="project" />, after C# they may include changed.
+    /// </summary>
+    public static void CookModelScripts(AssetProject project)
+    {
+        var scripts = Directory.EnumerateFiles(project.RawPath, "*", SearchOption.AllDirectories)
+            .Where(path => ModelCooker.IsScript(path) && !IsInHiddenFolder(project, path));
+        Parallel.ForEach(scripts, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, script =>
+            ModelCooker.Cook(project, script));
+    }
+
+    /// <summary>
     ///     Cooks one raw file. Returns true when it cooked, false when it failed, and null when there was nothing to do: an
-    ///     include, a hidden file, or a copy that's already up to date.
+    ///     include, a hidden or leftover file, or a cooked file that's already up to date.
     /// </summary>
     public static bool? Cook(AssetProject project, string rawPath, ShaderCross shaderCross)
     {
-        if (AssetProject.IsHidden(rawPath) || ShaderCooker.IsInclude(rawPath))
+        if (AssetProject.IsHidden(rawPath) ||
+            ShaderCooker.IsInclude(rawPath) ||
+            ModelCooker.IsInclude(rawPath) ||
+            ModelCooker.IsLeftover(rawPath))
         {
             return null;
         }
@@ -76,6 +90,11 @@ internal static class Cooker
         if (ShaderCooker.IsShader(rawPath))
         {
             return ShaderCooker.Cook(project, rawPath, shaderCross);
+        }
+
+        if (ModelCooker.IsModel(rawPath))
+        {
+            return ModelCooker.Cook(project, rawPath);
         }
 
         return Copy(project, rawPath) ? true : null;
@@ -94,6 +113,12 @@ internal static class Cooker
         if (ShaderCooker.IsShader(rawPath))
         {
             ShaderCooker.DeleteCooked(project, rawPath);
+            return;
+        }
+
+        if (ModelCooker.IsModel(rawPath))
+        {
+            ModelCooker.DeleteCooked(project, rawPath);
             return;
         }
 

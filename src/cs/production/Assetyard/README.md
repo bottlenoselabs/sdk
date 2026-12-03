@@ -1,6 +1,6 @@
 # bottlenoselabs.Assetyard
 
-Cooks a game's assets: from the files you edit, in `Assets/Raw`, to the files the game loads, in `Assets/Cooked`. Once, or each time you save one while the game runs. Shaders are the first kind of asset; files with nothing to cook are copied as they are.
+Cooks a game's assets: from the files you edit, in `Assets/Raw`, to the files the game loads, in `Assets/Cooked`. Once, or each time you save one while the game runs. It cooks shaders and 3D models; files with nothing to cook are copied as they are.
 
 ## Install
 
@@ -43,6 +43,47 @@ Name HLSL shaders after their stage: `Sprite.vert.hlsl`, `Sprite.frag.hlsl` or `
 Other `.hlsl` and `.hlsli` files can be shared with `#include`, by a path relative to the shader. They aren't cooked themselves, and changing one cooks every shader in its `Assets/Raw` again.
 
 A shader that doesn't compile prints the compiler's error with its file and line, and keeps its previous cooked files.
+
+## Models
+
+Make 3D models with [Blender](https://www.blender.org), in either of two ways. Both are cooked to a `.glb` file (binary glTF), with the meshes, materials, skeletons and animations:
+
+| File | What it is | Cooked to |
+| --- | --- | --- |
+| `Crate.blend` | A model you make in Blender | `Crate.glb` |
+| `Tree.model.cs` | A C# script that describes a model, which Blender then makes | `Tree.glb` |
+
+A script is a [single-file C# app](https://learn.microsoft.com/dotnet/core/sdk/file-based-apps) that uses the package [`bottlenoselabs.Assetyard.Modeling.Blender`](https://www.nuget.org/packages/bottlenoselabs.Assetyard.Modeling.Blender), in the same version as Assetyard:
+
+```csharp
+#:package bottlenoselabs.Assetyard.Modeling.Blender@<version>
+
+using System.Numerics;
+using bottlenoselabs.Assetyard.Modeling.Blender;
+
+var model = new Model();
+var wood = new Material("Wood", new Vector3(0.45f, 0.26f, 0.12f));
+var crate = model.AddMesh("Crate", Mesh.CreateBox(Vector3.One), wood);
+crate.Modifiers.Add(new BevelModifier { Width = 0.02f });
+model.Save();
+```
+
+Scripts can share code: put it in other `.cs` files, which aren't cooked themselves, and include them with `#:include Palette.cs`, by a path relative to the script. Changing one while watching cooks every script in its `Assets/Raw` again. [The scripts Assetyard is tested with](https://github.com/bottlenoselabs/sdk/tree/main/src/cs/tests/Assetyard/Models) make a crate, a house on a hilly ground, a tree and an animated character.
+
+- `bottlenoselabs.Sdk.GameApp` leaves the C# in `Assets/Raw` out of the game. With another SDK, add `<Compile Remove="Assets/Raw/**/*" />` to the project.
+- Scripts can't do textures, UV maps, vertex colors or shape keys yet. Use a `.blend` file for those.
+- Scripts run with your permissions, so only cook those you trust. Python inside `.blend` files that needs Blender's "Auto Run Python Scripts" doesn't run.
+- Use a fixed seed for random numbers, so a script makes the same model each time.
+
+In `.blend` files:
+
+- Modifiers are applied, except in a file that has shape keys: applying them would drop the shape keys.
+- Objects disabled in renders are left out, such as the cutter of a boolean modifier. So are cameras and lights.
+- When a texture or library that the file links to changes, save the `.blend` file again, or run `assetyard cook`.
+
+A script that fails prints the error with its file and line, and keeps its previous cooked file.
+
+Assetyard doesn't include Blender. It looks for it in `PATH`, then in the usual folder on macOS and Windows; set the `ASSETYARD_BLENDER` environment variable to the path of another one. Only cooking models needs it, and that includes CI: install Blender there before assets are cooked.
 
 ## Platforms
 
