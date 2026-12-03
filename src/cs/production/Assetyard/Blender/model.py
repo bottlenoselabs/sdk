@@ -12,7 +12,7 @@ import bpy
 from modifiers import add_modifier
 
 # Also in Model.cs
-FORMAT = 2
+FORMAT = 3
 
 
 def build(description, folder):
@@ -25,9 +25,11 @@ def build(description, folder):
     scene = bpy.context.scene
     scene.render.fps = description["frames_per_second"]
     materials = {item["name"]: create_material(item, folder) for item in description["materials"]}
+    # Modifiers such as a boolean join meshes, and what comes from one without colors would be black: so all meshes have them, or none
+    has_colors = any(item["mesh"]["face_colors"] is not None for item in description["objects"] if "mesh" in item)
     objects = {}
     for item in description["objects"]:
-        data = create_armature(item) if "bones" in item else create_mesh(item, materials)
+        data = create_armature(item) if "bones" in item else create_mesh(item, materials, has_colors)
         result = bpy.data.objects.new(item["name"], data)
         # Blender shortens long names
         if result.name != item["name"]:
@@ -60,23 +62,47 @@ def create_material(item, folder):
     shader.inputs["Roughness"].default_value = item["roughness"]
     shader.inputs["Metallic"].default_value = item["metallic"]
     if item["texture"] is not None:
-        add_texture(material, shader.inputs["Base Color"], item, folder)
+        add_color_texture(material, shader.inputs["Base Color"], item, folder)
+    if item["normal_texture"] is not None:
+        add_normal_texture(material, shader.inputs["Normal"], item, folder)
     return material
 
 
-def add_texture(material, color_input, item, folder):
-    path = os.path.normpath(os.path.join(folder, item["texture"]))
+def load_image(item, name, color_space, folder):
+    path = os.path.normpath(os.path.join(folder, name))
     if not os.path.isfile(path):
         raise ValueError(f"the material {item['name']}: there's no texture at {path}")
-    image = bpy.data.images.load(path, check_existing=True)
+    # Materials share an image, so it's in the .glb file once
+    for image in bpy.data.images:
+        if image.filepath == path and image.colorspace_settings.name == color_space:
+            return image
+    image = bpy.data.images.load(path)
     # Blender only finds out that a file isn't an image when something needs its size
     if 0 in image.size:
         raise ValueError(f"the material {item['name']}: Blender can't read the texture {path}")
+    image.colorspace_settings.name = color_space
+    return image
 
-    tree = material.node_tree
-    texture = tree.nodes.new("ShaderNodeTexImage")
+
+def add_image_node(material, item, image):
+    texture = material.node_tree.nodes.new("ShaderNodeTexImage")
     texture.image = image
     texture.interpolation = "Closest" if item["texture_sharp"] else "Linear"
+    return texture
+
+
+def add_normal_texture(material, normal_input, item, folder):
+    tree = material.node_tree
+    texture = add_image_node(material, item, load_image(item, item["normal_texture"], "Non-Color", folder))
+    normal_map = tree.nodes.new("ShaderNodeNormalMap")
+    normal_map.inputs["Strength"].default_value = item["normal_strength"]
+    tree.links.new(texture.outputs["Color"], normal_map.inputs["Color"])
+    tree.links.new(normal_map.outputs["Normal"], normal_input)
+
+
+def add_color_texture(material, color_input, item, folder):
+    tree = material.node_tree
+    texture = add_image_node(material, item, load_image(item, item["texture"], "sRGB", folder))
     if item["color"] == [1, 1, 1]:
         tree.links.new(texture.outputs["Color"], color_input)
         return
@@ -92,7 +118,7 @@ def add_texture(material, color_input, item, folder):
     tree.links.new(next(socket for socket in mix.outputs if socket.type == "RGBA"), color_input)
 
 
-def create_mesh(item, materials):
+def create_mesh(item, materials, has_colors):
     source = item["mesh"]
     mesh = bpy.data.meshes.new(item["name"])
     mesh.from_pydata(source["vertices"], source["edges"], source["faces"], shade_flat=not source["smooth"])
@@ -101,6 +127,12 @@ def create_mesh(item, materials):
     mesh.polygons.foreach_set("material_index", source["face_materials"])
     if source["face_uvs"] is not None:
         mesh.uv_layers.new(name="UVMap").data.foreach_set("uv", source["face_uvs"])
+    if has_colors:
+        # cook_model.py exports the active one
+        colors = mesh.color_attributes.new(name="Color", type="FLOAT_COLOR", domain="CORNER")
+        colors.data.foreach_set("color", source["face_colors"] or [1.0] * (len(mesh.loops) * 4))
+        mesh.color_attributes.active_color = colors
+        mesh.color_attributes.render_color_index = 0
     mesh.update()
     return mesh
 

@@ -21,6 +21,8 @@ Use the same version as Assetyard.
 
 - **Meshes:** `Mesh.CreateBox`, `CreateGrid`, `CreateCylinder`, `CreateCone`, `CreateSphere`, `CreateIcosphere` and `CreateRevolved`, or your own with `AddVertex` and `AddFace`. Vertices can be read and changed. `Noise` has smooth randomness for hills and rocks.
 - **Textures:** `Material.Texture` is the path of a `.png` or `.jpg` image, relative to the script. Its colors are multiplied with the material's `Color`, so use white (`Vector3.One`) to keep them as they are. Set `IsTextureSharp` for pixel art.
+- **Normal maps:** `Material.NormalTexture` is an image of small bumps, and `NormalStrength` is how strong they are. Green is up, as in Blender and OpenGL.
+- **Vertex colors:** `mesh.SetColors(position => ...)` gives each vertex a color by where it is, such as darker at the bottom. `MeshFace.Colors` has them for each face, so faces can differ in color without a material each. They're multiplied with the material's color and texture.
 - **UV maps:** the basic shapes have one. `ScaleTexCoords` repeats the image, and `AddFace` takes texture coordinates for your own faces: (0, 0) is the bottom left of the image, as in Blender. The UV map's name is `UVMap`, for modifiers that ask for one.
 - **Modifiers:** a class for each of Blender's modifiers that only needs settings, such as `BevelModifier`, `BooleanModifier`, `MirrorModifier` and `SubsurfModifier`. Settings you don't set keep Blender's value. They're applied when the model is cooked, so a script can't read their result.
 - **Skeletons:** `model.AddSkeleton` and `AddBone`, then `MeshObject.Skeleton` and `SetBoneWeight`.
@@ -28,6 +30,6 @@ Use the same version as Assetyard.
 
 Z is up, as in Blender. The `.glb` file has Y up, as glTF does.
 
-Not yet: vertex colors, shape keys, and textures for anything other than the color, such as normal maps. Use a `.blend` file for those; Assetyard cooks it too.
+Not yet: shape keys, and textures for anything other than the color and normals, such as the roughness. Use a `.blend` file for those; Assetyard cooks it too.
 
 Built by [bottlenoselabs/sdk](https://github.com/bottlenoselabs/sdk).

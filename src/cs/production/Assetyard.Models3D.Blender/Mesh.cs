@@ -329,6 +329,21 @@ public sealed class Mesh
     }
 
     /// <summary>
+    ///     Gives every vertex a color by its position, such as darker at the bottom: see <see cref="MeshFace.Colors" />. Vertices that are
+    ///     added or moved afterwards need it again.
+    /// </summary>
+    /// <param name="getColor">Gets the color at a position, as linear red, green and blue from 0 to 1.</param>
+    public void SetColors(Func<Vector3, Vector3> getColor)
+    {
+        ArgumentNullException.ThrowIfNull(getColor);
+        var colors = Vertices.Select(getColor).ToList();
+        for (var i = 0; i < Faces.Count; i++)
+        {
+            Faces[i] = Faces[i] with { Colors = [.. Faces[i].Vertices.Select(vertex => colors[vertex])] };
+        }
+    }
+
+    /// <summary>
     ///     Adds an edge that isn't part of a face.
     /// </summary>
     public void AddEdge(int start, int end)
@@ -378,6 +393,7 @@ public sealed class Mesh
 
         json.WriteEndArray();
         WriteTexCoords(json, Check);
+        WriteColors(json, Check);
         json.WriteStartArray("face_materials");
         foreach (var face in Faces)
         {
@@ -463,6 +479,35 @@ public sealed class Mesh
                 check(float.IsFinite(texCoord.X + texCoord.Y), $"has a face with the texture coordinate {texCoord}");
                 json.WriteNumberValue(texCoord.X);
                 json.WriteNumberValue(texCoord.Y);
+            }
+        }
+
+        json.WriteEndArray();
+    }
+
+    private void WriteColors(Utf8JsonWriter json, Action<bool, string> check)
+    {
+        if (Faces.All(face => face.Colors == null))
+        {
+            json.WriteNull("face_colors");
+            return;
+        }
+
+        // Four numbers for each vertex of each face: Blender's colors have an opacity
+        json.WriteStartArray("face_colors");
+        foreach (var face in Faces)
+        {
+            check(
+                face.Colors == null || face.Colors.Count == face.Vertices.Count,
+                $"has a face with {face.Vertices.Count} vertices but {face.Colors?.Count} colors");
+            for (var i = 0; i < face.Vertices.Count; i++)
+            {
+                var color = face.Colors?[i] ?? Vector3.One;
+                check(color is { X: >= 0 and <= 1, Y: >= 0 and <= 1, Z: >= 0 and <= 1 }, $"has a face with the color {color}, which isn't from 0 to 1");
+                json.WriteNumberValue(color.X);
+                json.WriteNumberValue(color.Y);
+                json.WriteNumberValue(color.Z);
+                json.WriteNumberValue(1);
             }
         }
 

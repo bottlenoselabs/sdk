@@ -72,7 +72,7 @@ Scripts can share code: put it in other `.cs` files, which aren't cooked themsel
 
 - `bottlenoselabs.Sdk.GameApp` leaves the C# in `Assets/Raw` out of the game. With another SDK, add `<Compile Remove="Assets/Raw/**/*" />` to the project.
 - Scripts can put `.png` and `.jpg` images on a model, by a path relative to the script. The `.glb` file contains the images it uses. Saving one while watching cooks the scripts that use it again.
-- Scripts can't do vertex colors, shape keys, or textures for anything other than the color, such as normal maps, yet. Use a `.blend` file for those.
+- Scripts can't do shape keys, or textures for anything other than the color and normals, such as the roughness, yet. Use a `.blend` file for those.
 - Scripts run with your permissions, so only cook those you trust. Python inside `.blend` files that needs Blender's "Auto Run Python Scripts" doesn't run.
 - Use a fixed seed for random numbers, so a script makes the same model each time.
 
@@ -80,6 +80,7 @@ In `.blend` files:
 
 - Modifiers are applied, except in a file that has shape keys: applying them would drop the shape keys.
 - Objects disabled in renders are left out, such as the cutter of a boolean modifier. So are cameras and lights.
+- Vertex colors are included when the material uses them, with a Color Attribute node.
 - When a texture or library that the file links to changes, save the `.blend` file again, or run `assetyard cook`.
 
 A script that fails prints the error with its file and line, and keeps its previous cooked file.

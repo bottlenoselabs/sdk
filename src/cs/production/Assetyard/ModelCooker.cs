@@ -212,10 +212,13 @@ internal static class ModelCooker
         using var document = JsonDocument.Parse(File.ReadAllBytes(jsonPath));
         foreach (var material in document.RootElement.GetProperty("materials").EnumerateArray())
         {
-            // Not there when the script's library is an older version, which cook_model.py explains
-            if (material.TryGetProperty("texture", out var texture) && texture.GetString() is { } path)
+            foreach (var property in new[] { "texture", "normal_texture" })
             {
-                textures.Add(Path.GetFullPath(path, folder));
+                // Not there when the script's library is an older version, which cook_model.py explains
+                if (material.TryGetProperty(property, out var texture) && texture.GetString() is { } path)
+                {
+                    textures.Add(Path.GetFullPath(path, folder));
+                }
             }
         }
 
