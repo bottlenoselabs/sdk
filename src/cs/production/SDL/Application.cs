@@ -23,6 +23,9 @@ public abstract unsafe partial class Application : Disposable
 
     private static readonly TimeSpan FramesCounterElapsedTime = TimeSpan.FromSeconds(1);
 
+    // About 60 updates a second
+    private const int NotDrawnWaitMilliseconds = 16;
+
     /// <summary>
     ///     Gets the logger of the application.
     /// </summary>
@@ -234,7 +237,8 @@ public abstract unsafe partial class Application : Disposable
 
     /// <summary>
     ///     Called when the application determines it is time to draw a frame. This is where your application would
-    ///     perform rendering.
+    ///     perform rendering. It isn't called while all windows are minimized or completely covered by others;
+    ///     <see cref="OnUpdate" /> still is, about 60 times a second.
     /// </summary>
     /// <param name="deltaTime">The time passed since the last call to <see cref="OnDraw" />.</param>
     protected virtual void OnDraw(TimeSpan deltaTime)
@@ -274,24 +278,33 @@ public abstract unsafe partial class Application : Disposable
 
         while (!_isExiting)
         {
-            Tick();
+            var isDrawn = Tick();
+            if (!isDrawn && !_isExiting)
+            {
+                // Drawing waits for the screen. Without it, this would go around as fast as it can, and use all of a CPU core. An event ends
+                // the wait early, and stays in the queue
+                _ = SDL_WaitEventTimeout(null, NotDrawnWaitMilliseconds);
+            }
         }
     }
 
-    private void Tick()
+    // Returns whether the application could draw
+    private bool Tick()
     {
         PollEvents();
         ReloadChangedAssets();
         var deltaTime = AdvanceTime();
         OnUpdate(deltaTime);
 
-        if (!_isInBackground && IsAnyWindowVisible())
+        var isDrawn = !_isInBackground && IsAnyWindowVisible();
+        if (isDrawn)
         {
             OnDraw(deltaTime);
             _renderedFramesCount++;
         }
 
         CalculateFramesPerSecond(deltaTime);
+        return isDrawn;
     }
 
     // With no windows at all, the application draws something else, such as into textures
@@ -359,17 +372,6 @@ public abstract unsafe partial class Application : Disposable
                     if (WindowsById.TryGetValue(windowId, out var window))
                     {
                         window.OnResize();
-                    }
-
-                    break;
-                }
-
-            case SDL_EventType.SDL_EVENT_WINDOW_OCCLUDED:
-            case SDL_EventType.SDL_EVENT_WINDOW_EXPOSED:
-                {
-                    if (WindowsById.TryGetValue((int)e.window.windowID.Data, out var window))
-                    {
-                        window.IsOccluded = eventType == SDL_EventType.SDL_EVENT_WINDOW_OCCLUDED;
                     }
 
                     break;
