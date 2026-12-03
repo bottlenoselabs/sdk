@@ -1,6 +1,6 @@
 <Project>
 
-  <!-- Imported by bottlenoselabs.Sdk.GameApp and bottlenoselabs.Sdk.WebApi after the project file but before Microsoft's targets.
+  <!-- Imported by bottlenoselabs.Sdk.GameApp, bottlenoselabs.Sdk.WebApi and bottlenoselabs.Sdk.Tool after the project file but before Microsoft's targets.
        Publish ships the app, not the developer files -->
 
   <!-- Debug symbols: kept out of the publish folder so the app is smaller and harder to reverse engineer. They stay in the build output for crash analysis.

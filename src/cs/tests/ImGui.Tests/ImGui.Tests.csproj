@@ -7,21 +7,9 @@
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>bottlenoselabs.ImGui.Tests</RootNamespace>
-    <!-- xUnit v3 test projects are executables -->
-    <OutputType>Exe</OutputType>
-    <IsPackable>false</IsPackable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <!-- Tests are named for what they check; XML docs on them would only repeat that. (The documentation file stays on: the
-         unnecessary-using check needs it) -->
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
     <_ImGuiLibraryDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../lib/$(NETCoreSdkPortableRuntimeIdentifier)'))</_ImGuiLibraryDirectory>
   </PropertyGroup>
-
-  <ItemGroup>
-    <!-- Runs on Microsoft.Testing.Platform, which global.json picks for `dotnet test` -->
-    <PackageReference Include="xunit.v3" Version="4.0.3" />
-    <Using Include="Xunit" />
-  </ItemGroup>
 
   <ItemGroup>
     <None Include="$(_ImGuiLibraryDirectory)/*dcimgui.*" CopyToOutputDirectory="PreserveNewest" Visible="false" />

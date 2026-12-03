@@ -5,8 +5,8 @@
     "Library"
   ],
   "identity": "bottlenoselabs.Templates.Library",
-  "name": "Library (bottlenoselabs.Sdk)",
-  "description": "A repository for a C# library on bottlenoselabs.Sdk, published to NuGet.org with trusted publishing.",
+  "name": "Library (bottlenoselabs.Sdk.Library)",
+  "description": "A repository for a C# library on bottlenoselabs.Sdk.Library, published to NuGet.org with trusted publishing.",
   "shortName": "bl-lib",
   "sourceName": "MyLibrary",
   "preferNameDirectory": true,

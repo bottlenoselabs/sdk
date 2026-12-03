@@ -1,0 +1,11 @@
+<Project>
+
+  <!-- Imported by bottlenoselabs.Sdk.Tests last, after Microsoft.NET.Sdk's targets -->
+
+  <!-- Implicit, like the packages Microsoft.NET.Sdk adds, so central package management leaves it alone. It runs on Microsoft.Testing.Platform,
+       which `dotnet test` only uses when global.json says so; see docs/reference.md -->
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="$(XunitPackageVersion)" IsImplicitlyDefined="true" />
+  </ItemGroup>
+
+</Project>

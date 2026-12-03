@@ -1,6 +1,11 @@
 {
+  "test": {
+    "runner": "Microsoft.Testing.Platform"
+  },
   "msbuild-sdks": {
-    "bottlenoselabs.Sdk": "0.0.0-pre",
+    "bottlenoselabs.Sdk.Library": "0.0.0-pre",
+    "bottlenoselabs.Sdk.Tool": "0.0.0-pre",
+    "bottlenoselabs.Sdk.Tests": "0.0.0-pre",
     "bottlenoselabs.Sdk.WebApi": "0.0.0-pre",
     "bottlenoselabs.Sdk.WebApp": "0.0.0-pre",
     "bottlenoselabs.Sdk.GameApp": "0.0.0-pre"

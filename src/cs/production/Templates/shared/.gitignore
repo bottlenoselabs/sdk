@@ -1,4 +1,4 @@
-# Build output (bottlenoselabs.Sdk puts everything under the repository root)
+# Build output (the bottlenoselabs.Sdk.* packages put everything under the repository root)
 /artifacts/
 /nupkg/
 

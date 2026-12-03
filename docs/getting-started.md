@@ -32,7 +32,7 @@ dotnet run --project ./src/cs/MyGame
 | --- | --- |
 | `bl-game` | A game on `bottlenoselabs.Sdk.GameApp`. CI builds it, then publishes it for Windows, macOS and Linux |
 | `bl-webapp` | A web app: a Blazor WebAssembly front end with MudBlazor on `bottlenoselabs.Sdk.WebApp`, and an ASP.NET Core back end on `bottlenoselabs.Sdk.WebApi`, ready for NativeAOT |
-| `bl-lib` | A library on `bottlenoselabs.Sdk`, with a workflow that releases it to NuGet.org |
+| `bl-lib` | A library on `bottlenoselabs.Sdk.Library`, with a workflow that releases it to NuGet.org |
 
 Run `git init` before the first build. The SDK puts all build output in an `artifacts/` folder at the Git repository root; outside a Git repository it falls back to a folder next to each project.
 
@@ -49,7 +49,9 @@ The new repository pins the SDK and the reusable workflows to the same release t
        "rollForward": "latestFeature"
      },
      "msbuild-sdks": {
-       "bottlenoselabs.Sdk": "<version>",
+       "bottlenoselabs.Sdk.Library": "<version>",
+       "bottlenoselabs.Sdk.Tool": "<version>",
+       "bottlenoselabs.Sdk.Tests": "<version>",
        "bottlenoselabs.Sdk.WebApi": "<version>",
        "bottlenoselabs.Sdk.WebApp": "<version>",
        "bottlenoselabs.Sdk.GameApp": "<version>"
@@ -61,16 +63,17 @@ The new repository pins the SDK and the reusable workflows to the same release t
 
    | If the project is | Replace | With |
    | --- | --- | --- |
-   | A library, console app or tool | `Microsoft.NET.Sdk` | `bottlenoselabs.Sdk` |
+   | A library | `Microsoft.NET.Sdk` | `bottlenoselabs.Sdk.Library` |
+   | A command line tool, or another console app | `Microsoft.NET.Sdk` | `bottlenoselabs.Sdk.Tool` |
+   | Tests | `Microsoft.NET.Sdk` | `bottlenoselabs.Sdk.Tests`, which also needs [a line in `global.json`](reference.md#bottlenoselabssdktests) |
    | An ASP.NET Core back end | `Microsoft.NET.Sdk.Web` | `bottlenoselabs.Sdk.WebApi` |
    | A Blazor WebAssembly front end | `Microsoft.NET.Sdk.BlazorWebAssembly` | `bottlenoselabs.Sdk.WebApp` |
    | A game | `Microsoft.NET.Sdk` | `bottlenoselabs.Sdk.GameApp` |
 
    ```xml
-   <Project Sdk="bottlenoselabs.Sdk">
+   <Project Sdk="bottlenoselabs.Sdk.Tool">
 
      <PropertyGroup>
-       <OutputType>Exe</OutputType>
        <TargetFramework>net11.0</TargetFramework>
      </PropertyGroup>
 

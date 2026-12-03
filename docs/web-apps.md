@@ -7,7 +7,7 @@ A web app is two projects, each on its own SDK:
 | The front end | `bottlenoselabs.Sdk.WebApp` | `Microsoft.NET.Sdk.BlazorWebAssembly` | In the browser, as WebAssembly |
 | The back end | `bottlenoselabs.Sdk.WebApi` | `Microsoft.NET.Sdk.Web` | On a server, as a native executable |
 
-Types both use, such as requests and responses, go in a third project on `bottlenoselabs.Sdk`, which both reference. The `bl-webapp` template creates all three: `MyWebApp.Web`, `MyWebApp.Api` and `MyWebApp.Shared`.
+Types both use, such as requests and responses, go in a third project on `bottlenoselabs.Sdk.Library`, which both reference. The `bl-webapp` template creates all three: `MyWebApp.Web`, `MyWebApp.Api` and `MyWebApp.Shared`.
 
 Both SDKs add the [settings every Bottlenose Labs SDK has](reference.md).
 

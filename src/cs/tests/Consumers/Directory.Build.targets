@@ -13,9 +13,12 @@
       <_PlatformCount Condition=" '$(IsFreeBSD)' == 'true' ">$([MSBuild]::Add($(_PlatformCount), 1))</_PlatformCount>
       <_DefineConstants>;$(DefineConstants);</_DefineConstants>
       <!-- Each consumer project is named after the SDK it uses -->
-      <_ExpectedSdkName Condition=" '$(MSBuildProjectName)' == 'Console' ">bottlenoselabs.Sdk</_ExpectedSdkName>
+      <_ExpectedSdkName Condition=" '$(MSBuildProjectName)' == 'Library' ">bottlenoselabs.Sdk.Library</_ExpectedSdkName>
+      <_ExpectedSdkName Condition=" '$(MSBuildProjectName)' == 'Tool' ">bottlenoselabs.Sdk.Tool</_ExpectedSdkName>
+      <_ExpectedSdkName Condition=" '$(MSBuildProjectName)' == 'Tests' ">bottlenoselabs.Sdk.Tests</_ExpectedSdkName>
       <_ExpectedSdkName Condition=" '$(MSBuildProjectName)' == 'WebApi' ">bottlenoselabs.Sdk.WebApi</_ExpectedSdkName>
       <_ExpectedSdkName Condition=" '$(MSBuildProjectName)' == 'WebApp' ">bottlenoselabs.Sdk.WebApp</_ExpectedSdkName>
+      <_IsNativeConsumer Condition=" '$(MSBuildProjectName)' == 'Tool' OR '$(MSBuildProjectName)' == 'WebApi' OR '$(MSBuildProjectName)' == 'GameApp' ">true</_IsNativeConsumer>
       <_IsWebAssemblyConsumer Condition=" '$(MSBuildProjectName)' == 'WebApp' ">true</_IsWebAssemblyConsumer>
       <_ExpectedSdkName Condition=" '$(MSBuildProjectName)' == 'GameApp' ">bottlenoselabs.Sdk.GameApp</_ExpectedSdkName>
     </PropertyGroup>
@@ -24,6 +27,7 @@
       <_DisableRuntimeMarshalling Include="@(AssemblyAttribute)" Condition=" '%(Identity)' == 'System.Runtime.CompilerServices.DisableRuntimeMarshallingAttribute' " />
       <_ExcludeFromCodeCoverage Include="@(AssemblyAttribute)" Condition=" '%(Identity)' == 'System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage' " />
       <_SdlPackageReference Include="@(PackageReference)" Condition=" '%(Identity)' == 'bottlenoselabs.SDL' " />
+      <_XunitPackageReference Include="@(PackageReference)" Condition=" '%(Identity)' == 'xunit.v3' " />
       <_MudBlazorPackageReference Include="@(PackageReference)" Condition=" '%(Identity)' == 'MudBlazor' " />
     </ItemGroup>
 
@@ -45,12 +49,14 @@
     <Error Condition=" '$(IsEnabledCodeCoverage)' == 'false' AND '@(_ExcludeFromCodeCoverage)' == '' " Text="IsEnabledCodeCoverage is false, but the assembly is not excluded from code coverage." />
     <Error Condition=" '$(IsEnabledCodeCoverage)' != 'false' AND '@(_ExcludeFromCodeCoverage)' != '' " Text="IsEnabledCodeCoverage is not false, but the assembly is excluded from code coverage." />
 
-    <!-- Compilation: NativeAOT for Release executables only, except WebAssembly apps, which publishing trims; AOT analyzers always -->
-    <Error Condition=" '$(Configuration)' == 'Release' AND '$(_IsWebAssemblyConsumer)' != 'true' AND '$(PublishAot)' != 'true' " Text="PublishAot is '$(PublishAot)' in Release, expected 'true'." />
+    <!-- Compilation: NativeAOT for Release executables only, except WebAssembly apps, which publishing trims, and tests; AOT analyzers always, except for
+         those two -->
+    <Error Condition=" '$(Configuration)' == 'Release' AND '$(_IsNativeConsumer)' == 'true' AND '$(PublishAot)' != 'true' " Text="PublishAot is '$(PublishAot)' in Release, expected 'true'." />
     <Error Condition=" '$(_IsWebAssemblyConsumer)' == 'true' AND '$(PublishAot)' == 'true' " Text="PublishAot is 'true' for a WebAssembly app, which can't use NativeAOT." />
     <Error Condition=" '$(_IsWebAssemblyConsumer)' == 'true' AND '$(PublishTrimmed)' != 'true' " Text="PublishTrimmed is '$(PublishTrimmed)' for a WebAssembly app, expected 'true'." />
     <Error Condition=" '$(Configuration)' != 'Release' AND '$(PublishAot)' == 'true' " Text="PublishAot is 'true' in $(Configuration), expected it unset." />
-    <Error Condition=" '$(_IsWebAssemblyConsumer)' != 'true' AND '$(EnableAotAnalyzer)' != 'true' " Text="EnableAotAnalyzer is '$(EnableAotAnalyzer)', expected 'true'." />
+    <Error Condition=" '$(_IsNativeConsumer)' != 'true' AND '$(PublishAot)' == 'true' " Text="PublishAot is 'true' for $(MSBuildProjectName), expected it unset." />
+    <Error Condition=" '$(_IsWebAssemblyConsumer)' != 'true' AND '$(MSBuildProjectName)' != 'Tests' AND '$(EnableAotAnalyzer)' != 'true' " Text="EnableAotAnalyzer is '$(EnableAotAnalyzer)', expected 'true'." />
     <Error Condition=" '$(TieredCompilation)' == 'false' " Text="TieredCompilation is 'false'; the runtime default is expected." />
 
     <!-- Project defaults -->
@@ -63,6 +69,15 @@
     <Error Condition=" '$(GameAppBundleIdentifier)' != '' AND $(GameAppBundleIdentifier.Contains('bottlenose')) " Text="GameAppBundleIdentifier is '$(GameAppBundleIdentifier)'; it must not name Bottlenose Labs." />
     <Error Condition=" '$(Nullable)' != 'enable' " Text="Nullable is '$(Nullable)', expected 'enable'." />
     <Error Condition=" '$(TreatWarningsAsErrors)' != 'true' " Text="TreatWarningsAsErrors is '$(TreatWarningsAsErrors)', expected 'true'." />
+
+    <!-- Library, tool and tests: what kind of project it is, without the project saying so -->
+    <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.Library' AND '$(OutputType)' != 'Library' " Text="Library OutputType is '$(OutputType)', expected 'Library'." />
+    <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.Library' AND '$(IsAotCompatible)' != 'true' " Text="Library IsAotCompatible is '$(IsAotCompatible)', expected 'true'." />
+    <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.Tool' AND '$(OutputType)' != 'Exe' " Text="Tool OutputType is '$(OutputType)', expected 'Exe'." />
+    <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.Tool' AND '$(CopyOutputSymbolsToPublishDirectory)' != 'false' " Text="Tool CopyOutputSymbolsToPublishDirectory is '$(CopyOutputSymbolsToPublishDirectory)', expected 'false'." />
+    <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.Tests' AND '$(OutputType)' != 'Exe' " Text="Tests OutputType is '$(OutputType)', expected 'Exe'." />
+    <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.Tests' AND '@(_XunitPackageReference->'%(Version)')' != '$(XunitPackageVersion)' " Text="Tests reference xunit.v3 '@(_XunitPackageReference->'%(Version)')', expected '$(XunitPackageVersion)'." />
+    <Error Condition=" '$(BottlenoseLabsSdkName)' != 'bottlenoselabs.Sdk.Tests' AND '@(_XunitPackageReference)' != '' " Text="xunit.v3 is referenced outside bottlenoselabs.Sdk.Tests." />
 
     <!-- Web API: wraps Microsoft.NET.Sdk.Web -->
     <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.WebApi' AND '$(UsingMicrosoftNETSdkWeb)' != 'true' " Text="bottlenoselabs.Sdk.WebApi does not wrap Microsoft.NET.Sdk.Web." />
