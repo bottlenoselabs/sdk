@@ -74,6 +74,40 @@ public sealed unsafe class GuiTests : IDisposable
     }
 
     [Fact]
+    public void ButtonsInATablesRowsAreToldApart()
+    {
+        var pressed = string.Empty;
+
+        Click(0.5f, () =>
+        {
+            if (Gui.BeginTable("Assets", ["Name", string.Empty]))
+            {
+                foreach (var name in (string[])["First", "Second"])
+                {
+                    Gui.PushId(name);
+                    Gui.NextColumn();
+                    Gui.TextWrapped(name);
+                    Gui.NextColumn();
+                    if (Gui.SmallButton("Cook"))
+                    {
+                        pressed += name;
+                    }
+
+                    Gui.PopId();
+                }
+
+                // The table's last item is its own; the click is for the second button
+                var (minimum, maximum) = (ImGui_GetItemRectMin(), ImGui_GetItemRectMax());
+                Gui.EndTable();
+                ImGui_SetCursorScreenPos(minimum);
+                ImGui_Dummy(maximum - minimum);
+            }
+        });
+
+        Assert.Equal("Second", pressed);
+    }
+
+    [Fact]
     public void AComboCanHaveNothingSelected()
     {
         var selectedIndex = -1;

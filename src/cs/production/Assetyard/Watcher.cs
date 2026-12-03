@@ -2,6 +2,9 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 
 namespace bottlenoselabs.Assetyard;
 
@@ -14,10 +17,56 @@ internal static class Watcher
     // Editors often save with several file events in a row; cook once they stop
     private static readonly TimeSpan QuietTime = TimeSpan.FromMilliseconds(200);
 
-    public static void Run(IReadOnlyList<AssetProject> projects, ShaderCross shaderCross)
+    /// <summary>
+    ///     Cooks and watches until it's stopped. Returns false if another Assetyard already watches one of the projects.
+    /// </summary>
+    public static bool Run(IReadOnlyList<AssetProject> projects, ShaderCross shaderCross)
     {
-        Cooker.CookAll(projects, shaderCross);
+        var locks = new List<FileStream>();
+        try
+        {
+            foreach (var project in projects)
+            {
+                var projectLock = TryLock(project);
+                if (projectLock == null)
+                {
+                    Log.Error($"Another Assetyard is already watching {project.RawPath}.");
+                    return false;
+                }
 
+                locks.Add(projectLock);
+            }
+
+            Watch(projects, shaderCross);
+            return true;
+        }
+        finally
+        {
+            foreach (var projectLock in locks)
+            {
+                projectLock.Dispose();
+            }
+        }
+    }
+
+    // Two would cook each change twice, into the same temporary files. The operating system lets go of the file when the process ends,
+    // however it does. Not in the Assets folder, where it would be one more file to ignore
+    private static FileStream? TryLock(AssetProject project)
+    {
+        var name = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(project.RawPath)))[..16];
+        try
+        {
+            return new FileStream(
+                Path.Combine(Path.GetTempPath(), $"assetyard-{name}.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+    }
+
+    private static void Watch(IReadOnlyList<AssetProject> projects, ShaderCross shaderCross)
+    {
         // Stop on Ctrl+C (SIGINT), and on SIGTERM, which terminals and tools use to stop a process
         using var stop = new ManualResetEventSlim();
         using var interrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, Stop);
@@ -29,6 +78,12 @@ internal static class Watcher
         }
 
         var changes = new Changes();
+        if (Log.IsJson)
+        {
+            // On a thread of its own, which doesn't keep the process running: reading blocks
+            new Thread(() => ReadRequests(projects, changes, stop)) { IsBackground = true }.Start();
+        }
+
         var watchers = new List<FileSystemWatcher>();
         try
         {
@@ -53,7 +108,17 @@ internal static class Watcher
                 Log.Info($"Watching {project.RawPath}");
             }
 
-            Log.Info("Press Ctrl+C to stop.");
+            // After the watchers are there, so a file that's saved while everything cooks is cooked again
+            Cooker.CookAll(projects, shaderCross);
+            if (Log.IsJson)
+            {
+                Log.Ready();
+            }
+            else
+            {
+                Log.Info("Press Ctrl+C to stop.");
+            }
+
             while (!stop.Wait(TimeSpan.FromMilliseconds(50)))
             {
                 var batch = changes.TakeIfQuiet(QuietTime);
@@ -70,6 +135,34 @@ internal static class Watcher
                 watcher.Dispose();
             }
         }
+    }
+
+    private static void ReadRequests(IReadOnlyList<AssetProject> projects, Changes changes, ManualResetEventSlim stop)
+    {
+        while (Console.In.ReadLine() is { } line)
+        {
+            try
+            {
+                var path = JsonSerializer.Deserialize(line, LogJsonContext.Default.CookRequest)?.Path;
+                var project = projects.FirstOrDefault(project =>
+                    path != null && path.StartsWith(project.RawPath + Path.DirectorySeparatorChar, StringComparison.Ordinal));
+                if (project != null)
+                {
+                    changes.Add(project, path!);
+                }
+                else
+                {
+                    Log.Error($"Not a raw file that's being watched: {path}");
+                }
+            }
+            catch (JsonException e)
+            {
+                Log.Error($"Not a request: {e.Message}");
+            }
+        }
+
+        // Whoever started this is gone
+        stop.Set();
     }
 
     private static void Cook(List<(AssetProject Project, string Path)> batch, ShaderCross shaderCross)

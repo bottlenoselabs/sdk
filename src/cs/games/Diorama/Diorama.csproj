@@ -18,9 +18,20 @@
 
   <ItemGroup>
     <!-- From source, as SDL is; see games/Directory.Build.targets -->
-    <ProjectReference Include="../../production/SDL.ImGui/SDL.ImGui.csproj" />
+    <ProjectReference Include="../../production/GameEditor/GameEditor.csproj" />
     <ProjectReference Include="../../production/SDL.Models3D.Gltf/SDL.Models3D.Gltf.csproj" />
   </ItemGroup>
+
+  <!-- In Debug, the editor runs Assetyard from source too: built with the game, and not part of it. Other games install it -->
+  <ItemGroup Condition=" '$(Configuration)' == 'Debug' ">
+    <ProjectReference Include="../../production/Assetyard/Assetyard.csproj" ReferenceOutputAssembly="false" OutputItemType="_AssetyardAssembly" />
+  </ItemGroup>
+
+  <Target Name="_AddAssetyardPath" AfterTargets="ResolveProjectReferences" BeforeTargets="GetAssemblyAttributes" Condition=" '@(_AssetyardAssembly)' != '' ">
+    <ItemGroup>
+      <AssemblyMetadata Include="Diorama.Assetyard" Value="@(_AssetyardAssembly->'%(FullPath)')" />
+    </ItemGroup>
+  </Target>
 
   <Import Project="../../production/Sdk.GameApp/Sdk/Sdk.targets" />
 

@@ -126,12 +126,12 @@ internal static class Cooker
         if (File.Exists(cookedPath))
         {
             File.Delete(cookedPath);
-            Log.Info($"{project.Relative(rawPath)}: deleted, so its cooked file was too");
+            Log.Deleted(project, rawPath, "file was");
         }
         else if (Directory.Exists(cookedPath))
         {
             Directory.Delete(cookedPath, recursive: true);
-            Log.Info($"{project.Relative(rawPath)}: deleted, so its cooked folder was too");
+            Log.Deleted(project, rawPath, "folder was");
         }
     }
 
@@ -144,6 +144,7 @@ internal static class Cooker
         var cooked = new FileInfo(cookedPath);
         if (cooked.Exists && cooked.Length == raw.Length && cooked.LastWriteTimeUtc == raw.LastWriteTimeUtc)
         {
+            Log.Unchanged(project, rawPath, isOnlyJson: true);
             return false;
         }
 
@@ -152,7 +153,7 @@ internal static class Cooker
         File.Copy(rawPath, temporaryPath, overwrite: true);
         File.SetLastWriteTimeUtc(temporaryPath, raw.LastWriteTimeUtc);
         File.Move(temporaryPath, cookedPath, overwrite: true);
-        Log.Info($"{project.Relative(rawPath)} -> {project.Relative(cookedPath)}");
+        Log.Cooked(project, rawPath, project.Relative(cookedPath));
         return true;
     }
 
