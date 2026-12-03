@@ -1,6 +1,9 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Collections.Concurrent;
+using System.Text.Json;
+
 namespace bottlenoselabs.Assetyard;
 
 /// <summary>
@@ -20,6 +23,9 @@ internal static class ModelCooker
     // One script at a time: the .NET SDK compiles several about as fast one by one, and scripts that use the same project can't build
     // it at the same time
     private static readonly Lock ScriptLock = new();
+
+    // The full paths of the textures each script used when it last ran, to cook it again when one changes
+    private static readonly ConcurrentDictionary<string, HashSet<string>> ScriptTextures = new(StringComparer.OrdinalIgnoreCase);
 
     // Each Blender takes hundreds of megabytes and uses several cores itself, so not one per core
     private static readonly SemaphoreSlim BlenderSlots = new(Math.Clamp(Environment.ProcessorCount / 2, 1, 4));
@@ -108,7 +114,7 @@ internal static class ModelCooker
                 "--disable-autoexec",
                 "--python-exit-code", "1",
                 "--python", Path.Combine(AppContext.BaseDirectory, "Blender", "cook_model.py"),
-                "--", sourcePath, glbPath
+                "--", sourcePath, glbPath, Path.GetDirectoryName(rawPath)!
             ];
 
             BlenderSlots.Wait();
@@ -135,6 +141,14 @@ internal static class ModelCooker
         {
             temporaryFolder.Delete(recursive: true);
         }
+    }
+
+    /// <summary>
+    ///     Gets the scripts that used a texture when they last ran, whether it was there or not.
+    /// </summary>
+    public static List<string> GetScriptsWithTexture(string path)
+    {
+        return ScriptTextures.Where(item => item.Value.Contains(path) && File.Exists(item.Key)).Select(item => item.Key).ToList();
     }
 
     /// <summary>
@@ -188,7 +202,24 @@ internal static class ModelCooker
             return false;
         }
 
+        ScriptTextures[rawPath] = ReadTextures(jsonPath, Path.GetDirectoryName(rawPath)!);
         return true;
+    }
+
+    private static HashSet<string> ReadTextures(string jsonPath, string folder)
+    {
+        var textures = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using var document = JsonDocument.Parse(File.ReadAllBytes(jsonPath));
+        foreach (var material in document.RootElement.GetProperty("materials").EnumerateArray())
+        {
+            // Not there when the script's library is an older version, which cook_model.py explains
+            if (material.TryGetProperty("texture", out var texture) && texture.GetString() is { } path)
+            {
+                textures.Add(Path.GetFullPath(path, folder));
+            }
+        }
+
+        return textures;
     }
 
     private static bool? Write(AssetProject project, string rawPath, string glbPath)

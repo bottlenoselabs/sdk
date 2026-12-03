@@ -23,6 +23,7 @@ struct Output
 {
     float3 Normal : TEXCOORD0;
     float4 Color : TEXCOORD1;
+    float2 TexCoord : TEXCOORD2;
     float4 Position : SV_Position;
 };
 
@@ -47,6 +48,7 @@ Output main(Input input)
     Output output;
     output.Normal = mul(NormalTransform, float4(normalize(normal), 0.0f)).xyz;
     output.Color = input.Color;
+    output.TexCoord = input.TexCoord;
     output.Position = mul(Transform, float4(position, 1.0f));
     return output;
 }

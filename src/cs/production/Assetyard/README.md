@@ -46,7 +46,7 @@ A shader that doesn't compile prints the compiler's error with its file and line
 
 ## Models
 
-Make 3D models with [Blender](https://www.blender.org), in either of two ways. Both are cooked to a `.glb` file (binary glTF), with the meshes, materials, skeletons and animations:
+Make 3D models with [Blender](https://www.blender.org), in either of two ways. Both are cooked to a `.glb` file (binary glTF), with the meshes, materials, textures, skeletons and animations:
 
 | File | What it is | Cooked to |
 | --- | --- | --- |
@@ -68,10 +68,11 @@ crate.Modifiers.Add(new BevelModifier { Width = 0.02f });
 model.Save();
 ```
 
-Scripts can share code: put it in other `.cs` files, which aren't cooked themselves, and include them with `#:include Palette.cs`, by a path relative to the script. Changing one while watching cooks every script in its `Assets/Raw` again. [The scripts Assetyard is tested with](https://github.com/bottlenoselabs/sdk/tree/main/src/cs/tests/Assetyard/Models) make a crate, a house on a hilly ground, a tree and an animated character.
+Scripts can share code: put it in other `.cs` files, which aren't cooked themselves, and include them with `#:include Palette.cs`, by a path relative to the script. Changing one while watching cooks every script in its `Assets/Raw` again. [The scripts Assetyard is tested with](https://github.com/bottlenoselabs/sdk/tree/main/src/cs/tests/Assetyard/Models) make a crate, a textured box and barrel, a house on a hilly ground, a tree and an animated character.
 
 - `bottlenoselabs.Sdk.GameApp` leaves the C# in `Assets/Raw` out of the game. With another SDK, add `<Compile Remove="Assets/Raw/**/*" />` to the project.
-- Scripts can't do textures, UV maps, vertex colors or shape keys yet. Use a `.blend` file for those.
+- Scripts can put `.png` and `.jpg` images on a model, by a path relative to the script. The `.glb` file contains the images it uses. Saving one while watching cooks the scripts that use it again.
+- Scripts can't do vertex colors, shape keys, or textures for anything other than the color, such as normal maps, yet. Use a `.blend` file for those.
 - Scripts run with your permissions, so only cook those you trust. Python inside `.blend` files that needs Blender's "Auto Run Python Scripts" doesn't run.
 - Use a fixed seed for random numbers, so a script makes the same model each time.
 

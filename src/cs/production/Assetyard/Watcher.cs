@@ -105,6 +105,12 @@ internal static class Watcher
             {
                 Cooker.DeleteCooked(project, path);
             }
+
+            // Also when it was deleted, so the error says which models need it
+            foreach (var script in ModelCooker.GetScriptsWithTexture(path))
+            {
+                ModelCooker.Cook(project, script);
+            }
         }
     }
 

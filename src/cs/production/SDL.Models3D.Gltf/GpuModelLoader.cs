@@ -5,98 +5,284 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace bottlenoselabs.SDL.Models3D.Gltf;
 
-// Disposing on all paths: the rule doesn't see that a model owns its buffers, and that they're only created when the method succeeds
-#pragma warning disable CA2000
+// Disposing: the rules don't see that GpuModelResources owns what's added to it, and that the loaded model owns that
+#pragma warning disable CA1001, CA2000
 
 /// <summary>
 ///     Reads .glb files and copies them to the GPU.
 /// </summary>
-internal static partial class GpuModelLoader
+internal sealed partial class GpuModelLoader
 {
-    /// <summary>
-    ///     Attempts to read a model from the cooked assets and copy it to new buffers. If it fails, the reason is logged.
-    /// </summary>
-    public static bool TryLoad(
-        GpuDevice device,
-        Assets assets,
-        ILogger logger,
-        string path,
-        [NotNullWhen(true)] out GltfModel? source,
-        [NotNullWhen(true)] out GpuDataBuffer? vertexBuffer,
-        [NotNullWhen(true)] out GpuDataBuffer? indexBuffer)
+    private readonly GpuDevice _device;
+    private readonly GltfModel _source;
+    private readonly string _name;
+    private readonly GpuModelResources _resources;
+    private readonly Dictionary<(int Image, bool IsSrgb), GpuTexture> _textures = [];
+    private readonly Dictionary<GltfSampler, GpuSampler> _samplers = [];
+
+    private GpuModelLoader(GpuDevice device, GltfModel source, string name)
     {
-        source = null;
-        vertexBuffer = null;
-        indexBuffer = null;
+        _device = device;
+        _source = source;
+        _name = name;
+        _resources = new GpuModelResources(source);
+    }
+
+    /// <summary>
+    ///     Attempts to read a model from the cooked assets and copy it to the GPU. If it fails, the reason is logged.
+    /// </summary>
+    public static bool TryLoad(GpuDevice device, Assets assets, ILogger logger, string path, [NotNullWhen(true)] out GpuModelResources? resources)
+    {
+        resources = null;
         try
         {
-            source = GltfReader.Read(File.ReadAllBytes(assets.GetFullPath(path)));
+            var source = GltfReader.Read(File.ReadAllBytes(assets.GetFullPath(path)));
+            var loader = new GpuModelLoader(device, source, Path.GetFileName(path));
+            if (!loader.TryCreate())
+            {
+                LogLoadFailed(logger, path, "its data couldn't be copied to the GPU");
+                return false;
+            }
+
+            if (!source.Ignored.IsEmpty)
+            {
+                LogPartlyLoaded(logger, path, string.Join(", ", source.Ignored));
+            }
+
+            resources = loader._resources;
+            return true;
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
             LogLoadFailed(logger, path, $"{exception.Message} Cook the assets with Assetyard: assetyard cook");
-            return false;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             LogLoadFailed(logger, path, exception.Message);
+        }
+
+        return false;
+    }
+
+    private bool TryCreate()
+    {
+        var isCreated = false;
+        var commandBuffer = _device.GetCommandBuffer();
+        try
+        {
+            isCreated = TryCreateBuffers(commandBuffer) && TryCreateTextures(commandBuffer);
+            return isCreated;
+        }
+        finally
+        {
+            // Also when it failed: a command buffer can't be left unused, and what it copied to is released after it
+            commandBuffer.Submit();
+            if (!isCreated)
+            {
+                _resources.Dispose();
+            }
+        }
+    }
+
+    private bool TryCreateBuffers(GpuCommandBuffer commandBuffer)
+    {
+        var vertices = MemoryMarshal.AsBytes(_source.Vertices.AsSpan());
+        var indices = MemoryMarshal.AsBytes(_source.Indices.AsSpan());
+        if (!_device.TryCreateDataBuffer<GpuModelVertex>(_source.Vertices.Length, out var vertexBuffer, _name))
+        {
             return false;
         }
 
-        if (!TryCreateBuffers(device, source, Path.GetFileName(path), out vertexBuffer, out indexBuffer))
+        _resources.Add(vertexBuffer);
+        _resources.VertexBuffer = vertexBuffer;
+        if (!_device.TryCreateDataBuffer<uint>(_source.Indices.Length, out var indexBuffer, _name, GpuDataBufferUsages.Index))
         {
-            LogLoadFailed(logger, path, "its data couldn't be copied to the GPU");
             return false;
         }
 
-        if (!source.Ignored.IsEmpty)
+        _resources.Add(indexBuffer);
+        _resources.IndexBuffer = indexBuffer;
+        if (!_device.TryCreateUploadTransferBuffer(checked(vertices.Length + indices.Length), out var transferBuffer))
         {
-            LogPartlyLoaded(logger, path, string.Join(", ", source.Ignored));
+            return false;
+        }
+
+        using (transferBuffer)
+        {
+            var destination = transferBuffer.MapAsSpan();
+            if (destination.IsEmpty)
+            {
+                return false;
+            }
+
+            vertices.CopyTo(destination);
+            indices.CopyTo(destination[vertices.Length..]);
+            transferBuffer.Unmap();
+            using var copyPass = commandBuffer.BeginCopyPass();
+            copyPass.UploadToDataBuffer(transferBuffer, 0, vertexBuffer, 0, vertices.Length);
+            copyPass.UploadToDataBuffer(transferBuffer, vertices.Length, indexBuffer, 0, indices.Length);
+            copyPass.End();
+            return true;
+        }
+    }
+
+    private bool TryCreateTextures(GpuCommandBuffer commandBuffer)
+    {
+        // For materials without a texture: white changes nothing when it's multiplied, and this normal points straight up
+        if (!TryCreateTexture(commandBuffer, "White", 1, 1, false, pixels => pixels.Fill(255), out var white) ||
+            !TryCreateTexture(commandBuffer, "Flat", 1, 1, false, pixels => ((ReadOnlySpan<byte>)[128, 128, 255, 255]).CopyTo(pixels), out var flat) ||
+            !TryGetSampler(GltfReader.DefaultSampler, out var sampler))
+        {
+            return false;
+        }
+
+        var whiteTexture = new GpuModelTexture(white, sampler);
+        var flatTexture = new GpuModelTexture(flat, sampler);
+        foreach (var material in _source.Materials)
+        {
+            var sources = material.Sources;
+            if (!TryGetTexture(commandBuffer, sources.BaseColor, true, whiteTexture, out var baseColor) ||
+                !TryGetTexture(commandBuffer, sources.MetallicRoughness, false, whiteTexture, out var metallicRoughness) ||
+                !TryGetTexture(commandBuffer, sources.Emissive, true, whiteTexture, out var emissive) ||
+                !TryGetTexture(commandBuffer, sources.Normal, false, flatTexture, out var normal) ||
+                !TryGetTexture(commandBuffer, sources.Occlusion, false, whiteTexture, out var occlusion))
+            {
+                return false;
+            }
+
+            material.BaseColorTexture = baseColor;
+            material.MetallicRoughnessTexture = metallicRoughness;
+            material.EmissiveTexture = emissive;
+            material.NormalTexture = normal;
+            material.OcclusionTexture = occlusion;
         }
 
         return true;
     }
 
-    private static bool TryCreateBuffers(
-        GpuDevice device,
-        GltfModel source,
-        string name,
-        [NotNullWhen(true)] out GpuDataBuffer? vertexBuffer,
-        [NotNullWhen(true)] out GpuDataBuffer? indexBuffer)
+    private bool TryGetTexture(
+        GpuCommandBuffer commandBuffer,
+        GltfTexture? source,
+        bool isSrgb,
+        GpuModelTexture defaultTexture,
+        [NotNullWhen(true)] out GpuModelTexture? result)
     {
-        indexBuffer = null;
-        var vertices = MemoryMarshal.AsBytes(source.Vertices.AsSpan());
-        var indices = MemoryMarshal.AsBytes(source.Indices.AsSpan());
-        if (device.TryCreateDataBuffer<GpuModelVertex>(source.Vertices.Length, out vertexBuffer, name) &&
-            device.TryCreateDataBuffer<uint>(source.Indices.Length, out indexBuffer, name, GpuDataBufferUsages.Index) &&
-            device.TryCreateUploadTransferBuffer(checked(vertices.Length + indices.Length), out var transferBuffer))
+        result = defaultTexture;
+        if (source == null)
         {
-            using (transferBuffer)
-            {
-                var destination = transferBuffer.MapAsSpan();
-                if (!destination.IsEmpty)
-                {
-                    vertices.CopyTo(destination);
-                    indices.CopyTo(destination[vertices.Length..]);
-                    transferBuffer.Unmap();
-
-                    var commandBuffer = device.GetCommandBuffer();
-                    using (var copyPass = commandBuffer.BeginCopyPass())
-                    {
-                        copyPass.UploadToDataBuffer(transferBuffer, 0, vertexBuffer, 0, vertices.Length);
-                        copyPass.UploadToDataBuffer(transferBuffer, vertices.Length, indexBuffer, 0, indices.Length);
-                        copyPass.End();
-                    }
-
-                    commandBuffer.Submit();
-                    return true;
-                }
-            }
+            return true;
         }
 
-        vertexBuffer?.Dispose();
-        indexBuffer?.Dispose();
-        return false;
+        result = null;
+        if (!_textures.TryGetValue((source.Image, isSrgb), out var texture))
+        {
+            var image = _source.Images[source.Image];
+            var (width, height) = GltfImageDecoder.GetSize(image);
+            if (!TryCreateTexture(
+                    commandBuffer, image.Name, width, height, isSrgb, pixels => GltfImageDecoder.Decode(image, width, height, pixels), out texture))
+            {
+                return false;
+            }
+
+            _textures.Add((source.Image, isSrgb), texture);
+        }
+
+        if (!TryGetSampler(source.Sampler, out var sampler))
+        {
+            return false;
+        }
+
+        result = new GpuModelTexture(texture, sampler);
+        return true;
+    }
+
+    private bool TryCreateTexture(
+        GpuCommandBuffer commandBuffer,
+        string name,
+        int width,
+        int height,
+        bool isSrgb,
+        Action<Span<byte>> write,
+        [NotNullWhen(true)] out GpuTexture? texture)
+    {
+        using var options = new GpuTextureOptions
+        {
+            Type = GpuTextureType.TwoDimensional,
+            Format = isSrgb ? GpuTextureFormat.R8G8B8A8_UNORM_SRGB : GpuTextureFormat.R8G8B8A8_UNORM,
+            // SDL makes mipmaps by drawing to them
+            Usage = GpuTextureUsages.Sampler | GpuTextureUsages.ColorRenderTarget,
+            Width = width,
+            Height = height,
+            LayersCountOrDepth = 1,
+            MipmapLevelsCount = BitOperations.Log2((uint)Math.Max(width, height)) + 1
+        };
+        if (!_device.TryCreateTexture(options, out texture))
+        {
+            return false;
+        }
+
+        _resources.Add(texture);
+        if (!_device.TryCreateUploadTransferBuffer(checked(width * height * 4), out var transferBuffer))
+        {
+            return false;
+        }
+
+        using (transferBuffer)
+        {
+            var destination = transferBuffer.MapAsSpan();
+            if (destination.IsEmpty)
+            {
+                return false;
+            }
+
+            try
+            {
+                write(destination);
+            }
+            finally
+            {
+                transferBuffer.Unmap();
+            }
+
+            using (var copyPass = commandBuffer.BeginCopyPass())
+            {
+                copyPass.UploadToTexture(transferBuffer, 0, texture, width, height);
+                copyPass.End();
+            }
+
+            if (options.MipmapLevelsCount > 1)
+            {
+                commandBuffer.GenerateMipmaps(texture);
+            }
+
+            return true;
+        }
+    }
+
+    private bool TryGetSampler(GltfSampler source, [NotNullWhen(true)] out GpuSampler? sampler)
+    {
+        if (_samplers.TryGetValue(source, out sampler))
+        {
+            return true;
+        }
+
+        using var options = new GpuSamplerOptions
+        {
+            MagnificationFilterMode = source.Magnification,
+            MinificationFilterMode = source.Minification,
+            MipMapMode = source.Mipmap,
+            AddressModeU = source.AddressU,
+            AddressModeV = source.AddressV,
+            MaximumLevelOfDetailClamp = source.HasMipmaps ? 1000 : 0
+        };
+        if (!_device.TryCreateSampler(options, out sampler))
+        {
+            return false;
+        }
+
+        _resources.Add(sampler);
+        _samplers.Add(source, sampler);
+        return true;
     }
 
     [LoggerMessage(LogEventId.ModelLoadFailed, LogLevel.Error, "Loading the model {Path} failed: {Reason}")]

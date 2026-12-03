@@ -157,7 +157,7 @@ public sealed class GltfPoseTests
     {
         var duration = TimeSpan.FromSeconds(channels.Max(channel => channel.Times[^1]));
         var animation = new GpuModelAnimation("Test", duration, [.. channels]);
-        return new GltfModel([], [], [], Vector3.Zero, Vector3.Zero, nodes, [.. Enumerable.Range(0, nodes.Length)], [joint], [animation], []);
+        return new GltfModel([], [], [], Vector3.Zero, Vector3.Zero, [], [], nodes, [.. Enumerable.Range(0, nodes.Length)], [joint], [animation], []);
     }
 
     // Where a point of an object is at a time in an animation

@@ -15,7 +15,7 @@ public sealed class Model
     ///     The version of the JSON, also in Assetyard's model.py. Change both when a script's JSON changes in a way that the other's
     ///     previous version can't read.
     /// </summary>
-    internal const int Format = 1;
+    internal const int Format = 2;
 
     private const string OutputVariable = "ASSETYARD_MODEL_OUTPUT";
 
@@ -116,6 +116,9 @@ public sealed class Model
             json.WriteString("name", material.Name);
             json.WritePropertyName("color");
             json.WriteVector(material.Color);
+            CheckTexture(material);
+            json.WriteString("texture", material.Texture);
+            json.WriteBoolean("texture_sharp", material.IsTextureSharp);
             json.WriteNumber("roughness", material.Roughness);
             json.WriteNumber("metallic", material.Metallic);
             json.WriteEndObject();
@@ -137,6 +140,15 @@ public sealed class Model
         if (_objects.Any(existing => existing.Name == name))
         {
             throw new ArgumentException($"The model already has an object named {name}", nameof(name));
+        }
+    }
+
+    // Blender reads more kinds of images, but .glb files only have these
+    private static void CheckTexture(Material material)
+    {
+        if (material.Texture != null && Path.GetExtension(material.Texture).ToUpperInvariant() is not (".PNG" or ".JPG" or ".JPEG"))
+        {
+            throw new InvalidOperationException($"The texture of the material {material.Name} isn't a .png or .jpg file: {material.Texture}");
         }
     }
 

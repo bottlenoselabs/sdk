@@ -391,6 +391,20 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
         SDL_BlitGPUTexture(HandleTyped, &blitInfo);
     }
 
+    /// <summary>
+    ///     Makes the smaller mipmap levels of a texture from its largest one. Call it outside of any pass.
+    /// </summary>
+    /// <param name="texture">
+    ///     The texture, with more than one level and the usages <see cref="GpuTextureUsages.Sampler" /> and
+    ///     <see cref="GpuTextureUsages.ColorRenderTarget" />.
+    /// </param>
+    /// <exception cref="ArgumentNullException"><paramref name="texture" /> is null.</exception>
+    public void GenerateMipmaps(GpuTexture texture)
+    {
+        ArgumentNullException.ThrowIfNull(texture);
+        SDL_GenerateMipmapsForGPUTexture(HandleTyped, texture.HandleTyped);
+    }
+
     internal void EndRenderPass(GpuRenderPass renderPass)
     {
         ThrowIfSubmitted();

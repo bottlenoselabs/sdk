@@ -35,6 +35,25 @@ public sealed class ModelTests
     }
 
     [Fact]
+    public void TexturesAreChecked()
+    {
+        var model = new Model();
+        var wood = new Material("Wood", Vector3.One) { Texture = "Wood.webp" };
+        var item = model.AddMesh("A", Mesh.CreateBox(Vector3.One), wood);
+        AssertInvalid(model, "The texture of the material Wood isn't a .png or .jpg file: Wood.webp");
+
+        wood.Texture = "../Wood.PNG";
+        item.Mesh.Faces[2] = item.Mesh.Faces[2] with { TexCoords = [Vector2.Zero] };
+        AssertInvalid(model, "has a face with 4 vertices but 1 texture coordinates");
+
+        // Without texture coordinates, a face's are 0
+        item.Mesh.Faces[2] = item.Mesh.Faces[2] with { TexCoords = null };
+        var json = Write(model);
+        Assert.Equal("../Wood.PNG", json.GetProperty("materials")[0].GetProperty("texture").GetString());
+        Assert.Equal(6 * 4 * 2, json.GetProperty("objects")[0].GetProperty("mesh").GetProperty("face_uvs").GetArrayLength());
+    }
+
+    [Fact]
     public void ParentsAreChecked()
     {
         var model = new Model();

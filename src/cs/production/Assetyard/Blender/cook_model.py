@@ -4,7 +4,7 @@
 """Runs inside Blender, started by Assetyard (ModelCooker.cs): opens a .blend file, or makes the model that a .model.cs script
 described as JSON, and exports the scene to a .glb file.
 
-Arguments, after "--": the .blend or .json file, and the .glb file to write.
+Arguments, after "--": the .blend or .json file, the .glb file to write, and the folder that a script's textures are relative to.
 """
 
 import json
@@ -46,14 +46,14 @@ def export(glb_path):
 
 
 def main():
-    source_path, glb_path = sys.argv[sys.argv.index("--") + 1:]
+    source_path, glb_path, folder = sys.argv[sys.argv.index("--") + 1:]
     try:
         if source_path.lower().endswith(".blend"):
             bpy.ops.wm.open_mainfile(filepath=source_path, load_ui=False, use_scripts=False)
         else:
             bpy.ops.wm.read_factory_settings(use_empty=True)
             with open(source_path, encoding="utf-8") as file:
-                build(json.load(file))
+                build(json.load(file), folder)
 
         if not any(not item.hide_render and item.type in SURFACE_TYPES for item in bpy.context.scene.objects):
             fail("nothing to export: the model has no object with a surface that's exported (in Blender: enabled in renders)")

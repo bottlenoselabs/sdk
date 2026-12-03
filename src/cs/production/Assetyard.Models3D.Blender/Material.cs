@@ -6,7 +6,7 @@ using System.Numerics;
 namespace bottlenoselabs.Assetyard.Models3D.Blender;
 
 /// <summary>
-///     How a surface looks: a flat color, and how it reflects light.
+///     How a surface looks: a color, optionally with a texture, and how it reflects light.
 /// </summary>
 /// <param name="name">The material's name, unique in its model.</param>
 /// <param name="color">The color as linear red, green and blue, from 0 to 1.</param>
@@ -21,6 +21,18 @@ public sealed class Material(string name, Vector3 color)
     ///     Gets or sets the color as linear red, green and blue, from 0 to 1.
     /// </summary>
     public Vector3 Color { get; set; } = color;
+
+    /// <summary>
+    ///     Gets or sets the path of an image to put on the surface: a .png or .jpg file, relative to the script, such as
+    ///     <c>../Textures/Wood.png</c>. It's multiplied with <see cref="Color" />, so use white for the image's own colors. The faces'
+    ///     <see cref="MeshFace.TexCoords" /> say which part of the image goes where.
+    /// </summary>
+    public string? Texture { get; set; }
+
+    /// <summary>
+    ///     Gets or sets whether the texture's pixels stay sharp squares up close, as in pixel art, instead of blurring together.
+    /// </summary>
+    public bool IsTextureSharp { get; set; }
 
     /// <summary>
     ///     Gets or sets how rough the surface is, from 0, a mirror, to 1.
