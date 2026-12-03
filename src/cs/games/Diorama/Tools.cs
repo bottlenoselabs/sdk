@@ -97,7 +97,7 @@ internal sealed class Tools
     private void ShowTextures(ImGuiOverlay overlay, GpuModel model)
     {
         Gui.SetNextWindowPosition(new Vector2(640, 16));
-        Gui.SetNextWindowSize(new Vector2(300, 360));
+        Gui.SetNextWindowSize(new Vector2(300, 156));
         if (Gui.Begin("Textures"))
         {
             // Those with a texture first. The model can be reloaded with fewer

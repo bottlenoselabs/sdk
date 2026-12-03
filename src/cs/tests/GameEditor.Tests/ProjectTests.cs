@@ -41,6 +41,18 @@ public sealed class ProjectTests : IDisposable
     }
 
     [Fact]
+    public void ModelsAreFoundByThePathTheyAreLoadedWith()
+    {
+        Directory.CreateDirectory(Path.Combine(_folder, "Models", "Props"));
+        File.WriteAllText(Path.Combine(_folder, "Models", "Tree.glb"), string.Empty);
+        File.WriteAllText(Path.Combine(_folder, "Models", "Props", "Crate.glb"), string.Empty);
+        File.WriteAllText(Path.Combine(_folder, "Models", "Notes.txt"), string.Empty);
+
+        Assert.Equal(["Models/Props/Crate.glb", "Models/Tree.glb"], ModelsPanel.FindModels(_folder));
+        Assert.Empty(ModelsPanel.FindModels(Path.Combine(_folder, "Missing")));
+    }
+
+    [Fact]
     public void ACommandThatDoesNotExistSaysSo()
     {
         Assert.Null(AssetyardProcess.Start(["no-such-assetyard"], _folder, out var error));

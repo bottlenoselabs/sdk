@@ -8,8 +8,8 @@ using bottlenoselabs.SDL.Runtime;
 namespace bottlenoselabs.GameEditor;
 
 /// <summary>
-///     Tools for making a game, shown over it while it runs: its assets, which Assetyard cooks again when they're saved, and the errors of those
-///     that can't be cooked. The game can add its own with <see cref="bottlenoselabs.ImGui.Gui" />.
+///     Tools for making a game, shown over it while it runs: its assets, which Assetyard cooks again when they're saved, the errors of those
+///     that can't be cooked, and a viewer for its models. The game can add its own with <see cref="bottlenoselabs.ImGui.Gui" />.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -25,11 +25,13 @@ namespace bottlenoselabs.GameEditor;
 public sealed class Editor : Disposable
 {
     private readonly AssetsPanel _assetsPanel;
+    private readonly ModelsPanel _modelsPanel;
 
-    private Editor(ImGuiOverlay overlay, AssetsPanel assetsPanel)
+    private Editor(ImGuiOverlay overlay, AssetsPanel assetsPanel, ModelsPanel modelsPanel)
     {
         Overlay = overlay;
         _assetsPanel = assetsPanel;
+        _modelsPanel = modelsPanel;
     }
 
     /// <summary>
@@ -65,7 +67,7 @@ public sealed class Editor : Disposable
 
         var assets = Application.Current.Assets;
         var projectFolder = assets.IsHotReloadEnabled ? GetProjectFolder(assets.Directory) : null;
-        editor = new Editor(overlay, new AssetsPanel(projectFolder, options.AssetyardCommand));
+        editor = new Editor(overlay, new AssetsPanel(projectFolder, options.AssetyardCommand), new ModelsPanel(device, assets));
         return true;
     }
 
@@ -91,6 +93,7 @@ public sealed class Editor : Disposable
         {
             bottlenoselabs.ImGui.Gui.DockSpaceOverMainWindow();
             _assetsPanel.Show();
+            _modelsPanel.Show(Overlay, deltaTime);
         }
     }
 
@@ -101,6 +104,7 @@ public sealed class Editor : Disposable
     /// <param name="target">The texture to draw into, usually the game window's, or <c>null</c> if it has none in this frame.</param>
     public void Draw(GpuCommandBuffer commandBuffer, GpuTexture? target)
     {
+        _modelsPanel.Draw(commandBuffer);
         Overlay.Draw(commandBuffer, target);
     }
 
@@ -116,6 +120,7 @@ public sealed class Editor : Disposable
     /// <inheritdoc />
     protected override void Dispose(bool isDisposing)
     {
+        _modelsPanel.Dispose();
         _assetsPanel.Dispose();
         Overlay.Dispose();
     }

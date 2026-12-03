@@ -224,7 +224,12 @@ To upgrade ImGui, check out a newer `-docking` tag in the submodule, copy `dcimg
 
 ## GameEditor
 
-`src/cs/production/GameEditor` shows tools for making a game over it, with `SDL.ImGui`. So far that's the game's assets: which are cooking, the errors of those that can't be cooked, and a button to cook one again. Diorama uses it; F1 shows and hides it. In a game, `Editor` is used like `ImGuiOverlay`:
+`src/cs/production/GameEditor` shows tools for making a game over it, with `SDL.ImGui`. So far there are two. Diorama uses them; F1 shows and hides them:
+
+- **Assets:** which are cooking, the errors of those that can't be cooked, and a button to cook one again.
+- **Models:** any of the game's cooked models, to turn with the mouse and zoom with its wheel, with its animations and shape keys. It has its own copy of the model and its own shaders, so it doesn't change the game.
+
+In a game, `Editor` is used like `ImGuiOverlay`:
 
 ```csharp
 Editor.TryCreate(device, window, out var editor);  // Once, after the device claims the window
@@ -236,6 +241,12 @@ editor.Draw(commandBuffer, swapchainTexture);      // After the game's render pa
 ```
 
 In Debug, it runs `assetyard watch --json` for the game's project, in a process of its own, and reads a line of JSON for each thing that happens. Those lines are `LogEvent` in Assetyard and `AssetyardEvent` in GameEditor: change them together. Assetyard stops when its input is closed, so it doesn't outlive a game that crashes.
+
+The model viewer's shaders are cooked and committed like `SDL.ImGui`'s. They began as copies of Diorama's. After changing them in `Assets/Raw`, cook them again:
+
+```bash
+dotnet run --project src/cs/production/Assetyard -- cook src/cs/production/GameEditor
+```
 
 ## Assetyard
 

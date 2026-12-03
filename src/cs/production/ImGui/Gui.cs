@@ -31,6 +31,12 @@ public static unsafe class Gui
     public static Vector2 AvailableSize => ImGui_GetContentRegionAvail();
 
     /// <summary>
+    ///     Gets how many pixels there are for each unit of size where the window is, such as 2 on many laptops. For textures that are drawn for
+    ///     <see cref="Image" />.
+    /// </summary>
+    public static float PixelDensity => Math.Max(ImGui_GetWindowViewport()->FramebufferScale.X, 1);
+
+    /// <summary>
     ///     Begins a window, which the controls until <see cref="End" /> are in. Always call <see cref="End" />, whatever this returns.
     /// </summary>
     /// <param name="title">The title, which also tells windows apart.</param>
@@ -385,6 +391,28 @@ public static unsafe class Gui
     public static void Image(ImTextureRef texture, Vector2 size)
     {
         ImGui_Image(texture, size);
+    }
+
+    /// <summary>
+    ///     Shows a texture that the user can drag and use the mouse wheel on, such as a view to turn. Neither moves or scrolls the window.
+    /// </summary>
+    /// <param name="id">What tells the image apart from others in the window. It isn't shown.</param>
+    /// <param name="texture">The texture, from what draws ImGui.</param>
+    /// <param name="size">How big to show it. At least 1 by 1.</param>
+    /// <param name="drag">How far the mouse was dragged since the last frame, also after it leaves the image.</param>
+    /// <param name="wheel">How far the mouse wheel was turned over the image since the last frame. Away from the user is positive.</param>
+    public static void DragImage(ReadOnlySpan<char> id, ImTextureRef texture, Vector2 size, out Vector2 drag, out float wheel)
+    {
+        fixed (byte* idPointer = ToUtf8(id, stackalloc byte[StackSize]))
+        {
+            _ = ImGui_InvisibleButton(idPointer, Vector2.Max(size, Vector2.One), ImGuiButtonFlags.ImGuiButtonFlags_None);
+        }
+
+        _ = ImGui_SetItemKeyOwner(ImGuiKey.ImGuiKey_MouseWheelY);
+        ImDrawList_AddImage(ImGui_GetWindowDrawList(), texture, ImGui_GetItemRectMin(), ImGui_GetItemRectMax());
+        var io = ImGui_GetIO();
+        drag = ImGui_IsItemActive() ? io->MouseDelta : Vector2.Zero;
+        wheel = ImGui_IsItemHovered(ImGuiHoveredFlags.ImGuiHoveredFlags_None) ? io->MouseWheel : 0;
     }
 
     private static ImGuiCond GetCondition(GuiCondition condition)

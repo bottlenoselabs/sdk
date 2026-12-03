@@ -108,6 +108,42 @@ public sealed unsafe class GuiTests : IDisposable
     }
 
     [Fact]
+    public void DraggingAnImageDoesNotMoveTheWindow()
+    {
+        var io = ImGui_GetIO();
+        var total = Vector2.Zero;
+        var wheelTotal = 0f;
+        var (imagePosition, windowPosition) = (Vector2.Zero, Vector2.Zero);
+        void Show()
+        {
+            Gui.DragImage("View", new ImTextureRef { _TexID = 1 }, new Vector2(100, 100), out var drag, out var wheel);
+            total += drag;
+            wheelTotal += wheel;
+            (imagePosition, windowPosition) = (ImGui_GetItemRectMin(), ImGui_GetWindowPos());
+        }
+
+        RunFrame(Show);
+        RunFrame(Show);
+        var windowPositionBefore = windowPosition;
+        ImGuiIO_AddMousePosEvent(io, imagePosition.X + 50, imagePosition.Y + 50);
+        RunFrame(Show);
+        ImGuiIO_AddMouseWheelEvent(io, 0, 2);
+        RunFrame(Show);
+        ImGuiIO_AddMouseButtonEvent(io, 0, true);
+        RunFrame(Show);
+        ImGuiIO_AddMousePosEvent(io, imagePosition.X + 250, imagePosition.Y + 60); // Outside of it
+        RunFrame(Show);
+        ImGuiIO_AddMouseButtonEvent(io, 0, false);
+        RunFrame(Show);
+        ImGuiIO_AddMousePosEvent(io, imagePosition.X, imagePosition.Y);
+        RunFrame(Show);
+
+        Assert.Equal(new Vector2(200, 10), total);
+        Assert.Equal(2, wheelTotal);
+        Assert.Equal(windowPositionBefore, windowPosition);
+    }
+
+    [Fact]
     public void AComboCanHaveNothingSelected()
     {
         var selectedIndex = -1;
