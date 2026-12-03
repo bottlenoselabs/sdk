@@ -2,7 +2,7 @@
 
   <!-- This repository's own projects use Microsoft.NET.Sdk directly, so import the shared SDK content, not a wrapper -->
   <PropertyGroup>
-    <_BottlenoseLabsSdkContentDirectoryPath>$(MSBuildThisFileDirectory)production/Sdk/Content</_BottlenoseLabsSdkContentDirectoryPath>
+    <_BottlenoseLabsSdkContentDirectoryPath>$(MSBuildThisFileDirectory)production/Sdks/Content</_BottlenoseLabsSdkContentDirectoryPath>
   </PropertyGroup>
   <Import Project="$(_BottlenoseLabsSdkContentDirectoryPath)/Sdk.props" />
 

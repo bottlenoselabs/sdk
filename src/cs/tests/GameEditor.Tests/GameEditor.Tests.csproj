@@ -7,7 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../production/Engine/GameEditor/GameEditor.csproj" />
+    <ProjectReference Include="../../production/GameEngine/Editor/Editor.csproj" />
   </ItemGroup>
 
 </Project>

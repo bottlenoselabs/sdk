@@ -7,6 +7,7 @@
 
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
+    <AssemblyName>GameEditor</AssemblyName>
     <RootNamespace>bottlenoselabs.GameEditor</RootNamespace>
     <!-- Games publish with NativeAOT: report trimming and NativeAOT problems when this library builds, not when a game publishes -->
     <IsAotCompatible>true</IsAotCompatible>

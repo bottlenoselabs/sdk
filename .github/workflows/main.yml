@@ -199,8 +199,8 @@ jobs:
         run: |
           ./ext/native-artifacts.sh ./native-download
           ./ext/shadercross-native-artifacts.sh ./native-download
-          dotnet pack src/cs/production/Engine/SDL.Native --nologo --verbosity minimal --configuration Release -p:RequireSdlNativeLibraries=true
-          dotnet pack src/cs/production/Engine/SDL.ShaderCross.Native --nologo --verbosity minimal --configuration Release -p:RequireShaderCrossTools=true
+          dotnet pack src/cs/production/GameEngine/SDL.Native --nologo --verbosity minimal --configuration Release -p:RequireSdlNativeLibraries=true
+          dotnet pack src/cs/production/GameEngine/SDL.ShaderCross.Native --nologo --verbosity minimal --configuration Release -p:RequireShaderCrossTools=true
           package="$(ls nupkg/bottlenoselabs.SDL.ShaderCross.Native.*.nupkg)"
           files="$(unzip -Z1 "$package")"
           for pair in win-x64:SDL3_shadercross.dll:SDL3.dll win-arm64:SDL3_shadercross.dll:SDL3.dll \
@@ -299,7 +299,7 @@ jobs:
         shell: bash
         run: |
           ./ext/native-artifacts.sh ./lib-download
-          dotnet pack src/cs/production/Engine/SDL.Native --nologo --verbosity minimal --configuration Release -p:RequireSdlNativeLibraries=true
+          dotnet pack src/cs/production/GameEngine/SDL.Native --nologo --verbosity minimal --configuration Release -p:RequireSdlNativeLibraries=true
           package="$(ls nupkg/bottlenoselabs.SDL.Native.*.nupkg)"
           for pair in win-x64:SDL3.dll win-arm64:SDL3.dll osx-x64:libSDL3.dylib osx-arm64:libSDL3.dylib linux-x64:libSDL3.so linux-arm64:libSDL3.so; do
             rid="${pair%%:*}"
@@ -309,7 +309,7 @@ jobs:
           done
           unzip -p "$package" "*.nuspec" | grep -q '<license type="expression">Zlib</license>' || { echo "$package should have the Zlib license" >&2; exit 1; }
 
-          dotnet pack src/cs/production/Engine/Engine --nologo --verbosity minimal --configuration Release -p:RequireImGuiNativeLibraries=true
+          dotnet pack src/cs/production/GameEngine/Engine --nologo --verbosity minimal --configuration Release -p:RequireImGuiNativeLibraries=true
           package="$(ls nupkg/bottlenoselabs.Engine.*.nupkg)"
           files="$(unzip -Z1 "$package")"
           for file in win-x64/native/dcimgui.dll win-arm64/native/dcimgui.dll osx-x64/native/libdcimgui.dylib osx-arm64/native/libdcimgui.dylib linux-x64/native/libdcimgui.so linux-arm64/native/libdcimgui.so; do

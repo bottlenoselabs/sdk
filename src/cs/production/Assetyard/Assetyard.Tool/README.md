@@ -89,7 +89,7 @@ A script that fails prints the error with its file and line, and keeps its previ
 
 Assetyard doesn't include Blender. It looks for it in `PATH`, then in the usual folder on macOS and Windows; set the `ASSETYARD_BLENDER` environment variable to the path of another one. Only cooking models needs it, and that includes CI: install Blender there before assets are cooked.
 
-To load a cooked model in a game that uses SDL, use [`bottlenoselabs.SDL.Models3D.Gltf`](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/Engine/SDL.Models3D.Gltf/README.md), from the [bottlenoselabs.Engine](https://www.nuget.org/packages/bottlenoselabs.Engine) package.
+To load a cooked model in a game that uses SDL, use [`bottlenoselabs.SDL.Models3D.Gltf`](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/GameEngine/SDL.Models3D.Gltf/README.md), from the [bottlenoselabs.Engine](https://www.nuget.org/packages/bottlenoselabs.Engine) package.
 
 ## Platforms
 

@@ -21,7 +21,7 @@ on:
         type: string
         required: true
       title:
-        description: "The library's name, for the names of jobs"
+        description: "The library's name, for the names of steps"
         type: string
         required: true
       submodule:
@@ -52,7 +52,7 @@ jobs:
 
   # Which platforms are stored or cached, and the build matrices for the others
   lookup-job:
-    name: "${{ inputs.title }}: look up the store and cache"
+    name: "Look up the store and cache"
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -134,7 +134,7 @@ jobs:
 
   # Platforms found in the store or a cache: to an artifact, and, on the default branch, from a cache into the store
   found-job:
-    name: "${{ inputs.title }}: stored or cached"
+    name: "Stored or cached"
     needs: [lookup-job]
     if: ${{ needs.lookup-job.outputs.found != '[]' }}
     runs-on: ubuntu-latest
@@ -184,7 +184,7 @@ jobs:
   # Windows and macOS platforms that aren't stored or cached; Linux is built in linux-build-job. No matrix values in the name, so
   # a skipped job reads well
   build-job:
-    name: "${{ inputs.title }}: build"
+    name: "Build"
     needs: [lookup-job]
     if: ${{ needs.lookup-job.outputs.build != '[]' }}
     runs-on: ${{ matrix.os }}
@@ -221,7 +221,7 @@ jobs:
 
   # Linux platforms that aren't stored or cached
   linux-build-job:
-    name: "${{ inputs.title }}: build on Linux"
+    name: "Build on Linux"
     needs: [lookup-job]
     if: ${{ needs.lookup-job.outputs.linux-build != '[]' }}
     runs-on: ${{ matrix.os }}
@@ -292,7 +292,7 @@ jobs:
   # Each platform that was built and passed, saved on its own, from Linux, even if another platform failed: to the cache, and on
   # the default branch to the store
   save-job:
-    name: "${{ inputs.title }}: save"
+    name: "Save"
     needs: [lookup-job, build-job, linux-build-job]
     if: ${{ always() && needs.lookup-job.result == 'success' && needs.lookup-job.outputs.missing != '[]' }}
     runs-on: ubuntu-latest

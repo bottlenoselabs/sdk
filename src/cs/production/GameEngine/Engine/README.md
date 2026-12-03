@@ -4,7 +4,7 @@ What games are made of, on top of [bottlenoselabs.SDL](https://www.nuget.org/pac
 
 | Namespace | What it's for |
 | --- | --- |
-| `bottlenoselabs.SDL.Models3D.Gltf` | [Load 3D models](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/Engine/SDL.Models3D.Gltf/README.md) from `.glb` files (binary glTF), with their textures, skeletons, shape keys and animations, and draw them with SDL's GPU API |
+| `bottlenoselabs.SDL.Models3D.Gltf` | [Load 3D models](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/GameEngine/SDL.Models3D.Gltf/README.md) from `.glb` files (binary glTF), with their textures, skeletons, shape keys and animations, and draw them with SDL's GPU API |
 | `bottlenoselabs.GameEditor` | [An editor](https://github.com/bottlenoselabs/sdk/blob/main/docs/game-tools.md#the-editor) shown over the game while it runs, for its assets and models |
 | `bottlenoselabs.SDL.ImGui`, `bottlenoselabs.ImGui` | [Your own tools](https://github.com/bottlenoselabs/sdk/blob/main/docs/game-tools.md#your-own-tools) over the game, with [Dear ImGui](https://github.com/ocornut/imgui) |
 | `bottlenoselabs.SDL.Testing` | [Tests that play the game](https://github.com/bottlenoselabs/sdk/blob/main/docs/testing-games.md), with input and screenshots, without showing a window |

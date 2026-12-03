@@ -4,32 +4,31 @@
     <Project Path="games/Lava/Lava.csproj" />
     <Project Path="games/Paddles/Paddles.csproj" />
   </Folder>
-  <Folder Name="/production/">
-    <Project Path="production/Templates/Templates.csproj" />
-  </Folder>
+  <Folder Name="/production/" />
   <Folder Name="/production/Assetyard/">
     <Project Path="production/Assetyard/Assetyard.Models3D.Blender/Assetyard.Models3D.Blender.csproj" />
     <Project Path="production/Assetyard/Assetyard.Tool/Assetyard.Tool.csproj" />
   </Folder>
-  <Folder Name="/production/Engine/">
-    <Project Path="production/Engine/Engine/Engine.csproj" />
-    <Project Path="production/Engine/GameEditor/GameEditor.csproj" />
-    <Project Path="production/Engine/ImGui/ImGui.csproj" />
-    <Project Path="production/Engine/SDL/SDL.csproj" />
-    <Project Path="production/Engine/SDL.Generators/SDL.Generators.csproj" />
-    <Project Path="production/Engine/SDL.ImGui/SDL.ImGui.csproj" />
-    <Project Path="production/Engine/SDL.Models3D.Gltf/SDL.Models3D.Gltf.csproj" />
-    <Project Path="production/Engine/SDL.Native/SDL.Native.csproj" />
-    <Project Path="production/Engine/SDL.ShaderCross.Native/SDL.ShaderCross.Native.csproj" />
-    <Project Path="production/Engine/SDL.Testing/SDL.Testing.csproj" />
+  <Folder Name="/production/GameEngine/">
+    <Project Path="production/GameEngine/Editor/Editor.csproj" />
+    <Project Path="production/GameEngine/Engine/Engine.csproj" />
+    <Project Path="production/GameEngine/ImGui/ImGui.csproj" />
+    <Project Path="production/GameEngine/SDL/SDL.csproj" />
+    <Project Path="production/GameEngine/SDL.Generators/SDL.Generators.csproj" />
+    <Project Path="production/GameEngine/SDL.ImGui/SDL.ImGui.csproj" />
+    <Project Path="production/GameEngine/SDL.Models3D.Gltf/SDL.Models3D.Gltf.csproj" />
+    <Project Path="production/GameEngine/SDL.Native/SDL.Native.csproj" />
+    <Project Path="production/GameEngine/SDL.ShaderCross.Native/SDL.ShaderCross.Native.csproj" />
+    <Project Path="production/GameEngine/SDL.Testing/SDL.Testing.csproj" />
   </Folder>
-  <Folder Name="/production/Sdk/">
-    <Project Path="production/Sdk/Sdk.GameApp/Sdk.GameApp.csproj" />
-    <Project Path="production/Sdk/Sdk.Library/Sdk.Library.csproj" />
-    <Project Path="production/Sdk/Sdk.Tests/Sdk.Tests.csproj" />
-    <Project Path="production/Sdk/Sdk.Tool/Sdk.Tool.csproj" />
-    <Project Path="production/Sdk/Sdk.WebApi/Sdk.WebApi.csproj" />
-    <Project Path="production/Sdk/Sdk.WebApp/Sdk.WebApp.csproj" />
+  <Folder Name="/production/Sdks/">
+    <Project Path="production/Sdks/Sdk.GameApp/Sdk.GameApp.csproj" />
+    <Project Path="production/Sdks/Sdk.Library/Sdk.Library.csproj" />
+    <Project Path="production/Sdks/Sdk.Tests/Sdk.Tests.csproj" />
+    <Project Path="production/Sdks/Sdk.Tool/Sdk.Tool.csproj" />
+    <Project Path="production/Sdks/Sdk.WebApi/Sdk.WebApi.csproj" />
+    <Project Path="production/Sdks/Sdk.WebApp/Sdk.WebApp.csproj" />
+    <Project Path="production/Sdks/Templates/Templates.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Assetyard.Models3D.Blender.Tests/Assetyard.Models3D.Blender.Tests.csproj" />

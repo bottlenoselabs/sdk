@@ -106,7 +106,7 @@ var path = Assets.GetFullPath("Textures/player.png");
 
 ### 3D models
 
-Use [`bottlenoselabs.SDL.Models3D.Gltf`](../src/cs/production/Engine/SDL.Models3D.Gltf/README.md) to load and draw `.glb` files:
+Use [`bottlenoselabs.SDL.Models3D.Gltf`](../src/cs/production/GameEngine/SDL.Models3D.Gltf/README.md) to load and draw `.glb` files:
 
 ```csharp
 device.TryLoadModel("Models/Crate.glb", out var model);

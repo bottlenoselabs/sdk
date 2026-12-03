@@ -30,7 +30,7 @@ Use one in your `.csproj`:
 
 | Library | What it is | Added by |
 | --- | --- | --- |
-| `bottlenoselabs.Engine` | What games are made of, on top of SDL: [3D models](src/cs/production/Engine/SDL.Models3D.Gltf/README.md), [tools over the game](docs/game-tools.md) with [Dear ImGui](https://github.com/ocornut/imgui), and [tests that play it](docs/testing-games.md) | `bottlenoselabs.Sdk.GameApp` |
+| `bottlenoselabs.Engine` | What games are made of, on top of SDL: [3D models](src/cs/production/GameEngine/SDL.Models3D.Gltf/README.md), [tools over the game](docs/game-tools.md) with [Dear ImGui](https://github.com/ocornut/imgui), and [tests that play it](docs/testing-games.md) | `bottlenoselabs.Sdk.GameApp` |
 | `bottlenoselabs.SDL` | [SDL 3](https://github.com/libsdl-org/SDL) for C#: an idiomatic API and 1:1 bindings | `bottlenoselabs.Engine` |
 | `bottlenoselabs.SDL.Native` | SDL's native library for Windows, macOS and Linux | `bottlenoselabs.SDL` |
 | `bottlenoselabs.SDL.ShaderCross.Native` | [SDL_shadercross](https://github.com/libsdl-org/SDL_shadercross)'s native library, for apps that compile shaders while they run | You, when you need it |
