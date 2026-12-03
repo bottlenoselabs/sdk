@@ -51,7 +51,7 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
             !_device.TryLoadGraphicsShader("Shaders/Model.frag", out _fragmentShader) ||
             !_device.TryLoadModel("Models/Diorama.glb", out _model))
         {
-            ExitWithError("The assets aren't cooked. Cook them with: dotnet run --project src/cs/production/Assetyard -- cook src/cs/games/Diorama");
+            ExitWithError("The assets aren't cooked. Cook them with: dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/games/Diorama");
             return;
         }
 

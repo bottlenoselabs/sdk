@@ -22,7 +22,7 @@
     <PackageTags>SDL;SDL3;shaders;HLSL;SPIR-V;MSL;DXIL;shadercross;native</PackageTags>
     <!-- This package's own readme, not the repository's -->
     <_UseRepositoryPackageReadme>false</_UseRepositoryPackageReadme>
-    <_ShaderCrossDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../lib/shadercross'))</_ShaderCrossDirectory>
+    <_ShaderCrossDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../../lib/shadercross'))</_ShaderCrossDirectory>
     <IsPackable>true</IsPackable>
     <PackageDescription>The native SDL_shadercross library for Windows, macOS and Linux (x64 and Arm64), with DirectXShaderCompiler and SPIRV-Cross: compile HLSL or SPIR-V shaders to SPIR-V, MSL and DXIL for SDL's GPU API while an app runs. Load it with [LibraryImport("SDL3_shadercross")]; SDL itself comes from bottlenoselabs.SDL.Native. Built from https://github.com/libsdl-org/SDL_shadercross by https://github.com/bottlenoselabs/sdk.</PackageDescription>
   </PropertyGroup>

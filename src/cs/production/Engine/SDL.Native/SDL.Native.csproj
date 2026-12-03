@@ -21,8 +21,8 @@
     <PackageTags>SDL;SDL3;native</PackageTags>
     <!-- This package's own readme, not the repository's -->
     <_UseRepositoryPackageReadme>false</_UseRepositoryPackageReadme>
-    <_LibraryDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../lib'))</_LibraryDirectory>
-    <_SdlSourcePath>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../ext/SDL'))</_SdlSourcePath>
+    <_LibraryDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../../lib'))</_LibraryDirectory>
+    <_SdlSourcePath>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../../ext/SDL'))</_SdlSourcePath>
   </PropertyGroup>
 
   <ItemGroup>

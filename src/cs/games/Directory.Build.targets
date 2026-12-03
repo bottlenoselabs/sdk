@@ -9,8 +9,8 @@
   <!-- SDL from source: the SDL project, its source generators (which the package carries as analyzers), and the native library that
        ext/build-sdl.sh builds into lib/<runtime identifier>/ -->
   <ItemGroup Condition=" '$(FileBasedProgram)' != 'true' ">
-    <ProjectReference Include="$(MSBuildThisFileDirectory)../production/SDL/SDL.csproj" />
-    <ProjectReference Include="$(MSBuildThisFileDirectory)../production/SDL.Generators/SDL.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../production/Engine/SDL/SDL.csproj" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../production/Engine/SDL.Generators/SDL.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <PropertyGroup>

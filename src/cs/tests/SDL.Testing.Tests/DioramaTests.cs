@@ -81,7 +81,7 @@ public sealed class DioramaTests
         Assert.SkipUnless(Games.HasNativeLibrary(path, "dcimgui"), "Needs the native ImGui library: run ext/build-imgui.sh");
         Assert.SkipUnless(
             File.Exists(Path.Combine(Games.RepositoryPath, "src/cs/games/Diorama/Assets/Cooked/Models/Diorama.glb")),
-            "Needs Diorama's assets: dotnet run --project src/cs/production/Assetyard -- cook src/cs/games/Diorama");
+            "Needs Diorama's assets: dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/games/Diorama");
 
         // Without hot reload the editor doesn't cook either: several tests at once would, into the same folder
         var game = GameDriver.Start(path, new GameDriverOptions { Arguments = ["--no-hot-reload"] });

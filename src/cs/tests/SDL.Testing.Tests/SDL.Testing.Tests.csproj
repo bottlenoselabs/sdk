@@ -20,7 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../production/SDL.Testing/SDL.Testing.csproj" />
+    <ProjectReference Include="../../production/Engine/SDL.Testing/SDL.Testing.csproj" />
   </ItemGroup>
 
   <!-- The games: built with the tests, but not part of them. GameFiles finds them by these names -->

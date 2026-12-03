@@ -103,7 +103,7 @@ Properties that describe the computer doing the build, for use in your own condi
 | `AnalysisMode`, `AnalysisLevel` | `all`, `latest`: every .NET analyzer rule |
 | `TreatWarningsAsErrors` | `true` |
 
-The code style rules are in [`CodeAnalysis.globalconfig`](../src/cs/production/Sdk/CodeAnalysis/CodeAnalysis.globalconfig). They follow StyleCop's conventions using the analyzers built into .NET, so StyleCop isn't needed.
+The code style rules are in [`CodeAnalysis.globalconfig`](../src/cs/production/Sdk/Content/CodeAnalysis/CodeAnalysis.globalconfig). They follow StyleCop's conventions using the analyzers built into .NET, so StyleCop isn't needed.
 
 To require a header, such as a copyright notice, at the top of every C# file, set `file_header_template` in your `.editorconfig`. Files without it then fail the build:
 

@@ -64,7 +64,7 @@ On macOS, a game run from a terminal (`dotnet run`) is brought to the front when
 
 ## Assets
 
-Put the files you edit, such as shaders, images and sounds, in `Assets/Raw` next to the project file. [Assetyard](../src/cs/production/Assetyard/README.md) cooks them into `Assets/Cooked`, with the same folders and file names: HLSL shaders into the formats SDL's GPU API needs, 3D models made with Blender (`.blend` files, or `.model.cs` scripts in C#) into `.glb` files, and anything else copied as it is. [Models](../src/cs/production/Assetyard/README.md#models) need Blender installed.
+Put the files you edit, such as shaders, images and sounds, in `Assets/Raw` next to the project file. [Assetyard](../src/cs/production/Assetyard/Assetyard.Tool/README.md) cooks them into `Assets/Cooked`, with the same folders and file names: HLSL shaders into the formats SDL's GPU API needs, 3D models made with Blender (`.blend` files, or `.model.cs` scripts in C#) into `.glb` files, and anything else copied as it is. [Models](../src/cs/production/Assetyard/Assetyard.Tool/README.md#models) need Blender installed.
 
 ```text
 src/cs/MyGame/
@@ -97,7 +97,7 @@ var path = Assets.GetFullPath("Textures/player.png");
 
 ### 3D models
 
-`bottlenoselabs.SDL` doesn't load 3D models itself. Add the package [`bottlenoselabs.SDL.Models3D.Gltf`](../src/cs/production/SDL.Models3D.Gltf/README.md), in the same version as the SDK, to load and draw `.glb` files:
+`bottlenoselabs.SDL` doesn't load 3D models itself. Add the package [`bottlenoselabs.SDL.Models3D.Gltf`](../src/cs/production/Engine/SDL.Models3D.Gltf/README.md), in the same version as the SDK, to load and draw `.glb` files:
 
 ```csharp
 device.TryLoadModel("Models/Crate.glb", out var model);

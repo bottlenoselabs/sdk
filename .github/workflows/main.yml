@@ -47,7 +47,7 @@ jobs:
         # The classes for Blender's modifiers match bindgen/Blender/rna.json. The same everywhere, so only on Linux
         if [[ "$RUNNER_OS" == Linux ]]; then
           ./bindgen/Blender/bindgen.sh generate
-          changes="$(git status --porcelain -- src/cs/production/Assetyard.Models3D.Blender/Generated)"
+          changes="$(git status --porcelain -- src/cs/production/Assetyard/Assetyard.Models3D.Blender/Generated)"
           [[ -z "$changes" ]] || { echo "Run bindgen/Blender/bindgen.sh generate and commit the result:" >&2; echo "$changes" >&2; exit 1; }
         fi
 
@@ -62,10 +62,10 @@ jobs:
         # from source (the GPU games, Lava and Diorama, need a GPU to run). Diorama's model needs Blender, which isn't installed here,
         # so its shaders are cooked from a copy without the model
         SDL_VIDEODRIVER=dummy dotnet run --project ./src/cs/games/Paddles --configuration Debug -- --frames 600
-        dotnet run --project ./src/cs/production/Assetyard -- cook ./src/cs/games/Lava
+        dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook ./src/cs/games/Lava
         mkdir -p ./artifacts/diorama-shaders/Assets/Raw
         cp -R ./src/cs/games/Diorama/Assets/Raw/Shaders ./artifacts/diorama-shaders/Assets/Raw/
-        dotnet run --project ./src/cs/production/Assetyard -- cook ./artifacts/diorama-shaders
+        dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook ./artifacts/diorama-shaders
 
   game-publish-job:
     name: "Game publish"
@@ -156,9 +156,9 @@ jobs:
         run: |
           ./ext/shadercross-native-artifacts.sh ./tools-download
           # Every platform package, each with its own SDL_shadercross, as a release packs them
-          dotnet pack src/cs/production/Assetyard --nologo --verbosity minimal --configuration Release -p:RequireShaderCrossTools=true
+          dotnet pack src/cs/production/Assetyard/Assetyard.Tool --nologo --verbosity minimal --configuration Release -p:RequireShaderCrossTools=true
           # The library that model scripts use
-          dotnet pack src/cs/production/Assetyard.Models3D.Blender --nologo --verbosity minimal --configuration Release
+          dotnet pack src/cs/production/Assetyard/Assetyard.Models3D.Blender --nologo --verbosity minimal --configuration Release
           for rid in win-x64 win-arm64 osx-x64 osx-arm64 linux-x64 linux-arm64; do
             package="$(ls nupkg/bottlenoselabs.Assetyard."$rid".*.nupkg)"
             tool=shadercross; [[ "$rid" == win-* ]] && tool=shadercross.exe
@@ -197,8 +197,8 @@ jobs:
         run: |
           ./ext/sdl-native-artifacts.sh ./native-download
           ./ext/shadercross-native-artifacts.sh ./native-download
-          dotnet pack src/cs/production/SDL.Native --nologo --verbosity minimal --configuration Release -p:RequireSdlNativeLibraries=true
-          dotnet pack src/cs/production/SDL.ShaderCross.Native --nologo --verbosity minimal --configuration Release -p:RequireShaderCrossTools=true
+          dotnet pack src/cs/production/Engine/SDL.Native --nologo --verbosity minimal --configuration Release -p:RequireSdlNativeLibraries=true
+          dotnet pack src/cs/production/Engine/SDL.ShaderCross.Native --nologo --verbosity minimal --configuration Release -p:RequireShaderCrossTools=true
           package="$(ls nupkg/bottlenoselabs.SDL.ShaderCross.Native.*.nupkg)"
           files="$(unzip -Z1 "$package")"
           for pair in win-x64:SDL3_shadercross.dll:SDL3.dll win-arm64:SDL3_shadercross.dll:SDL3.dll \
@@ -258,7 +258,7 @@ jobs:
         shell: bash
         run: |
           ./ext/sdl-native-artifacts.sh ./lib-download
-          dotnet pack src/cs/production/SDL.Native --nologo --verbosity minimal --configuration Release -p:RequireSdlNativeLibraries=true
+          dotnet pack src/cs/production/Engine/SDL.Native --nologo --verbosity minimal --configuration Release -p:RequireSdlNativeLibraries=true
           package="$(ls nupkg/bottlenoselabs.SDL.Native.*.nupkg)"
           for pair in win-x64:SDL3.dll win-arm64:SDL3.dll osx-x64:libSDL3.dylib osx-arm64:libSDL3.dylib linux-x64:libSDL3.so linux-arm64:libSDL3.so; do
             rid="${pair%%:*}"
