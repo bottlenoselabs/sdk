@@ -19,7 +19,9 @@
 /lib/
 /ext/.build/
 
-# SDL bindgen intermediate files (bindgen/SDL/bindgen.sh)
+# Bindgen intermediate files (bindgen/SDL/bindgen.sh, bindgen/ImGui/bindgen.sh)
+/bindgen/*/header/
+/bindgen/*/config-extract.local.json
 /bindgen/*/ffi/
 /bindgen/*/ffi-x/
 

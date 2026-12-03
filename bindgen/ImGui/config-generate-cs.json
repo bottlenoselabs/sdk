@@ -1,0 +1,219 @@
+{
+  "targetFrameworkMoniker": "net11.0",
+  "inputFilePath": "./ffi-x/cross-platform.json",
+  "outputFileDirectory": "./../../src/cs/production/ImGui/Interop/Generated",
+  "namespaceName": "bottlenoselabs.ImGui",
+  "className": "Interop",
+  "libraryName": "dcimgui",
+  "isEnabledGeneratingRuntimeCode": true,
+  "mappedNames": [
+    {
+      "source": "ImGuiWindowFlags_",
+      "target": "ImGuiWindowFlags"
+    },
+    {
+      "source": "ImGuiChildFlags_",
+      "target": "ImGuiChildFlags"
+    },
+    {
+      "source": "ImGuiItemFlags_",
+      "target": "ImGuiItemFlags"
+    },
+    {
+      "source": "ImGuiInputTextFlags_",
+      "target": "ImGuiInputTextFlags"
+    },
+    {
+      "source": "ImGuiTreeNodeFlags_",
+      "target": "ImGuiTreeNodeFlags"
+    },
+    {
+      "source": "ImGuiPopupFlags_",
+      "target": "ImGuiPopupFlags"
+    },
+    {
+      "source": "ImGuiSelectableFlags_",
+      "target": "ImGuiSelectableFlags"
+    },
+    {
+      "source": "ImGuiComboFlags_",
+      "target": "ImGuiComboFlags"
+    },
+    {
+      "source": "ImGuiTabBarFlags_",
+      "target": "ImGuiTabBarFlags"
+    },
+    {
+      "source": "ImGuiTabItemFlags_",
+      "target": "ImGuiTabItemFlags"
+    },
+    {
+      "source": "ImGuiFocusedFlags_",
+      "target": "ImGuiFocusedFlags"
+    },
+    {
+      "source": "ImGuiHoveredFlags_",
+      "target": "ImGuiHoveredFlags"
+    },
+    {
+      "source": "ImGuiDockNodeFlags_",
+      "target": "ImGuiDockNodeFlags"
+    },
+    {
+      "source": "ImGuiDragDropFlags_",
+      "target": "ImGuiDragDropFlags"
+    },
+    {
+      "source": "ImGuiDataType_",
+      "target": "ImGuiDataType"
+    },
+    {
+      "source": "ImGuiDir_",
+      "target": "ImGuiDir"
+    },
+    {
+      "source": "ImGuiSortDirection_",
+      "target": "ImGuiSortDirection"
+    },
+    {
+      "source": "ImGuiKey_",
+      "target": "ImGuiKey"
+    },
+    {
+      "source": "ImGuiInputFlags_",
+      "target": "ImGuiInputFlags"
+    },
+    {
+      "source": "ImGuiConfigFlags_",
+      "target": "ImGuiConfigFlags"
+    },
+    {
+      "source": "ImGuiBackendFlags_",
+      "target": "ImGuiBackendFlags"
+    },
+    {
+      "source": "ImGuiCol_",
+      "target": "ImGuiCol"
+    },
+    {
+      "source": "ImGuiStyleVar_",
+      "target": "ImGuiStyleVar"
+    },
+    {
+      "source": "ImGuiButtonFlags_",
+      "target": "ImGuiButtonFlags"
+    },
+    {
+      "source": "ImGuiColorEditFlags_",
+      "target": "ImGuiColorEditFlags"
+    },
+    {
+      "source": "ImGuiSliderFlags_",
+      "target": "ImGuiSliderFlags"
+    },
+    {
+      "source": "ImGuiMouseButton_",
+      "target": "ImGuiMouseButton"
+    },
+    {
+      "source": "ImGuiMouseCursor_",
+      "target": "ImGuiMouseCursor"
+    },
+    {
+      "source": "ImGuiMouseSource_",
+      "target": "ImGuiMouseSource"
+    },
+    {
+      "source": "ImGuiCond_",
+      "target": "ImGuiCond"
+    },
+    {
+      "source": "ImGuiTableFlags_",
+      "target": "ImGuiTableFlags"
+    },
+    {
+      "source": "ImGuiTableColumnFlags_",
+      "target": "ImGuiTableColumnFlags"
+    },
+    {
+      "source": "ImGuiTableRowFlags_",
+      "target": "ImGuiTableRowFlags"
+    },
+    {
+      "source": "ImGuiTableBgTarget_",
+      "target": "ImGuiTableBgTarget"
+    },
+    {
+      "source": "ImGuiListClipperFlags_",
+      "target": "ImGuiListClipperFlags"
+    },
+    {
+      "source": "ImGuiMultiSelectFlags_",
+      "target": "ImGuiMultiSelectFlags"
+    },
+    {
+      "source": "ImDrawFlags_",
+      "target": "ImDrawFlags"
+    },
+    {
+      "source": "ImFontAtlasFlags_",
+      "target": "ImFontAtlasFlags"
+    },
+    {
+      "source": "ImFontFlags_",
+      "target": "ImFontFlags"
+    },
+    {
+      "source": "ImGuiViewportFlags_",
+      "target": "ImGuiViewportFlags"
+    },
+    {
+      "source": "ImU8",
+      "target": "byte"
+    },
+    {
+      "source": "ImU16",
+      "target": "ushort"
+    },
+    {
+      "source": "ImU32",
+      "target": "uint"
+    },
+    {
+      "source": "ImU64",
+      "target": "ulong"
+    },
+    {
+      "source": "ImS8",
+      "target": "sbyte"
+    },
+    {
+      "source": "ImS16",
+      "target": "short"
+    },
+    {
+      "source": "ImS32",
+      "target": "int"
+    },
+    {
+      "source": "ImS64",
+      "target": "long"
+    },
+    {
+      "source": "ImVec2",
+      "target": "System.Numerics.Vector2"
+    },
+    {
+      "source": "ImVec4",
+      "target": "System.Numerics.Vector4"
+    },
+    {
+      "source": "ImWchar",
+      "target": "char"
+    },
+    {
+      "source": "ImWchar16",
+      "target": "char"
+    }
+  ]
+}

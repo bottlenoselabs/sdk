@@ -23,12 +23,17 @@
       <_SdlNativeRuntimeIdentifier>$(RuntimeIdentifier)</_SdlNativeRuntimeIdentifier>
       <_SdlNativeRuntimeIdentifier Condition=" '$(_SdlNativeRuntimeIdentifier)' == '' ">$(NETCoreSdkRuntimeIdentifier)</_SdlNativeRuntimeIdentifier>
     </PropertyGroup>
+    <ItemGroup Condition=" '$(_BottlenoseLabsUseImGuiFromSource)' == 'true' ">
+      <_ImGuiNativeLibraryFromSource Include="$(_SdlNativeLibraryDirectory)/$(_SdlNativeRuntimeIdentifier)/*dcimgui.*" />
+      <None Include="@(_ImGuiNativeLibraryFromSource)" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
     <ItemGroup>
       <_SdlNativeLibraryFromSource Include="$(_SdlNativeLibraryDirectory)/$(_SdlNativeRuntimeIdentifier)/*SDL3*" />
       <None Include="@(_SdlNativeLibraryFromSource)" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
     <!-- A message, not a warning: CI builds before it downloads the native libraries, and warnings are errors -->
     <Message Condition=" '@(_SdlNativeLibraryFromSource)' == '' " Importance="high" Text="$(MSBuildProjectName): no native SDL library in lib/$(_SdlNativeRuntimeIdentifier)/, so the game won't start. Build it with: ext/build-sdl.sh $(_SdlNativeRuntimeIdentifier)" />
+    <Message Condition=" '$(_BottlenoseLabsUseImGuiFromSource)' == 'true' AND '@(_ImGuiNativeLibraryFromSource)' == '' " Importance="high" Text="$(MSBuildProjectName): no native ImGui library in lib/$(_SdlNativeRuntimeIdentifier)/, so the game won't have its tools. Build it with: ext/build-imgui.sh $(_SdlNativeRuntimeIdentifier)" />
   </Target>
 
 </Project>

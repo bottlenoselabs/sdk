@@ -1,0 +1,34 @@
+{
+  "inputFilePath": "./header/dcimgui.h",
+  "userIncludeDirectories": [
+    "../../ext/imgui"
+  ],
+  "defines": {
+    "CIMGUI_API": "__attribute__ ((visibility(\"default\")))",
+    "IMGUI_DISABLE_OBSOLETE_FUNCTIONS": "1"
+  },
+  "blockedNames": [
+    "COMMENT: System.Numerics.Vector2 and Vector4 instead (config-generate-cs.json)",
+    "^(struct )?ImVec[24]$",
+    "COMMENT: Functions with a C format string and variable arguments, which C# can't call safely; each has an ...Unformatted twin",
+    "^ImGui_(Text|TextColored|TextDisabled|TextWrapped|LabelText|BulletText|SetTooltip|SetItemTooltip|LogText|DebugLog)V?$",
+    "^ImGui_TreeNode(Ex)?(Str|Ptr|V|VPtr)$",
+    "^ImGuiTextBuffer_appendfv?$",
+    "COMMENT: C# char instead (config-generate-cs.json)",
+    "^ImWchar(16|32)?$"
+  ],
+  "targetPlatforms": {
+    "windows": {
+      "x86_64-pc-windows-msvc": {},
+      "aarch64-pc-windows-msvc": {}
+    },
+    "macos": {
+      "x86_64-apple-darwin": {},
+      "aarch64-apple-darwin": {}
+    },
+    "linux": {
+      "x86_64-unknown-linux-gnu": {},
+      "aarch64-unknown-linux-gnu": {}
+    }
+  }
+}

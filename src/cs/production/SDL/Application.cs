@@ -285,13 +285,27 @@ public abstract unsafe partial class Application : Disposable
         var deltaTime = AdvanceTime();
         OnUpdate(deltaTime);
 
-        if (!_isInBackground)
+        if (!_isInBackground && IsAnyWindowVisible())
         {
             OnDraw(deltaTime);
             _renderedFramesCount++;
         }
 
         CalculateFramesPerSecond(deltaTime);
+    }
+
+    // With no windows at all, the application draws something else, such as into textures
+    private static bool IsAnyWindowVisible()
+    {
+        foreach (var window in WindowsById.Values)
+        {
+            if (!window.IsOccluded)
+            {
+                return true;
+            }
+        }
+
+        return WindowsById.Count == 0;
     }
 
     private void PollEvents()
@@ -341,20 +355,23 @@ public abstract unsafe partial class Application : Disposable
             case SDL_EventType.SDL_EVENT_WINDOW_RESIZED:
                 {
                     var windowId = (int)e.window.windowID.Data;
-                    var window = WindowsById[windowId];
-                    window.OnResize();
+                    // NOTE: The window can be gone by now, or was created outside of managed C# code.
+                    if (WindowsById.TryGetValue(windowId, out var window))
+                    {
+                        window.OnResize();
+                    }
+
                     break;
                 }
 
             case SDL_EventType.SDL_EVENT_WINDOW_OCCLUDED:
-                {
-                    Interlocked.Exchange(ref _isInBackground, true);
-                    break;
-                }
-
             case SDL_EventType.SDL_EVENT_WINDOW_EXPOSED:
                 {
-                    Interlocked.Exchange(ref _isInBackground, false);
+                    if (WindowsById.TryGetValue((int)e.window.windowID.Data, out var window))
+                    {
+                        window.IsOccluded = eventType == SDL_EventType.SDL_EVENT_WINDOW_OCCLUDED;
+                    }
+
                     break;
                 }
 

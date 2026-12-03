@@ -1,0 +1,179 @@
+// Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
+
+using System.Numerics;
+using static bottlenoselabs.ImGui.Interop;
+
+namespace bottlenoselabs.ImGui.Tests;
+
+[Collection("ImGui")]
+public sealed unsafe class GuiTests : IDisposable
+{
+    private readonly ImGuiContext* _context;
+
+    public GuiTests()
+    {
+        Assert.SkipUnless(TryInitialize(), "Needs the native ImGui library: run ext/build-imgui.sh");
+
+        _context = ImGui_CreateContext(null);
+        var io = ImGui_GetIO();
+        io->IniFilename = default;
+        io->DisplaySize = new Vector2(1280, 720);
+        io->ConfigFlags |= ImGuiConfigFlags.ImGuiConfigFlags_DockingEnable;
+        io->BackendFlags |= ImGuiBackendFlags.ImGuiBackendFlags_RendererHasTextures;
+    }
+
+    public void Dispose()
+    {
+        if (_context != null)
+        {
+            ImGui_DestroyContext(_context);
+        }
+    }
+
+    [Fact]
+    public void ClickingACheckboxChecksIt()
+    {
+        var isChecked = false;
+        var changes = 0;
+
+        Click(0.1f, () => changes += Gui.Checkbox("Pause", ref isChecked) ? 1 : 0);
+
+        Assert.True(isChecked);
+        Assert.Equal(1, changes);
+    }
+
+    [Fact]
+    public void ClickingASliderSetsItsValue()
+    {
+        var value = 0f;
+
+        Click(0.35f, () => Gui.Slider("##Speed", ref value, 0, 10));
+
+        Assert.InRange(value, 3, 4);
+    }
+
+    [Fact]
+    public void ClickingAnItemOfAComboSelectsIt()
+    {
+        var selectedIndex = 0;
+        var changes = 0;
+        string[] items = ["Same name", "Same name", "Other"];
+        void Show() => changes += Gui.Combo("##Texture", ref selectedIndex, items) ? 1 : 0;
+
+        var box = Click(0.5f, Show);
+        Assert.Equal(0, changes);
+
+        // The list is below the box, with each item about as high as a line of text
+        var style = ImGui_GetStyle();
+        var lineHeight = ImGui_GetTextLineHeightWithSpacing();
+        ClickAt(new Vector2(box.X, box.Y + (ImGui_GetFrameHeight() / 2) + style->WindowPadding.Y + (lineHeight * 1.5f)), Show);
+
+        Assert.Equal(1, selectedIndex);
+        Assert.Equal(1, changes);
+    }
+
+    [Fact]
+    public void AComboCanHaveNothingSelected()
+    {
+        var selectedIndex = -1;
+
+        RunFrame(() => Gui.Combo("Texture", ref selectedIndex, ["One"]));
+
+        Assert.Equal(-1, selectedIndex);
+    }
+
+    [Fact]
+    public void TextCanBeLongAndHaveAnyCharacters()
+    {
+        var text = new string('é', 5000) + "%s";
+        var width = 0f;
+
+        RunFrame(() =>
+        {
+            Gui.Text(text);
+            width = ImGui_GetItemRectSize().X;
+        });
+
+        Assert.True(width > 5000);
+    }
+
+    [Fact]
+    public void AWindowIsPlacedInTheMainWindow()
+    {
+        var position = Vector2.Zero;
+
+        for (var i = 0; i < 2; i++)
+        {
+            ImGui_NewFrame();
+            Gui.DockSpaceOverMainWindow();
+            Gui.SetNextWindowPosition(new Vector2(100, 50));
+            Gui.SetNextWindowSize(new Vector2(300, 200));
+            Gui.Begin("Placed");
+            position = ImGui_GetWindowPos();
+            Gui.End();
+            EndFrame();
+        }
+
+        Assert.Equal(new Vector2(100, 50), position);
+    }
+
+    // Returns where it clicked: at a part of the control's width
+    private static Vector2 Click(float x, Action showControl)
+    {
+        var position = Vector2.Zero;
+        for (var i = 0; i < 2; i++)
+        {
+            RunFrame(() =>
+            {
+                showControl();
+                var minimum = ImGui_GetItemRectMin();
+                position = minimum + (ImGui_GetItemRectSize() * new Vector2(x, 0.5f));
+            });
+        }
+
+        ClickAt(position, showControl);
+        return position;
+    }
+
+    private static void ClickAt(Vector2 position, Action showControl)
+    {
+        var io = ImGui_GetIO();
+        ImGuiIO_AddMousePosEvent(io, position.X, position.Y);
+        RunFrame(showControl);
+        ImGuiIO_AddMouseButtonEvent(io, 0, true);
+        RunFrame(showControl);
+        ImGuiIO_AddMouseButtonEvent(io, 0, false);
+        RunFrame(showControl);
+        RunFrame(showControl);
+    }
+
+    private static void RunFrame(Action showControls)
+    {
+        ImGui_NewFrame();
+        Gui.SetNextWindowSize(new Vector2(400, 300));
+        if (Gui.Begin("Tools"))
+        {
+            showControls();
+        }
+
+        Gui.End();
+        EndFrame();
+    }
+
+    private static void EndFrame()
+    {
+        ImGui_Render();
+        var textures = ImGui_GetDrawData()->Textures;
+        for (var i = 0; i < textures->Size; i++)
+        {
+            var texture = textures->Data[i];
+            if (texture->Status == ImTextureStatus.ImTextureStatus_WantCreate)
+            {
+                ImTextureData_SetTexID(texture, 1);
+            }
+
+            ImTextureData_SetStatus(texture, ImTextureStatus.ImTextureStatus_OK);
+        }
+    }
+}

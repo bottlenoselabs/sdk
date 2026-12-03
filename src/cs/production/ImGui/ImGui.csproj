@@ -1,0 +1,17 @@
+<!--
+  bottlenoselabs.ImGui: C# bindings for Dear ImGui, 1:1 with its C API (ext/dcimgui), in the bottlenoselabs.ImGui.Interop class.
+  Interop/Generated/ is written by bindgen/ImGui/bindgen.sh; don't edit it by hand. Doesn't depend on SDL. Needs the native library
+  that ext/build-imgui.sh builds.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>bottlenoselabs.ImGui</RootNamespace>
+    <!-- Games publish with NativeAOT: report trimming and NativeAOT problems when this library builds, not when a game publishes -->
+    <IsAotCompatible>true</IsAotCompatible>
+    <!-- Not a package yet: there's no package with the native library for every platform -->
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+</Project>

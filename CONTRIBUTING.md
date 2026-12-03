@@ -12,12 +12,16 @@ Bugs and ideas go in [issues](https://github.com/bottlenoselabs/sdk/issues). For
   actions/cs-release/                           The release action, for other repositories
   workflows/main.yml, release.yml               This repository's own CI, which uses the reusable workflows and the action
 bindgen/SDL/             Generates the SDL C# bindings (bindgen.sh, with c2ffi and c2cs from dotnet-tools.json)
+bindgen/ImGui/           Generates the Dear ImGui C# bindings, the same way
 bindgen/Blender/         Generates the C# classes for Blender's modifiers (bindgen.sh)
 ext/
   SDL/                   SDL's C source, a Git submodule pinned to an SDL release
   build-sdl.sh           Builds the native SDL library into lib/<runtime identifier>/
   SDL_shadercross/       SDL_shadercross's source, a Git submodule: the shader compiler games use when they build
   build-shadercross.sh   Builds the SDL_shadercross tool into lib/shadercross/<platform>/; test-shadercross.sh checks it
+  imgui/                 Dear ImGui's C++ source, a Git submodule pinned to a release of its docking branch
+  dcimgui/               A C API for ImGui, copied from a dear_bindings release for the same ImGui version
+  build-imgui.sh         Builds both as one native library into lib/<runtime identifier>/
 src/bash/
   host-rid.sh            This computer's .NET runtime identifier (HOST_RID), for other scripts to source
 src/cs/
@@ -38,15 +42,19 @@ src/cs/
     SDL/                 bottlenoselabs.SDL: the idiomatic C# API for SDL ("safe" API)
       Interop/           The bindings ("unsafe" API), 1:1 with SDL's C API; Generated/ is written by bindgen
     SDL.Generators/      Source generators that bottlenoselabs.SDL carries as analyzers: [GpuVertex]
+    SDL.ImGui/           bottlenoselabs.SDL.ImGui: shows ImGui over a game, for development tools. Not a package yet
     SDL.Models3D.Gltf/   bottlenoselabs.SDL.Models3D.Gltf: loads 3D models from .glb files, with SDL's public API only
     SDL.Native/          bottlenoselabs.SDL.Native: the native SDL library for every platform
     SDL.ShaderCross.Native/  bottlenoselabs.SDL.ShaderCross.Native: the native SDL_shadercross library for every platform
+    ImGui/               bottlenoselabs.ImGui: Dear ImGui for C#: Gui has controls, and Interop the bindings; Interop/Generated/ is written by bindgen. Not a package yet
     Templates/           bottlenoselabs.Templates: the bl-game, bl-webapp and bl-lib templates
     Assetyard/           bottlenoselabs.Assetyard: the .NET tool that cooks a game's assets, such as shaders and models
     Assetyard.Models3D.Blender/  bottlenoselabs.Assetyard.Models3D.Blender: the library C# model scripts use; Generated/ is written by bindgen
   games/                 Small games for trying out the GameApp SDK and SDL from source: Paddles, Lava for shader hot reload, and Diorama for 3D models
   tests/SDL.Tests/       Unit tests for SDL and its source generators, from source: `dotnet test` in src/cs
   tests/SDL.Models3D.Gltf.Tests/  Unit tests for SDL.Models3D.Gltf, from source
+  tests/SDL.ImGui.Tests/ Unit tests for SDL.ImGui, from source
+  tests/ImGui.Tests/     Unit tests for ImGui and its bindings; skipped without the native library in lib/
   tests/Assetyard.Models3D.Blender.Tests/  Unit tests for Assetyard.Models3D.Blender; some need Blender, and are skipped without it
   tests/Consumers/       Test projects that use the packed SDKs, and test.sh
   tests/Assetyard/       Raw assets for Assetyard to cook, and test.sh, which installs the packed tool and runs it
@@ -167,6 +175,50 @@ git -C ext/SDL fetch --depth 1 origin tag release-<version>
 git -C ext/SDL checkout release-<version>
 git add ext/SDL
 ```
+
+## ImGui
+
+[Dear ImGui](https://github.com/ocornut/imgui) is in the `ext/imgui` submodule. It's C++, which C# can't call, so `ext/dcimgui` has a C API for it, copied from a [dear_bindings](https://github.com/dearimgui/dear_bindings) release. Build both as one native library, then run the tests:
+
+```bash
+git submodule update --init --depth 1 ext/imgui
+ext/build-imgui.sh
+cd src/cs && dotnet test --project tests/ImGui.Tests
+```
+
+`bindgen/ImGui/bindgen.sh` generates the bindings in `src/cs/production/ImGui/Interop/Generated/` with the same steps as SDL's, and `.github/workflows/imgui-bindgen.yml` checks them on each platform. It leaves out the functions with a C format string, such as `ImGui_Text`, because C# can't pass variable arguments to them safely. Use the ones that take plain text, such as `ImGui_TextUnformatted`.
+
+`src/cs/production/ImGui` has those bindings, and `Gui`: controls that take C# strings and `ref` values instead of pointers. Add controls there as tools need them. It doesn't know SDL.
+
+`src/cs/production/SDL.ImGui` is only for what needs both: it gives ImGui SDL's input, opens its windows, and draws it with SDL's GPU API. Diorama's tools use it; F1 shows and hides them. In a game:
+
+```csharp
+// Once, after the device claims the window. The path is optional: where to save the positions of the tools' windows
+ImGuiOverlay.TryCreate(device, window, out var overlay, settingsPath);
+
+overlay.HandleEvent(e);                         // In OnEvent
+
+overlay.BeginFrame(deltaTime);                  // Each frame, before the tools
+Gui.DockSpaceOverMainWindow();                  // Optional: lets windows dock to the sides of the game
+if (Gui.Begin("Tools"))
+{
+    Gui.Checkbox("Pause", ref isPaused);
+    Gui.Image(overlay.GetTexture(texture), new Vector2(128, 128));  // One of the game's textures
+}
+
+Gui.End();
+overlay.Draw(commandBuffer, swapchainTexture);  // After the game's render pass; null if there's no swapchain texture
+```
+
+Windows can be dragged out of the game's on Windows, macOS and X11. Wayland doesn't let programs place their windows, so there they stay inside.
+
+Its shaders are cooked by Assetyard, and the cooked files are committed, so they're part of its assembly. After changing them in `Assets/Raw`, cook them again:
+
+```bash
+dotnet run --project src/cs/production/Assetyard -- cook src/cs/production/SDL.ImGui
+```
+
+To upgrade ImGui, check out a newer `-docking` tag in the submodule, copy `dcimgui.h` and `dcimgui.cpp` from the dear_bindings release for that version, and update the versions in `ext/dcimgui/README.md` and `ImGui.Tests`. Commit it all together with the regenerated bindings.
 
 ## Assetyard
 
