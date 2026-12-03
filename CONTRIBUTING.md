@@ -43,7 +43,7 @@ src/cs/
     Templates/           bottlenoselabs.Templates: the bl-game, bl-webapp and bl-lib templates
     Assetyard/           bottlenoselabs.Assetyard: the .NET tool that cooks a game's assets, such as shaders and models
     Assetyard.Modeling.Blender/  bottlenoselabs.Assetyard.Modeling.Blender: the library C# model scripts use; Generated/ is written by bindgen
-  games/                 Small games for trying out the GameApp SDK and SDL from source: Paddles, and Lava for shader hot reload
+  games/                 Small games for trying out the GameApp SDK and SDL from source: Paddles, Lava for shader hot reload, and Diorama for 3D models
   tests/SDL.Tests/       Unit tests for SDL and its source generators, from source: `dotnet test` in src/cs
   tests/Assetyard.Modeling.Blender.Tests/  Unit tests for Assetyard.Modeling.Blender; some need Blender, and are skipped without it
   tests/Consumers/       Test projects that use the packed SDKs, and test.sh
@@ -132,6 +132,15 @@ ext/build-shadercross.sh                                                # Once: 
 dotnet run --project src/cs/production/Assetyard -- watch src/cs/games/Lava
 dotnet run --project src/cs/games/Lava                                  # In another terminal; then edit Assets/Raw/Shaders/
 ```
+
+`src/cs/games/Diorama` draws a 3D model made by a C# script, for trying `TryLoadModel` and models' hot reload. It needs a GPU, and [Blender](https://www.blender.org) to cook the model, so CI only builds it and cooks its shaders:
+
+```bash
+dotnet run --project src/cs/production/Assetyard -- watch src/cs/games/Diorama
+dotnet run --project src/cs/games/Diorama                               # In another terminal; then edit Assets/Raw/Models/Diorama.model.cs
+```
+
+Add `-- --screenshot <file.bmp>` to save one frame and quit.
 
 ## SDL
 

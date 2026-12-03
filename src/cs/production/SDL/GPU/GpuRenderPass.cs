@@ -186,6 +186,33 @@ public sealed unsafe class GpuRenderPass : Poolable<GpuRenderPass>
     }
 
     /// <summary>
+    ///     Binds the vertices and indices of a model, to draw its parts with <see cref="DrawModelPart" />. The pipeline's vertices are
+    ///     <see cref="GpuModelVertex" />.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    public void BindModel(GpuModel model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+
+        BindVertexBuffer(model.VertexBuffer);
+        BindIndexBuffer(model.IndexBuffer, 0, sizeof(uint));
+    }
+
+    /// <summary>
+    ///     Draws a part of the model that was bound with <see cref="BindModel" />. The part's transform and material are for the game to
+    ///     give to its shaders first.
+    /// </summary>
+    /// <param name="part">The part.</param>
+    /// <param name="instanceCount">The number of instances to draw.</param>
+    /// <exception cref="InvalidOperationException">No graphics pipeline is bound.</exception>
+    public void DrawModelPart(GpuModelPart part, int instanceCount = 1)
+    {
+        ArgumentNullException.ThrowIfNull(part);
+
+        DrawPrimitivesIndexed(part.IndexCount, instanceCount, part.FirstIndex, 0, 0);
+    }
+
+    /// <summary>
     ///     Draws primitives using the bound state with an index buffer and instancing enabled.
     /// </summary>
     /// <param name="indexCount">The number of indices to draw per instance.</param>

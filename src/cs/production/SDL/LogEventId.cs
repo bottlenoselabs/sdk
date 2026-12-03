@@ -14,6 +14,10 @@ internal static class LogEventId
     public const int ShaderReloadFailed = 23;
     public const int PipelineRebuildFailed = 24;
     public const int ShaderLoadFailed = 25;
+    public const int ModelLoadFailed = 26;
+    public const int ModelPartlyLoaded = 27;
+    public const int ModelReloaded = 28;
+    public const int ModelReloadFailed = 29;
 
     public const int PoolDisposed = 10;
     public const int PoolObjectCreated = 11;

@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/games/">
+    <Project Path="games/Diorama/Diorama.csproj" />
     <Project Path="games/Lava/Lava.csproj" />
     <Project Path="games/Paddles/Paddles.csproj" />
   </Folder>

@@ -1,8 +1,14 @@
 <Project>
 
+  <!-- The model scripts in the games' Assets/Raw are single-file C# apps, which get this file too, and don't use SDL. CA2266 wants them
+       to start with #!, to run as commands; Assetyard runs them -->
+  <PropertyGroup Condition=" '$(FileBasedProgram)' == 'true' ">
+    <NoWarn>$(NoWarn);CA2266</NoWarn>
+  </PropertyGroup>
+
   <!-- SDL from source: the SDL project, its source generators (which the package carries as analyzers), and the native library that
        ext/build-sdl.sh builds into lib/<runtime identifier>/ -->
-  <ItemGroup>
+  <ItemGroup Condition=" '$(FileBasedProgram)' != 'true' ">
     <ProjectReference Include="$(MSBuildThisFileDirectory)../production/SDL/SDL.csproj" />
     <ProjectReference Include="$(MSBuildThisFileDirectory)../production/SDL.Generators/SDL.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
@@ -12,7 +18,7 @@
   </PropertyGroup>
 
   <!-- In a target, because the runtime identifier (the one being published for, or this computer's) is only known by then -->
-  <Target Name="_CopySdlNativeLibraryFromSource" BeforeTargets="AssignTargetPaths">
+  <Target Name="_CopySdlNativeLibraryFromSource" BeforeTargets="AssignTargetPaths" Condition=" '$(FileBasedProgram)' != 'true' ">
     <PropertyGroup>
       <_SdlNativeRuntimeIdentifier>$(RuntimeIdentifier)</_SdlNativeRuntimeIdentifier>
       <_SdlNativeRuntimeIdentifier Condition=" '$(_SdlNativeRuntimeIdentifier)' == '' ">$(NETCoreSdkRuntimeIdentifier)</_SdlNativeRuntimeIdentifier>

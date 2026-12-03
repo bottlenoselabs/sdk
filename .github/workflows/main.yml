@@ -54,10 +54,14 @@ jobs:
         # Assetyard as users install it, with this operating system's SDL_shadercross
         ./src/cs/tests/Assetyard/test.sh
 
-        # Paddles (src/cs/games) for 600 frames with SDL from source, without a display, and the games' assets cooked with Assetyard
-        # from source (the GPU games, such as Lava, need a GPU to run)
+        # Paddles (src/cs/games) for 600 frames with SDL from source, without a display, and the games' shaders cooked with Assetyard
+        # from source (the GPU games, Lava and Diorama, need a GPU to run). Diorama's model needs Blender, which isn't installed here,
+        # so its shaders are cooked from a copy without the model
         SDL_VIDEODRIVER=dummy dotnet run --project ./src/cs/games/Paddles --configuration Debug -- --frames 600
-        dotnet run --project ./src/cs/production/Assetyard -- cook ./src/cs/games
+        dotnet run --project ./src/cs/production/Assetyard -- cook ./src/cs/games/Lava
+        mkdir -p ./artifacts/diorama-shaders/Assets/Raw
+        cp -R ./src/cs/games/Diorama/Assets/Raw/Shaders ./artifacts/diorama-shaders/Assets/Raw/
+        dotnet run --project ./src/cs/production/Assetyard -- cook ./artifacts/diorama-shaders
 
   game-publish-job:
     name: "Game publish"

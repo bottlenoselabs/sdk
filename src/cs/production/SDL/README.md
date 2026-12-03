@@ -26,7 +26,34 @@ device.TryLoadGraphicsShader("Shaders/Sprite.frag", out var fragmentShader);
 
 It picks the format for the GPU driver (`.msl` for Metal, `.dxil` for Direct3D 12, `.spv` for Vulkan), and reads the resource counts from the shader's `.json`. `TryLoadComputeShader` does the same for compute shaders.
 
-The cooked assets are in `Application.Assets.Directory`: the `Assets` folder next to the game, or `ApplicationOptions.AssetsDirectory`. With hot reload on (`ApplicationOptions.IsEnabledAssetHotReload`, or by default when a Debug build of a game reads the project's `Assets/Cooked` folder), a shader cooked again while the game runs, for example by `assetyard watch`, is reloaded at the start of the next frame, and the pipelines created with it are created again. Code that holds a `GpuGraphicsPipeline` keeps the same object and draws with the new shader. If the new shader or pipeline fails, the old one stays in use and the error is logged. Override `Application.OnAssetChanged` to reload other kinds of assets.
+The cooked assets are in `Application.Assets.Directory`: the `Assets` folder next to the game, or `ApplicationOptions.AssetsDirectory`. With hot reload on (`ApplicationOptions.IsEnabledAssetHotReload`, or by default when a Debug build of a game reads the project's `Assets/Cooked` folder), a shader cooked again while the game runs, for example by `assetyard watch`, is reloaded at the start of the next frame, and the pipelines created with it are created again. Code that holds a `GpuGraphicsPipeline` keeps the same object and draws with the new shader. If the new shader or pipeline fails, the old one stays in use and the error is logged. Models are reloaded too (see below). Override `Application.OnAssetChanged` to reload other kinds of assets.
+
+## 3D models
+
+Load a `.glb` file (binary glTF), such as Assetyard cooks from a Blender file or a C# script, by its path in the cooked assets:
+
+```csharp
+device.TryLoadModel("Models/Crate.glb", out var model);
+
+// The pipeline reads the model's vertices: position, normal, UV and color, as TEXCOORD0 to TEXCOORD3 in HLSL
+pipelineOptions.SetVertexAttributes<GpuModelVertex>();
+pipelineOptions.SetVertexBufferDescription<GpuModelVertex>();
+pipelineOptions.RasterizerState.FrontFace = GpuGraphicsPipelineFrontFace.CounterClockwise;
+
+// Each frame
+renderPass.BindPipeline(pipeline);
+renderPass.BindModel(model);
+foreach (var part in model.Parts)
+{
+    // Your own uniforms, for example from part.Transform and part.Material.BaseColor
+    commandBuffer.PushVertexShaderUniformData(new VertexUniforms(part.Transform * viewProjection));
+    renderPass.DrawModelPart(part);
+}
+```
+
+A part is one material of one object in the model. The shaders and the lighting are yours. Y is up, as in glTF. With hot reload on, a model cooked again is replaced in the same `GpuModel`, so read `model.Parts` each frame instead of keeping the parts.
+
+Textures, skeletons and animations aren't loaded. A model that has them is drawn at rest, in its materials' plain colors, and a warning is logged. Files with compressed meshes (Draco, meshopt) or data in separate files fail to load.
 
 ## Vertex types
 
