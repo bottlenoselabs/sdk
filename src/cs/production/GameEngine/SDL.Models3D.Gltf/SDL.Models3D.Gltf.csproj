@@ -9,7 +9,7 @@
     <RootNamespace>bottlenoselabs.SDL.Models3D.Gltf</RootNamespace>
     <!-- Games publish with NativeAOT: report trimming and NativeAOT problems when this library builds, not when a game publishes -->
     <IsAotCompatible>true</IsAotCompatible>
-    <!-- Inside the bottlenoselabs.Engine package (../Engine), not a package of its own -->
+    <!-- Inside the bottlenoselabs.GameEngine package (../Engine), not a package of its own -->
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 

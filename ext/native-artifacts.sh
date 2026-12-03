@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Puts the native SDL and ImGui libraries that CI's Native library workflow (.github/workflows/native-library.yml) uploaded into
-# lib/<runtime identifier>/, where the SDL.Native and Engine package projects read them; the same place ext/build-sdl.sh and
+# lib/<runtime identifier>/, where the SDL.Native and GameEngine package projects read them; the same place ext/build-sdl.sh and
 # ext/build-imgui.sh build them to.
 #
 # Usage: ext/native-artifacts.sh <folder>

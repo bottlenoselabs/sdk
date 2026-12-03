@@ -1,4 +1,4 @@
-# bottlenoselabs.Engine
+# bottlenoselabs.GameEngine
 
 What games are made of, on top of [bottlenoselabs.SDL](https://www.nuget.org/packages/bottlenoselabs.SDL), which this package depends on. Games that use `bottlenoselabs.Sdk.GameApp` already have it.
 

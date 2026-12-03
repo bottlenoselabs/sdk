@@ -6,7 +6,7 @@
     <NoWarn>$(NoWarn);CA2266</NoWarn>
   </PropertyGroup>
 
-  <!-- What the bottlenoselabs.Engine package brings, from source: its projects, SDL, SDL's source generators (which its package carries as
+  <!-- What the bottlenoselabs.GameEngine package brings, from source: its projects, SDL, SDL's source generators (which its package carries as
        analyzers), and the native libraries that ext/build-sdl.sh and ext/build-imgui.sh build into lib/<runtime identifier>/ -->
   <Import Project="$(MSBuildThisFileDirectory)../production/GameEngine/Engine/Engine.props" Condition=" '$(FileBasedProgram)' != 'true' " />
   <ItemGroup Condition=" '$(FileBasedProgram)' != 'true' ">
@@ -20,7 +20,7 @@
   </PropertyGroup>
 
   <!-- Whether the native ImGui library is copied, as the package decides it -->
-  <Import Project="$(MSBuildThisFileDirectory)../production/GameEngine/Engine/buildTransitive/bottlenoselabs.Engine.targets" />
+  <Import Project="$(MSBuildThisFileDirectory)../production/GameEngine/Engine/buildTransitive/bottlenoselabs.GameEngine.targets" />
 
   <!-- In a target, because the runtime identifier (the one being published for, or this computer's) is only known by then -->
   <Target Name="_CopySdlNativeLibraryFromSource" BeforeTargets="AssignTargetPaths" Condition=" '$(FileBasedProgram)' != 'true' ">

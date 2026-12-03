@@ -47,17 +47,17 @@ src/cs/
       SdkPackage.targets   How the SDK packages are packed
       Templates/           bottlenoselabs.Templates: the bl-game, bl-webapp and bl-lib templates
     GameEngine/          What games are made of: SDL for C#, and what builds on it
-      Engine/              bottlenoselabs.Engine: the package with the assemblies of the projects below that say so, and ImGui's native library
+      Engine/              bottlenoselabs.GameEngine: the package with the assemblies of the projects below that say so, and ImGui's native library
       SDL/                 bottlenoselabs.SDL: the idiomatic C# API for SDL ("safe" API)
         Interop/           The bindings ("unsafe" API), 1:1 with SDL's C API; Generated/ is written by bindgen
       SDL.Generators/      Source generators that bottlenoselabs.SDL carries as analyzers: [GpuVertex]
-      SDL.ImGui/           bottlenoselabs.SDL.ImGui: shows ImGui over a game, for development tools. In the Engine package
-      SDL.Models3D.Gltf/   bottlenoselabs.SDL.Models3D.Gltf: loads 3D models from .glb files, with SDL's public API only. In the Engine package
+      SDL.ImGui/           bottlenoselabs.SDL.ImGui: shows ImGui over a game, for development tools. In the GameEngine package
+      SDL.Models3D.Gltf/   bottlenoselabs.SDL.Models3D.Gltf: loads 3D models from .glb files, with SDL's public API only. In the GameEngine package
       SDL.Native/          bottlenoselabs.SDL.Native: the native SDL library for every platform
       SDL.ShaderCross.Native/  bottlenoselabs.SDL.ShaderCross.Native: the native SDL_shadercross library for every platform
-      SDL.Testing/         bottlenoselabs.SDL.Testing: runs a game from a test or a script, with input and screenshots. In the Engine package
-      Editor/              bottlenoselabs.GameEngine.Editor: tools for making a game, shown over it while it runs. In the Engine package
-      ImGui/               bottlenoselabs.ImGui: Dear ImGui for C#: Gui has controls, and Interop the bindings; Interop/Generated/ is written by bindgen. In the Engine package
+      SDL.Testing/         bottlenoselabs.SDL.Testing: runs a game from a test or a script, with input and screenshots. In the GameEngine package
+      Editor/              bottlenoselabs.GameEngine.Editor: tools for making a game, shown over it while it runs. In the GameEngine package
+      ImGui/               bottlenoselabs.ImGui: Dear ImGui for C#: Gui has controls, and Interop the bindings; Interop/Generated/ is written by bindgen. In the GameEngine package
     Assetyard/           Cooks a game's assets, such as shaders and models
       Assetyard.Tool/      bottlenoselabs.Assetyard: the .NET tool, which is the assetyard command
       Assetyard.Models3D.Blender/  bottlenoselabs.Assetyard.Models3D.Blender: the library C# model scripts use; Generated/ is written by bindgen
@@ -147,7 +147,7 @@ The left paddle is W and S; the right is the arrow keys, or the computer until s
 
 `--frames <count>` lets the computer play both sides for that many frames, then prints the score and quits: CI runs it for 600 frames with `SDL_VIDEODRIVER=dummy`. Add `--screenshot <file.bmp>` to save the last frame.
 
-Its project file imports `production/Sdks/Sdk.GameApp/Sdk/` by path instead of `<Project Sdk="...">`. `games/Directory.Build.props` and `Directory.Build.targets` swap the Engine package for project references to what it has and copy the native libraries from `lib/`.
+Its project file imports `production/Sdks/Sdk.GameApp/Sdk/` by path instead of `<Project Sdk="...">`. `games/Directory.Build.props` and `Directory.Build.targets` swap the GameEngine package for project references to what it has and copy the native libraries from `lib/`.
 
 `src/cs/games/Lava` draws one shader over its window with SDL's GPU API, for trying Assetyard and hot reload. It needs a GPU, so CI only builds it and cooks its shaders:
 
@@ -178,7 +178,7 @@ Build the native library for your computer with `ext/build-sdl.sh`. It writes `l
 
 In CI, `.github/workflows/native-library.yml` builds all six platforms of SDL and of [ImGui](#imgui), each only when its inputs change: the submodule's commit and the files it's built with. A finished build comes from the store (below), then an Actions cache, and only then a build. Both are read and written on Linux, so a stored or cached platform doesn't wait for a Windows or macOS runner. Jobs that pack SDL or the engine download those builds and put them in `lib/` with `ext/native-artifacts.sh`.
 
-Every game references `bottlenoselabs.Engine`, which brings SDL, so `src/cs/tests/Consumers/test.sh` needs your computer's SDL and ImGui libraries in `lib/`: run `ext/build-sdl.sh` and `ext/build-imgui.sh` once first. The test games run SDL with its dummy video driver, so no window opens.
+Every game references `bottlenoselabs.GameEngine`, which brings SDL, so `src/cs/tests/Consumers/test.sh` needs your computer's SDL and ImGui libraries in `lib/`: run `ext/build-sdl.sh` and `ext/build-imgui.sh` once first. The test games run SDL with its dummy video driver, so no window opens.
 
 The C# bindings in `src/cs/production/GameEngine/SDL/Interop/Generated/` are generated from the same headers by `bindgen/SDL/bindgen.sh`: `extract` reads SDL's C API with clang for each platform (c2ffi), `merge` combines them, and `generate` writes the C# code (c2cs). Each operating system can only extract its own platforms, so `.github/workflows/sdl-bindgen.yml` does it on Windows, macOS and Linux whenever the bindgen setup or the SDL submodule changes. It fails if the committed bindings differ from what it generates, and uploads the generated files as the `sdl-bindings` artifact; commit those. Don't edit `Generated/` by hand. The bindings are the static class `bottlenoselabs.SDL.Interop` (callers use `using static bottlenoselabs.SDL.Interop;`), and c2cs's runtime helpers such as `CBool` and `CString` are in the namespace `bottlenoselabs.SDL.Runtime`.
 
@@ -201,7 +201,7 @@ dotnet run --project src/cs/games/Diorama -- --screenshot diorama.bmp   # Always
 
 ## The engine
 
-`src/cs/production/GameEngine/Engine` is the `bottlenoselabs.Engine` package. It has no code: it packs the assemblies of other projects, listed in `Engine.props`, which are always released together. They stay separate projects so each only uses what it should: `ImGui` doesn't know SDL, for example. To add one, add it to `Engine.props`, and to the check in `main.yml`.
+`src/cs/production/GameEngine/Engine` is the `bottlenoselabs.GameEngine` package. It has no code: it packs the assemblies of other projects, listed in `Engine.props`, which are always released together. They stay separate projects so each only uses what it should: `ImGui` doesn't know SDL, for example. To add one, add it to `Engine.props`, and to the check in `main.yml`.
 
 SDL is a package of its own, for apps that don't need the rest.
 
@@ -244,7 +244,7 @@ cd src/cs && dotnet test --project tests/ImGui.Tests
 
 `src/cs/production/GameEngine/SDL.ImGui` is only for what needs both: it gives ImGui SDL's input, opens its windows, and draws it with SDL's GPU API. [Game tools](docs/game-tools.md) explains how games use it.
 
-The native library is in the Engine package for all six platforms. `buildTransitive/bottlenoselabs.Engine.targets` in that project leaves it out of Release builds.
+The native library is in the GameEngine package for all six platforms. `buildTransitive/bottlenoselabs.GameEngine.targets` in that project leaves it out of Release builds.
 
 Its shaders are cooked by Assetyard, and the cooked files are committed, so they're part of its assembly. After changing them in `Assets/Raw`, cook them again:
 

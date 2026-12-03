@@ -43,12 +43,12 @@
 
   <!-- The engine, and SDL with it: implicit, like the packages Microsoft.NET.Sdk adds, so central package management leaves it alone. The
        bottlenoselabs/sdk repository's own games use it from source instead (src/cs/games/Directory.Build.targets) -->
-  <ItemGroup Condition=" '$(_BottlenoseLabsUseEngineFromSource)' != 'true' ">
-    <PackageReference Include="bottlenoselabs.Engine" Version="$(EnginePackageVersion)" IsImplicitlyDefined="true" />
+  <ItemGroup Condition=" '$(_BottlenoseLabsUseGameEngineFromSource)' != 'true' ">
+    <PackageReference Include="bottlenoselabs.GameEngine" Version="$(GameEnginePackageVersion)" IsImplicitlyDefined="true" />
   </ItemGroup>
 
-  <Target Name="_CheckEnginePackageVersion" BeforeTargets="CollectPackageReferences" Condition=" '$(EnginePackageVersion)' == '' AND '$(_BottlenoseLabsUseEngineFromSource)' != 'true' ">
-    <Error Text="EnginePackageVersion is empty. The bottlenoselabs.Sdk.GameApp package sets it to its own version; set it in the project to use the SDK from source." />
+  <Target Name="_CheckGameEnginePackageVersion" BeforeTargets="CollectPackageReferences" Condition=" '$(GameEnginePackageVersion)' == '' AND '$(_BottlenoseLabsUseGameEngineFromSource)' != 'true' ">
+    <Error Text="GameEnginePackageVersion is empty. The bottlenoselabs.Sdk.GameApp package sets it to its own version; set it in the project to use the SDK from source." />
   </Target>
 
   <!-- Runtime marshalling off: P/Invoke calls into native libraries (such as SDL) pass blittable types straight through, with no hidden conversions or allocations.

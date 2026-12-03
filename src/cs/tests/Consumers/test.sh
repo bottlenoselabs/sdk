@@ -12,7 +12,7 @@ cd "$(dirname "$0")"
 # Reused MSBuild nodes cache SDK files in memory, so a re-packed SDK could be ignored
 export MSBUILDDISABLENODEREUSE=1
 
-# Games use SDL, and ImGui in Debug, so the packed bottlenoselabs.SDL.Native and bottlenoselabs.Engine need this computer's native
+# Games use SDL, and ImGui in Debug, so the packed bottlenoselabs.SDL.Native and bottlenoselabs.GameEngine need this computer's native
 # libraries in lib/<runtime identifier>/
 # shellcheck source=src/bash/host-rid.sh
 source ../../../bash/host-rid.sh

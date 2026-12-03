@@ -1,6 +1,6 @@
 # Game tools
 
-Tools shown over your game while it runs, for making it: an editor for its assets and models, and your own with [Dear ImGui](https://github.com/ocornut/imgui). They're in the `bottlenoselabs.Engine` package, which every game has.
+Tools shown over your game while it runs, for making it: an editor for its assets and models, and your own with [Dear ImGui](https://github.com/ocornut/imgui). They're in the `bottlenoselabs.GameEngine` package, which every game has.
 
 They need a game that draws with SDL's GPU API, not with a window's `Renderer`.
 

@@ -8,9 +8,9 @@
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>bottlenoselabs.SDL.Testing</RootNamespace>
-    <!-- Games have it through the bottlenoselabs.Engine package, and publish with NativeAOT -->
+    <!-- Games have it through the bottlenoselabs.GameEngine package, and publish with NativeAOT -->
     <IsAotCompatible>true</IsAotCompatible>
-    <!-- Inside the bottlenoselabs.Engine package (../Engine), not a package of its own -->
+    <!-- Inside the bottlenoselabs.GameEngine package (../Engine), not a package of its own -->
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 

@@ -12,14 +12,14 @@ The SDK picks the output type, the target framework (the .NET version of the SDK
 
 ## The engine
 
-Every game gets the `bottlenoselabs.Engine` package, which has:
+Every game gets the `bottlenoselabs.GameEngine` package, which has:
 
 - [SDL](#sdl), from the `bottlenoselabs.SDL` package it depends on;
 - [3D models](#3d-models) from `.glb` files;
 - [tools](game-tools.md) shown over the game while it runs;
 - [tests](testing-games.md) that play the game, without showing a window.
 
-A published game only has the C# it uses. The engine's version is the SDK's own, since they're released together. To use another, set `EnginePackageVersion`.
+A published game only has the C# it uses. The engine's version is the SDK's own, since they're released together. To use another, set `GameEnginePackageVersion`.
 
 ## SDL
 

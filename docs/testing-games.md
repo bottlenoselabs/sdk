@@ -1,6 +1,6 @@
 # Testing games
 
-`bottlenoselabs.SDL.Testing` plays your game from a test or a script. It sends the game input, steps it frame by frame, takes screenshots, and asks it things, and never shows a window. The game needs no changes, and can be a NativeAOT build. It's in the `bottlenoselabs.Engine` package.
+`bottlenoselabs.SDL.Testing` plays your game from a test or a script. It sends the game input, steps it frame by frame, takes screenshots, and asks it things, and never shows a window. The game needs no changes, and can be a NativeAOT build. It's in the `bottlenoselabs.GameEngine` package.
 
 ## A test project
 
@@ -14,7 +14,7 @@ Use `bottlenoselabs.Sdk.Tests`, and pin it in `global.json` with the same versio
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="bottlenoselabs.Engine" Version="$(BottlenoseLabsSdkVersion)" />
+    <PackageReference Include="bottlenoselabs.GameEngine" Version="$(BottlenoseLabsSdkVersion)" />
     <ProjectReference Include="../MyGame/MyGame.csproj" ReferenceOutputAssembly="false" OutputItemType="_GameAssembly" />
   </ItemGroup>
 
@@ -63,7 +63,7 @@ protected override string? OnTestCommand(string name, string argument)
 To try something out, or to let an AI agent see what its change does, write a script and run it with `dotnet run play.cs`:
 
 ```csharp
-#:package bottlenoselabs.Engine@<version>
+#:package bottlenoselabs.GameEngine@<version>
 using bottlenoselabs.SDL;
 using bottlenoselabs.SDL.Testing;
 

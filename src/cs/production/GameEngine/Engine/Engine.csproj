@@ -1,5 +1,5 @@
 <!--
-  Package bottlenoselabs.Engine: what games are made of, on top of bottlenoselabs.SDL, which it depends on. It has no code of its own: it
+  Package bottlenoselabs.GameEngine: what games are made of, on top of bottlenoselabs.SDL, which it depends on. It has no code of its own: it
   holds the assemblies of the projects in Engine.props, which are always released together, and the native ImGui library for every
   platform, at runtimes/<runtime identifier>/native/. That's built by ext/build-imgui.sh into lib/<runtime identifier>/.
 
@@ -12,6 +12,8 @@
 
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
+    <!-- For the package ID; the assembly itself is empty, and not in the package -->
+    <AssemblyName>GameEngine</AssemblyName>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <EnableDefaultItems>false</EnableDefaultItems>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
@@ -42,7 +44,7 @@
 
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="README.md" />
-    <None Include="buildTransitive/bottlenoselabs.Engine.targets" Pack="true" PackagePath="buildTransitive/" />
+    <None Include="buildTransitive/bottlenoselabs.GameEngine.targets" Pack="true" PackagePath="buildTransitive/" />
     <!-- Dear ImGui's and dear_bindings': both have the same -->
     <None Include="../../../../../ext/dcimgui/LICENSE.txt" Pack="true" PackagePath="ImGui-LICENSE.txt" Visible="false" />
   </ItemGroup>

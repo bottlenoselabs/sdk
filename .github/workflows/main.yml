@@ -128,7 +128,7 @@ jobs:
         env:
           VERSION: ${{ steps.release.outputs.version }}
         run: |
-          for id in bottlenoselabs.Sdk.Library bottlenoselabs.Sdk.Tool bottlenoselabs.Sdk.Tests bottlenoselabs.Sdk.WebApi bottlenoselabs.Sdk.WebApp bottlenoselabs.Sdk.GameApp bottlenoselabs.Templates bottlenoselabs.Engine bottlenoselabs.SDL bottlenoselabs.SDL.Native bottlenoselabs.SDL.ShaderCross.Native bottlenoselabs.Assetyard bottlenoselabs.Assetyard.linux-x64 bottlenoselabs.Assetyard.Models3D.Blender; do
+          for id in bottlenoselabs.Sdk.Library bottlenoselabs.Sdk.Tool bottlenoselabs.Sdk.Tests bottlenoselabs.Sdk.WebApi bottlenoselabs.Sdk.WebApp bottlenoselabs.Sdk.GameApp bottlenoselabs.Templates bottlenoselabs.GameEngine bottlenoselabs.SDL bottlenoselabs.SDL.Native bottlenoselabs.SDL.ShaderCross.Native bottlenoselabs.Assetyard bottlenoselabs.Assetyard.linux-x64 bottlenoselabs.Assetyard.Models3D.Blender; do
             test -f "./nupkg/$id.$VERSION.nupkg" || { echo "Missing ./nupkg/$id.$VERSION.nupkg" >&2; exit 1; }
           done
 
@@ -269,7 +269,7 @@ jobs:
       actions: read # It lists the repository's caches, to build only the platforms that aren't stored or cached
 
   library-packages-job:
-    name: "SDL native and Engine packages"
+    name: "SDL native and GameEngine packages"
     needs: [sdl-native-job, imgui-native-job]
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -310,7 +310,7 @@ jobs:
           unzip -p "$package" "*.nuspec" | grep -q '<license type="expression">Zlib</license>' || { echo "$package should have the Zlib license" >&2; exit 1; }
 
           dotnet pack src/cs/production/GameEngine/Engine --nologo --verbosity minimal --configuration Release -p:RequireImGuiNativeLibraries=true
-          package="$(ls nupkg/bottlenoselabs.Engine.*.nupkg)"
+          package="$(ls nupkg/bottlenoselabs.GameEngine.*.nupkg)"
           files="$(unzip -Z1 "$package")"
           for file in win-x64/native/dcimgui.dll win-arm64/native/dcimgui.dll osx-x64/native/libdcimgui.dylib osx-arm64/native/libdcimgui.dylib linux-x64/native/libdcimgui.so linux-arm64/native/libdcimgui.so; do
             grep -qx "runtimes/$file" <<< "$files" || { echo "$package is missing runtimes/$file" >&2; exit 1; }

@@ -6,7 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="bottlenoselabs.Engine" Version="$(BottlenoseLabsSdkVersion)" />
+    <PackageReference Include="bottlenoselabs.GameEngine" Version="$(BottlenoseLabsSdkVersion)" />
   </ItemGroup>
 
   <!-- The game: built with the tests, but not part of them. GameAppTests finds it by this name -->
