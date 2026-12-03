@@ -20,8 +20,8 @@ public static class GpuModelExtensions
     /// </summary>
     /// <remarks>
     ///     <para>
-    ///         Loads triangles, objects, materials, textures, skeletons and animations. Morph targets (Blender's shape keys) aren't loaded:
-    ///         a warning is logged for a model that has them.
+    ///         Loads triangles, objects, materials, textures, skeletons, morph targets (Blender's shape keys) and animations. A warning is
+    ///         logged for a model with something that isn't loaded.
     ///     </para>
     /// </remarks>
     /// <param name="device">The device to load the model to.</param>
@@ -73,6 +73,23 @@ public static class GpuModelExtensions
         ArgumentNullException.ThrowIfNull(pose);
 
         renderPass.BindVertexStorageBuffer(pose.GetJointBuffer(), slotIndex);
+    }
+
+    /// <summary>
+    ///     Binds how far a pose's morph targets (Blender's shape keys) move each vertex, for the vertex shader to add. In HLSL, it's a
+    ///     <c>ByteAddressBuffer</c> in <c>space0</c>; the package's readme has the code that reads it. Models without morph targets can be
+    ///     drawn with the same shader.
+    /// </summary>
+    /// <param name="renderPass">The render pass.</param>
+    /// <param name="pose">The pose, copied to the GPU this frame with <see cref="GpuModelPose.TryUpload" />.</param>
+    /// <param name="slotIndex">The index of the buffer among the vertex shader's storage buffers.</param>
+    /// <exception cref="InvalidOperationException">The pose wasn't copied to the GPU.</exception>
+    public static void BindModelMorphTargets(this GpuRenderPass renderPass, GpuModelPose pose, int slotIndex = 1)
+    {
+        ArgumentNullException.ThrowIfNull(renderPass);
+        ArgumentNullException.ThrowIfNull(pose);
+
+        renderPass.BindVertexStorageBuffer(pose.GetMorphBuffer(), slotIndex);
     }
 
     /// <summary>

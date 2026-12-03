@@ -18,6 +18,7 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
     private GpuGraphicsShader? _vertexShader;
     private GpuGraphicsShader? _fragmentShader;
     private GpuGraphicsPipeline? _pipeline;
+    private GpuGraphicsPipeline? _blendPipeline;
     private GpuTexture? _depthTexture;
     private GpuModel? _model;
     private GpuModelPose? _pose;
@@ -70,6 +71,22 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
         if (!_device.TryCreateGraphicsPipeline(pipelineOptions, out _pipeline))
         {
             ExitWithError("Creating the pipeline failed.");
+            return;
+        }
+
+        // For see-through materials: mixed with what's behind them, and they don't hide each other
+        pipelineOptions.DepthStencilState.IsEnabledDepthWrite = false;
+        var blendState = pipelineOptions.ColorRenderTargets[0].BlendState;
+        blendState.IsEnabledBlend = true;
+        blendState.SourceColorBlendFactor = GpuBlendFactor.SourceAlpha;
+        blendState.DestinationColorBlendFactor = GpuBlendFactor.OneMinusSourceAlpha;
+        blendState.ColorBlendOp = Interop.SDL_GPUBlendOp.SDL_GPU_BLENDOP_ADD;
+        blendState.SourceAlphaBlendFactor = GpuBlendFactor.One;
+        blendState.DestinationAlphaBlendFactor = GpuBlendFactor.OneMinusSourceAlpha;
+        blendState.AlphaBlendOp = Interop.SDL_GPUBlendOp.SDL_GPU_BLENDOP_ADD;
+        if (!_device.TryCreateGraphicsPipeline(pipelineOptions, out _blendPipeline))
+        {
+            ExitWithError("Creating the pipeline for see-through materials failed.");
         }
     }
 
@@ -89,7 +106,7 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
 
     protected override void OnDraw(TimeSpan deltaTime)
     {
-        if (_device == null || _pipeline == null || _pose == null)
+        if (_device == null || _pipeline == null || _blendPipeline == null || _pose == null)
         {
             return;
         }
@@ -120,6 +137,7 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
         _pose?.Dispose();
         _model?.Dispose();
         _depthTexture?.Dispose();
+        _blendPipeline?.Dispose();
         _pipeline?.Dispose();
         _vertexShader?.Dispose();
         _fragmentShader?.Dispose();
@@ -165,14 +183,24 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
         var projection = Matrix4x4.CreatePerspectiveFieldOfView(0.8f, (float)target.Width / target.Height, radius * 0.1f, radius * 10);
         var world = Matrix4x4.CreateRotationY(_angle, center);
 
-        renderPass.BindPipeline(_pipeline);
-        renderPass.BindModel(_model);
-        renderPass.BindModelPose(_pose);
-        foreach (var part in _model.Parts)
+        // What's see-through comes last, over everything else. With several such parts, the farthest would have to come first
+        GpuGraphicsPipeline? boundPipeline = null;
+        foreach (var part in _model.Parts.OrderBy(part => part.Material.AlphaMode == GpuModelAlphaMode.Blend))
         {
+            var isBlended = part.Material.AlphaMode == GpuModelAlphaMode.Blend;
+            var pipeline = isBlended ? _blendPipeline! : _pipeline!;
+            if (pipeline != boundPipeline)
+            {
+                renderPass.BindPipeline(pipeline);
+                renderPass.BindModel(_model);
+                renderPass.BindModelPose(_pose);
+                renderPass.BindModelMorphTargets(_pose);
+                boundPipeline = pipeline;
+            }
+
             // The pose has where the part is in the model. The model itself only turns, and so do its normals
-            commandBuffer.PushVertexShaderUniformData(new VertexUniforms(world * view * projection, world, part.FirstJoint));
-            // Only materials with holes have a cutoff. See-through ones are drawn opaque here
+            commandBuffer.PushVertexShaderUniformData(new VertexUniforms(world * view * projection, world, part.FirstJoint, part.FirstMorphVertex));
+            // Only materials with holes have a cutoff
             var material = part.Material;
             var alphaCutoff = material.AlphaMode == GpuModelAlphaMode.Mask ? material.AlphaCutoff : 0;
             commandBuffer.PushFragmentShaderUniformData(new FragmentUniforms(
@@ -183,7 +211,8 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
                 material.NormalScale,
                 material.Metallic,
                 material.Roughness,
-                material.OcclusionStrength));
+                material.OcclusionStrength,
+                isBlended ? 0 : 1));
             renderPass.BindModelTexture(material.BaseColorTexture, 0);
             renderPass.BindModelTexture(material.EmissiveTexture, 1);
             renderPass.BindModelTexture(material.NormalTexture, 2);

@@ -16,8 +16,9 @@ namespace bottlenoselabs.SDL.Models3D.Gltf;
 /// <param name="Nodes">The objects and bones.</param>
 /// <param name="NodeOrder">The nodes' indices, each after its parent's.</param>
 /// <param name="Joints">The joints of all parts.</param>
+/// <param name="Morphs">The morph targets of the parts that have them.</param>
 /// <param name="Animations">The animations.</param>
-/// <param name="Ignored">What the file has that isn't loaded, such as "morph targets".</param>
+/// <param name="Ignored">What the file has that isn't loaded, such as "textures with a second UV map".</param>
 internal sealed record GltfModel(
     GpuModelVertex[] Vertices,
     uint[] Indices,
@@ -29,5 +30,12 @@ internal sealed record GltfModel(
     GltfNode[] Nodes,
     int[] NodeOrder,
     GltfJoint[] Joints,
+    ImmutableArray<GltfMorph> Morphs,
     ImmutableArray<GpuModelAnimation> Animations,
-    ImmutableArray<string> Ignored);
+    ImmutableArray<string> Ignored)
+{
+    /// <summary>
+    ///     Gets the number of offsets in a pose. The first is 0, for all vertices without morph targets.
+    /// </summary>
+    public int MorphOffsetCount => Morphs.IsEmpty ? 1 : checked(Morphs[^1].FirstVertex + Morphs[^1].VertexCount);
+}

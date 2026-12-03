@@ -7,7 +7,7 @@ using System.Text.Json;
 namespace bottlenoselabs.SDL.Models3D.Gltf;
 
 /// <summary>
-///     Reads the meshes, objects, materials, textures, skeletons and animations of a .glb file: binary
+///     Reads the meshes, objects, materials, textures, skeletons, morph targets and animations of a .glb file: binary
 ///     <see href="https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html">glTF 2.0</see>.
 /// </summary>
 internal sealed class GltfReader
@@ -37,9 +37,10 @@ internal sealed class GltfReader
     private readonly List<GltfImage> _images = [];
     private readonly Dictionary<int, int> _imageIndices = [];
     private GpuModelMaterial? _defaultMaterial;
-    private readonly Dictionary<(int Mesh, int Primitive, bool IsMirrored, int JointCount), (int First, int Count)> _ranges = [];
+    private readonly Dictionary<(int Mesh, int Primitive, bool IsMirrored, int JointCount), (int First, int Count, GpuModelMorphOffset[][] Targets)> _ranges = [];
     private readonly Dictionary<(int Skin, int Node), int> _firstJoints = [];
     private readonly List<GltfJoint> _joints = [];
+    private readonly List<GltfMorph> _morphs = [];
     private readonly HashSet<string> _ignored = [];
     private GltfNode[] _nodes = [];
     private int[] _nodeOrder = [];
@@ -140,15 +141,42 @@ internal sealed class GltfReader
         return result.Length == count ? result : throw new InvalidDataException($"The .glb file is damaged: {name} has {result.Length} numbers.");
     }
 
-    private static GltfNode ReadNode(JsonElement node, int parent)
+    private GltfNode ReadNode(JsonElement node, int parent)
     {
+        var (weights, names) = ReadMorphWeights(node);
         var scale = GetFloats(node, "scale", 3) is { } s ? new Vector3(s) : Vector3.One;
         var rotation = GetFloats(node, "rotation", 4) is { } r ? new Quaternion(r[0], r[1], r[2], r[3]) : Quaternion.Identity;
         var translation = GetFloats(node, "translation", 3) is { } t ? new Vector3(t) : Vector3.Zero;
         return new GltfNode(
             parent,
             new GltfTransform(translation, rotation, scale),
-            GetFloats(node, "matrix", 16) is { } matrix ? GetMatrix(matrix) : null);
+            GetFloats(node, "matrix", 16) is { } matrix ? GetMatrix(matrix) : null,
+            weights,
+            names);
+    }
+
+    private (ImmutableArray<float> Weights, ImmutableArray<string> Names) ReadMorphWeights(JsonElement node)
+    {
+        if (!node.TryGetProperty("mesh", out var index))
+        {
+            return ([], []);
+        }
+
+        var mesh = _root.GetProperty("meshes")[index.GetInt32()];
+        var primitives = mesh.GetProperty("primitives");
+        var count = primitives.GetArrayLength() > 0 && primitives[0].TryGetProperty("targets", out var targets) ? targets.GetArrayLength() : 0;
+        if (count == 0)
+        {
+            return ([], []);
+        }
+
+        // The names aren't in the glTF standard, but most tools write them here
+        var weights = GetFloats(node, "weights", count) ?? GetFloats(mesh, "weights", count) ?? new float[count];
+        ImmutableArray<string> names = mesh.TryGetProperty("extras", out var extras) && extras.ValueKind == JsonValueKind.Object &&
+                                       extras.TryGetProperty("targetNames", out var items) && items.GetArrayLength() == count
+            ? [.. items.EnumerateArray().Select(item => item.GetString() ?? string.Empty)]
+            : [];
+        return ([.. weights], names);
     }
 
     private static Matrix4x4 GetMatrix(ReadOnlySpan<float> m)
@@ -197,6 +225,7 @@ internal sealed class GltfReader
             _nodes,
             _nodeOrder,
             [.. _joints],
+            [.. _morphs],
             animations,
             [.. _ignored.Order(StringComparer.Ordinal)]);
     }
@@ -405,6 +434,21 @@ internal sealed class GltfReader
                 continue;
             }
 
+            var firstMorphVertex = 0;
+            GpuModelMorphOffset[]? morph = null;
+            if (range.Targets.Length != _nodes[node].MorphWeights.Length)
+            {
+                throw new InvalidDataException("The .glb file is damaged: the parts of a mesh have different morph targets.");
+            }
+
+            if (range.Targets.Length > 0)
+            {
+                // Objects with the same mesh can have other weights. The first offset is for vertices without morph targets
+                firstMorphVertex = _morphs.Count == 0 ? 1 : checked(_morphs[^1].FirstVertex + _morphs[^1].VertexCount);
+                _morphs.Add(new GltfMorph(node, firstMorphVertex, range.Targets));
+                morph = GetMorphAtRest(range.Targets, _nodes[node].MorphWeights);
+            }
+
             var material = GetInt(primitive, "material", -1);
             _parts.Add(new GpuModelPart(
                 name,
@@ -412,15 +456,31 @@ internal sealed class GltfReader
                 transform,
                 range.First,
                 range.Count,
-                firstJoint));
+                firstJoint,
+                firstMorphVertex));
             for (var i = range.First; i < range.First + range.Count; i++)
             {
                 var vertex = _vertices[(int)_indices[i]];
+                vertex.Position += morph?[vertex.MorphVertex].Position ?? Vector3.Zero;
                 var position = isSkinned ? GetPositionAtRest(vertex, firstJoint) : Vector3.Transform(vertex.Position, transform);
                 _min = Vector3.Min(_min, position);
                 _max = Vector3.Max(_max, position);
             }
         }
+    }
+
+    private static GpuModelMorphOffset[] GetMorphAtRest(GpuModelMorphOffset[][] targets, ImmutableArray<float> weights)
+    {
+        var result = new GpuModelMorphOffset[targets[0].Length];
+        for (var i = 0; i < targets.Length; i++)
+        {
+            for (var j = 0; j < result.Length && weights[i] != 0; j++)
+            {
+                result[j].Position += targets[i][j].Position * weights[i];
+            }
+        }
+
+        return result;
     }
 
     private Vector3 GetPositionAtRest(in GpuModelVertex vertex, int firstJoint)
@@ -490,12 +550,13 @@ internal sealed class GltfReader
                 "translation" => GltfProperty.Translation,
                 "rotation" => GltfProperty.Rotation,
                 "scale" => GltfProperty.Scale,
+                "weights" => GltfProperty.MorphWeight,
                 _ => null
             };
-            // Others are for morph targets, which the mesh has too, and for extensions
+            // Others are for extensions
             if (property is { } known && target.TryGetProperty("node", out var node))
             {
-                channels.Add(ReadChannel(samplers[channel.GetProperty("sampler").GetInt32()], node.GetInt32(), known));
+                channels.AddRange(ReadChannels(samplers[channel.GetProperty("sampler").GetInt32()], node.GetInt32(), known));
             }
         }
 
@@ -503,7 +564,8 @@ internal sealed class GltfReader
         return new GpuModelAnimation(GetName(animation), TimeSpan.FromSeconds(duration), channels.ToImmutable());
     }
 
-    private GltfChannel ReadChannel(JsonElement sampler, int node, GltfProperty property)
+    // One, or with morph targets, one for each of them
+    private List<GltfChannel> ReadChannels(JsonElement sampler, int node, GltfProperty property)
     {
         var interpolation = sampler.TryGetProperty("interpolation", out var value) ? value.GetString() : "LINEAR";
         var kind = interpolation switch
@@ -516,14 +578,27 @@ internal sealed class GltfReader
         var times = ReadAccessor(sampler.GetProperty("input").GetInt32(), out var timeSize);
         var numbers = ReadAccessor(sampler.GetProperty("output").GetInt32(), out var size);
         var valueCount = times.Length * (kind == GltfInterpolation.CubicSpline ? 3 : 1);
+        var targetCount = property == GltfProperty.MorphWeight && node >= 0 && node < _nodes.Length ? _nodes[node].MorphWeights.Length : 1;
         if (node < 0 || node >= _nodes.Length ||
             timeSize != 1 ||
-            size != (property == GltfProperty.Rotation ? 4 : 3) ||
-            numbers.Length / size != valueCount ||
+            size != (property switch { GltfProperty.Rotation => 4, GltfProperty.MorphWeight => 1, _ => 3 }) ||
+            numbers.Length / size != (long)valueCount * targetCount ||
             times.Any(time => !float.IsFinite(time) || time < 0) ||
             !times.SequenceEqual(times.Order()))
         {
             throw new InvalidDataException("The .glb file is damaged: the keyframes of an animation don't fit together.");
+        }
+
+        if (property == GltfProperty.MorphWeight)
+        {
+            // Each keyframe has the weights of all targets; with cubic splines, all of their tangents, then all weights, then all tangents
+            return Enumerable.Range(0, targetCount).Select(target => new GltfChannel(
+                node,
+                property,
+                kind,
+                times,
+                [.. Enumerable.Range(0, valueCount).Select(i => new Vector4(numbers[(i * targetCount) + target], 0, 0, 0))],
+                target)).ToList();
         }
 
         var values = new Vector4[valueCount];
@@ -532,10 +607,10 @@ internal sealed class GltfReader
             values[i] = new Vector4(new Vector3(numbers.AsSpan(i * size, 3)), size == 4 ? numbers[(i * size) + 3] : 0);
         }
 
-        return new GltfChannel(node, property, kind, times, values);
+        return [new GltfChannel(node, property, kind, times, values)];
     }
 
-    private (int First, int Count) ReadPrimitive(JsonElement primitive, bool isMirrored, int jointCount)
+    private (int First, int Count, GpuModelMorphOffset[][] Targets) ReadPrimitive(JsonElement primitive, bool isMirrored, int jointCount)
     {
         var mode = GetInt(primitive, "mode", ModeTriangles);
         if (mode != ModeTriangles)
@@ -569,11 +644,7 @@ internal sealed class GltfReader
         }
 
         ReadJoints(attributes, jointCount, vertices);
-        if (primitive.TryGetProperty("targets", out _))
-        {
-            _ignored.Add("morph targets");
-        }
-
+        var targets = ReadTargets(primitive, count);
         var indices = primitive.TryGetProperty("indices", out var accessor)
             ? ReadIndices(accessor.GetInt32(), count)
             : [.. Enumerable.Range(0, count)];
@@ -586,13 +657,24 @@ internal sealed class GltfReader
         {
             // Each face is flat, so faces can't share vertices
             vertices = [.. indices.Select(index => vertices[index])];
+            targets = [.. targets.Select(target => indices.Select(index => target[index]).ToArray())];
             indices = [.. Enumerable.Range(0, vertices.Length)];
             for (var i = 0; i < vertices.Length; i += 3)
             {
-                var normal = Vector3.Cross(vertices[i + 1].Position - vertices[i].Position, vertices[i + 2].Position - vertices[i].Position);
-                normal = normal.LengthSquared() > 0 ? Vector3.Normalize(normal) : Vector3.UnitY;
+                var (a, b, c) = (vertices[i].Position, vertices[i + 1].Position, vertices[i + 2].Position);
+                var normal = GetNormal(a, b, c);
                 vertices[i].Normal = vertices[i + 1].Normal = vertices[i + 2].Normal = normal;
+                foreach (var target in targets)
+                {
+                    var morphed = GetNormal(a + target[i].Position, b + target[i + 1].Position, c + target[i + 2].Position);
+                    target[i].Normal = target[i + 1].Normal = target[i + 2].Normal = morphed - normal;
+                }
             }
+        }
+
+        for (var i = 0; i < vertices.Length && targets.Length > 0; i++)
+        {
+            vertices[i].MorphVertex = (uint)i;
         }
 
         var firstVertex = _vertices.Count;
@@ -606,7 +688,55 @@ internal sealed class GltfReader
             _indices.Add((uint)(firstVertex + indices[third]));
         }
 
-        return (firstIndex, indices.Length);
+        return (firstIndex, indices.Length, targets);
+    }
+
+    private static Vector3 GetNormal(Vector3 a, Vector3 b, Vector3 c)
+    {
+        var normal = Vector3.Cross(b - a, c - a);
+        return normal.LengthSquared() > 0 ? Vector3.Normalize(normal) : Vector3.UnitY;
+    }
+
+    private GpuModelMorphOffset[][] ReadTargets(JsonElement primitive, int vertexCount)
+    {
+        if (!primitive.TryGetProperty("targets", out var targets))
+        {
+            return [];
+        }
+
+        var result = new List<GpuModelMorphOffset[]>();
+        foreach (var target in targets.EnumerateArray())
+        {
+            if (target.EnumerateObject().Any(attribute => attribute.Name is not ("POSITION" or "NORMAL" or "TANGENT")))
+            {
+                _ignored.Add("morph targets that change colors or UV maps");
+            }
+
+            var positions = ReadOffsets(target, "POSITION", vertexCount);
+            var normals = ReadOffsets(target, "NORMAL", vertexCount);
+            var offsets = new GpuModelMorphOffset[vertexCount];
+            for (var i = 0; i < vertexCount; i++)
+            {
+                offsets[i] = new GpuModelMorphOffset(
+                    positions == null ? Vector3.Zero : new Vector3(positions.AsSpan(i * 3, 3)),
+                    normals == null ? Vector3.Zero : new Vector3(normals.AsSpan(i * 3, 3)));
+            }
+
+            result.Add(offsets);
+        }
+
+        return [.. result];
+    }
+
+    private float[]? ReadOffsets(JsonElement target, string name, int vertexCount)
+    {
+        if (!target.TryGetProperty(name, out var accessor))
+        {
+            return null;
+        }
+
+        var result = ReadAccessor(accessor.GetInt32(), out var size, vertexCount);
+        return size == 3 ? result : throw new InvalidDataException("The .glb file is damaged: a morph target doesn't fit its mesh.");
     }
 
     private void ReadJoints(JsonElement attributes, int jointCount, GpuModelVertex[] vertices)
@@ -675,24 +805,65 @@ internal sealed class GltfReader
         var result = new int[count];
         for (var i = 0; i < count; i++)
         {
-            var element = data.Span[(i * stride)..];
-            var index = componentType switch
-            {
-                5121 => element[0],
-                5123 => BinaryPrimitives.ReadUInt16LittleEndian(element),
-                5125 => BinaryPrimitives.ReadUInt32LittleEndian(element),
-                _ => throw new InvalidDataException($"The .glb file is damaged: indices of type {componentType}.")
-            };
-            // Checked here, because the GPU doesn't
-            result[i] = index < vertexCount ? (int)index : throw new InvalidDataException($"The .glb file is damaged: vertex {index} of {vertexCount}.");
+            result[i] = ReadIndex(data.Span[(i * stride)..], componentType, vertexCount);
         }
 
         return result;
     }
 
-    private float[] ReadAccessor(int accessorIndex, out int size)
+    private static int ReadIndex(ReadOnlySpan<byte> element, int componentType, int vertexCount)
     {
-        var (accessor, data, stride, count) = GetAccessor(accessorIndex, out var componentType, out size);
+        var index = componentType switch
+        {
+            5121 => element[0],
+            5123 => BinaryPrimitives.ReadUInt16LittleEndian(element),
+            5125 => BinaryPrimitives.ReadUInt32LittleEndian(element),
+            _ => throw new InvalidDataException($"The .glb file is damaged: indices of type {componentType}.")
+        };
+        // Checked here, because the GPU doesn't
+        return index < vertexCount ? (int)index : throw new InvalidDataException($"The .glb file is damaged: vertex {index} of {vertexCount}.");
+    }
+
+    // With an expected count, it can be sparse: 0 or other data, where only some elements are replaced, as morph targets often are
+    private float[] ReadAccessor(int accessorIndex, out int size, int expectedCount = -1)
+    {
+        var accessor = _root.GetProperty("accessors")[accessorIndex];
+        if (expectedCount < 0)
+        {
+            return ReadNumbers(GetAccessor(accessorIndex, out var type, out size), type, size);
+        }
+
+        size = GetSize(accessor);
+        var componentType = accessor.GetProperty("componentType").GetInt32();
+        if (accessor.GetProperty("count").GetInt32() != expectedCount)
+        {
+            throw new InvalidDataException("The .glb file is damaged: a morph target doesn't fit its mesh.");
+        }
+
+        var result = accessor.TryGetProperty("bufferView", out _)
+            ? ReadNumbers(GetData(accessor, accessor, componentType, size, expectedCount), componentType, size)
+            : new float[checked(expectedCount * size)];
+        if (!accessor.TryGetProperty("sparse", out var sparse))
+        {
+            return result;
+        }
+
+        var count = sparse.GetProperty("count").GetInt32();
+        var (indices, indexType) = (sparse.GetProperty("indices"), sparse.GetProperty("indices").GetProperty("componentType").GetInt32());
+        var (_, indexData, indexStride, _) = GetData(accessor, indices, indexType, 1, count);
+        var values = ReadNumbers(GetData(accessor, sparse.GetProperty("values"), componentType, size, count), componentType, size);
+        for (var i = 0; i < count; i++)
+        {
+            var index = ReadIndex(indexData.Span[(i * indexStride)..], indexType, expectedCount);
+            values.AsSpan(i * size, size).CopyTo(result.AsSpan(index * size));
+        }
+
+        return result;
+    }
+
+    private static float[] ReadNumbers((JsonElement Accessor, ReadOnlyMemory<byte> Data, int Stride, int Count) source, int componentType, int size)
+    {
+        var (accessor, data, stride, count) = source;
         var isNormalized = accessor.TryGetProperty("normalized", out var normalized) && normalized.GetBoolean();
         var componentSize = GetComponentSize(componentType);
         var result = new float[checked(count * size)];
@@ -720,7 +891,18 @@ internal sealed class GltfReader
     {
         var accessor = _root.GetProperty("accessors")[index];
         componentType = accessor.GetProperty("componentType").GetInt32();
-        size = accessor.GetProperty("type").GetString() switch
+        size = GetSize(accessor);
+        if (accessor.TryGetProperty("sparse", out _) || !accessor.TryGetProperty("bufferView", out _))
+        {
+            throw new InvalidDataException("It has sparse data outside of morph targets, which isn't supported.");
+        }
+
+        return GetData(accessor, accessor, componentType, size, accessor.GetProperty("count").GetInt32());
+    }
+
+    private static int GetSize(JsonElement accessor)
+    {
+        return accessor.GetProperty("type").GetString() switch
         {
             "SCALAR" => 1,
             "VEC2" => 2,
@@ -729,16 +911,16 @@ internal sealed class GltfReader
             "MAT4" => 16,
             var type => throw new InvalidDataException($"The .glb file is damaged: a mesh has data of type {type}.")
         };
-        if (accessor.TryGetProperty("sparse", out _) || !accessor.TryGetProperty("bufferView", out var viewIndex))
-        {
-            throw new InvalidDataException("It has sparse data, which isn't supported.");
-        }
+    }
 
-        var count = accessor.GetProperty("count").GetInt32();
-        var viewData = GetBufferView(viewIndex.GetInt32(), out var view);
+    // The place is the accessor itself, or a part of a sparse one
+    private (JsonElement Accessor, ReadOnlyMemory<byte> Data, int Stride, int Count) GetData(
+        JsonElement accessor, JsonElement place, int componentType, int size, int count)
+    {
+        var viewData = GetBufferView(place.GetProperty("bufferView").GetInt32(), out var view);
         var elementSize = GetComponentSize(componentType) * size;
         var stride = GetInt(view, "byteStride", elementSize);
-        var data = viewData[GetInt(accessor, "byteOffset", 0)..];
+        var data = viewData[GetInt(place, "byteOffset", 0)..];
         if (count < 1 || stride < elementSize || ((long)(count - 1) * stride) + elementSize > data.Length)
         {
             throw new InvalidDataException("The .glb file is damaged: a mesh's data is outside of the file.");

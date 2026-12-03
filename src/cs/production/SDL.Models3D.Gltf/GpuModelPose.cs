@@ -4,7 +4,7 @@
 namespace bottlenoselabs.SDL.Models3D.Gltf;
 
 /// <summary>
-///     How one character or object that uses a <see cref="GpuModel" /> stands at a moment, such as halfway through a step. Create one for
+///     How one character or object that uses a <see cref="GpuModel" /> stands at a moment, such as halfway through a step or a smile. Create one for
 ///     each with <see cref="GpuModel.CreatePose" />; they share the model.
 /// </summary>
 /// <remarks>
@@ -20,6 +20,7 @@ public sealed class GpuModelPose : Disposable
     private GltfPose _pose;
     private GltfModel? _uploadedSource;
     private GpuDataBuffer? _jointBuffer;
+    private GpuDataBuffer? _morphBuffer;
     private GpuTransferBuffer? _transferBuffer;
 
     internal GpuModelPose(GpuModel model)
@@ -76,6 +77,25 @@ public sealed class GpuModelPose : Disposable
     }
 
     /// <summary>
+    ///     Attempts to set how much of a morph target (Blender's shape keys) the model has, such as to make a character smile whatever else
+    ///     it does. Call it after <see cref="TrySetAnimation" />, which sets all of them.
+    /// </summary>
+    /// <param name="name">The morph target's name. <see cref="GpuModel.MorphTargets" /> has them. All objects that have it change.</param>
+    /// <param name="weight">How much of it: usually from 0, nothing, to 1, all of it.</param>
+    /// <returns><c>true</c> if the model has the morph target; otherwise, <c>false</c>, and the pose stays as it was.</returns>
+    public bool TrySetMorphTarget(string name, float weight)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        if (!float.IsFinite(weight))
+        {
+            throw new ArgumentOutOfRangeException(nameof(weight), weight, "A weight is a finite number");
+        }
+
+        Update();
+        return _pose.TrySetMorphTarget(name, weight);
+    }
+
+    /// <summary>
     ///     Attempts to copy the pose to the GPU. Call it each frame, before the render pass that draws it begins.
     /// </summary>
     /// <param name="commandBuffer">The command buffer that the pose is drawn with.</param>
@@ -86,13 +106,16 @@ public sealed class GpuModelPose : Disposable
         ObjectDisposedException.ThrowIf(IsDisposed, this);
         Update();
 
-        var size = checked(_source.Joints.Length * Marshal.SizeOf<GpuModelJoint>());
-        if (_jointBuffer == null || _transferBuffer == null)
+        var jointSize = checked(_source.Joints.Length * Marshal.SizeOf<GpuModelJoint>());
+        var morphSize = checked(_source.MorphOffsetCount * Marshal.SizeOf<GpuModelMorphOffset>());
+        if (_jointBuffer == null || _morphBuffer == null || _transferBuffer == null)
         {
             DisposeBuffers();
             if (!Model.Device.TryCreateDataBuffer<GpuModelJoint>(
                     _source.Joints.Length, out _jointBuffer, Path.GetFileName(Model.AssetPath), GpuDataBufferUsages.GraphicsStorageRead) ||
-                !Model.Device.TryCreateUploadTransferBuffer(size, out _transferBuffer))
+                !Model.Device.TryCreateDataBuffer<GpuModelMorphOffset>(
+                    _source.MorphOffsetCount, out _morphBuffer, Path.GetFileName(Model.AssetPath), GpuDataBufferUsages.GraphicsStorageRead) ||
+                !Model.Device.TryCreateUploadTransferBuffer(checked(jointSize + morphSize), out _transferBuffer))
             {
                 return false;
             }
@@ -105,11 +128,13 @@ public sealed class GpuModelPose : Disposable
             return false;
         }
 
-        _pose.GetJoints(MemoryMarshal.Cast<byte, GpuModelJoint>(destination));
+        _pose.GetJoints(MemoryMarshal.Cast<byte, GpuModelJoint>(destination[..jointSize]));
+        _pose.GetMorphOffsets(MemoryMarshal.Cast<byte, GpuModelMorphOffset>(destination.Slice(jointSize, morphSize)));
         _transferBuffer.Unmap();
         using (var copyPass = commandBuffer.BeginCopyPass())
         {
-            copyPass.UploadToDataBuffer(_transferBuffer, 0, _jointBuffer, 0, size, true);
+            copyPass.UploadToDataBuffer(_transferBuffer, 0, _jointBuffer, 0, jointSize, true);
+            copyPass.UploadToDataBuffer(_transferBuffer, jointSize, _morphBuffer, 0, morphSize, true);
             copyPass.End();
         }
 
@@ -119,9 +144,19 @@ public sealed class GpuModelPose : Disposable
 
     internal GpuDataBuffer GetJointBuffer()
     {
+        return GetUploaded(_jointBuffer);
+    }
+
+    internal GpuDataBuffer GetMorphBuffer()
+    {
+        return GetUploaded(_morphBuffer);
+    }
+
+    private GpuDataBuffer GetUploaded(GpuDataBuffer? buffer)
+    {
         // After hot reload, the buffer can be too small for the new model
-        return _jointBuffer != null && _uploadedSource == Model.Source
-            ? _jointBuffer
+        return buffer != null && _uploadedSource == Model.Source
+            ? buffer
             : throw new InvalidOperationException("The pose isn't on the GPU: call TryUpload each frame, before the render pass.");
     }
 
@@ -151,8 +186,10 @@ public sealed class GpuModelPose : Disposable
     private void DisposeBuffers()
     {
         _jointBuffer?.Dispose();
+        _morphBuffer?.Dispose();
         _transferBuffer?.Dispose();
         _jointBuffer = null;
+        _morphBuffer = null;
         _transferBuffer = null;
     }
 }

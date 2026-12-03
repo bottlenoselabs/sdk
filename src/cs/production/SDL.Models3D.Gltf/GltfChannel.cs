@@ -11,7 +11,14 @@ namespace bottlenoselabs.SDL.Models3D.Gltf;
 /// <param name="Interpolation">How it changes between keyframes.</param>
 /// <param name="Times">The times of the keyframes in seconds, in order. At least one.</param>
 /// <param name="Values">A value for each time; with cubic splines, three: the tangent before it, the value, and the tangent after it.</param>
-internal sealed record GltfChannel(int Node, GltfProperty Property, GltfInterpolation Interpolation, float[] Times, Vector4[] Values)
+/// <param name="MorphTarget">With <see cref="GltfProperty.MorphWeight" />, the index of the morph target. The weight is the values' X.</param>
+internal sealed record GltfChannel(
+    int Node,
+    GltfProperty Property,
+    GltfInterpolation Interpolation,
+    float[] Times,
+    Vector4[] Values,
+    int MorphTarget = 0)
 {
     /// <summary>
     ///     Gets the value at a time. Before the first keyframe it's the first one's, and after the last, the last one's.

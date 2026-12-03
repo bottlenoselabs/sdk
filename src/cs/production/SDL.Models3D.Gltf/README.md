@@ -10,8 +10,8 @@ using bottlenoselabs.SDL.Models3D.Gltf;
 
 device.TryLoadModel("Models/Crate.glb", out var model);
 
-// The pipeline reads the model's vertices: position, normal, UV, color, joints and weights, as TEXCOORD0 to
-// TEXCOORD5 in HLSL. A shader can leave out those it doesn't use
+// The pipeline reads the model's vertices: position, normal, UV, color, joints, weights and morph vertex, as
+// TEXCOORD0 to TEXCOORD6 in HLSL. A shader can leave out those it doesn't use
 pipelineOptions.SetVertexAttributes<GpuModelVertex>();
 pipelineOptions.SetVertexBufferDescription<GpuModelVertex>();
 pipelineOptions.RasterizerState.FrontFace = GpuGraphicsPipelineFrontFace.CounterClockwise;
@@ -94,13 +94,37 @@ float3 position = mul(joint, float4(input.Position, 1.0f));
 
 Objects without a skeleton have one joint, themselves, so the same shader draws characters and everything else, animated or not. [Diorama's shader](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/games/Diorama/Assets/Raw/Shaders/Model.vert.hlsl) does this, and moves the normals too.
 
+## Morph targets
+
+Morph targets, which Blender calls shape keys, are other shapes that an object can change into, such as a smile. A pose has those too. Animations that have them play with `TrySetAnimation`, and the game can also set them itself, by the names in `model.MorphTargets`:
+
+```csharp
+pose.TrySetMorphTarget("Smile", 0.5f);                    // After TrySetAnimation, which sets all of them
+
+// In the render pass, after BindModelPose. The shader also needs part.FirstMorphVertex
+renderPass.BindModelMorphTargets(pose);
+```
+
+The pose adds them up, so the vertex shader only adds one offset, before it moves the vertex with the joints:
+
+```hlsl
+ByteAddressBuffer MorphOffsets : register(t1, space0);
+
+// In main, with uint MorphVertex : TEXCOORD6 in the input. FirstMorphVertex is the part's, from a uniform
+uint address = (FirstMorphVertex + input.MorphVertex) * 24;
+input.Position += asfloat(MorphOffsets.Load3(address));
+input.Normal += asfloat(MorphOffsets.Load3(address + 12));
+```
+
+Objects without morph targets have an offset of 0, so the same shader draws them too. Without a pose, a model is drawn without its morph targets.
+
 ## Hot reload
 
 With [hot reload](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#hot-reload) on, a model cooked again while the game runs is replaced in the same `GpuModel`, so read `model.Parts` each frame instead of keeping the parts. Poses follow the new model, even when it has other bones. If the new file can't be loaded, the previous model stays in use and the error is logged.
 
 ## What isn't loaded
 
-- Morph targets (Blender's shape keys), and more than four bones for a vertex.
+- More than four bones for a vertex, and morph targets that change colors or UVs.
 - Textures that aren't PNG or JPEG, that use a second UV map, or that their material moves or scales (Blender's Mapping node).
 
 The rest of such a model is loaded, and a warning is logged. These fail to load, and the reason is logged:

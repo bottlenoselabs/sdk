@@ -15,6 +15,8 @@ internal sealed class GpuModelResources(GltfModel source) : IDisposable
     /// </summary>
     public GltfModel Source { get; } = source with { Vertices = [], Indices = [], Images = [] };
 
+    public ImmutableArray<string> MorphTargets { get; } = [.. source.Nodes.SelectMany(node => node.MorphNames).Distinct()];
+
     public GpuDataBuffer VertexBuffer { get; set; } = null!;
 
     public GpuDataBuffer IndexBuffer { get; set; } = null!;

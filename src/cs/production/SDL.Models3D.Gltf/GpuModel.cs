@@ -55,6 +55,12 @@ public sealed partial class GpuModel : Disposable
     public ImmutableArray<GpuModelAnimation> Animations => Source.Animations;
 
     /// <summary>
+    ///     Gets the names of the morph targets (Blender's shape keys): other shapes that objects can change into. Animations use them, and so
+    ///     does <see cref="GpuModelPose.TrySetMorphTarget" />.
+    /// </summary>
+    public ImmutableArray<string> MorphTargets => _resources.MorphTargets;
+
+    /// <summary>
     ///     Gets the vertices of all parts, each a <see cref="GpuModelVertex" />.
     /// </summary>
     public GpuDataBuffer VertexBuffer => _resources.VertexBuffer;

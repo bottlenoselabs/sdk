@@ -12,6 +12,8 @@ namespace bottlenoselabs.Assetyard.Models3D.Blender;
 /// <param name="color">The color as linear red, green and blue, from 0 to 1.</param>
 public sealed class Material(string name, Vector3 color)
 {
+    private AlphaMode? _alphaMode;
+
     /// <summary>
     ///     Gets the material's name, unique in its model.
     /// </summary>
@@ -28,6 +30,27 @@ public sealed class Material(string name, Vector3 color)
     ///     <see cref="MeshFace.TexCoords" /> say which part of the image goes where.
     /// </summary>
     public string? Texture { get; set; }
+
+    /// <summary>
+    ///     Gets or sets how opaque the surface is with <see cref="AlphaMode.Blend" />, from 0, invisible, to 1. It's multiplied with the
+    ///     opacity of <see cref="Texture" />.
+    /// </summary>
+    public float Opacity { get; set; } = 1;
+
+    /// <summary>
+    ///     Gets or sets whether the surface has see-through parts. Unless it's set, it's <see cref="AlphaMode.Blend" /> when
+    ///     <see cref="Opacity" /> is less than 1, and <see cref="AlphaMode.Opaque" /> otherwise, even when the texture has see-through parts.
+    /// </summary>
+    public AlphaMode AlphaMode
+    {
+        get => _alphaMode ?? (Opacity < 1 ? AlphaMode.Blend : AlphaMode.Opaque);
+        set => _alphaMode = value;
+    }
+
+    /// <summary>
+    ///     Gets or sets the least opacity of the texture that's visible with <see cref="AlphaMode.Mask" />, from 0 to 1.
+    /// </summary>
+    public float AlphaCutoff { get; set; } = 0.5f;
 
     /// <summary>
     ///     Gets or sets the path of a normal map, an image of which way small bumps face: a .png or .jpg file, relative to the script. It
