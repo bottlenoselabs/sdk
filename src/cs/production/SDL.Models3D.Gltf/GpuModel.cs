@@ -13,7 +13,7 @@ namespace bottlenoselabs.SDL.Models3D.Gltf;
 /// <remarks>
 ///     <para>Y is up, and faces are counterclockwise seen from their front, as in glTF.</para>
 ///     <para>
-///         With hot reload, the model changes when its asset is cooked again: get <see cref="Parts" /> and the buffers each time it's
+///         With hot reload, the model changes when its asset is cooked again: get <see cref="Parts" />, <see cref="Animations" /> and the buffers each time it's
 ///         drawn instead of keeping them.
 ///     </para>
 /// </remarks>
@@ -36,11 +36,9 @@ public sealed partial class GpuModel : Disposable
         _logger = logger;
         Device = device;
         AssetPath = assetPath;
+        Source = source;
         VertexBuffer = vertexBuffer;
         IndexBuffer = indexBuffer;
-        Parts = source.Parts;
-        BoundsMin = source.BoundsMin;
-        BoundsMax = source.BoundsMax;
         _assets.Changed += OnAssetChanged;
     }
 
@@ -57,7 +55,12 @@ public sealed partial class GpuModel : Disposable
     /// <summary>
     ///     Gets the parts.
     /// </summary>
-    public ImmutableArray<GpuModelPart> Parts { get; private set; }
+    public ImmutableArray<GpuModelPart> Parts => Source.Parts;
+
+    /// <summary>
+    ///     Gets the animations. Play them with a pose, from <see cref="CreatePose" />.
+    /// </summary>
+    public ImmutableArray<GpuModelAnimation> Animations => Source.Animations;
 
     /// <summary>
     ///     Gets the vertices of all parts, each a <see cref="GpuModelVertex" />.
@@ -70,14 +73,25 @@ public sealed partial class GpuModel : Disposable
     public GpuDataBuffer IndexBuffer { get; private set; }
 
     /// <summary>
-    ///     Gets the lowest X, Y and Z of the model.
+    ///     Gets the lowest X, Y and Z of the model at rest.
     /// </summary>
-    public Vector3 BoundsMin { get; private set; }
+    public Vector3 BoundsMin => Source.BoundsMin;
 
     /// <summary>
-    ///     Gets the highest X, Y and Z of the model.
+    ///     Gets the highest X, Y and Z of the model at rest.
     /// </summary>
-    public Vector3 BoundsMax { get; private set; }
+    public Vector3 BoundsMax => Source.BoundsMax;
+
+    internal GltfModel Source { get; private set; }
+
+    /// <summary>
+    ///     Creates a pose, to draw the model animated. It starts at rest.
+    /// </summary>
+    /// <returns>The pose. Dispose it before the model's device.</returns>
+    public GpuModelPose CreatePose()
+    {
+        return new GpuModelPose(this);
+    }
 
     /// <inheritdoc />
     protected override void Dispose(bool isDisposing)
@@ -110,9 +124,7 @@ public sealed partial class GpuModel : Disposable
         IndexBuffer.Dispose();
         VertexBuffer = vertexBuffer;
         IndexBuffer = indexBuffer;
-        Parts = source.Parts;
-        BoundsMin = source.BoundsMin;
-        BoundsMax = source.BoundsMax;
+        Source = source;
         LogReloaded(_logger, AssetPath);
     }
 
