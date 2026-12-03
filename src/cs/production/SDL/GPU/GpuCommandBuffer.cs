@@ -92,6 +92,11 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
             return false;
         }
 
+        if (Application.Current.TestSession != null)
+        {
+            return window.Swapchain!.TryGetTestTexture(out swapchainTexture);
+        }
+
         SDL_GPUTexture* textureSwapchainHandle;
         uint width;
         uint height;

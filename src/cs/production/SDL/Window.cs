@@ -57,8 +57,9 @@ public sealed unsafe class Window : NativeHandleTyped<SDL_Window>
     public GpuSwapchain? Swapchain { get; internal set; }
 
     // Minimized, or completely covered by other windows. There's no need to draw it, and waiting for its next swapchain texture can take long.
-    // Not every platform says that a minimized window is covered, and Windows says neither for one that's covered
-    internal bool IsOccluded => ((ulong)SDL_GetWindowFlags(HandleTyped) & (SDL_WINDOW_OCCLUDED | SDL_WINDOW_MINIMIZED)) != 0;
+    // Not every platform says that a minimized window is covered, and Windows says neither for one that's covered. A test draws every frame
+    internal bool IsOccluded => Application.Current.TestSession == null &&
+                                ((ulong)SDL_GetWindowFlags(HandleTyped) & (SDL_WINDOW_OCCLUDED | SDL_WINDOW_MINIMIZED)) != 0;
 
     internal Window(WindowOptions options)
     {
@@ -74,7 +75,7 @@ public sealed unsafe class Window : NativeHandleTyped<SDL_Window>
             flags |= SDL_WINDOW_MAXIMIZED;
         }
 
-        if (options.IsStartingHidden)
+        if (options.IsStartingHidden || Application.Current.IsHidden)
         {
             flags |= SDL_WINDOW_HIDDEN;
         }
@@ -117,6 +118,7 @@ public sealed unsafe class Window : NativeHandleTyped<SDL_Window>
             Error.NativeFunctionFailed(nameof(SDL_GetWindowID), isExceptionThrown: true);
         }
 
+        _title = options.Title;
         Application.WindowsById[windowId] = this;
 
         if (options is { IsEnabledCreateSurface: true, IsEnabledCreateRenderer: true })
@@ -188,6 +190,10 @@ public sealed unsafe class Window : NativeHandleTyped<SDL_Window>
     {
         Size = GetSize();
         SizeInPixels = GetSizeInPixels();
+        if (Application.Current.TestSession != null)
+        {
+            Renderer?.OnTestWindowResized();
+        }
     }
 
     /// <inheritdoc />

@@ -262,6 +262,11 @@ internal sealed unsafe class ImGuiWindows : IDisposable
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void ShowWindow(ImGuiViewport* viewport)
     {
+        if (Application.Current.IsHidden)
+        {
+            return;
+        }
+
         // On macOS, a window that doesn't become the active one appears below the game's
         var isActivated = OperatingSystem.IsMacOS() || (viewport->Flags & ImGuiViewportFlags.ImGuiViewportFlags_NoFocusOnAppearing) == 0;
         _ = SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, isActivated ? "1"u8 : "0"u8);
@@ -304,7 +309,10 @@ internal sealed unsafe class ImGuiWindows : IDisposable
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void SetWindowFocus(ImGuiViewport* viewport)
     {
-        _ = SDL_RaiseWindow(GetHandle(viewport));
+        if (!Application.Current.IsHidden)
+        {
+            _ = SDL_RaiseWindow(GetHandle(viewport));
+        }
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]

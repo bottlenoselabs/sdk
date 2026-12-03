@@ -20,6 +20,7 @@ public abstract unsafe partial class Application : Disposable
     private readonly LogLevel _sdlLogLevel;
 
     private readonly Dictionary<IntPtr, string> _keyNamesByPointer = new();
+    private readonly string? _testPipeName;
 
     private static readonly TimeSpan FramesCounterElapsedTime = TimeSpan.FromSeconds(1);
 
@@ -47,6 +48,23 @@ public abstract unsafe partial class Application : Disposable
     public Assets Assets { get; }
 
     /// <summary>
+    ///     Gets a value indicating whether the application runs without showing any window. See <see cref="ApplicationOptions.IsHidden" />.
+    ///     Don't show or raise windows with SDL's own functions when it does.
+    /// </summary>
+    public bool IsHidden { get; }
+
+    /// <summary>
+    ///     Gets a value indicating whether a test runs the application, with <c>bottlenoselabs.SDL.Testing</c>. It's hidden then, and only
+    ///     updates and draws when the test says so. Games can use it to leave a player's saved games and settings alone.
+    /// </summary>
+    public bool IsTesting => _testPipeName != null;
+
+    internal bool IsExiting => _isExiting;
+
+    // While a test runs the application
+    internal TestSession? TestSession { get; private set; }
+
+    /// <summary>
     ///     Gets the current rendered frames per second (FPS).
     /// </summary>
     public int FramesPerSecond { get; private set; }
@@ -62,6 +80,8 @@ public abstract unsafe partial class Application : Disposable
         options ??= defaultOptions!;
         _loggerFactory = options.LoggerFactory!;
         _sdlLogLevel = options.SdlLogLevel;
+        _testPipeName = Environment.GetEnvironmentVariable(TestProtocol.PipeNameVariable) is { Length: > 0 } pipeName ? pipeName : null;
+        IsHidden = options.IsHidden || IsTesting;
 
         Logger = _loggerFactory.CreateLogger<Application>();
         Error.LoggerNativeFunction = _loggerFactory.CreateLogger("Interop");
@@ -81,9 +101,20 @@ public abstract unsafe partial class Application : Disposable
         // opened from Finder or the Dock, but not for a plain executable run from a terminal, as `dotnet run` runs a Debug game: its
         // window opens without keyboard focus, and key presses go to the terminal. Outside a bundle, ask SDL to bring it to the
         // front. Set with normal priority, so the SDL_MAC_BACKGROUND_APP environment variable still wins
-        if (OperatingSystem.IsMacOS() && !AppContext.BaseDirectory.Contains(".app/Contents/", StringComparison.Ordinal))
+        if (IsHidden)
+        {
+            // No icon in the Dock either
+            _ = SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP, (CString)"1"u8);
+        }
+        else if (OperatingSystem.IsMacOS() && !AppContext.BaseDirectory.Contains(".app/Contents/", StringComparison.Ordinal))
         {
             _ = SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP, (CString)"0"u8);
+        }
+
+        if (IsTesting)
+        {
+            // SDL only listens to gamepads while one of the application's windows has the focus, which a hidden one never has
+            _ = SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, (CString)"1"u8);
         }
 
         if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD))
@@ -95,6 +126,12 @@ public abstract unsafe partial class Application : Disposable
         if (!SDL_AddEventWatch(new SDL_EventFilter(&OnEventWatch), null))
         {
             Error.NativeFunctionFailed(nameof(SDL_AddEventWatch), isExceptionThrown: true);
+            return;
+        }
+
+        if (_testPipeName != null)
+        {
+            RunTest(_testPipeName);
             return;
         }
 
@@ -245,6 +282,26 @@ public abstract unsafe partial class Application : Disposable
     {
     }
 
+    /// <summary>
+    ///     Called when a test that runs the application sends it a command of its own, such as to ask for its score, or to start at a certain
+    ///     level. Override it to answer them.
+    /// </summary>
+    /// <param name="name">The command's name.</param>
+    /// <param name="argument">The command's argument, or an empty string if it has none.</param>
+    /// <returns>The answer, in any format the test understands, or <c>null</c> if there's no such command.</returns>
+    /// <exception cref="InvalidOperationException">
+    ///     The command can't be done. The test gets the message, and the application goes on.
+    /// </exception>
+    protected virtual string? OnTestCommand(string name, string argument)
+    {
+        return null;
+    }
+
+    internal string? HandleTestCommand(string name, string argument)
+    {
+        return OnTestCommand(name, argument);
+    }
+
     // Hot reload, at the start of a frame, on the main thread: shaders loaded from assets on each GPU device, then the game's own
     private void ReloadChangedAssets()
     {
@@ -272,13 +329,23 @@ public abstract unsafe partial class Application : Disposable
         }
     }
 
+    private void RunTest(string pipeName)
+    {
+        using var session = new TestSession(this, pipeName);
+        TestSession = session;
+        OnStart();
+        session.Run();
+        OnExit();
+        TestSession = null;
+    }
+
     private void Loop()
     {
         _previousTime = SDL_GetPerformanceCounter();
 
         while (!_isExiting)
         {
-            var isDrawn = Tick();
+            var isDrawn = Tick(AdvanceTime());
             if (!isDrawn && !_isExiting)
             {
                 // Drawing waits for the screen. Without it, this would go around as fast as it can, and use all of a CPU core. An event ends
@@ -289,11 +356,10 @@ public abstract unsafe partial class Application : Disposable
     }
 
     // Returns whether the application could draw
-    private bool Tick()
+    internal bool Tick(TimeSpan deltaTime)
     {
         PollEvents();
         ReloadChangedAssets();
-        var deltaTime = AdvanceTime();
         OnUpdate(deltaTime);
 
         var isDrawn = !_isInBackground && IsAnyWindowVisible();
@@ -576,11 +642,11 @@ public abstract unsafe partial class Application : Disposable
                     // NOTE: We are on the main thread.
 
                     var isWindowResizing = e->window.data1 == 1;
-                    if (isWindowResizing)
+                    if (isWindowResizing && app.TestSession == null)
                     {
                         // NOTE: If ANY window is resizing, then we tick the WHOLE application. Perhaps it would be better
                         //  to tick only the specific window that is resizing instead.
-                        app.Tick();
+                        _ = app.Tick(app.AdvanceTime());
                     }
 
                     break;

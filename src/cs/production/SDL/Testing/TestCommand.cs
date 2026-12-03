@@ -1,0 +1,59 @@
+// Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
+
+namespace bottlenoselabs.SDL;
+
+/// <summary>
+///     The commands a test can send. Input waits in SDL's queue until the next <see cref="Step" />. A window is its ID in SDL, or 0 for the
+///     game's first one. See <see cref="TestProtocol" />.
+/// </summary>
+internal enum TestCommand : byte
+{
+    /// <summary>Frames (int), ticks for each (long). Answer: whether the game is exiting (bool).</summary>
+    Step,
+
+    /// <summary>Answer: a count (int), and for each window its ID (int), title (string), and size in its own units and in pixels (4 ints).</summary>
+    GetWindows,
+
+    /// <summary>Window (int). Answer: width and height (2 ints), and the pixels as RGBA, 4 bytes each.</summary>
+    Screenshot,
+
+    /// <summary>Window (int), width and height (2 ints).</summary>
+    ResizeWindow,
+
+    /// <summary>Window (int).</summary>
+    CloseWindow,
+
+    /// <summary>Window (int), key (uint), whether it's down (bool), whether it repeats (bool).</summary>
+    Key,
+
+    /// <summary>Window (int), text (string).</summary>
+    Text,
+
+    /// <summary>Window (int), position (2 floats).</summary>
+    MouseMove,
+
+    /// <summary>Window (int), button (byte), whether it's down (bool), which click in a row it is (byte).</summary>
+    MouseButton,
+
+    /// <summary>Window (int), amount (2 floats).</summary>
+    MouseWheel,
+
+    /// <summary>Window (int), finger (int), <see cref="TestTouchPhase" /> (byte), position (2 floats).</summary>
+    Touch,
+
+    /// <summary>Answer: the gamepad's ID (uint).</summary>
+    ConnectGamepad,
+
+    /// <summary>Gamepad (int).</summary>
+    DisconnectGamepad,
+
+    /// <summary>Gamepad (int), button (int), whether it's down (bool).</summary>
+    GamepadButton,
+
+    /// <summary>Gamepad (int), axis (int), value (short).</summary>
+    GamepadAxis,
+
+    /// <summary>The command's name and argument (2 strings). Answer: the game's own (string).</summary>
+    Custom
+}

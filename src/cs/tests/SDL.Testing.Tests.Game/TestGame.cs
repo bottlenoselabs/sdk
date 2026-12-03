@@ -1,0 +1,220 @@
+// Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
+
+using System.Globalization;
+using System.Numerics;
+using bottlenoselabs.SDL.Runtime;
+using static bottlenoselabs.SDL.Interop;
+
+namespace bottlenoselabs.SDL.Testing.Tests.Game;
+
+/// <summary>
+///     Fills its window with blue, or with red while a key or button is down, and writes down its events for the tests.
+/// </summary>
+internal sealed unsafe class TestGame(string drawing, bool isFailing) : Application
+{
+    private readonly List<string> _events = [];
+    private Window _window = null!;
+    private GpuDevice? _device;
+    private TimeSpan _time;
+    private int _updateCount;
+    private bool _isDown;
+
+    public int ExitCode { get; private set; }
+
+    protected override void OnStart()
+    {
+        if (isFailing)
+        {
+            Console.Error.WriteLine("This game fails to start.");
+            Environment.Exit(5);
+        }
+
+        using var options = new WindowOptions
+        {
+            Title = "Test game",
+            Width = 320,
+            Height = 200,
+            IsResizable = true,
+            IsEnabledCreateRenderer = drawing == "renderer",
+            IsEnabledCreateSurface = drawing == "surface"
+        };
+        _window = CreateWindow(options);
+        if (drawing == "gpu")
+        {
+            _device = CreateGpuDevice();
+            if (!_device.TryClaimWindow(_window))
+            {
+                throw new InvalidOperationException("The GPU device couldn't use the window.");
+            }
+        }
+    }
+
+    protected override void OnKeyDown(in KeyboardEvent e)
+    {
+        _isDown = true;
+        Add($"key down {e.Key}{(e.IsRepeat ? " repeat" : string.Empty)}");
+    }
+
+    protected override void OnKeyUp(in KeyboardEvent e)
+    {
+        _isDown = false;
+        Add($"key up {e.Key}");
+    }
+
+    protected override void OnMouseMove(in MouseMoveEvent e)
+    {
+        Add($"mouse move {Format(e.Position)} by {Format(e.PositionDelta)}");
+    }
+
+    protected override void OnMouseDown(in MouseButtonEvent e)
+    {
+        _isDown = true;
+        Add($"mouse down {e.MouseButton} {Format(e.Position)}");
+    }
+
+    protected override void OnMouseUp(in MouseButtonEvent e)
+    {
+        _isDown = false;
+        Add($"mouse up {e.MouseButton} {Format(e.Position)}");
+    }
+
+    protected override void OnEvent(in SDL_Event e)
+    {
+        switch ((SDL_EventType)e.type)
+        {
+            case SDL_EventType.SDL_EVENT_KEY_DOWN when ((uint)e.key.mod.Data & SDL_KMOD_CTRL) != 0:
+                Add($"control and {e.key.scancode}");
+                break;
+            case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN when e.button.clicks > 1:
+                Add($"click {e.button.clicks}");
+                break;
+            case SDL_EventType.SDL_EVENT_MOUSE_WHEEL:
+                Add($"wheel {Format(new Vector2(e.wheel.x, e.wheel.y))} at {Format(new Vector2(e.wheel.mouse_x, e.wheel.mouse_y))}");
+                break;
+            case SDL_EventType.SDL_EVENT_TEXT_INPUT:
+                Add($"text {CString.ToString(e.text.text)}");
+                break;
+            case SDL_EventType.SDL_EVENT_FINGER_DOWN:
+            case SDL_EventType.SDL_EVENT_FINGER_MOTION:
+            case SDL_EventType.SDL_EVENT_FINGER_UP:
+                var kind = (SDL_EventType)e.type switch
+                {
+                    SDL_EventType.SDL_EVENT_FINGER_DOWN => "down",
+                    SDL_EventType.SDL_EVENT_FINGER_MOTION => "move",
+                    _ => "up"
+                };
+                Add($"finger {e.tfinger.fingerID.Data} {kind} {Format(new Vector2(e.tfinger.x, e.tfinger.y))}");
+                break;
+            case SDL_EventType.SDL_EVENT_GAMEPAD_ADDED:
+                Add($"gamepad added {SDL_OpenGamepad(e.gdevice.which) != null}");
+                break;
+            case SDL_EventType.SDL_EVENT_GAMEPAD_REMOVED:
+                Add("gamepad removed");
+                break;
+            case SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+            case SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_UP:
+                Add($"gamepad {(SDL_GamepadButton)e.gbutton.button} {(e.gbutton.down ? "down" : "up")}");
+                break;
+            case SDL_EventType.SDL_EVENT_GAMEPAD_AXIS_MOTION:
+                Add($"gamepad {(SDL_GamepadAxis)e.gaxis.axis} {e.gaxis.value}");
+                break;
+            case SDL_EventType.SDL_EVENT_WINDOW_RESIZED:
+                Add($"resized {_window.Size.Width} {_window.Size.Height}");
+                break;
+        }
+    }
+
+    protected override void OnUpdate(TimeSpan deltaTime)
+    {
+        _time += deltaTime;
+        _updateCount++;
+    }
+
+    protected override void OnDraw(TimeSpan deltaTime)
+    {
+        var color = _isDown ? Rgba8U.Red : Rgba8U.Blue;
+        if (_window.Renderer != null)
+        {
+            _window.Renderer.DrawColor = color;
+            _window.Renderer.Clear();
+            _window.Renderer.Present();
+        }
+        else if (_window.Surface != null)
+        {
+            // A new one when the window's size changes
+            var surface = SDL_GetWindowSurface(_window.HandleTyped);
+            SDL_FillSurfaceRect(surface, null, SDL_MapSurfaceRGB(surface, color.R, color.G, color.B));
+            _window.Present();
+        }
+        else
+        {
+            var commandBuffer = _device!.GetCommandBuffer();
+            if (commandBuffer.TryGetSwapchainTexture(_window, out var texture))
+            {
+                commandBuffer.BeginRenderPass(
+                    null,
+                    new GpuRenderTargetInfoColor
+                    {
+                        Texture = texture,
+                        ClearColor = new Rgba32F(_isDown ? 1 : 0, 0, _isDown ? 0 : 1, 1),
+                        LoadOperation = GpuRenderTargetLoadOperation.Clear,
+                        StoreOp = GpuRenderTargetStoreOp.Store
+                    }).End();
+            }
+
+            commandBuffer.Submit();
+        }
+    }
+
+    protected override string? OnTestCommand(string name, string argument)
+    {
+        switch (name)
+        {
+            // What happened since the last time
+            case "events":
+                var events = string.Join('\n', _events);
+                _events.Clear();
+                return events;
+            case "time":
+                return string.Create(CultureInfo.InvariantCulture, $"{_updateCount} {_time.TotalSeconds:0.###}");
+            case "echo":
+                return argument;
+            case "refuse":
+                throw new InvalidOperationException("Not now.");
+            case "start text":
+                SDL_StartTextInput(_window.HandleTyped);
+                return string.Empty;
+            case "exit":
+                ExitCode = int.Parse(argument, CultureInfo.InvariantCulture);
+                Exit();
+                return string.Empty;
+            case "hang":
+                Thread.Sleep(Timeout.Infinite);
+                return string.Empty;
+            case "crash":
+                Console.Error.WriteLine("This game crashes.");
+                Environment.Exit(7);
+                return string.Empty;
+            default:
+                return null;
+        }
+    }
+
+    protected override void OnExit()
+    {
+        _device?.ReleaseWindow(_window);
+        _device?.Dispose();
+        _window.Dispose();
+    }
+
+    private void Add(string text)
+    {
+        _events.Add(text);
+    }
+
+    private static string Format(Vector2 value)
+    {
+        return string.Create(CultureInfo.InvariantCulture, $"{value.X:0.##},{value.Y:0.##}");
+    }
+}
