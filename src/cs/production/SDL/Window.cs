@@ -56,8 +56,9 @@ public sealed unsafe class Window : NativeHandleTyped<SDL_Window>
     /// </summary>
     public GpuSwapchain? Swapchain { get; internal set; }
 
-    // Completely covered by other windows. There's no need to draw it, and waiting for its next swapchain texture can take long
-    internal bool IsOccluded { get; set; }
+    // Minimized, or completely covered by other windows. There's no need to draw it, and waiting for its next swapchain texture can take long.
+    // Not every platform says that a minimized window is covered, and Windows says neither for one that's covered
+    internal bool IsOccluded => ((ulong)SDL_GetWindowFlags(HandleTyped) & (SDL_WINDOW_OCCLUDED | SDL_WINDOW_MINIMIZED)) != 0;
 
     internal Window(WindowOptions options)
     {
