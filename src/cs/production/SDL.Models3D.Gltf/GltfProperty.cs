@@ -10,5 +10,6 @@ internal enum GltfProperty
 {
     Translation,
     Rotation,
-    Scale
+    Scale,
+    MorphWeight
 }

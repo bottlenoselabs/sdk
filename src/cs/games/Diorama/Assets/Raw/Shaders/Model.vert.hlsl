@@ -1,5 +1,6 @@
-// A part of a model: GpuModelVertex's fields, moved by the pose's joints, then to where the model is on the screen
+// A part of a model: GpuModelVertex's fields, moved by the pose's morph targets and joints, then to where the model is on the screen
 ByteAddressBuffer Joints : register(t0, space0);
+ByteAddressBuffer MorphOffsets : register(t1, space0);
 
 cbuffer Uniforms : register(b0, space1)
 {
@@ -7,6 +8,7 @@ cbuffer Uniforms : register(b0, space1)
     float4x4 Transform;
     float4x4 NormalTransform;
     uint FirstJoint;
+    uint FirstMorphVertex;
 };
 
 struct Input
@@ -17,6 +19,7 @@ struct Input
     float4 Color : TEXCOORD3;
     uint4 Joints : TEXCOORD4;
     float4 Weights : TEXCOORD5;
+    uint MorphVertex : TEXCOORD6;
 };
 
 struct Output
@@ -37,6 +40,11 @@ float3x4 LoadJoint(uint index)
 
 Output main(Input input)
 {
+    // For a vertex without morph targets, it's 0
+    uint address = (FirstMorphVertex + input.MorphVertex) * 24;
+    input.Position += asfloat(MorphOffsets.Load3(address));
+    input.Normal += asfloat(MorphOffsets.Load3(address + 12));
+
     float3x4 joint = LoadJoint(input.Joints.x) * input.Weights.x + LoadJoint(input.Joints.y) * input.Weights.y +
                      LoadJoint(input.Joints.z) * input.Weights.z + LoadJoint(input.Joints.w) * input.Weights.w;
     float3 position = mul(joint, float4(input.Position, 1.0f));

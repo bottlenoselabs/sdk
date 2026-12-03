@@ -15,7 +15,7 @@ public sealed class Model
     ///     The version of the JSON, also in Assetyard's model.py. Change both when a script's JSON changes in a way that the other's
     ///     previous version can't read.
     /// </summary>
-    internal const int Format = 4;
+    internal const int Format = 5;
 
     private const string OutputVariable = "ASSETYARD_MODEL_OUTPUT";
 
@@ -117,6 +117,7 @@ public sealed class Model
             json.WritePropertyName("color");
             json.WriteVector(material.Color);
             WriteTexture(json, material, "texture", material.Texture);
+            WriteAlpha(json, material);
             WriteTexture(json, material, "normal_texture", material.NormalTexture);
             json.WriteNumber("normal_strength", material.NormalStrength);
             json.WriteBoolean("texture_sharp", material.IsTextureSharp);
@@ -144,6 +145,29 @@ public sealed class Model
         _animations.ForEach(animation => animation.Write(json));
         json.WriteEndArray();
         json.WriteEndObject();
+    }
+
+    private static void WriteAlpha(Utf8JsonWriter json, Material material)
+    {
+        if (material.Opacity is not (>= 0 and <= 1) || material.AlphaCutoff is not (>= 0 and <= 1))
+        {
+            throw new InvalidOperationException($"The opacity and alpha cutoff of the material {material.Name} aren't both from 0 to 1");
+        }
+
+        if (material is { AlphaMode: AlphaMode.Mask, Texture: null })
+        {
+            throw new InvalidOperationException($"The material {material.Name} has holes where its texture is see-through, but it has no texture");
+        }
+
+        json.WriteString("alpha_mode", material.AlphaMode switch
+        {
+            AlphaMode.Opaque => "OPAQUE",
+            AlphaMode.Mask => "MASK",
+            AlphaMode.Blend => "BLEND",
+            _ => throw new InvalidOperationException($"{material.Name}: no such alpha mode: {material.AlphaMode}")
+        });
+        json.WriteNumber("opacity", material.Opacity);
+        json.WriteNumber("alpha_cutoff", material.AlphaCutoff);
     }
 
     private void CheckName(string name)

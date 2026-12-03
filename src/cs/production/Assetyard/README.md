@@ -68,11 +68,11 @@ crate.Modifiers.Add(new BevelModifier { Width = 0.02f });
 model.Save();
 ```
 
-Scripts can share code: put it in other `.cs` files, which aren't cooked themselves, and include them with `#:include Palette.cs`, by a path relative to the script. Changing one while watching cooks every script in its `Assets/Raw` again. [The scripts Assetyard is tested with](https://github.com/bottlenoselabs/sdk/tree/main/src/cs/tests/Assetyard/Models) make a crate, textured props, a house on a hilly ground, a tree and an animated character.
+Scripts can share code: put it in other `.cs` files, which aren't cooked themselves, and include them with `#:include Palette.cs`, by a path relative to the script. Changing one while watching cooks every script in its `Assets/Raw` again. [The scripts Assetyard is tested with](https://github.com/bottlenoselabs/sdk/tree/main/src/cs/tests/Assetyard/Models) make a crate, textured props, a see-through jelly that changes shape, a house on a hilly ground, a tree and an animated character.
 
 - `bottlenoselabs.Sdk.GameApp` leaves the C# in `Assets/Raw` out of the game. With another SDK, add `<Compile Remove="Assets/Raw/**/*" />` to the project.
 - Scripts can put `.png` and `.jpg` images on a model, by a path relative to the script. The `.glb` file contains the images it uses. Saving one while watching cooks the scripts that use it again.
-- Scripts can't do shape keys or see-through materials yet. Use a `.blend` file for those.
+- Modifiers are applied, also when there are shape keys.
 - Scripts run with your permissions, so only cook those you trust. Python inside `.blend` files that needs Blender's "Auto Run Python Scripts" doesn't run.
 - Use a fixed seed for random numbers, so a script makes the same model each time.
 

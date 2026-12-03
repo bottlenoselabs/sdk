@@ -10,6 +10,7 @@ cbuffer Uniforms : register(b0, space3)
     float Metallic;
     float Roughness;
     float OcclusionStrength;
+    float MinimumOpacity;
 };
 
 Texture2D BaseColorTexture : register(t0, space2);
@@ -90,5 +91,5 @@ float4 main(float3 normal : TEXCOORD0, float4 color : TEXCOORD1, float2 texCoord
     result += occlusion * (scattered * GetSurroundings(normal) + reflectance * mirrored);
     result += Emissive.rgb * EmissiveTexture.Sample(EmissiveSampler, texCoord).rgb;
     // The window's colors are sRGB
-    return float4(pow(saturate(result), 1.0f / 2.2f), 1.0f);
+    return float4(pow(saturate(result), 1.0f / 2.2f), max(baseColor.a, MinimumOpacity));
 }

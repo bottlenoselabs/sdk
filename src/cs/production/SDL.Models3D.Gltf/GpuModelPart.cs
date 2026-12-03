@@ -14,5 +14,16 @@ namespace bottlenoselabs.SDL.Models3D.Gltf;
 /// <param name="FirstJoint">
 ///     The first of the part's joints in a <see cref="GpuModelPose" />, for the vertex shader to add to <see cref="GpuModelVertex.Joints" />.
 /// </param>
+/// <param name="FirstMorphVertex">
+///     The first of the part's morph target offsets in a <see cref="GpuModelPose" />, for the vertex shader to add to
+///     <see cref="GpuModelVertex.MorphVertex" />. 0 when the part has no morph targets.
+/// </param>
 [PublicAPI]
-public sealed record GpuModelPart(string Name, GpuModelMaterial Material, Matrix4x4 Transform, int FirstIndex, int IndexCount, int FirstJoint);
+public sealed record GpuModelPart(
+    string Name,
+    GpuModelMaterial Material,
+    Matrix4x4 Transform,
+    int FirstIndex,
+    int IndexCount,
+    int FirstJoint,
+    int FirstMorphVertex);

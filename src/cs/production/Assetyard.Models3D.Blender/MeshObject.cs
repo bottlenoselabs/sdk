@@ -1,6 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Numerics;
 using System.Text.Json;
 
 namespace bottlenoselabs.Assetyard.Models3D.Blender;
@@ -11,6 +12,7 @@ namespace bottlenoselabs.Assetyard.Models3D.Blender;
 public sealed class MeshObject : ModelObject
 {
     private readonly Dictionary<string, VertexGroup> _vertexGroups = [];
+    private readonly List<ShapeKey> _shapeKeys = [];
 
     internal MeshObject(Model model, string name, Mesh mesh, IEnumerable<Material> materials)
         : base(model, name)
@@ -35,6 +37,11 @@ public sealed class MeshObject : ModelObject
     public IList<Modifier> Modifiers { get; } = new List<Modifier>();
 
     /// <summary>
+    ///     Gets the other shapes that the object can change into.
+    /// </summary>
+    public IReadOnlyList<ShapeKey> ShapeKeys => _shapeKeys;
+
+    /// <summary>
     ///     Gets or sets whether the object is in the .glb file. Turn it off for an object that only modifiers use, such as one that's cut
     ///     out of another with a <see cref="BooleanModifier" />.
     /// </summary>
@@ -44,6 +51,32 @@ public sealed class MeshObject : ModelObject
     ///     Gets or sets the skeleton that moves the mesh, with the weights of <see cref="SetBoneWeight" />. It's also the parent.
     /// </summary>
     public SkeletonObject? Skeleton { get; set; }
+
+    /// <summary>
+    ///     Adds another shape that the object can change into: see <see cref="ShapeKey.Value" /> and <see cref="Animation.SetShapeKey" />.
+    ///     Add it after the mesh has all its vertices.
+    /// </summary>
+    /// <param name="name">The shape key's name, unique in the object.</param>
+    /// <param name="getPosition">Gets where a vertex is in the new shape from where it is in the mesh.</param>
+    /// <remarks>
+    ///     <para>
+    ///         Modifiers are applied to each shape. They have to make the same faces for all of them, which those that depend on where the
+    ///         vertices are, such as <see cref="BooleanModifier" />, may not do: cooking the model then fails.
+    ///     </para>
+    /// </remarks>
+    public ShapeKey AddShapeKey(string name, Func<Vector3, Vector3> getPosition)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        ArgumentNullException.ThrowIfNull(getPosition);
+        if (_shapeKeys.Any(existing => existing.Name == name))
+        {
+            throw new ArgumentException($"{Name} already has a shape key named {name}", nameof(name));
+        }
+
+        var result = new ShapeKey(this, name, Mesh.Vertices.Select(getPosition));
+        _shapeKeys.Add(result);
+        return result;
+    }
 
     /// <summary>
     ///     Adds a vertex group, or gets the one that has the name.
@@ -114,6 +147,44 @@ public sealed class MeshObject : ModelObject
         foreach (var modifier in Modifiers)
         {
             modifier.Write(json, Model);
+        }
+
+        json.WriteEndArray();
+        WriteShapeKeys(json);
+    }
+
+    private void WriteShapeKeys(Utf8JsonWriter json)
+    {
+        json.WriteStartArray("shape_keys");
+        foreach (var shapeKey in _shapeKeys)
+        {
+            if (shapeKey.Vertices.Count != Mesh.Vertices.Count)
+            {
+                throw new InvalidOperationException(
+                    $"The shape key {shapeKey.Name} of {Name} has {shapeKey.Vertices.Count} vertices, but the mesh has {Mesh.Vertices.Count}");
+            }
+
+            if (shapeKey.Value is not (>= 0 and <= 1))
+            {
+                throw new InvalidOperationException($"The value of the shape key {shapeKey.Name} of {Name} isn't from 0 to 1: {shapeKey.Value}");
+            }
+
+            json.WriteStartObject();
+            json.WriteString("name", shapeKey.Name);
+            json.WriteNumber("value", shapeKey.Value);
+            json.WriteStartArray("vertices");
+            foreach (var vertex in shapeKey.Vertices)
+            {
+                if (!float.IsFinite(vertex.X + vertex.Y + vertex.Z))
+                {
+                    throw new InvalidOperationException($"The shape key {shapeKey.Name} of {Name} has a vertex at {vertex}");
+                }
+
+                json.WriteVector(vertex);
+            }
+
+            json.WriteEndArray();
+            json.WriteEndObject();
         }
 
         json.WriteEndArray();

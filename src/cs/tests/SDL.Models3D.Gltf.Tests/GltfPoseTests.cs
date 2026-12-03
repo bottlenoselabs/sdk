@@ -143,6 +143,63 @@ public sealed class GltfPoseTests
         AssertClose(new Vector3(0, 2, 0), Transform(joints[0], Vector3.UnitX));
     }
 
+    [Fact]
+    public void MorphTargetsChangeTheShape()
+    {
+        // Jelly.model.cs leans by 0.25 of the height at rest, and squashes to half the height and 1.5 times the width in the Wobble animation
+        var model = GltfReader.Read(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Models", "Jelly.glb")));
+        Assert.Empty(model.Ignored);
+        var pose = new GltfPose(model);
+        AssertJelly(0, 0.25f);
+        Assert.True(pose.TryBlend("Wobble", TimeSpan.FromSeconds(0.5), 1, true));
+        AssertJelly(1, 0.25f);
+        Assert.True(pose.TryBlend("Wobble", TimeSpan.Zero, 0.5f, true));
+        AssertJelly(0.5f, 0.25f);
+        Assert.True(pose.TrySetMorphTarget("Lean", 1));
+        AssertJelly(0.5f, 1);
+        pose.Reset();
+        AssertJelly(0, 0.25f);
+
+        void AssertJelly(float squash, float lean)
+        {
+            var offsets = new GpuModelMorphOffset[model.MorphOffsetCount];
+            pose.GetMorphOffsets(offsets);
+            foreach (var part in model.Parts)
+            {
+                foreach (var index in model.Indices.AsSpan(part.FirstIndex, part.IndexCount))
+                {
+                    var vertex = model.Vertices[index];
+                    var offset = offsets[part.FirstMorphVertex + vertex.MorphVertex];
+                    if (part.Name != "Jelly")
+                    {
+                        Assert.Equal(default, offset);
+                        continue;
+                    }
+
+                    // Up is Y here
+                    var (x, y, z) = (vertex.Position.X, vertex.Position.Y, vertex.Position.Z);
+                    AssertClose((new Vector3(x / 2, -(y + 0.5f) / 2, z / 2) * squash) + (new Vector3(y + 0.5f, 0, 0) * lean), offset.Position);
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void MorphWeightsFollowCubicSplines()
+    {
+        var channel = CreateChannel(GltfProperty.MorphWeight, GltfInterpolation.CubicSpline, [0, 2], [0, 0, 0, 12, 8, 0]) with { MorphTarget = 1 };
+        var model = CreateModel([new GltfNode(-1, Rest, null, [0.5f, 0], [])], new GltfJoint(0, Matrix4x4.Identity), channel) with
+        {
+            Morphs = [new GltfMorph(0, 1, [[new(Vector3.UnitX, default)], [new(Vector3.UnitY, default)]])]
+        };
+        var pose = new GltfPose(model);
+        Assert.True(pose.TryBlend("Test", TimeSpan.FromSeconds(1), 1, false));
+        var offsets = new GpuModelMorphOffset[model.MorphOffsetCount];
+        pose.GetMorphOffsets(offsets);
+        Assert.Equal(default, offsets[0]);
+        AssertClose(new Vector3(0.5f, 1, 0), offsets[1].Position);
+    }
+
     private static GltfModel ReadWorm()
     {
         return GltfReader.Read(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Models", "Worm.glb")));
@@ -157,7 +214,7 @@ public sealed class GltfPoseTests
     {
         var duration = TimeSpan.FromSeconds(channels.Max(channel => channel.Times[^1]));
         var animation = new GpuModelAnimation("Test", duration, [.. channels]);
-        return new GltfModel([], [], [], Vector3.Zero, Vector3.Zero, [], [], nodes, [.. Enumerable.Range(0, nodes.Length)], [joint], [animation], []);
+        return new GltfModel([], [], [], Vector3.Zero, Vector3.Zero, [], [], nodes, [.. Enumerable.Range(0, nodes.Length)], [joint], [], [animation], []);
     }
 
     // Where a point of an object is at a time in an animation

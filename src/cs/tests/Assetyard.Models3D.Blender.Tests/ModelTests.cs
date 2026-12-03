@@ -98,6 +98,56 @@ public sealed class ModelTests
     }
 
     [Fact]
+    public void MaterialsAreOpaqueUnlessTheyHaveAnOpacity()
+    {
+        var model = new Model();
+        var glass = new Material("Glass", Vector3.One);
+        model.AddMesh("A", Mesh.CreateBox(Vector3.One), glass);
+        Assert.Equal("OPAQUE", GetAlphaMode());
+        glass.Opacity = 0.5f;
+        Assert.Equal("BLEND", GetAlphaMode());
+        glass.AlphaMode = AlphaMode.Opaque;
+        Assert.Equal("OPAQUE", GetAlphaMode());
+
+        glass.AlphaMode = AlphaMode.Mask;
+        AssertInvalid(model, "The material Glass has holes where its texture is see-through, but it has no texture");
+        glass.Texture = "Leaves.png";
+        Assert.Equal("MASK", GetAlphaMode());
+
+        glass.Opacity = 1.5f;
+        AssertInvalid(model, "aren't both from 0 to 1");
+
+        string? GetAlphaMode() => Write(model).GetProperty("materials")[0].GetProperty("alpha_mode").GetString();
+    }
+
+    [Fact]
+    public void ShapeKeysAreChecked()
+    {
+        var model = new Model();
+        var item = model.AddMesh("A", Mesh.CreateBox(Vector3.One));
+        var tall = item.AddShapeKey("Tall", position => position * 2);
+        Assert.Throws<ArgumentException>(() => item.AddShapeKey("Tall", position => position));
+        Assert.Equal(item.Mesh.Vertices.Select(vertex => vertex * 2), tall.Vertices);
+
+        tall.Value = 2;
+        AssertInvalid(model, "The value of the shape key Tall of A isn't from 0 to 1");
+        tall.Value = 0.5f;
+        item.Mesh.AddVertex(Vector3.Zero);
+        AssertInvalid(model, "The shape key Tall of A has 8 vertices, but the mesh has 9");
+        item.Mesh.Vertices.RemoveAt(8);
+
+        var animation = model.AddAnimation("Grow");
+        Assert.Throws<ArgumentOutOfRangeException>(() => animation.SetShapeKey(tall, 0, 1.5f));
+        Assert.Throws<ArgumentException>(() => new Model().AddAnimation("Other").SetShapeKey(tall, 0, 1));
+        animation.SetShapeKey(tall, 1, 0.25f);
+        var json = Write(model);
+        Assert.Equal(0.5f, json.GetProperty("objects")[0].GetProperty("shape_keys")[0].GetProperty("value").GetSingle());
+        Assert.Equal(
+            """{"object":"A","bone":null,"shape_key":"Tall","property":"value","keyframes":[{"time":1,"value":0.25}]}""",
+            json.GetProperty("animations")[0].GetProperty("tracks")[0].GetRawText());
+    }
+
+    [Fact]
     public void ParentsAreChecked()
     {
         var model = new Model();

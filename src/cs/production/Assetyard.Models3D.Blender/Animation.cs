@@ -7,13 +7,13 @@ using System.Text.Json;
 namespace bottlenoselabs.Assetyard.Models3D.Blender;
 
 /// <summary>
-///     A named animation of a model's objects and bones, such as Walk or Open, made of keyframes. What it doesn't have keyframes for
+///     A named animation of a model's objects, bones and shape keys, such as Walk or Open, made of keyframes. What it doesn't have keyframes for
 ///     stays as it is.
 /// </summary>
 public sealed class Animation
 {
     private readonly Model _model;
-    private readonly Dictionary<(ModelObject Object, Bone? Bone, string Property), SortedDictionary<float, Vector4>> _tracks = [];
+    private readonly Dictionary<(ModelObject Object, Bone? Bone, ShapeKey? ShapeKey, string Property), SortedDictionary<float, Vector4>> _tracks = [];
 
     internal Animation(Model model, string name)
     {
@@ -84,6 +84,20 @@ public sealed class Animation
         Set(target.Skeleton, target, "scale", time, new Vector4(scale, 0));
     }
 
+    /// <summary>
+    ///     Sets how much of a shape key its object has, from 0 to 1, at a time in seconds.
+    /// </summary>
+    public void SetShapeKey(ShapeKey target, float time, float value)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        if (value is not (>= 0 and <= 1))
+        {
+            throw new ArgumentOutOfRangeException(nameof(value), value, "A shape key's value is from 0 to 1");
+        }
+
+        Set(target.Owner, null, "value", time, new Vector4(value, 0, 0, 0), target);
+    }
+
     internal void Write(Utf8JsonWriter json)
     {
         if (_tracks.Count == 0)
@@ -101,11 +115,12 @@ public sealed class Animation
             _ => throw new InvalidOperationException($"{Name}: no such interpolation: {Interpolation}")
         });
         json.WriteStartArray("tracks");
-        foreach (var ((target, bone, property), keyframes) in _tracks)
+        foreach (var ((target, bone, shapeKey, property), keyframes) in _tracks)
         {
             json.WriteStartObject();
             json.WriteString("object", target.Name);
             json.WriteString("bone", bone?.Name);
+            json.WriteString("shape_key", shapeKey?.Name);
             json.WriteString("property", property);
             json.WriteStartArray("keyframes");
             var previous = Vector4.Zero;
@@ -120,6 +135,10 @@ public sealed class Animation
                     // A quaternion and its negative are the same rotation, but only one of them is the short way from the previous one
                     value = Vector4.Dot(previous, value) < 0 ? -value : value;
                     json.WriteRotation(value.AsQuaternion());
+                }
+                else if (shapeKey != null)
+                {
+                    json.WriteNumberValue(value.X);
                 }
                 else
                 {
@@ -138,7 +157,7 @@ public sealed class Animation
         json.WriteEndObject();
     }
 
-    private void Set(ModelObject target, Bone? bone, string property, float time, Vector4 value)
+    private void Set(ModelObject target, Bone? bone, string property, float time, Vector4 value, ShapeKey? shapeKey = null)
     {
         ArgumentNullException.ThrowIfNull(target);
         if (target.Model != _model)
@@ -151,7 +170,7 @@ public sealed class Animation
             throw new ArgumentOutOfRangeException(nameof(time), time, "A time is 0 seconds or more");
         }
 
-        var key = (target, bone, property);
+        var key = (target, bone, shapeKey, property);
         if (!_tracks.TryGetValue(key, out var keyframes))
         {
             keyframes = [];

@@ -32,7 +32,7 @@ def fail(message):
 
 
 def export(glb_path, is_script):
-    # Applying modifiers drops shape keys, so a file that has shape keys keeps them instead
+    # Applying modifiers drops shape keys, so a file that has shape keys keeps them instead. A script's are applied already then (model.py)
     has_shape_keys = any(mesh.shape_keys is not None for mesh in bpy.data.meshes)
     bpy.ops.export_scene.gltf(
         filepath=glb_path,

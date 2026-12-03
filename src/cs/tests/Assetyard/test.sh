@@ -79,13 +79,13 @@ if ASSETYARD_BLENDER="$work/no-blender" dotnet assetyard cook > cook.log 2>&1; t
     echo "Models cooked without Blender" >&2
     exit 1
 fi
-grep -q "Blender not found at" cook.log && grep -q "; 5 failed" cook.log ||
+grep -q "Blender not found at" cook.log && grep -q "; 6 failed" cook.log ||
     { echo "Unexpected output without Blender:" >&2; cat cook.log >&2; exit 1; }
 
 # The scripts run with the packed library, and describe their models
-for model in Box Crate House Tree Worm; do
+for model in Box Crate House Jelly Tree Worm; do
     ASSETYARD_MODEL_OUTPUT="$model.json" dotnet run --file "Assets/Raw/Models/$model.model.cs" --property:PublishAot=false
-    grep -q '"format":4' "$model.json" || { echo "$model.model.cs didn't describe a model" >&2; exit 1; }
+    grep -q '"format":5' "$model.json" || { echo "$model.model.cs didn't describe a model" >&2; exit 1; }
 done
 
 blender="${ASSETYARD_BLENDER:-$(command -v blender || true)}"
@@ -105,11 +105,11 @@ PYTHON
 [[ -e Assets/Raw/Models/Saved.blend1 ]] || { echo "Blender left no backup, so the test doesn't check that it's ignored" >&2; exit 1; }
 
 dotnet assetyard cook
-for model in Box Crate House Tree Worm Saved; do
+for model in Box Crate House Jelly Tree Worm Saved; do
     [[ "$(head -c 4 "$cooked/Models/$model.glb")" == "glTF" ]] || { echo "Not a glTF file: $cooked/Models/$model.glb" >&2; exit 1; }
 done
 # Only the cooked models: no scripts, includes, .blend files or backups
-[[ "$(ls "$cooked/Models" | wc -l | tr -d ' ')" == "6" ]] || { echo "Unexpected files:" >&2; ls "$cooked/Models" >&2; exit 1; }
+[[ "$(ls "$cooked/Models" | wc -l | tr -d ' ')" == "7" ]] || { echo "Unexpected files:" >&2; ls "$cooked/Models" >&2; exit 1; }
 # The .glb's JSON is plain text: the character's skeleton and animation are in it, and the crate's cutter isn't
 grep -a -q '"skins"' "$cooked/Models/Worm.glb" && grep -a -q '"Wiggle"' "$cooked/Models/Worm.glb" && grep -a -q '"Stretch"' "$cooked/Models/Worm.glb" ||
     { echo "Worm.glb should have a skin and the Wiggle and Stretch animations" >&2; exit 1; }
@@ -136,6 +136,28 @@ PYTHON
 "$blender" --background --factory-startup --python-exit-code 1 --python colors.py -- "$work/$cooked/Models/Crate.glb" > colors.log 2>&1 ||
     { echo "Crate.glb doesn't have the colors that its script describes:" >&2; cat colors.log >&2; exit 1; }
 
+# The jelly is see-through, and its grass has holes. The modifiers are applied to its shapes: they're smooth, and where the script puts them
+grep -a -q '"alphaMode":"BLEND"' "$cooked/Models/Jelly.glb" && grep -a -q '"alphaCutoff":0.25,"alphaMode":"MASK"' "$cooked/Models/Jelly.glb" ||
+    { echo "Jelly.glb should have a see-through material and one with holes" >&2; exit 1; }
+cat > shapes.py << 'PYTHON'
+import sys
+import bpy
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath=sys.argv[-1])
+base, squash, lean = bpy.data.objects["Jelly"].data.shape_keys.key_blocks
+assert (squash.name, lean.name, lean.value) == ("Squash", "Lean", 0.25), (squash.name, lean.name, lean.value)
+assert len(base.data) > 50, len(base.data)
+for a, b, c in zip(base.data, squash.data, lean.data):
+    x, y, z = a.co
+    assert (b.co - type(b.co)((x * 1.5, y * 1.5, (z + 0.5) * 0.5 - 0.5))).length < 0.001, (a.co, b.co)
+    assert (c.co - type(c.co)((x + z + 0.5, y, z))).length < 0.001, (a.co, c.co)
+assert len(bpy.data.objects["Plate"].data.polygons) > 60, "The plate has no bevel"
+paths = {curve.data_path for action in bpy.data.actions for layer in action.layers for strip in layer.strips for bag in strip.channelbags for curve in bag.fcurves}
+assert 'key_blocks["Squash"].value' in paths and "rotation_quaternion" in paths, paths
+PYTHON
+"$blender" --background --factory-startup --python-exit-code 1 --python shapes.py -- "$work/$cooked/Models/Jelly.glb" > shapes.log 2>&1 ||
+    { echo "Jelly.glb doesn't have the shapes that its script describes:" >&2; cat shapes.log >&2; exit 1; }
+
 # Broken scripts, one that doesn't compile, one that throws, and one with a modifier that Blender refuses: exit code 1, errors that
 # say where, and the previous cooked file stays
 cp "$cooked/Models/Crate.glb" crate-before.glb
@@ -143,6 +165,9 @@ printf 'using System;\n\nUndefinedThing();\n' > Assets/Raw/Models/Crate.model.cs
 printf 'using System;\n\nthrow new InvalidOperationException("No house today");\n' > Assets/Raw/Models/House.model.cs
 sed 's/new BevelModifier {/new BevelModifier { VertexGroup = "Typo",/' "$models/Crate.model.cs" > Assets/Raw/Models/Worm.model.cs
 sed 's/Crate.png/Missing.png/' "$models/Box.model.cs" > Assets/Raw/Models/Box.model.cs
+# A hole that only goes all the way through the squashed shape, so the shapes have different faces
+cutter='new BooleanModifier { Operation = BooleanOperation.Difference, Object = model.AddMesh("Cutter", Mesh.CreateBox(new Vector3(0.4f, 0.4f, 1.8f))) }'
+sed "s/new SubsurfModifier { Levels = 2 }/$cutter/" "$models/Jelly.model.cs" > Assets/Raw/Models/Jelly.model.cs
 # Two models that cook to the same file
 cp Assets/Raw/Models/Tree.model.cs Assets/Raw/Models/Saved.model.cs
 if dotnet assetyard cook > cook.log 2>&1; then
@@ -151,7 +176,7 @@ if dotnet assetyard cook > cook.log 2>&1; then
 fi
 for error in "Crate.model.cs(3,1): error CS0103" "No house today" "House.model.cs:line 3" \
     "Crate: the BEVEL modifier's vertex_group: Crate has no \"Typo\"" "cooks to the same file" \
-    "the material Planks: there's no texture at"; do
+    "the material Planks: there's no texture at" "Jelly: its modifiers make other faces for the shape key"; do
     grep -qF "$error" cook.log || { echo "Missing error: $error. The output:" >&2; cat cook.log >&2; exit 1; }
 done
 cmp -s crate-before.glb "$cooked/Models/Crate.glb" || { echo "A broken script changed the cooked model" >&2; exit 1; }

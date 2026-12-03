@@ -155,6 +155,44 @@ public sealed class GltfReaderTests
         Assert.Equal((1f, 1f), (model.Parts[0].Material.Metallic, model.Parts[0].Material.BaseColor.R));
     }
 
+    [Fact]
+    public void ReadsSparseMorphTargets()
+    {
+        // Only the last corner moves, by (0, 0, 1). The first object has half of that, as its mesh says, and the second all of it
+        Vector3[] numbers = [.. Triangle, Vector3.UnitZ];
+        byte[] binary = [.. MemoryMarshal.AsBytes(numbers.AsSpan()), 2, 0];
+        var model = ReadFile(binary, """
+            "bufferViews": [{ "buffer": 0, "byteLength": 36 }, { "buffer": 0, "byteOffset": 36, "byteLength": 12 }, { "buffer": 0, "byteOffset": 48, "byteLength": 2 }],
+            "accessors": [
+              { "bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3" },
+              { "componentType": 5126, "count": 3, "type": "VEC3", "sparse": {
+                "count": 1, "indices": { "bufferView": 2, "componentType": 5123 }, "values": { "bufferView": 1 } } }
+            ],
+            "meshes": [{
+              "primitives": [{ "attributes": { "POSITION": 0 }, "targets": [{ "POSITION": 1 }] }],
+              "weights": [0.5],
+              "extras": { "targetNames": ["Up"] }
+            }],
+            "nodes": [{ "mesh": 0 }, { "mesh": 0, "weights": [1] }]
+            """);
+        Assert.Equal([1, 4], model.Parts.Select(part => part.FirstMorphVertex));
+        Assert.Equal([0u, 1u, 2u], model.Vertices.Select(vertex => vertex.MorphVertex));
+        Assert.Equal(1, model.BoundsMax.Z);
+        Assert.Empty(model.Ignored);
+
+        var pose = new GltfPose(model);
+        var offsets = new GpuModelMorphOffset[model.MorphOffsetCount];
+        pose.GetMorphOffsets(offsets);
+        Assert.Equal([0, 0, 0, 0.5f, 0, 0, 1], offsets.Select(offset => offset.Position.Z));
+        // The triangle has no normals, so they're those of its flat face, which tilts
+        AssertClose(Vector3.Normalize(new Vector3(0, -1, 1)), model.Vertices[0].Normal + offsets[4].Normal);
+
+        Assert.False(pose.TrySetMorphTarget("Down", 1));
+        Assert.True(pose.TrySetMorphTarget("Up", 0));
+        pose.GetMorphOffsets(offsets);
+        Assert.All(offsets, offset => Assert.Equal(default, offset));
+    }
+
     [Theory]
     [InlineData(""" "nodes": [{ "mesh": 0, "children": [0] }], "scenes": [{ "nodes": [0] }] """, "in a loop")]
     [InlineData(""" "nodes": [{ "mesh": 1 }] """, "damaged")]
@@ -169,6 +207,7 @@ public sealed class GltfReaderTests
     [InlineData("Crate.glb")]
     [InlineData("Worm.glb")]
     [InlineData("Textured.glb")]
+    [InlineData("Jelly.glb")]
     public void DamagedFilesOnlyThrowInvalidData(string name)
     {
         Assert.Throws<InvalidDataException>(() => GltfReader.Read("not a model"u8.ToArray()));
@@ -201,6 +240,9 @@ public sealed class GltfReaderTests
                 }
 
                 pose.GetJoints(new GpuModelJoint[model.Joints.Length]);
+                pose.GetMorphOffsets(new GpuModelMorphOffset[model.MorphOffsetCount]);
+                Assert.All(model.Parts, part => Assert.True(
+                    part.FirstMorphVertex + model.Vertices[model.Indices[part.FirstIndex]].MorphVertex < model.MorphOffsetCount));
             }
             catch (InvalidDataException)
             {
@@ -217,13 +259,20 @@ public sealed class GltfReaderTests
     private static GltfModel Read(Vector3[] positions, string json)
     {
         var binary = MemoryMarshal.AsBytes(positions.AsSpan()).ToArray();
+        return ReadFile(binary, $$"""
+              "bufferViews": [{ "buffer": 0, "byteLength": {{binary.Length}} }],
+              "accessors": [{ "bufferView": 0, "componentType": 5126, "count": {{positions.Length}}, "type": "VEC3" }],
+              "meshes": [{ "primitives": [{ "attributes": { "POSITION": 0 } }] }],
+              {{json}}
+            """);
+    }
+
+    private static GltfModel ReadFile(byte[] binary, string json)
+    {
         var text = $$"""
             {
               "asset": { "version": "2.0" },
               "buffers": [{ "byteLength": {{binary.Length}} }],
-              "bufferViews": [{ "buffer": 0, "byteLength": {{binary.Length}} }],
-              "accessors": [{ "bufferView": 0, "componentType": 5126, "count": {{positions.Length}}, "type": "VEC3" }],
-              "meshes": [{ "primitives": [{ "attributes": { "POSITION": 0 } }] }],
               {{json}}
             }
             """;

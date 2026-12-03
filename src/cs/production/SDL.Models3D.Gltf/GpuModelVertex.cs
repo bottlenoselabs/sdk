@@ -5,8 +5,8 @@ namespace bottlenoselabs.SDL.Models3D.Gltf;
 
 /// <summary>
 ///     A vertex of a <see cref="GpuModel" />. In HLSL: <c>float3 Position : TEXCOORD0</c>, <c>float3 Normal : TEXCOORD1</c>,
-///     <c>float2 TexCoord : TEXCOORD2</c>, <c>float4 Color : TEXCOORD3</c>, <c>uint4 Joints : TEXCOORD4</c> and
-///     <c>float4 Weights : TEXCOORD5</c>. A shader can leave out those it doesn't use.
+///     <c>float2 TexCoord : TEXCOORD2</c>, <c>float4 Color : TEXCOORD3</c>, <c>uint4 Joints : TEXCOORD4</c>,
+///     <c>float4 Weights : TEXCOORD5</c> and <c>uint MorphVertex : TEXCOORD6</c>. A shader can leave out those it doesn't use.
 /// </summary>
 [PublicAPI]
 [StructLayout(LayoutKind.Sequential)]
@@ -19,7 +19,8 @@ public record struct GpuModelVertex : IGpuVertex
         new(2, GpuVertexElementFormat.Float2, 24),
         new(3, GpuVertexElementFormat.Float4, 32),
         new(4, GpuVertexElementFormat.UShort4, 48),
-        new(5, GpuVertexElementFormat.UShort4Norm, 56)
+        new(5, GpuVertexElementFormat.UShort4Norm, 56),
+        new(6, GpuVertexElementFormat.UInt, 64)
     ];
 
     /// <summary>
@@ -51,6 +52,12 @@ public record struct GpuModelVertex : IGpuVertex
     ///     How much each of <see cref="Joints" /> moves the vertex: 65535 is all of it, which is 1 in a shader. They add up to 1.
     /// </summary>
     public UShort4 Weights;
+
+    /// <summary>
+    ///     Where the vertex's offset is in a <see cref="GpuModelPose" />, counted from the part's <see cref="GpuModelPart.FirstMorphVertex" />.
+    ///     0 when the part has no morph targets.
+    /// </summary>
+    public uint MorphVertex;
 
     /// <inheritdoc />
     public static ReadOnlySpan<GpuVertexElement> VertexElements => Elements;
