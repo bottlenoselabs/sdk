@@ -5,7 +5,7 @@ using bottlenoselabs.SDL;
 using bottlenoselabs.SDL.ImGui;
 using bottlenoselabs.SDL.Runtime;
 
-namespace bottlenoselabs.GameEditor;
+namespace bottlenoselabs.GameEngine.Editor;
 
 /// <summary>
 ///     Tools for making a game, shown over it while it runs: its assets, which Assetyard cooks again when they're saved, the errors of those
@@ -22,12 +22,12 @@ namespace bottlenoselabs.GameEditor;
 ///     </para>
 /// </remarks>
 [PublicAPI]
-public sealed class Editor : Disposable
+public sealed class GameEditor : Disposable
 {
     private readonly AssetsPanel _assetsPanel;
     private readonly ModelsPanel _modelsPanel;
 
-    private Editor(ImGuiOverlay overlay, AssetsPanel assetsPanel, ModelsPanel modelsPanel)
+    private GameEditor(ImGuiOverlay overlay, AssetsPanel assetsPanel, ModelsPanel modelsPanel)
     {
         Overlay = overlay;
         _assetsPanel = assetsPanel;
@@ -55,10 +55,10 @@ public sealed class Editor : Disposable
     public static bool TryCreate(
         GpuDevice device,
         Window window,
-        [NotNullWhen(true)] out Editor? editor,
-        EditorOptions? options = null)
+        [NotNullWhen(true)] out GameEditor? editor,
+        GameEditorOptions? options = null)
     {
-        options ??= new EditorOptions();
+        options ??= new GameEditorOptions();
         if (!ImGuiOverlay.TryCreate(device, window, out var overlay, options.SettingsPath))
         {
             editor = null;
@@ -67,7 +67,7 @@ public sealed class Editor : Disposable
 
         var assets = Application.Current.Assets;
         var projectFolder = assets.IsHotReloadEnabled ? GetProjectFolder(assets.Directory) : null;
-        editor = new Editor(overlay, new AssetsPanel(projectFolder, options.AssetyardCommand), new ModelsPanel(device, assets));
+        editor = new GameEditor(overlay, new AssetsPanel(projectFolder, options.AssetyardCommand), new ModelsPanel(device, assets));
         return true;
     }
 

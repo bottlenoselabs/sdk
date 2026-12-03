@@ -1,13 +1,13 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-namespace bottlenoselabs.GameEditor;
+namespace bottlenoselabs.GameEngine.Editor;
 
 /// <summary>
-///     Options for <see cref="Editor.TryCreate" />.
+///     Options for <see cref="GameEditor.TryCreate" />.
 /// </summary>
 [PublicAPI]
-public sealed class EditorOptions
+public sealed class GameEditorOptions
 {
     /// <summary>
     ///     Gets or sets the file to save the positions of the editor's windows in, for the next time the game runs. If <c>null</c>, the default,

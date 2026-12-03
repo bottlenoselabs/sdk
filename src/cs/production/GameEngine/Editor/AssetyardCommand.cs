@@ -3,7 +3,7 @@
 
 using System.Text.Json;
 
-namespace bottlenoselabs.GameEditor;
+namespace bottlenoselabs.GameEngine.Editor;
 
 // How to run Assetyard, as its README says to install it
 internal static class AssetyardCommand

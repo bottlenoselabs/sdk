@@ -6,7 +6,7 @@ using bottlenoselabs.SDL;
 using bottlenoselabs.SDL.ImGui;
 using bottlenoselabs.SDL.Models3D.Gltf;
 
-namespace bottlenoselabs.GameEditor;
+namespace bottlenoselabs.GameEngine.Editor;
 
 // One of the game's cooked models, to look at from all sides, with its animations and shape keys. Apart from the game's own copy of it
 internal sealed class ModelsPanel : IDisposable

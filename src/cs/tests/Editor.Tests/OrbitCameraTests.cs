@@ -3,7 +3,7 @@
 
 using System.Numerics;
 
-namespace bottlenoselabs.GameEditor.Tests;
+namespace bottlenoselabs.GameEngine.Editor.Tests;
 
 public sealed class OrbitCameraTests
 {

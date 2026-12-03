@@ -4,7 +4,7 @@
 using System.Runtime.InteropServices;
 using bottlenoselabs.SDL;
 
-namespace bottlenoselabs.GameEditor;
+namespace bottlenoselabs.GameEngine.Editor;
 
 // The same as in Model.vert.hlsl
 [StructLayout(LayoutKind.Sequential)]

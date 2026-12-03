@@ -7,7 +7,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 
-namespace bottlenoselabs.GameEditor;
+namespace bottlenoselabs.GameEngine.Editor;
 
 // `assetyard watch --json`, while the game runs. It stops by itself when its input is closed, which also happens when the game crashes
 internal sealed class AssetyardProcess : IDisposable

@@ -5,7 +5,7 @@ using bottlenoselabs.SDL;
 using bottlenoselabs.SDL.Models3D.Gltf;
 using static bottlenoselabs.SDL.Interop;
 
-namespace bottlenoselabs.GameEditor;
+namespace bottlenoselabs.GameEngine.Editor;
 
 // Draws a model into a texture, for the editor to show. With its own shaders, because the game's can need anything
 internal sealed unsafe class ModelRenderer : IDisposable

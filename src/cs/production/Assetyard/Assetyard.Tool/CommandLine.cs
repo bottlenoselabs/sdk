@@ -19,7 +19,7 @@ internal static class CommandLine
           assetyard cook [folder]     Cook every asset once
           assetyard watch [folder]    Cook every asset, then each one again when its raw file changes, until Ctrl+C
           assetyard watch --json [folder]
-                                      The same for a program, such as bottlenoselabs.GameEditor: writes a line of JSON for each
+                                      The same for a program, such as bottlenoselabs.GameEngine.Editor: writes a line of JSON for each
                                       thing that happens, cooks {"path": "<raw file>"} again for each line it reads, and stops
                                       when its input is closed
 

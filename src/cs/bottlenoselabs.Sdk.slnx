@@ -32,7 +32,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Assetyard.Models3D.Blender.Tests/Assetyard.Models3D.Blender.Tests.csproj" />
-    <Project Path="tests/GameEditor.Tests/GameEditor.Tests.csproj" />
+    <Project Path="tests/Editor.Tests/Editor.Tests.csproj" />
     <Project Path="tests/ImGui.Tests/ImGui.Tests.csproj" />
     <Project Path="tests/SDL.ImGui.Tests/SDL.ImGui.Tests.csproj" />
     <Project Path="tests/SDL.Models3D.Gltf.Tests/SDL.Models3D.Gltf.Tests.csproj" />

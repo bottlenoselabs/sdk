@@ -3,7 +3,7 @@
 
 using bottlenoselabs.ImGui;
 
-namespace bottlenoselabs.GameEditor;
+namespace bottlenoselabs.GameEngine.Editor;
 
 // The game's assets: which are cooking or couldn't be cooked, and why
 internal sealed class AssetsPanel : IDisposable

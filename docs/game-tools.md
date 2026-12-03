@@ -6,20 +6,20 @@ They need a game that draws with SDL's GPU API, not with a window's `Renderer`.
 
 ## The editor
 
-`bottlenoselabs.GameEditor` has two tools so far:
+`bottlenoselabs.GameEngine.Editor` has two tools so far:
 
 - **Assets:** which are cooking, the errors of those that can't be cooked, and a button to cook one again.
 - **Models:** any of the game's cooked models, to turn with the mouse and zoom with its wheel, with its animations and shape keys. It has its own copy of the model and its own shaders, so it doesn't change the game.
 
 ```csharp
-using bottlenoselabs.GameEditor;
+using bottlenoselabs.GameEngine.Editor;
 
-Editor.TryCreate(device, window, out var editor);  // Once, after the device claims the window
+GameEditor.TryCreate(device, window, out var editor);  // Once, after the device claims the window
 
-editor?.HandleEvent(e);                            // In OnEvent
+editor?.HandleEvent(e);                                // In OnEvent
 
-editor?.BeginFrame(deltaTime);                     // Each frame. Your own tools can come after it
-editor?.Draw(commandBuffer, swapchainTexture);     // After the game's render pass; null if there's no swapchain texture
+editor?.BeginFrame(deltaTime);                         // Each frame. Your own tools can come after it
+editor?.Draw(commandBuffer, swapchainTexture);         // After the game's render pass; null if there's no swapchain texture
 ```
 
 In Debug, it runs `assetyard watch` for the game's project, so you don't have to: [install Assetyard](../src/cs/production/Assetyard/Assetyard.Tool/README.md) in the repository or on your computer. `src/cs/games/Diorama` in this repository uses the editor; F1 shows and hides it.

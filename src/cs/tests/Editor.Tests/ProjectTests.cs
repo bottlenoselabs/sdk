@@ -1,7 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-namespace bottlenoselabs.GameEditor.Tests;
+namespace bottlenoselabs.GameEngine.Editor.Tests;
 
 public sealed class ProjectTests : IDisposable
 {
@@ -17,12 +17,12 @@ public sealed class ProjectTests : IDisposable
     {
         var cooked = Path.Combine(_folder, "Assets", "Cooked");
         Directory.CreateDirectory(cooked);
-        Assert.Null(Editor.GetProjectFolder(cooked));
+        Assert.Null(GameEditor.GetProjectFolder(cooked));
 
         Directory.CreateDirectory(Path.Combine(_folder, "Assets", "Raw"));
-        Assert.Equal(_folder, Editor.GetProjectFolder(cooked));
-        Assert.Equal(_folder, Editor.GetProjectFolder(cooked + Path.DirectorySeparatorChar));
-        Assert.Null(Editor.GetProjectFolder(Path.Combine(_folder, "Assets")));
+        Assert.Equal(_folder, GameEditor.GetProjectFolder(cooked));
+        Assert.Equal(_folder, GameEditor.GetProjectFolder(cooked + Path.DirectorySeparatorChar));
+        Assert.Null(GameEditor.GetProjectFolder(Path.Combine(_folder, "Assets")));
     }
 
     [Theory]

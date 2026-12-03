@@ -1,5 +1,5 @@
 <!--
-  bottlenoselabs.GameEditor: tools for making a game, shown over it while it runs in Debug, with bottlenoselabs.SDL.ImGui. So far: its
+  bottlenoselabs.GameEngine.Editor: tools for making a game, shown over it while it runs in Debug, with bottlenoselabs.SDL.ImGui. So far: its
   assets, and a viewer for its models. Assetyard cooks the assets in a process of its own, which this starts, so neither it nor what it
   needs is part of the game.
 -->
@@ -7,8 +7,9 @@
 
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
+    <!-- Not just Editor, which would say little next to a game's other files -->
     <AssemblyName>GameEditor</AssemblyName>
-    <RootNamespace>bottlenoselabs.GameEditor</RootNamespace>
+    <RootNamespace>bottlenoselabs.GameEngine.Editor</RootNamespace>
     <!-- Games publish with NativeAOT: report trimming and NativeAOT problems when this library builds, not when a game publishes -->
     <IsAotCompatible>true</IsAotCompatible>
     <!-- Inside the bottlenoselabs.Engine package (../Engine), not a package of its own -->
@@ -29,7 +30,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="GameEditor.Tests" />
+    <InternalsVisibleTo Include="Editor.Tests" />
   </ItemGroup>
 
 </Project>

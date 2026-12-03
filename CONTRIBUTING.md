@@ -56,7 +56,7 @@ src/cs/
       SDL.Native/          bottlenoselabs.SDL.Native: the native SDL library for every platform
       SDL.ShaderCross.Native/  bottlenoselabs.SDL.ShaderCross.Native: the native SDL_shadercross library for every platform
       SDL.Testing/         bottlenoselabs.SDL.Testing: runs a game from a test or a script, with input and screenshots. In the Engine package
-      Editor/              bottlenoselabs.GameEditor: tools for making a game, shown over it while it runs. In the Engine package
+      Editor/              bottlenoselabs.GameEngine.Editor: tools for making a game, shown over it while it runs. In the Engine package
       ImGui/               bottlenoselabs.ImGui: Dear ImGui for C#: Gui has controls, and Interop the bindings; Interop/Generated/ is written by bindgen. In the Engine package
     Assetyard/           Cooks a game's assets, such as shaders and models
       Assetyard.Tool/      bottlenoselabs.Assetyard: the .NET tool, which is the assetyard command
@@ -67,7 +67,7 @@ src/cs/
   tests/SDL.ImGui.Tests/ Unit tests for SDL.ImGui, from source
   tests/SDL.Testing.Tests/  Tests for SDL.Testing, and with it for the games, which they play; skipped without the native library in lib/
   tests/SDL.Testing.Tests.Game/  A game for them that writes down the events it gets
-  tests/GameEditor.Tests/  Unit tests for GameEditor, from source
+  tests/Editor.Tests/  Unit tests for the editor, from source
   tests/ImGui.Tests/     Unit tests for ImGui and its bindings; skipped without the native library in lib/
   tests/Assetyard.Models3D.Blender.Tests/  Unit tests for Assetyard.Models3D.Blender; some need Blender, and are skipped without it
   tests/Consumers/       Test projects that use the packed SDKs, and test.sh
@@ -254,11 +254,11 @@ dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/p
 
 To upgrade ImGui, check out a newer `-docking` tag in the submodule, copy `dcimgui.h` and `dcimgui.cpp` from the dear_bindings release for that version, and update the versions in `ext/dcimgui/README.md` and `ImGui.Tests`. Commit it all together with the regenerated bindings.
 
-## GameEditor
+## Editor
 
 `src/cs/production/GameEngine/Editor` shows tools for making a game over it, with `SDL.ImGui`. [Game tools](docs/game-tools.md#the-editor) explains what they do and how games use them. Diorama does; F1 shows and hides them.
 
-In Debug, it runs `assetyard watch --json` for the game's project, in a process of its own, and reads a line of JSON for each thing that happens. Those lines are `LogEvent` in Assetyard and `AssetyardEvent` in GameEditor: change them together. Assetyard stops when its input is closed, so it doesn't outlive a game that crashes.
+In Debug, it runs `assetyard watch --json` for the game's project, in a process of its own, and reads a line of JSON for each thing that happens. Those lines are `LogEvent` in Assetyard and `AssetyardEvent` in the editor: change them together. Assetyard stops when its input is closed, so it doesn't outlive a game that crashes.
 
 The model viewer's shaders are cooked and committed like `SDL.ImGui`'s. They began as copies of Diorama's. After changing them in `Assets/Raw`, cook them again:
 

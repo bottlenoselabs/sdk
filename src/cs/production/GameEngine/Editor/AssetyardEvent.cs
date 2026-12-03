@@ -3,7 +3,7 @@
 
 using System.Text.Json.Serialization;
 
-namespace bottlenoselabs.GameEditor;
+namespace bottlenoselabs.GameEngine.Editor;
 
 // A line that `assetyard watch --json` writes: Assetyard's LogEvent
 internal sealed record AssetyardEvent(string Type, string? Path = null, string? Asset = null, string? Message = null, bool IsError = false);
