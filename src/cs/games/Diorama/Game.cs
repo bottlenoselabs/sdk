@@ -2,8 +2,9 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Numerics;
+using System.Reflection;
+using bottlenoselabs.GameEditor;
 using bottlenoselabs.SDL;
-using bottlenoselabs.SDL.ImGui;
 using bottlenoselabs.SDL.Models3D.Gltf;
 using Microsoft.Extensions.Logging;
 
@@ -24,8 +25,7 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
     private GpuTexture? _depthTexture;
     private GpuModel? _model;
     private GpuModelPose? _pose;
-    private ImGuiOverlay? _overlay;
-    private bool _isShowingTools = isShowingTools;
+    private Editor? _editor;
     private TimeSpan _time;
     private float _angle = 0.6f;
 
@@ -94,25 +94,35 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
             return;
         }
 
-        // Without ImGui's native library there are no tools, and the rest works; the overlay logs it
-        _ = ImGuiOverlay.TryCreate(_device, _window, out _overlay, GetToolsSettingsPath());
+        // Not for a screenshot of only the model: the editor also starts Assetyard
+        if (screenshotPath != null && !isShowingTools)
+        {
+            return;
+        }
+
+        // Without ImGui's native library there's no editor, and the rest works; it logs that
+        var editorOptions = new EditorOptions { SettingsPath = GetEditorSettingsPath(), AssetyardCommand = GetAssetyardCommand() };
+        if (Editor.TryCreate(_device, _window, out _editor, editorOptions))
+        {
+            _editor.IsShown = isShowingTools;
+        }
     }
 
     protected override void OnEvent(in Interop.SDL_Event e)
     {
-        _overlay?.HandleEvent(e);
+        _editor?.HandleEvent(e);
     }
 
     protected override void OnKeyDown(in KeyboardEvent e)
     {
         switch (e.Key)
         {
-            case KeyboardKey.F1:
-                _isShowingTools = !_isShowingTools;
+            case KeyboardKey.F1 when _editor != null:
+                _editor.IsShown = !_editor.IsShown;
                 break;
 
-            // Escape also stops typing in the tools
-            case KeyboardKey.Escape when _overlay is not { IsKeyboardCaptured: true }:
+            // Escape also stops typing in the editor
+            case KeyboardKey.Escape when _editor is not { Overlay.IsKeyboardCaptured: true }:
                 Exit();
                 break;
         }
@@ -154,14 +164,14 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
         }
 
         // Without a texture too: the tools can be outside of the window
-        _overlay?.Draw(commandBuffer, swapchainTexture);
+        _editor?.Draw(commandBuffer, swapchainTexture);
 
         commandBuffer.Submit();
     }
 
     protected override void OnExit()
     {
-        _overlay?.Dispose();
+        _editor?.Dispose();
         _pose?.Dispose();
         _model?.Dispose();
         _depthTexture?.Dispose();
@@ -175,26 +185,34 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
     }
 
     // Where the tools' windows are, for the next run. A screenshot always has them in their first place
-    private string? GetToolsSettingsPath()
+    private string? GetEditorSettingsPath()
     {
         return screenshotPath != null
             ? null
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Diorama", "Tools.ini");
     }
 
+    // Assetyard from source, in Debug; see Diorama.csproj
+    private static string[]? GetAssetyardCommand()
+    {
+        var path = typeof(Game).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .FirstOrDefault(attribute => attribute.Key == "Diorama.Assetyard")?.Value;
+        return path == null ? null : ["dotnet", path];
+    }
+
     private void ShowTools(TimeSpan deltaTime)
     {
-        _overlay?.BeginFrame(deltaTime);
-        if (_overlay != null && _isShowingTools)
+        _editor?.BeginFrame(deltaTime);
+        if (_editor is { IsShown: true })
         {
-            _tools.Show(_overlay, _model!, ref _angle, FramesPerSecond);
+            _tools.Show(_editor.Overlay, _model!, ref _angle, FramesPerSecond);
         }
     }
 
     private void Draw(GpuCommandBuffer commandBuffer, GpuTexture target)
     {
         DrawModel(commandBuffer, target);
-        _overlay?.Draw(commandBuffer, target);
+        _editor?.Draw(commandBuffer, target);
     }
 
     private void DrawModel(GpuCommandBuffer commandBuffer, GpuTexture target)

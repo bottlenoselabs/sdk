@@ -73,20 +73,21 @@ internal static class ModelCooker
     /// </summary>
     public static bool? Cook(AssetProject project, string rawPath)
     {
+        Log.Cooking(project, rawPath);
         var rawBase = RemoveExtension(rawPath);
         var other = new[] { BlendExtension, ScriptExtension, CookedExtension }
             .Select(extension => rawBase + extension)
             .FirstOrDefault(path => !path.Equals(rawPath, StringComparison.OrdinalIgnoreCase) && File.Exists(path));
         if (other != null)
         {
-            Log.Error($"{project.Relative(rawPath)}: failed\n  {project.Relative(other)} cooks to the same file; rename one of them");
+            Log.Failed(project, rawPath, $"  {project.Relative(other)} cooks to the same file; rename one of them");
             return false;
         }
 
         var blender = Blender.Path;
         if (blender == null)
         {
-            Log.Error($"{project.Relative(rawPath)}: failed\n  Cooking a model needs Blender");
+            Log.Failed(project, rawPath, "  Cooking a model needs Blender");
             return false;
         }
 
@@ -131,7 +132,7 @@ internal static class ModelCooker
 
             if (!isSuccess || !File.Exists(glbPath))
             {
-                Log.Error($"{project.Relative(rawPath)}: failed\n{CleanErrors(errors)}");
+                Log.Failed(project, rawPath, CleanErrors(errors));
                 return false;
             }
 
@@ -160,7 +161,7 @@ internal static class ModelCooker
         if (File.Exists(cookedPath))
         {
             File.Delete(cookedPath);
-            Log.Info($"{project.Relative(rawPath)}: deleted, so its cooked file was too");
+            Log.Deleted(project, rawPath, "file was");
         }
     }
 
@@ -186,7 +187,7 @@ internal static class ModelCooker
             // The compiler's errors are in the output, with their file and line; an exception is in the errors
             var lines = SplitLines(output).Concat(SplitLines(errors)).ToList();
             var compilerErrors = lines.Where(line => line.Contains(": error ", StringComparison.Ordinal)).Distinct().ToList();
-            Log.Error($"{project.Relative(rawPath)}: failed\n{Indent(compilerErrors.Count > 0 ? compilerErrors : lines)}");
+            Log.Failed(project, rawPath, Indent(compilerErrors.Count > 0 ? compilerErrors : lines));
             return false;
         }
 
@@ -198,7 +199,7 @@ internal static class ModelCooker
 
         if (!File.Exists(jsonPath))
         {
-            Log.Error($"{project.Relative(rawPath)}: failed\n  The script didn't save a model; end it with model.Save()");
+            Log.Failed(project, rawPath, "  The script didn't save a model; end it with model.Save()");
             return false;
         }
 
@@ -231,7 +232,7 @@ internal static class ModelCooker
         if (File.Exists(cookedPath) && File.ReadAllBytes(cookedPath).AsSpan().SequenceEqual(glb))
         {
             // Said anyway: after an error, it's how the user knows the model cooks again
-            Log.Info($"{project.Relative(rawPath)}: unchanged");
+            Log.Unchanged(project, rawPath);
             return null;
         }
 
@@ -239,7 +240,7 @@ internal static class ModelCooker
         var temporaryPath = cookedPath + Cooker.TemporaryExtension;
         File.WriteAllBytes(temporaryPath, glb);
         File.Move(temporaryPath, cookedPath, overwrite: true);
-        Log.Info($"{project.Relative(rawPath)} -> {project.Relative(cookedPath)}");
+        Log.Cooked(project, rawPath, project.Relative(cookedPath));
         return true;
     }
 

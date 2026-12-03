@@ -10,7 +10,7 @@ using bottlenoselabs.SDL.Models3D.Gltf;
 namespace Diorama;
 
 /// <summary>
-///     The tools' windows, and what's chosen in them. They can be docked to the sides of the game, and dragged out of it.
+///     Diorama's own windows next to the editor's, and what's chosen in them.
 /// </summary>
 internal sealed class Tools
 {
@@ -49,7 +49,6 @@ internal sealed class Tools
 
     public void Show(ImGuiOverlay overlay, GpuModel model, ref float angle, int framesPerSecond)
     {
-        Gui.DockSpaceOverMainWindow();
         ShowControls(model, ref angle, framesPerSecond);
         ShowTextures(overlay, model);
     }

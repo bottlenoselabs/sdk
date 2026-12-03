@@ -43,6 +43,7 @@ internal static partial class ShaderCooker
     /// </summary>
     public static bool Cook(AssetProject project, string rawPath, ShaderCross shaderCross)
     {
+        Log.Cooking(project, rawPath);
         var stage = GetStage(rawPath)!;
         var cookedBase = CookedBase(project, rawPath);
         Directory.CreateDirectory(Path.GetDirectoryName(cookedBase)!);
@@ -69,7 +70,7 @@ internal static partial class ShaderCooker
                     File.Delete(cookedBase + temporaryExtension + Cooker.TemporaryExtension);
                 }
 
-                Log.Error($"{project.Relative(rawPath)}: failed\n{CleanErrors(errors, rawPath)}");
+                Log.Failed(project, rawPath, CleanErrors(errors, rawPath));
                 return false;
             }
         }
@@ -79,7 +80,7 @@ internal static partial class ShaderCooker
             File.Move(cookedBase + extension + Cooker.TemporaryExtension, cookedBase + extension, overwrite: true);
         }
 
-        Log.Info($"{project.Relative(rawPath)} -> {project.Relative(cookedBase)}.spv, .msl, .dxil, .json");
+        Log.Cooked(project, rawPath, $"{project.Relative(cookedBase)}.spv, .msl, .dxil, .json");
         return true;
     }
 
@@ -101,7 +102,7 @@ internal static partial class ShaderCooker
 
         if (deletedCount > 0)
         {
-            Log.Info($"{project.Relative(rawPath)}: deleted, so its cooked files were too");
+            Log.Deleted(project, rawPath, "files were");
         }
     }
 

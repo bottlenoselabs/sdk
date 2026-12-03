@@ -113,6 +113,29 @@ public static unsafe class Gui
     }
 
     /// <summary>
+    ///     Shows text in a color.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="color">The color's red, green, blue and opacity, from 0 to 1.</param>
+    public static void Text(ReadOnlySpan<char> text, Vector4 color)
+    {
+        ImGui_PushStyleColorImVec4(ImGuiCol.ImGuiCol_Text, color);
+        Text(text);
+        ImGui_PopStyleColor();
+    }
+
+    /// <summary>
+    ///     Shows text that goes on in the next line where the window ends.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    public static void TextWrapped(ReadOnlySpan<char> text)
+    {
+        ImGui_PushTextWrapPos(0);
+        Text(text);
+        ImGui_PopTextWrapPos();
+    }
+
+    /// <summary>
     ///     Shows a line across the window.
     /// </summary>
     public static void Separator()
@@ -167,6 +190,19 @@ public static unsafe class Gui
         fixed (byte* labelPointer = ToUtf8(label, stackalloc byte[StackSize]))
         {
             return ImGui_Button(labelPointer);
+        }
+    }
+
+    /// <summary>
+    ///     Shows a button that's as high as text, for between other text.
+    /// </summary>
+    /// <param name="label">The label.</param>
+    /// <returns><c>true</c> if the user pressed it; otherwise, <c>false</c>.</returns>
+    public static bool SmallButton(ReadOnlySpan<char> label)
+    {
+        fixed (byte* labelPointer = ToUtf8(label, stackalloc byte[StackSize]))
+        {
+            return ImGui_SmallButton(labelPointer);
         }
     }
 
@@ -272,6 +308,73 @@ public static unsafe class Gui
 
         ImGui_EndCombo();
         return selectedIndex != previousIndex;
+    }
+
+    /// <summary>
+    ///     Begins a table. Only call <see cref="EndTable" /> if this returns <c>true</c>.
+    /// </summary>
+    /// <param name="id">What tells the table apart from others in the window. It isn't shown.</param>
+    /// <param name="headers">The columns' headings. The first column gets the room that the others leave.</param>
+    /// <returns><c>true</c> if the table can be seen; otherwise, <c>false</c>.</returns>
+    public static bool BeginTable(ReadOnlySpan<char> id, ReadOnlySpan<string> headers)
+    {
+        fixed (byte* idPointer = ToUtf8(id, stackalloc byte[StackSize]))
+        {
+            if (!ImGui_BeginTable(idPointer, headers.Length, ImGuiTableFlags.ImGuiTableFlags_RowBg))
+            {
+                return false;
+            }
+        }
+
+        Span<byte> buffer = stackalloc byte[StackSize];
+        for (var i = 0; i < headers.Length; i++)
+        {
+            fixed (byte* headerPointer = ToUtf8(headers[i], buffer))
+            {
+                ImGui_TableSetupColumn(
+                    headerPointer,
+                    i == 0 ? ImGuiTableColumnFlags.ImGuiTableColumnFlags_WidthStretch : ImGuiTableColumnFlags.ImGuiTableColumnFlags_WidthFixed);
+            }
+        }
+
+        ImGui_TableHeadersRow();
+        return true;
+    }
+
+    /// <summary>
+    ///     Goes to the table's next column, or the first one of a new row. Call it before each cell.
+    /// </summary>
+    public static void NextColumn()
+    {
+        _ = ImGui_TableNextColumn();
+    }
+
+    /// <summary>
+    ///     Ends the table.
+    /// </summary>
+    public static void EndTable()
+    {
+        ImGui_EndTable();
+    }
+
+    /// <summary>
+    ///     Tells the controls until <see cref="PopId" /> apart from others with the same labels, such as the buttons in a table's rows.
+    /// </summary>
+    /// <param name="id">What's different about them, such as the row's name.</param>
+    public static void PushId(ReadOnlySpan<char> id)
+    {
+        fixed (byte* idPointer = ToUtf8(id, stackalloc byte[StackSize]))
+        {
+            ImGui_PushID(idPointer);
+        }
+    }
+
+    /// <summary>
+    ///     Ends what <see cref="PushId" /> began.
+    /// </summary>
+    public static void PopId()
+    {
+        ImGui_PopID();
     }
 
     /// <summary>

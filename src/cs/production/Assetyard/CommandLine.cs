@@ -18,6 +18,10 @@ internal static class CommandLine
         Usage:
           assetyard cook [folder]     Cook every asset once
           assetyard watch [folder]    Cook every asset, then each one again when its raw file changes, until Ctrl+C
+          assetyard watch --json [folder]
+                                      The same for a program, such as bottlenoselabs.GameEditor: writes a line of JSON for each
+                                      thing that happens, cooks {"path": "<raw file>"} again for each line it reads, and stops
+                                      when its input is closed
 
         Assets/Raw is next to a game's .csproj; Assets/Cooked gets the same folders and file names. [folder] is the project's
         folder, or any folder above it: every Assets/Raw inside is cooked. It defaults to the current folder.
@@ -36,6 +40,12 @@ internal static class CommandLine
 
     public static int Run(string[] args)
     {
+        if (args is ["watch", "--json", ..])
+        {
+            Log.IsJson = true;
+            args = ["watch", .. args[2..]];
+        }
+
         if (args.Length is < 1 or > 2 || args[0] is "-h" or "--help" or "help")
         {
             Console.WriteLine(Usage);
@@ -71,8 +81,7 @@ internal static class CommandLine
 
         if (args[0] == "watch")
         {
-            Watcher.Run(projects, shaderCross);
-            return ExitSuccess;
+            return Watcher.Run(projects, shaderCross) ? ExitSuccess : ExitAssetsFailed;
         }
 
         return Cooker.CookAll(projects, shaderCross) ? ExitSuccess : ExitAssetsFailed;

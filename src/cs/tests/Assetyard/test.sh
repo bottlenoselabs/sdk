@@ -70,6 +70,14 @@ grep -q "Broken.frag.hlsl:3:12: error: use of undeclared identifier 'undefinedTh
     { echo "Unexpected error output:" >&2; cat cook.log >&2; exit 1; }
 [[ ! -e "$cooked/Shaders/Broken.frag.spv" ]] || { echo "A broken shader was cooked" >&2; exit 1; }
 
+# Watching for a program: lines of JSON, until its input is closed, which it is from the start here
+dotnet assetyard watch --json < /dev/null > watch.log
+for event in '"type":"cooked".*"asset":"Raw/Shaders/Sprite.frag.hlsl"' '"type":"unchanged".*"asset":"Raw/Data/Level1.json"' \
+    '"type":"failed".*"asset":"Raw/Shaders/Broken.frag.hlsl".*undefinedThing' '"type":"ready"'; do
+    grep -q "$event" watch.log || { echo "Missing event: $event. The output:" >&2; cat watch.log >&2; exit 1; }
+done
+if grep -qv '^{' watch.log; then echo "Not only JSON:" >&2; cat watch.log >&2; exit 1; fi
+
 rm Assets/Raw/Shaders/Broken.frag.hlsl
 
 # Models need Blender: without it, they fail with an error that says so, and everything else still cooks

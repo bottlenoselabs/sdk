@@ -46,6 +46,7 @@ src/cs/
     SDL.Models3D.Gltf/   bottlenoselabs.SDL.Models3D.Gltf: loads 3D models from .glb files, with SDL's public API only
     SDL.Native/          bottlenoselabs.SDL.Native: the native SDL library for every platform
     SDL.ShaderCross.Native/  bottlenoselabs.SDL.ShaderCross.Native: the native SDL_shadercross library for every platform
+    GameEditor/          bottlenoselabs.GameEditor: tools for making a game, shown over it while it runs. Not a package yet
     ImGui/               bottlenoselabs.ImGui: Dear ImGui for C#: Gui has controls, and Interop the bindings; Interop/Generated/ is written by bindgen. Not a package yet
     Templates/           bottlenoselabs.Templates: the bl-game, bl-webapp and bl-lib templates
     Assetyard/           bottlenoselabs.Assetyard: the .NET tool that cooks a game's assets, such as shaders and models
@@ -54,6 +55,7 @@ src/cs/
   tests/SDL.Tests/       Unit tests for SDL and its source generators, from source: `dotnet test` in src/cs
   tests/SDL.Models3D.Gltf.Tests/  Unit tests for SDL.Models3D.Gltf, from source
   tests/SDL.ImGui.Tests/ Unit tests for SDL.ImGui, from source
+  tests/GameEditor.Tests/  Unit tests for GameEditor, from source
   tests/ImGui.Tests/     Unit tests for ImGui and its bindings; skipped without the native library in lib/
   tests/Assetyard.Models3D.Blender.Tests/  Unit tests for Assetyard.Models3D.Blender; some need Blender, and are skipped without it
   tests/Consumers/       Test projects that use the packed SDKs, and test.sh
@@ -219,6 +221,21 @@ dotnet run --project src/cs/production/Assetyard -- cook src/cs/production/SDL.I
 ```
 
 To upgrade ImGui, check out a newer `-docking` tag in the submodule, copy `dcimgui.h` and `dcimgui.cpp` from the dear_bindings release for that version, and update the versions in `ext/dcimgui/README.md` and `ImGui.Tests`. Commit it all together with the regenerated bindings.
+
+## GameEditor
+
+`src/cs/production/GameEditor` shows tools for making a game over it, with `SDL.ImGui`. So far that's the game's assets: which are cooking, the errors of those that can't be cooked, and a button to cook one again. Diorama uses it; F1 shows and hides it. In a game, `Editor` is used like `ImGuiOverlay`:
+
+```csharp
+Editor.TryCreate(device, window, out var editor);  // Once, after the device claims the window
+
+editor.HandleEvent(e);                             // In OnEvent
+
+editor.BeginFrame(deltaTime);                      // Each frame. The game's own tools can come after it
+editor.Draw(commandBuffer, swapchainTexture);      // After the game's render pass
+```
+
+In Debug, it runs `assetyard watch --json` for the game's project, in a process of its own, and reads a line of JSON for each thing that happens. Those lines are `LogEvent` in Assetyard and `AssetyardEvent` in GameEditor: change them together. Assetyard stops when its input is closed, so it doesn't outlive a game that crashes.
 
 ## Assetyard
 
