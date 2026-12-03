@@ -51,7 +51,38 @@ public sealed class Material(string name, Vector3 color)
     public float Roughness { get; set; } = 0.8f;
 
     /// <summary>
+    ///     Gets or sets the path of an image to use instead of <see cref="Roughness" />: a .png or .jpg file, relative to the script, from
+    ///     black for a mirror to white. Only its green counts, so it can be the same image as <see cref="MetallicTexture" /> and
+    ///     <see cref="OcclusionTexture" />, as in those called ORM or ARM.
+    /// </summary>
+    public string? RoughnessTexture { get; set; }
+
+    /// <summary>
     ///     Gets or sets how metallic the surface is: 0 for anything else, 1 for metal.
     /// </summary>
     public float Metallic { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the path of an image to use instead of <see cref="Metallic" />: a .png or .jpg file, relative to the script, white
+    ///     where the surface is metal and black elsewhere. Only its blue counts.
+    /// </summary>
+    public string? MetallicTexture { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the path of an image of how much light from all around reaches the surface: a .png or .jpg file, relative to the
+    ///     script, darker in creases. Only its red counts.
+    /// </summary>
+    public string? OcclusionTexture { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the light the surface gives off by itself, as linear red, green and blue, from 0 to 1. It glows in the dark, but
+    ///     only lights other surfaces if the game makes it.
+    /// </summary>
+    public Vector3 Emissive { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the path of an image to use instead of <see cref="Emissive" />: a .png or .jpg file, relative to the script, black
+    ///     where the surface doesn't glow.
+    /// </summary>
+    public string? EmissiveTexture { get; set; }
 }

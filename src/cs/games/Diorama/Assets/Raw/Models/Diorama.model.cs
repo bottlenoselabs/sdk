@@ -16,11 +16,17 @@ var planks = new Material("Planks", Vector3.One)
 {
     Texture = "../Textures/Crate.png",
     NormalTexture = "../Textures/CrateNormal.png",
+    // Shadows between the planks, and metal nails
+    OcclusionTexture = "../Textures/CrateSurface.png",
+    RoughnessTexture = "../Textures/CrateSurface.png",
+    MetallicTexture = "../Textures/CrateSurface.png",
     IsTextureSharp = true
 };
 var needles = new Material("Needles", new Vector3(0.06f, 0.25f, 0.12f));
 var cloth = new Material("Cloth", new Vector3(0.15f, 0.25f, 0.7f));
-var window = new Material("Window", new Vector3(0.95f, 0.75f, 0.3f)) { Roughness = 0.2f };
+var gold = new Material("Gold", new Vector3(0.95f, 0.65f, 0.2f)) { Metallic = 1, Roughness = 0.3f };
+// The light is on inside
+var window = new Material("Window", new Vector3(0.2f, 0.1f, 0.05f)) { EmissiveTexture = "../Textures/WindowGlow.png", IsTextureSharp = true };
 
 var model = new Model();
 var island = Mesh.CreateRevolved([(0, -2.2f), (1.6f, -1.6f), (3.2f, -0.5f), (3.8f, -0.15f)], 14);
@@ -140,7 +146,7 @@ void AddFlag(Vector3 position)
 // An object that moves without bones
 void AddBall(Vector3 position)
 {
-    var ball = model.AddMesh("Ball", Mesh.CreateIcosphere(0.25f, 2), window);
+    var ball = model.AddMesh("Ball", Mesh.CreateIcosphere(0.25f, 2), gold);
     ball.Position = position + new Vector3(0, 0, 0.25f);
     for (var step = 0; step <= 4; step++)
     {

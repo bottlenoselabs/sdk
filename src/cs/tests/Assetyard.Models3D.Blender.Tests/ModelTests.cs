@@ -47,14 +47,27 @@ public sealed class ModelTests
         AssertInvalid(model, "The normal texture of the material Wood isn't a .png or .jpg file: Bumps.exr");
 
         wood.NormalTexture = "Bumps.jpg";
+        wood.RoughnessTexture = "Rough.tif";
+        AssertInvalid(model, "The roughness texture of the material Wood isn't a .png or .jpg file: Rough.tif");
+
+        wood.RoughnessTexture = "Rough.png";
+        wood.MetallicTexture = "Metal.png";
+        wood.OcclusionTexture = "Occlusion.png";
+        wood.EmissiveTexture = "Glow.png";
+        wood.Emissive = new Vector3(2, 0, 0);
+        AssertInvalid(model, "The emissive color of the material Wood isn't from 0 to 1");
+
+        wood.Emissive = Vector3.UnitX;
         item.Mesh.Faces[2] = item.Mesh.Faces[2] with { TexCoords = [Vector2.Zero] };
         AssertInvalid(model, "has a face with 4 vertices but 1 texture coordinates");
 
         // Without texture coordinates, a face's are 0
         item.Mesh.Faces[2] = item.Mesh.Faces[2] with { TexCoords = null };
         var json = Write(model);
-        Assert.Equal("../Wood.PNG", json.GetProperty("materials")[0].GetProperty("texture").GetString());
-        Assert.Equal("Bumps.jpg", json.GetProperty("materials")[0].GetProperty("normal_texture").GetString());
+        var textures = json.GetProperty("materials")[0].EnumerateObject()
+            .Where(property => property.Name.EndsWith("texture", StringComparison.Ordinal))
+            .Select(property => property.Value.GetString());
+        Assert.Equal(["../Wood.PNG", "Bumps.jpg", "Rough.png", "Metal.png", "Occlusion.png", "Glow.png"], textures);
         Assert.Equal(6 * 4 * 2, json.GetProperty("objects")[0].GetProperty("mesh").GetProperty("face_uvs").GetArrayLength());
     }
 

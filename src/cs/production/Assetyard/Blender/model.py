@@ -12,7 +12,7 @@ import bpy
 from modifiers import add_modifier
 
 # Also in Model.cs
-FORMAT = 3
+FORMAT = 4
 
 
 def build(description, folder):
@@ -65,7 +65,36 @@ def create_material(item, folder):
         add_color_texture(material, shader.inputs["Base Color"], item, folder)
     if item["normal_texture"] is not None:
         add_normal_texture(material, shader.inputs["Normal"], item, folder)
+
+    # In the channels where glTF has them. The exporter puts different images together into one
+    if item["roughness_texture"] is not None:
+        add_channel_texture(material, shader.inputs["Roughness"], item, "roughness_texture", "Green", folder)
+    if item["metallic_texture"] is not None:
+        add_channel_texture(material, shader.inputs["Metallic"], item, "metallic_texture", "Blue", folder)
+    if item["occlusion_texture"] is not None:
+        output = material.node_tree.nodes.new("ShaderNodeGroup")
+        output.node_tree = get_gltf_output()
+        add_channel_texture(material, output.inputs["Occlusion"], item, "occlusion_texture", "Red", folder)
+
+    if item["emissive_texture"] is not None:
+        texture = add_image_node(material, item, load_image(item, item["emissive_texture"], "sRGB", folder))
+        material.node_tree.links.new(texture.outputs["Color"], shader.inputs["Emission Color"])
+        shader.inputs["Emission Strength"].default_value = 1.0
+    elif any(item["emissive"]):
+        shader.inputs["Emission Color"].default_value = (*item["emissive"], 1.0)
+        shader.inputs["Emission Strength"].default_value = 1.0
     return material
+
+
+def get_gltf_output():
+    """Gets the node group that the glTF exporter finds occlusion by: Blender's own shader has none."""
+    name = "glTF Material Output"
+    group = bpy.data.node_groups.get(name)
+    if group is None:
+        group = bpy.data.node_groups.new(name, "ShaderNodeTree")
+        group.interface.new_socket("Occlusion", in_out="INPUT", socket_type="NodeSocketFloat")
+        group.nodes.new("NodeGroupInput")
+    return group
 
 
 def load_image(item, name, color_space, folder):
@@ -85,10 +114,21 @@ def load_image(item, name, color_space, folder):
 
 
 def add_image_node(material, item, image):
+    for node in material.node_tree.nodes:
+        if node.type == "TEX_IMAGE" and node.image == image:
+            return node
     texture = material.node_tree.nodes.new("ShaderNodeTexImage")
     texture.image = image
     texture.interpolation = "Closest" if item["texture_sharp"] else "Linear"
     return texture
+
+
+def add_channel_texture(material, value_input, item, key, channel, folder):
+    tree = material.node_tree
+    texture = add_image_node(material, item, load_image(item, item[key], "Non-Color", folder))
+    separate = tree.nodes.new("ShaderNodeSeparateColor")
+    tree.links.new(texture.outputs["Color"], separate.inputs["Color"])
+    tree.links.new(separate.outputs[channel], value_input)
 
 
 def add_normal_texture(material, normal_input, item, folder):

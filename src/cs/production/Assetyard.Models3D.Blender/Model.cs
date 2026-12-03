@@ -15,7 +15,7 @@ public sealed class Model
     ///     The version of the JSON, also in Assetyard's model.py. Change both when a script's JSON changes in a way that the other's
     ///     previous version can't read.
     /// </summary>
-    internal const int Format = 3;
+    internal const int Format = 4;
 
     private const string OutputVariable = "ASSETYARD_MODEL_OUTPUT";
 
@@ -116,14 +116,23 @@ public sealed class Model
             json.WriteString("name", material.Name);
             json.WritePropertyName("color");
             json.WriteVector(material.Color);
-            CheckTexture(material, material.Texture, "texture");
-            json.WriteString("texture", material.Texture);
-            CheckTexture(material, material.NormalTexture, "normal texture");
-            json.WriteString("normal_texture", material.NormalTexture);
+            WriteTexture(json, material, "texture", material.Texture);
+            WriteTexture(json, material, "normal_texture", material.NormalTexture);
             json.WriteNumber("normal_strength", material.NormalStrength);
             json.WriteBoolean("texture_sharp", material.IsTextureSharp);
             json.WriteNumber("roughness", material.Roughness);
+            WriteTexture(json, material, "roughness_texture", material.RoughnessTexture);
             json.WriteNumber("metallic", material.Metallic);
+            WriteTexture(json, material, "metallic_texture", material.MetallicTexture);
+            WriteTexture(json, material, "occlusion_texture", material.OcclusionTexture);
+            if (material.Emissive is not { X: >= 0 and <= 1, Y: >= 0 and <= 1, Z: >= 0 and <= 1 })
+            {
+                throw new InvalidOperationException($"The emissive color of the material {material.Name} isn't from 0 to 1: {material.Emissive}");
+            }
+
+            json.WritePropertyName("emissive");
+            json.WriteVector(material.Emissive);
+            WriteTexture(json, material, "emissive_texture", material.EmissiveTexture);
             json.WriteEndObject();
         }
 
@@ -147,12 +156,14 @@ public sealed class Model
     }
 
     // Blender reads more kinds of images, but .glb files only have these
-    private static void CheckTexture(Material material, string? path, string kind)
+    private static void WriteTexture(Utf8JsonWriter json, Material material, string property, string? path)
     {
         if (path != null && Path.GetExtension(path).ToUpperInvariant() is not (".PNG" or ".JPG" or ".JPEG"))
         {
-            throw new InvalidOperationException($"The {kind} of the material {material.Name} isn't a .png or .jpg file: {path}");
+            throw new InvalidOperationException($"The {property.Replace('_', ' ')} of the material {material.Name} isn't a .png or .jpg file: {path}");
         }
+
+        json.WriteString(property, path);
     }
 
     private List<Material> GetMaterials()

@@ -160,7 +160,8 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
         // Far enough to see the whole model, whatever its size
         var center = (_model!.BoundsMin + _model.BoundsMax) / 2;
         var radius = Math.Max(Vector3.Distance(_model.BoundsMin, _model.BoundsMax) / 2, 0.01f);
-        var view = Matrix4x4.CreateLookAt(center + (Vector3.Normalize(new Vector3(0, 0.6f, 1)) * radius * 2.6f), center, Vector3.UnitY);
+        var cameraPosition = center + (Vector3.Normalize(new Vector3(0, 0.6f, 1)) * radius * 2.6f);
+        var view = Matrix4x4.CreateLookAt(cameraPosition, center, Vector3.UnitY);
         var projection = Matrix4x4.CreatePerspectiveFieldOfView(0.8f, (float)target.Width / target.Height, radius * 0.1f, radius * 10);
         var world = Matrix4x4.CreateRotationY(_angle, center);
 
@@ -174,11 +175,20 @@ internal sealed partial class Game(ApplicationOptions options, string? screensho
             // Only materials with holes have a cutoff. See-through ones are drawn opaque here
             var material = part.Material;
             var alphaCutoff = material.AlphaMode == GpuModelAlphaMode.Mask ? material.AlphaCutoff : 0;
-            commandBuffer.PushFragmentShaderUniformData(
-                new FragmentUniforms(material.BaseColor, new Vector4(material.Emissive, 0), alphaCutoff, material.NormalScale));
+            commandBuffer.PushFragmentShaderUniformData(new FragmentUniforms(
+                material.BaseColor,
+                new Vector4(material.Emissive, 0),
+                cameraPosition,
+                alphaCutoff,
+                material.NormalScale,
+                material.Metallic,
+                material.Roughness,
+                material.OcclusionStrength));
             renderPass.BindModelTexture(material.BaseColorTexture, 0);
             renderPass.BindModelTexture(material.EmissiveTexture, 1);
             renderPass.BindModelTexture(material.NormalTexture, 2);
+            renderPass.BindModelTexture(material.MetallicRoughnessTexture, 3);
+            renderPass.BindModelTexture(material.OcclusionTexture, 4);
             renderPass.DrawModelPart(part);
         }
 
