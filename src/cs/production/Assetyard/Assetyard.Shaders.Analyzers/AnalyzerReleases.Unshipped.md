@@ -22,8 +22,9 @@ BLSHADER0023 | bottlenoselabs.Assetyard.Shaders | Error | ShaderAnalyzer: a func
 BLSHADER0024 | bottlenoselabs.Assetyard.Shaders | Error | ShaderAnalyzer: a shader uses a field that can change
 BLSHADER0025 | bottlenoselabs.Assetyard.Shaders | Error | ShaderAnalyzer: a shader can't use this struct
 BLSHADER0026 | bottlenoselabs.Assetyard.Shaders | Error | ShaderAnalyzer: a method of a struct changes it
-BLSHADER0031 | bottlenoselabs.Assetyard.Shaders | Error | ShaderAnalyzer: the vertex stage uses a texture
-BLSHADER0032 | bottlenoselabs.Assetyard.Shaders | Error | ShaderAnalyzer: a texture is used as a value
+BLSHADER0031 | bottlenoselabs.Assetyard.Shaders | Error | ShaderAnalyzer: a stage uses a texture or storage buffer that it can't have
+BLSHADER0032 | bottlenoselabs.Assetyard.Shaders | Error | ShaderAnalyzer: a texture or storage buffer is used as a value
+BLSHADER0033 | bottlenoselabs.Assetyard.Shaders | Error | ShaderAnalyzer: a type can't be in a storage buffer
 BLSHADER0101 | bottlenoselabs.Assetyard.Shaders | Warning | ShaderAnalyzer: too many calculations in one statement
 BLSHADER0102 | bottlenoselabs.Assetyard.Shaders | Warning | ShaderAnalyzer: a calculation in a result of ? :
 BLSHADER0103 | bottlenoselabs.Assetyard.Shaders | Warning | ShaderAnalyzer: a main function that isn't public

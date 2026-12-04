@@ -21,7 +21,7 @@ internal sealed partial class ShaderTranslator
         length lerp line lineadj linear log log2 matrix max min mul nointerpolation noperspective normalize numthreads out packoffset pass
         pixelfragment point pow precise radians register reflect refract row_major rsqrt sample sampler saturate self shared sign sin sincos
         smoothstep snorm sqrt static step string tan tbuffer technique texture transpose triangle triangleadj trunc uniform unorm unsigned
-        vector vertexfragment volatile SamplerState Texture2D
+        vector vertexfragment volatile SamplerState Texture2D ByteAddressBuffer
         """.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries),
         StringComparer.Ordinal);
 
@@ -363,9 +363,9 @@ internal sealed partial class ShaderTranslator
             case ILocalReferenceOperation local:
                 return GetLocalName(local.Local);
 
-            // GetTexture is for where one can be
-            case IParameterReferenceOperation parameter when IsTexture(parameter.Parameter.Type):
-                throw Error(Diagnostics.TextureAsValue, parameter, GetTypeError(parameter.Parameter.Type));
+            // GetResource is for where one can be
+            case IParameterReferenceOperation parameter when IsResource(parameter.Parameter.Type):
+                throw Error(Diagnostics.ResourceAsValue, parameter, GetTypeError(parameter.Parameter.Type));
 
             case IParameterReferenceOperation parameter when _uniformStages.ContainsKey(parameter.Parameter):
                 _uses[_method].Add((parameter.Parameter, parameter.Syntax.GetLocation()));
@@ -512,7 +512,12 @@ internal sealed partial class ShaderTranslator
         var symbol = property.Property;
         if (IsTexture(symbol.ContainingType))
         {
-            throw Error(Diagnostics.TextureAsValue, property, $"a shader can't use a texture's {symbol.Name}: it's for running the shader on the CPU");
+            throw Error(Diagnostics.ResourceAsValue, property, $"a shader can't use a texture's {symbol.Name}: it's for running the shader on the CPU");
+        }
+
+        if (IsStorageBuffer(symbol.ContainingType))
+        {
+            return GetStorageItem(property);
         }
 
         if (IsMatrix(symbol.ContainingType))
@@ -547,6 +552,20 @@ internal sealed partial class ShaderTranslator
         return GetBackingField(symbol) == null && !symbol.IsIndexer && symbol.GetMethod is { } getter
             ? GetCall(getter, property.Instance, [], property)
             : throw Unsupported(property);
+    }
+
+    private string GetStorageItem(IPropertyReferenceOperation property)
+    {
+        if (!property.Property.IsIndexer || property.Instance == null)
+        {
+            throw Unsupported(property);
+        }
+
+        var type = property.Property.ContainingType.TypeArguments[0];
+        var buffer = GetResource(property.Instance, out var parameter);
+        var index = GetExpression(property.Arguments[0].Value);
+        var size = GetStorageSize(type, parameter);
+        return $"{GetLoader(type, parameter)}({buffer}, ((uint)({index})) * {size}u)";
     }
 
     // Rows are the same in HLSL: matrix[0] is the first one
@@ -671,7 +690,7 @@ internal sealed partial class ShaderTranslator
             .ToList();
         if (IsTexture(method.ContainingType))
         {
-            var texture = invocation.Instance == null ? throw Unsupported(invocation) : GetTexture(invocation.Instance);
+            var texture = invocation.Instance == null ? throw Unsupported(invocation) : GetResource(invocation.Instance);
             return $"{texture}.{GetHlslName(method, invocation)}({string.Join(", ", arguments.Prepend(GetSamplerName(texture)))})";
         }
 
@@ -717,27 +736,38 @@ internal sealed partial class ShaderTranslator
     {
         if (IsTexture(argument.Parameter!.Type))
         {
-            var texture = GetTexture(argument.Value);
+            var texture = GetResource(argument.Value);
             return $"{texture}, {GetSamplerName(texture)}";
+        }
+
+        if (IsStorageBuffer(argument.Parameter.Type))
+        {
+            return GetResource(argument.Value);
         }
 
         return argument.Parameter.RefKind is RefKind.Ref or RefKind.Out ? GetTarget(argument.Value) : GetExpression(argument.Value);
     }
 
-    // The name of a parameter: GPUs can't choose a texture while the shader runs
-    private string GetTexture(IOperation operation)
+    // The name of a parameter: GPUs can't choose a texture or buffer while the shader runs
+    private string GetResource(IOperation operation)
+    {
+        return GetResource(operation, out _);
+    }
+
+    private string GetResource(IOperation operation, out IParameterSymbol parameter)
     {
         while (operation is IParenthesizedOperation parenthesized)
         {
             operation = parenthesized.Operand;
         }
 
-        if (operation is not IParameterReferenceOperation { Parameter: var parameter })
+        if (operation is not IParameterReferenceOperation reference)
         {
-            throw Error(Diagnostics.TextureAsValue, operation, "a texture can only be a parameter of the shader's constructor, or of a function");
+            throw Error(Diagnostics.ResourceAsValue, operation, "a texture or storage buffer can only be a parameter of the shader's constructor, or of a function");
         }
 
-        if (!_textureParameters.Contains(parameter))
+        parameter = reference.Parameter;
+        if (!_resourceStages.ContainsKey(parameter))
         {
             return GetLocalName(parameter);
         }

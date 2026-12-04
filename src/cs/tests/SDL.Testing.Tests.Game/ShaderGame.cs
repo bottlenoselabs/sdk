@@ -15,6 +15,8 @@ internal abstract class ShaderGame(string shaderPath) : Application
 
     protected GpuDevice Device { get; private set; } = null!;
 
+    protected virtual int VertexCount => 3;
+
     protected override void OnStart()
     {
         using var windowOptions = new WindowOptions { Title = Path.GetFileNameWithoutExtension(shaderPath), Width = 320, Height = 40 };
@@ -55,7 +57,7 @@ internal abstract class ShaderGame(string shaderPath) : Application
             });
             renderPass.BindPipeline(_pipeline!);
             OnDraw(commandBuffer, renderPass);
-            renderPass.DrawPrimitives(3, 1, 0, 0);
+            renderPass.DrawPrimitives(VertexCount, 1, 0, 0);
             renderPass.End();
         }
 
