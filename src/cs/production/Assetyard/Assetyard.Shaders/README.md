@@ -22,21 +22,35 @@ public sealed class GlowShader([FragmentUniforms] GlowUniforms uniforms) : Shade
         [Position] public Vector4 Position;
     }
 
-    // A triangle that covers the whole window
+    // One triangle that covers the whole window: two of its corners are outside of it
     public Varyings VertexMain([VertexId] uint id)
     {
-        var texCoord = new Vector2((id << 1) & 2, id & 2);
-        return new Varyings
+        var texCoord = Vector2.Zero;
+        if (id == 1)
         {
-            TexCoord = texCoord,
-            Position = new Vector4((texCoord * new Vector2(2, -2)) + new Vector2(-1, 1), 0, 1)
-        };
+            texCoord.X = 2;
+        }
+        else if (id == 2)
+        {
+            texCoord.Y = 2;
+        }
+
+        var topLeft = new Vector2(-1, 1);
+        var windowSize = new Vector2(2, -2);
+        var position = topLeft + (texCoord * windowSize);
+
+        Varyings output;
+        output.TexCoord = texCoord;
+        output.Position = new Vector4(position, 0, 1);
+        return output;
     }
 
     public Vector4 FragmentMain(Varyings input)
     {
-        var glow = Saturate(1 - Distance(input.TexCoord, uniforms.Center));
-        return new Vector4(uniforms.Color * glow, 1);
+        var distance = Distance(input.TexCoord, uniforms.Center);
+        var glow = Saturate(1 - distance);
+        var color = uniforms.Color * glow;
+        return new Vector4(color, 1);
     }
 }
 ```

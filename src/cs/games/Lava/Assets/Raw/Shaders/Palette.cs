@@ -19,6 +19,13 @@ internal static class Palette
     /// </summary>
     public static Vector3 GetColor(float heat)
     {
-        return heat < 0.5f ? Lerp(Background, Red, heat * 2) : Lerp(Red, Yellow, (heat - 0.5f) * 2);
+        if (heat < 0.5f)
+        {
+            var redAmount = heat * 2;
+            return Lerp(Background, Red, redAmount);
+        }
+
+        var yellowAmount = (heat - 0.5f) * 2;
+        return Lerp(Red, Yellow, yellowAmount);
     }
 }

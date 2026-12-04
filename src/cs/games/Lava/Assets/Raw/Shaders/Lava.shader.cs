@@ -14,38 +14,96 @@ using Lava;
 internal sealed class LavaShader([FragmentUniforms] LavaUniforms uniforms) : Shader
 {
     private const int BlobCount = 7;
+    private const float AverageRadius = 0.07f;
+    private const float RadiusChange = 0.025f;
 
-    // A triangle that covers the whole window, from the vertex index alone, with texture coordinates from (0, 0) at the top left to
-    // (1, 1) at the bottom right
+    // How far blobs go from the center, where 0.5 is the edge of the window
+    private const float Reach = 0.38f;
+
+    // Higher makes the blobs larger and brighter
+    private const float Brightness = 0.35f;
+
+    // One triangle that covers the whole window: two of its corners are outside of it, twice as far as the window's own corners.
+    // Texture coordinates go from (0, 0) at the window's top left to (1, 1) at its bottom right
     public Varyings VertexMain([VertexId] uint id)
     {
-        var texCoord = new Vector2((id << 1) & 2, id & 2);
-        return new Varyings
+        var texCoord = Vector2.Zero;
+        if (id == 1)
         {
-            TexCoord = texCoord,
-            Position = new Vector4((texCoord * new Vector2(2, -2)) + new Vector2(-1, 1), 0, 1)
-        };
+            texCoord.X = 2;
+        }
+        else if (id == 2)
+        {
+            texCoord.Y = 2;
+        }
+
+        // On the GPU, the window goes from (-1, 1) at its top left to (1, -1) at its bottom right
+        var topLeft = new Vector2(-1, 1);
+        var windowSize = new Vector2(2, -2);
+        var position = topLeft + (texCoord * windowSize);
+
+        Varyings output;
+        output.TexCoord = texCoord;
+        output.Position = new Vector4(position, 0, 1);
+        return output;
     }
 
-    // Blobs of lava drifting around: each adds heat that falls off with distance, and the total heat picks a color from Palette
+    // Each blob of lava gives heat to what's around it, and the total heat of a pixel picks its color
     public Vector4 FragmentMain(Varyings input)
     {
-        var time = uniforms.Time;
-        var aspect = uniforms.WindowSize.X / Max(uniforms.WindowSize.Y, 1);
-        var position = (input.TexCoord - new Vector2(0.5f)) * new Vector2(aspect, 1);
+        // Wider than high for most windows, so that blobs are round
+        var height = Max(uniforms.WindowSize.Y, 1);
+        var aspectRatio = uniforms.WindowSize.X / height;
+        var viewSize = new Vector2(aspectRatio, 1);
+
+        var fromCenter = input.TexCoord - new Vector2(0.5f);
+        var position = fromCenter * viewSize;
 
         var heat = 0f;
         for (var blob = 0; blob < BlobCount; blob++)
         {
-            var center = new Vector2(
-                Sin((time * (0.21f + (blob * 0.05f))) + (blob * 1.7f)) * 0.38f * aspect,
-                Sin((time * (0.27f + (blob * 0.04f))) + (blob * 2.3f)) * 0.38f);
-            var radius = 0.07f + (0.025f * Sin((time * 0.6f) + blob));
-            var offset = position - center;
-            heat += radius * radius / Max(Dot(offset, offset), 0.0001f);
+            var blobCenter = GetBlobCenter(blob) * viewSize;
+            var blobRadius = GetBlobRadius(blob);
+            heat += GetHeat(position, blobCenter, blobRadius);
         }
 
-        return new Vector4(Palette.GetColor(Saturate(heat * 0.35f)), 1);
+        var brightness = Saturate(heat * Brightness);
+        var color = Palette.GetColor(brightness);
+        return new Vector4(color, 1);
+    }
+
+    // Blobs swing from side to side, and up and down, each at its own speed
+    private Vector2 GetBlobCenter(int blob)
+    {
+        var speedX = 0.21f + (blob * 0.05f);
+        var speedY = 0.27f + (blob * 0.04f);
+        var startX = blob * 1.7f;
+        var startY = blob * 2.3f;
+
+        var angleX = (uniforms.Time * speedX) + startX;
+        var angleY = (uniforms.Time * speedY) + startY;
+        var swing = new Vector2(Sin(angleX), Sin(angleY));
+        return swing * Reach;
+    }
+
+    // Blobs grow and shrink slowly, not all at the same time
+    private float GetBlobRadius(int blob)
+    {
+        var angle = (uniforms.Time * 0.6f) + blob;
+        var change = RadiusChange * Sin(angle);
+        return AverageRadius + change;
+    }
+
+    // 1 at the blob's edge, more inside, and less further away
+    private static float GetHeat(Vector2 position, Vector2 blobCenter, float blobRadius)
+    {
+        var offset = position - blobCenter;
+        var distanceSquared = Dot(offset, offset);
+        var radiusSquared = blobRadius * blobRadius;
+
+        // Not 0, in the middle of the blob
+        var safeDistanceSquared = Max(distanceSquared, 0.0001f);
+        return radiusSquared / safeDistanceSquared;
     }
 
     // From the vertex shader to the fragment shader
