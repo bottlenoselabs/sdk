@@ -186,20 +186,134 @@ public sealed class GpuExamplesTests
     }
 
     [Fact]
+    public void WindowResize()
+    {
+        using var game = Start("WindowResize");
+        AssertTriangle(game.TakeScreenshot(), 0, 0, 640, 480);
+
+        game.Press(KeyboardKey.Right);
+        game.Press(KeyboardKey.Right);
+        game.Press(KeyboardKey.Left);
+        var screenshot = game.TakeScreenshot();
+        Assert.Equal((1280, 720), (screenshot.Width, screenshot.Height));
+        AssertTriangle(screenshot, 0, 0, 1280, 720);
+
+        // The other examples have the first size again
+        game.Press(KeyboardKey.Number2);
+        screenshot = game.TakeScreenshot();
+        Assert.Equal((640, 480), (screenshot.Width, screenshot.Height));
+    }
+
+    [Fact]
+    public void BlitMirror()
+    {
+        using var game = Start("BlitMirror");
+        var screenshot = game.TakeScreenshot();
+
+        // The image has 16 by 16 pixels. The ravioli's nose is one black pixel next to its center, with its skin around it
+        (int X, int Y)[] centerPixels = [(7, 8), (8, 8), (7, 7), (8, 7)];
+        for (var quarter = 0; quarter < 4; quarter++)
+        {
+            var (left, top) = (quarter % 2 * 320, quarter / 2 * 240);
+            for (var i = 0; i < centerPixels.Length; i++)
+            {
+                var position = (left + (centerPixels[i].X * 20) + 10, top + (centerPixels[i].Y * 15) + 7);
+                AssertColor(i == quarter ? Black : new Rgba8U(153, 229, 80, 255), screenshot, position);
+            }
+        }
+    }
+
+    [Fact]
+    public void GenerateMipmaps()
+    {
+        using var game = Start("GenerateMipmaps");
+        var screenshot = game.TakeScreenshot();
+
+        // 8 by 8 pixels, and each is the average of 4 by 4 in the image, which is orange with black lines
+        AssertColor(new Rgba8U(242, 101, 34, 255), screenshot, (40, 30));
+        AssertColor(new Rgba8U(182, 76, 26, 255), screenshot, (200, 90), 3);
+        AssertColor(new Rgba8U(197, 82, 28, 255), screenshot, (440, 150), 3);
+        AssertColor(new Rgba8U(212, 88, 30, 255), screenshot, (120, 210), 3);
+        AssertColor(new Rgba8U(182, 76, 26, 255), screenshot, (161, 61), 3);
+        AssertColor(new Rgba8U(182, 76, 26, 255), screenshot, (238, 118), 3);
+    }
+
+    [Fact]
+    public void SpriteBatches()
+    {
+        // Both have the same random sprites, and make the same vertices in other ways
+        using var computeGame = Start("ComputeSpriteBatch");
+        using var pullGame = Start("PullSpriteBatch");
+        var computeScreenshot = computeGame.TakeScreenshot();
+        var pullScreenshot = pullGame.TakeScreenshot();
+        Assert.InRange(computeScreenshot.CountDifferentPixels(pullScreenshot, 2), 0, 100);
+        Assert.InRange(CountNotBlack(pullScreenshot), 150_000, 640 * 480);
+
+        // Others in the next frame
+        pullGame.Step();
+        Assert.InRange(pullScreenshot.CountDifferentPixels(pullGame.TakeScreenshot(), 2), 50_000, 640 * 480);
+    }
+
+    [Fact]
+    public void Bloom()
+    {
+        using var game = Start("Bloom");
+        var withGlow = game.TakeScreenshot();
+
+        // Left of the raviolis, and it's weaker further away
+        var near = withGlow.GetPixel(180, 240);
+        var far = withGlow.GetPixel(60, 240);
+        Assert.True(near.G > far.G, $"{near} isn't brighter than {far}");
+        Assert.NotEqual(0, near.G);
+
+        // Wider
+        game.Press(KeyboardKey.Right);
+        Assert.NotEqual(0, withGlow.CountDifferentPixels(game.TakeScreenshot(), 2));
+
+        // Without the glow, there are only the raviolis. It can't be less than nothing
+        for (var i = 0; i < 12; i++)
+        {
+            game.Press(KeyboardKey.Down);
+        }
+
+        var withoutGlow = game.TakeScreenshot();
+        AssertColor(Black, withoutGlow, (180, 240));
+        Assert.NotEqual(0, CountNotBlack(withoutGlow));
+        game.Press(KeyboardKey.Up);
+        AssertNotBlack(game.TakeScreenshot(), (180, 240));
+    }
+
+    [Fact]
+    public void UploadStride()
+    {
+        using var game = Start("UploadStride");
+        var screenshot = game.TakeScreenshot();
+        var firstSlice = screenshot.Crop(0, 0, 320, 240);
+        foreach (var (left, top) in ((int, int)[])[(0, 0), (320, 0), (0, 240), (320, 240)])
+        {
+            // Pixel (20, 4) of the image's 32 by 32 is in a black line, and (4, 4) and (28, 28) aren't
+            AssertColor(Black, screenshot, (left + 205, top + 33));
+            AssertColor(new Rgba8U(242, 101, 34, 255), screenshot, (left + 45, top + 33));
+            AssertColor(new Rgba8U(242, 101, 34, 255), screenshot, (left + 285, top + 213));
+            Assert.Equal(0, firstSlice.CountDifferentPixels(screenshot.Crop(left, top, 320, 240)));
+        }
+    }
+
+    [Fact]
     public void KeysGoToTheOtherExamples()
     {
         using var game = Start("1");
         var titles = new HashSet<string>();
-        for (var i = 0; i < 13; i++)
+        for (var i = 0; i < 20; i++)
         {
             titles.Add(game.GetWindows()[0].Title.Split(':')[0]);
             game.Press(KeyboardKey.Number2);
         }
 
-        Assert.Equal(13, titles.Count);
+        Assert.Equal(20, titles.Count);
         Assert.Equal("(1) ClearScreen", game.GetWindows()[0].Title);
         game.Press(KeyboardKey.Number1);
-        Assert.StartsWith("(16) ComputeSampler:", game.GetWindows()[0].Title, StringComparison.Ordinal);
+        Assert.StartsWith("(35) UploadStride", game.GetWindows()[0].Title, StringComparison.Ordinal);
         game.KeyDown(KeyboardKey.Escape);
         game.Step();
         Assert.Equal(0, game.WaitForExit());

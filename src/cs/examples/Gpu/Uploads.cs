@@ -45,12 +45,14 @@ internal static class Uploads
     }
 
     /// <summary>
-    ///     Creates a texture from an image in the game's assets, for shaders to sample.
+    ///     Creates a texture from an image in the game's assets, for shaders to sample. With more than one mip map level, the GPU makes the
+    ///     others, which are smaller, from the image.
     /// </summary>
     public static bool TryLoadTexture(
         this Game game,
         string path,
-        [NotNullWhen(true)] out GpuTexture? texture)
+        [NotNullWhen(true)] out GpuTexture? texture,
+        int mipmapLevelsCount = 1)
     {
         texture = null;
 
@@ -66,11 +68,11 @@ internal static class Uploads
             {
                 Type = GpuTextureType.TwoDimensional,
                 Format = GpuTextureFormat.R8G8B8A8_UNORM,
-                Usage = GpuTextureUsages.Sampler,
+                Usage = mipmapLevelsCount == 1 ? GpuTextureUsages.Sampler : GpuTextureUsages.Sampler | GpuTextureUsages.ColorRenderTarget,
                 Width = image.Width,
                 Height = image.Height,
                 LayersCountOrDepth = 1,
-                MipmapLevelsCount = 1
+                MipmapLevelsCount = mipmapLevelsCount
             };
             var pixels = new byte[image.Width * image.Height * 4];
             Marshal.Copy(image.DataPointer, pixels, 0, pixels.Length);
@@ -87,6 +89,11 @@ internal static class Uploads
             var copyPass = commandBuffer.BeginCopyPass();
             copyPass.UploadToTexture(transferBuffer, 0, texture, image.Width, image.Height);
             copyPass.End();
+            if (mipmapLevelsCount > 1)
+            {
+                commandBuffer.GenerateMipmaps(texture);
+            }
+
             commandBuffer.Submit();
 
             transferBuffer.Dispose();

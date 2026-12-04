@@ -83,6 +83,14 @@ public sealed unsafe class GpuCopyPass : IDisposable
     ///     If <c>true</c>, cycles the data buffer if it is already bound. If <c>false</c>, does not cycle the
     ///     data buffer, overwriting the data.
     /// </param>
+    /// <param name="pixelsPerRow">
+    ///     How many pixels there are from the start of a row to the start of the next one in the transfer buffer, if there's
+    ///     something between them; or 0 if there isn't.
+    /// </param>
+    /// <param name="rowsPerLayer">
+    ///     How many rows there are from the start of a layer or slice to the start of the next one in the transfer buffer, if
+    ///     there's something between them; or 0 if there isn't.
+    /// </param>
     public void UploadToTexture(
         GpuTransferBuffer? transferBuffer,
         int transferBufferOffset,
@@ -90,16 +98,37 @@ public sealed unsafe class GpuCopyPass : IDisposable
         int textureWidth,
         int textureHeight,
         int textureDepth = 1,
-        bool isCycled = false)
+        bool isCycled = false,
+        int pixelsPerRow = 0,
+        int rowsPerLayer = 0)
     {
         if (transferBuffer == null || texture == null)
         {
             return;
         }
 
+        // SDL's code for Metal ignores both, as of SDL 3.4.20
+        var isWithGaps = (pixelsPerRow != 0 && pixelsPerRow != textureWidth) || (rowsPerLayer != 0 && rowsPerLayer != textureHeight);
+        if (isWithGaps && CommandBuffer.Device.Driver == GpuDriver.Metal)
+        {
+            UploadRowsToTexture(
+                transferBuffer,
+                transferBufferOffset,
+                texture,
+                textureWidth,
+                textureHeight,
+                textureDepth,
+                isCycled,
+                pixelsPerRow == 0 ? textureWidth : pixelsPerRow,
+                rowsPerLayer == 0 ? textureHeight : rowsPerLayer);
+            return;
+        }
+
         var bufferSourceTexture = default(SDL_GPUTextureTransferInfo);
         bufferSourceTexture.transfer_buffer = transferBuffer.HandleTyped;
         bufferSourceTexture.offset = (uint)transferBufferOffset;
+        bufferSourceTexture.pixels_per_row = (uint)pixelsPerRow;
+        bufferSourceTexture.rows_per_layer = (uint)rowsPerLayer;
         var bufferDestinationTexture = default(SDL_GPUTextureRegion);
         bufferDestinationTexture.texture = (SDL_GPUTexture*)texture.HandleTyped;
         bufferDestinationTexture.w = (uint)textureWidth;
@@ -133,5 +162,48 @@ public sealed unsafe class GpuCopyPass : IDisposable
     internal void Begin(SDL_GPUCopyPass* handle)
     {
         _handle = handle;
+    }
+
+    // Each row on its own, so that there's nothing between the rows of an upload
+    private void UploadRowsToTexture(
+        GpuTransferBuffer transferBuffer,
+        int transferBufferOffset,
+        GpuTexture texture,
+        int textureWidth,
+        int textureHeight,
+        int textureDepth,
+        bool isCycled,
+        int pixelsPerRow,
+        int rowsPerLayer)
+    {
+        // Compressed formats have blocks of more than one row
+        var format = (SDL_GPUTextureFormat)texture.Format;
+        var blockHeight = 1u;
+        while (SDL_CalculateGPUTextureFormatSize(format, 1, blockHeight + 1, 1) == SDL_CalculateGPUTextureFormatSize(format, 1, 1, 1))
+        {
+            blockHeight++;
+        }
+
+        var bytesPerRow = SDL_CalculateGPUTextureFormatSize(format, (uint)pixelsPerRow, blockHeight, 1);
+        var bytesPerLayer = SDL_CalculateGPUTextureFormatSize(format, (uint)pixelsPerRow, (uint)rowsPerLayer, 1);
+        for (var z = 0u; z < textureDepth; z++)
+        {
+            for (var y = 0u; y < textureHeight; y += blockHeight)
+            {
+                var source = default(SDL_GPUTextureTransferInfo);
+                source.transfer_buffer = transferBuffer.HandleTyped;
+                source.offset = (uint)transferBufferOffset + (z * bytesPerLayer) + (y / blockHeight * bytesPerRow);
+                var destination = default(SDL_GPUTextureRegion);
+                destination.texture = (SDL_GPUTexture*)texture.HandleTyped;
+                destination.y = y;
+                destination.z = z;
+                destination.w = (uint)textureWidth;
+                destination.h = Math.Min(blockHeight, (uint)textureHeight - y);
+                destination.d = 1;
+
+                // Only the first one: cycling again would lose the rows before
+                SDL_UploadToGPUTexture(_handle, &source, &destination, isCycled && y == 0 && z == 0);
+            }
+        }
     }
 }

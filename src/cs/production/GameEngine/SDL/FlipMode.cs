@@ -22,5 +22,10 @@ public enum FlipMode
     /// <summary>
     ///     Flip vertically.
     /// </summary>
-    Vertical = 2
+    Vertical = 2,
+
+    /// <summary>
+    ///     Flip horizontally and vertically.
+    /// </summary>
+    HorizontalAndVertical = Horizontal | Vertical
 }
