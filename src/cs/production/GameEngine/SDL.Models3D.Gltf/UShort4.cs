@@ -12,4 +12,8 @@ namespace bottlenoselabs.SDL.Models3D.Gltf;
 /// <param name="W">The fourth number.</param>
 [PublicAPI]
 [StructLayout(LayoutKind.Sequential)]
-public readonly record struct UShort4(ushort X, ushort Y, ushort Z, ushort W);
+public readonly record struct UShort4(
+    ushort X,
+    ushort Y,
+    ushort Z,
+    ushort W);

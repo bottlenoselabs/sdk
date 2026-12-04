@@ -143,7 +143,10 @@ internal static class Watcher
         }
     }
 
-    private static void ReadRequests(IReadOnlyList<AssetProject> projects, Changes changes, ManualResetEventSlim stop)
+    private static void ReadRequests(
+        IReadOnlyList<AssetProject> projects,
+        Changes changes,
+        ManualResetEventSlim stop)
     {
         while (Console.In.ReadLine() is { } line)
         {

@@ -45,7 +45,10 @@ public unsafe class NativeFile : Poolable<NativeFile>
         FileSystem = fileSystem;
     }
 
-    internal void Set(string filePath, IntPtr dataPointer, int dataSize)
+    internal void Set(
+        string filePath,
+        IntPtr dataPointer,
+        int dataSize)
     {
         _filePath = filePath;
         _dataPointer = dataPointer;

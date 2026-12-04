@@ -36,5 +36,8 @@ public static partial class Error
     }
 
     [LoggerMessage(LogEventId.NativeFunctionFailed, LogLevel.Error, "Native function failed: '{FunctionName}'. Message: {ErrorMessage}")]
-    internal static partial void LogNativeFunctionFailed(ILogger logger, string functionName, string errorMessage);
+    internal static partial void LogNativeFunctionFailed(
+        ILogger logger,
+        string functionName,
+        string errorMessage);
 }

@@ -361,5 +361,8 @@ public partial class Pool<T> : Disposable
     private partial void LogPoolObjectReturned(string? name, string typeName);
 
     [LoggerMessage(LogEventId.PoolObjectLeaked, LogLevel.Warning, "'{TypeName}' instance leaked from pool '{Name}'! Leased from:\n{StackTraceString}")]
-    private partial void LogPoolObjectLeaked(string? name, string typeName, string stackTraceString);
+    private partial void LogPoolObjectLeaked(
+        string? name,
+        string typeName,
+        string stackTraceString);
 }

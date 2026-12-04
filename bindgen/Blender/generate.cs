@@ -149,7 +149,10 @@ void GenerateModifier(JsonElement modifier)
         """.TrimEnd() + "\n";
 }
 
-string GetType(string className, JsonElement setting, StringBuilder enumBody)
+string GetType(
+    string className,
+    JsonElement setting,
+    StringBuilder enumBody)
 {
     var type = Text(setting, "type");
     var dimensions = setting.TryGetProperty("dimensions", out var sizes) ? string.Join("x", sizes.EnumerateArray()) : string.Empty;
@@ -168,7 +171,10 @@ string GetType(string className, JsonElement setting, StringBuilder enumBody)
     };
 }
 
-string GetEnum(string className, JsonElement setting, StringBuilder enumBody)
+string GetEnum(
+    string className,
+    JsonElement setting,
+    StringBuilder enumBody)
 {
     var items = setting.GetProperty("items").EnumerateArray().ToList();
     var names = items.Select(item => Text(item, "name")).ToList();

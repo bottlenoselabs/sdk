@@ -49,7 +49,11 @@ public partial struct Rgba8U : IEquatable<Rgba8U>
     /// <param name="g">The green component value.</param>
     /// <param name="b">The blue component value.</param>
     /// <param name="a">The alpha component value.</param>
-    public Rgba8U(byte r, byte g, byte b, byte a)
+    public Rgba8U(
+        byte r,
+        byte g,
+        byte b,
+        byte a)
     {
         R = r;
         G = g;

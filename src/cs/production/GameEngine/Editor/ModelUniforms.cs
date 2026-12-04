@@ -8,7 +8,11 @@ namespace bottlenoselabs.GameEngine.Editor;
 
 // The same as VertexUniforms in Model.hlsl
 [StructLayout(LayoutKind.Sequential)]
-internal readonly record struct ModelVertexUniforms(Matrix4x4 Transform, Matrix4x4 NormalTransform, int FirstJoint, int FirstMorphVertex);
+internal readonly record struct ModelVertexUniforms(
+    Matrix4x4 Transform,
+    Matrix4x4 NormalTransform,
+    int FirstJoint,
+    int FirstMorphVertex);
 
 // The same as FragmentUniforms in Model.hlsl
 [StructLayout(LayoutKind.Sequential)]

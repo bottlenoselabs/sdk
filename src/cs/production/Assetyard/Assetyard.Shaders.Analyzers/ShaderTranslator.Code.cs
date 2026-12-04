@@ -98,7 +98,10 @@ internal sealed partial class ShaderTranslator
         return EscapeName(symbol.Name);
     }
 
-    private static ShaderException Error(DiagnosticDescriptor descriptor, IOperation operation, string message)
+    private static ShaderException Error(
+        DiagnosticDescriptor descriptor,
+        IOperation operation,
+        string message)
     {
         return new ShaderException(descriptor, operation.Syntax.GetLocation(), message);
     }
@@ -588,7 +591,10 @@ internal sealed partial class ShaderTranslator
         return property.ContainingType.GetMembers().OfType<IFieldSymbol>().FirstOrDefault(field => SymbolEqualityComparer.Default.Equals(field.AssociatedSymbol, property));
     }
 
-    private string GetMember(IOperation? instance, ISymbol member, IOperation operation)
+    private string GetMember(
+        IOperation? instance,
+        ISymbol member,
+        IOperation operation)
     {
         if (instance is IParameterReferenceOperation parameter && _uniformStages.ContainsKey(parameter.Parameter) && GetBuiltInType(parameter.Parameter.Type) == null)
         {
@@ -694,7 +700,10 @@ internal sealed partial class ShaderTranslator
     }
 
     // .NET's vectors are rows: they're on the left of the matrix
-    private static string GetTransform(IMethodSymbol method, string vector, string matrix)
+    private static string GetTransform(
+        IMethodSymbol method,
+        string vector,
+        string matrix)
     {
         // A position is moved by the matrix, and a direction isn't
         var w = method.Name == "Transform" ? "1.0f" : "0.0f";
@@ -728,7 +737,11 @@ internal sealed partial class ShaderTranslator
     }
 
     // Of a function in the shader's own code
-    private string GetCall(IMethodSymbol method, IOperation? instance, List<string> arguments, IOperation operation)
+    private string GetCall(
+        IMethodSymbol method,
+        IOperation? instance,
+        List<string> arguments,
+        IOperation operation)
     {
         var isOfStruct = !method.IsStatic && IsStruct(method.ContainingType);
         if (method is not { MethodKind: MethodKind.Ordinary or MethodKind.PropertyGet, IsGenericMethod: false, IsImplicitlyDeclared: false } ||

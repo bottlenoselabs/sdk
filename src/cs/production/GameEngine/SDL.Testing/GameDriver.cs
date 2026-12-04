@@ -61,7 +61,10 @@ public sealed class GameDriver : IDisposable
     /// </summary>
     public ImmutableArray<string> Output => _process.Output;
 
-    private GameDriver(GameProcess process, NamedPipeServerStream pipe, GameDriverOptions options)
+    private GameDriver(
+        GameProcess process,
+        NamedPipeServerStream pipe,
+        GameDriverOptions options)
     {
         _process = process;
         _pipe = pipe;
@@ -126,7 +129,10 @@ public sealed class GameDriver : IDisposable
     /// <returns>The driver. Dispose it to stop the game.</returns>
     /// <exception cref="InvalidOperationException">The project can't be built, or the game exited instead of starting.</exception>
     /// <exception cref="TimeoutException">The game took too long to start.</exception>
-    public static GameDriver StartProject(string projectPath, GameDriverOptions? options = null, string configuration = "Debug")
+    public static GameDriver StartProject(
+        string projectPath,
+        GameDriverOptions? options = null,
+        string configuration = "Debug")
     {
         var startInfo = new ProcessStartInfo("dotnet")
         {
@@ -316,7 +322,11 @@ public sealed class GameDriver : IDisposable
     /// <param name="y">The distance from its top.</param>
     /// <param name="button">The button.</param>
     /// <param name="clickCount">How many times, such as 2 for a double click.</param>
-    public void Click(float x, float y, MouseButton button = MouseButton.Left, int clickCount = 1)
+    public void Click(
+        float x,
+        float y,
+        MouseButton button = MouseButton.Left,
+        int clickCount = 1)
     {
         // What's under the mouse can need a frame to know it
         MoveMouse(x, y);
@@ -337,7 +347,11 @@ public sealed class GameDriver : IDisposable
     /// <param name="to">Where to end.</param>
     /// <param name="button">The button.</param>
     /// <param name="frameCount">How many frames it takes to move there. Steps 3 more.</param>
-    public void Drag(Vector2 from, Vector2 to, MouseButton button = MouseButton.Left, int frameCount = 10)
+    public void Drag(
+        Vector2 from,
+        Vector2 to,
+        MouseButton button = MouseButton.Left,
+        int frameCount = 10)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(frameCount);
         MoveMouse(from.X, from.Y);
@@ -427,7 +441,10 @@ public sealed class GameDriver : IDisposable
     /// <param name="finger">Which finger: any number that isn't on the screen yet.</param>
     /// <param name="x">The distance from the left of the window, in the units of <see cref="GameWindow.Size" />.</param>
     /// <param name="y">The distance from its top.</param>
-    public void TouchDown(int finger, float x, float y)
+    public void TouchDown(
+        int finger,
+        float x,
+        float y)
     {
         SendTouch(finger, TestTouchPhase.Down, x, y);
     }
@@ -438,7 +455,10 @@ public sealed class GameDriver : IDisposable
     /// <param name="finger">Which finger.</param>
     /// <param name="x">The distance from the left of the window.</param>
     /// <param name="y">The distance from its top.</param>
-    public void TouchMove(int finger, float x, float y)
+    public void TouchMove(
+        int finger,
+        float x,
+        float y)
     {
         SendTouch(finger, TestTouchPhase.Move, x, y);
     }
@@ -449,7 +469,10 @@ public sealed class GameDriver : IDisposable
     /// <param name="finger">Which finger.</param>
     /// <param name="x">The distance from the left of the window.</param>
     /// <param name="y">The distance from its top.</param>
-    public void TouchUp(int finger, float x, float y)
+    public void TouchUp(
+        int finger,
+        float x,
+        float y)
     {
         SendTouch(finger, TestTouchPhase.Up, x, y);
     }
@@ -583,7 +606,10 @@ public sealed class GameDriver : IDisposable
         return _process.ExitCode;
     }
 
-    internal void SendInput(TestCommand command, int id, Action<BinaryWriter> write)
+    internal void SendInput(
+        TestCommand command,
+        int id,
+        Action<BinaryWriter> write)
     {
         Send(
             command,
@@ -595,7 +621,10 @@ public sealed class GameDriver : IDisposable
             static _ => { });
     }
 
-    private void SendKey(KeyboardKey key, bool isDown, bool isRepeat)
+    private void SendKey(
+        KeyboardKey key,
+        bool isDown,
+        bool isRepeat)
     {
         SendInput(
             TestCommand.Key,
@@ -608,7 +637,10 @@ public sealed class GameDriver : IDisposable
             });
     }
 
-    private void SendMouseButton(MouseButton button, bool isDown, int click)
+    private void SendMouseButton(
+        MouseButton button,
+        bool isDown,
+        int click)
     {
         if (button == MouseButton.Unknown)
         {
@@ -626,7 +658,11 @@ public sealed class GameDriver : IDisposable
             });
     }
 
-    private void SendTouch(int finger, TestTouchPhase phase, float x, float y)
+    private void SendTouch(
+        int finger,
+        TestTouchPhase phase,
+        float x,
+        float y)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(finger);
         SendInput(
@@ -672,7 +708,10 @@ public sealed class GameDriver : IDisposable
         }
     }
 
-    private void Send(TestCommand command, Action<BinaryWriter> write, Action<BinaryReader> readAnswer)
+    private void Send(
+        TestCommand command,
+        Action<BinaryWriter> write,
+        Action<BinaryReader> readAnswer)
     {
         ObjectDisposedException.ThrowIf(_isDisposed, this);
         if (_isExiting)

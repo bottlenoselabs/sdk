@@ -64,7 +64,10 @@ internal sealed partial class ShaderTranslator
     /// <summary>
     ///     Translates a shader, as far as that's possible: the result says what isn't.
     /// </summary>
-    public static ShaderTranslation Translate(CSharpCompilation compilation, INamedTypeSymbol shader, string fileName)
+    public static ShaderTranslation Translate(
+        CSharpCompilation compilation,
+        INamedTypeSymbol shader,
+        string fileName)
     {
         return new ShaderTranslator(compilation, shader).TranslateShader(fileName);
     }
@@ -79,7 +82,10 @@ internal sealed partial class ShaderTranslator
         return symbol.GetAttributes().Any(attribute => IsLibraryType(attribute.AttributeClass, name));
     }
 
-    private static ShaderException Error(DiagnosticDescriptor descriptor, ISymbol symbol, string message)
+    private static ShaderException Error(
+        DiagnosticDescriptor descriptor,
+        ISymbol symbol,
+        string message)
     {
         return new ShaderException(descriptor, symbol.Locations.FirstOrDefault(location => location.IsInSource) ?? symbol.Locations[0], message);
     }
@@ -203,7 +209,12 @@ internal sealed partial class ShaderTranslator
         }
     }
 
-    private void AddUniform(ISymbol symbol, ITypeSymbol type, string hlslType, string name, int offset)
+    private void AddUniform(
+        ISymbol symbol,
+        ITypeSymbol type,
+        string hlslType,
+        string name,
+        int offset)
     {
         if (type.SpecialType == SpecialType.System_Boolean)
         {
@@ -237,7 +248,10 @@ internal sealed partial class ShaderTranslator
         _uniforms.Append($"    {hlslType} {name} : packoffset(c{offset / RegisterSize}.{"xyzw"[start / 4]});\n");
     }
 
-    private void AddEntryPoint(ShaderStage stage, IMethodSymbol method, ITypeSymbol? varyings)
+    private void AddEntryPoint(
+        ShaderStage stage,
+        IMethodSymbol method,
+        ITypeSymbol? varyings)
     {
         var parameters = new List<string>();
         string returnSemantic;
@@ -342,7 +356,11 @@ internal sealed partial class ShaderTranslator
     }
 
     // Goes through everything a stage calls: for uniforms of the other stage, and for functions that call themselves
-    private void CheckUses(ShaderStage stage, IMethodSymbol method, HashSet<ISymbol> callers, HashSet<ISymbol> checkedMethods)
+    private void CheckUses(
+        ShaderStage stage,
+        IMethodSymbol method,
+        HashSet<ISymbol> callers,
+        HashSet<ISymbol> checkedMethods)
     {
         // A function with an error may not have been read
         if (!_uses.TryGetValue(method, out var uses) || !checkedMethods.Add(method))

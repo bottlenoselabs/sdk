@@ -1,0 +1,21 @@
+<!-- Unit tests for the SDKs' own analyzers and their fixes, from source. `dotnet test` runs them, from src/cs.
+     ../Consumers/test.sh tests them as the packed SDKs bring them to a project -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>bottlenoselabs.Sdk.Analyzers.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- For compiling snippets with the analyzers; the analyzers' own version -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="4.14.0" />
+  </ItemGroup>
+
+  <!-- As analyzers, as every project here has them, and as references, for checking snippets with them -->
+  <ItemGroup>
+    <ProjectReference Include="../../production/Sdks/Sdk.Analyzers/Sdk.Analyzers.csproj" OutputItemType="Analyzer" />
+    <ProjectReference Include="../../production/Sdks/Sdk.Analyzers.CodeFixes/Sdk.Analyzers.CodeFixes.csproj" OutputItemType="Analyzer" />
+  </ItemGroup>
+
+</Project>

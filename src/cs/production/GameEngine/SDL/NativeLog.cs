@@ -43,7 +43,11 @@ internal static unsafe partial class NativeLog
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static void OnLog(void* userData, int category, SDL_LogPriority priority, CString message)
+    private static void OnLog(
+        void* userData,
+        int category,
+        SDL_LogPriority priority,
+        CString message)
     {
         var loggers = _loggersByCategory;
         var logger = category >= 0 && category < loggers.Length ? loggers[category] : _loggerOtherCategories;
@@ -84,5 +88,8 @@ internal static unsafe partial class NativeLog
     }
 
     [LoggerMessage(EventId = LogEventId.NativeLog, Message = "{Message}", SkipEnabledCheck = true)]
-    private static partial void LogMessage(ILogger logger, LogLevel level, string message);
+    private static partial void LogMessage(
+        ILogger logger,
+        LogLevel level,
+        string message);
 }

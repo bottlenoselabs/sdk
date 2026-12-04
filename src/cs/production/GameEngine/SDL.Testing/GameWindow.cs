@@ -11,4 +11,8 @@ namespace bottlenoselabs.SDL.Testing;
 /// <param name="Size">The window's size, in the units of the mouse's position.</param>
 /// <param name="SizeInPixels">The window's size in a screenshot. It's larger than <paramref name="Size" /> for some windows on some displays.</param>
 [PublicAPI]
-public sealed record GameWindow(int Id, string Title, Size Size, Size SizeInPixels);
+public sealed record GameWindow(
+    int Id,
+    string Title,
+    Size Size,
+    Size SizeInPixels);

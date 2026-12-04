@@ -13,7 +13,12 @@ namespace bottlenoselabs.Assetyard;
 /// <param name="Asset">The raw file's path relative to its Assets folder, with forward slashes; null for ready and message.</param>
 /// <param name="Message">Why it failed, the warnings of one that was cooked, or the message.</param>
 /// <param name="IsError">Whether it's something that went wrong.</param>
-internal sealed record LogEvent(string Type, string? Path = null, string? Asset = null, string? Message = null, bool IsError = false);
+internal sealed record LogEvent(
+    string Type,
+    string? Path = null,
+    string? Asset = null,
+    string? Message = null,
+    bool IsError = false);
 
 /// <summary>
 ///     What <c>watch --json</c> takes, one to a line: a raw file to cook again.

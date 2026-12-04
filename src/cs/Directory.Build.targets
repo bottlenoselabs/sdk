@@ -1,6 +1,7 @@
 <Project>
 
   <Import Project="$(MSBuildThisFileDirectory)production/Sdks/Content/Sdk.targets" />
+  <Import Project="$(MSBuildThisFileDirectory)production/Sdks/Sdk.Analyzers/FromSource.targets" Condition=" '$(_HasSdkAnalyzersFromSource)' != 'true' " />
 
   <!-- Icon, readme and license text of this repository's packages. The MIT license has to come with every copy. Packages with only other
        people's code set _UseRepositoryPackageLicense to false, and have those licenses -->

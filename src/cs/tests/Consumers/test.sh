@@ -233,6 +233,24 @@ EOF
     (cd "$repo" && dotnet build --disable-build-servers ./src/cs --nologo --configuration Release)
 done
 
+# The packed SDK brings its own analyzers, and `dotnet format` finds their fixes
+cat > "$work/TestLibrary/src/cs/TestLibrary/Parameters.cs" <<'EOF'
+namespace TestLibrary;
+
+internal static class Parameters
+{
+    public static int Add(int a, int b, int c)
+    {
+        return a + b + c;
+    }
+}
+EOF
+parameters_output="$(cd "$work/TestLibrary" && dotnet build --disable-build-servers ./src/cs --nologo 2>&1 || true)"
+grep -q "error BLSTYLE0001: 'Add' has 3 parameters" <<< "$parameters_output" || { echo "The build should fail with BLSTYLE0001:" >&2; echo "$parameters_output" >&2; exit 1; }
+(cd "$work/TestLibrary" && dotnet build --disable-build-servers ./src/cs --nologo -p:IsEnabledAnalyzers=false)
+(cd "$work/TestLibrary" && dotnet format analyzers ./src/cs/TestLibrary.slnx --diagnostics BLSTYLE0001 --severity warn)
+(cd "$work/TestLibrary" && dotnet build --disable-build-servers ./src/cs --nologo)
+
 # The web app template's back end publishes without developer files, including those of the shared project it references
 (cd "$work/TestWebApp" && dotnet publish --disable-build-servers ./src/cs/TestWebApp.Api --nologo --output "$work/TestWebApp.Api-publish")
 check_no_developer_files "$work/TestWebApp.Api-publish"

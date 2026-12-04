@@ -40,7 +40,10 @@ internal sealed class OrbitCamera
         Zoom = Math.Clamp(Zoom * MathF.Pow(1.1f, steps), 0.1f, 20);
     }
 
-    public Vector3 GetPosition(Vector3 boundsMin, Vector3 boundsMax, float aspectRatio)
+    public Vector3 GetPosition(
+        Vector3 boundsMin,
+        Vector3 boundsMax,
+        float aspectRatio)
     {
         var direction = new Vector3(MathF.Sin(Yaw) * MathF.Cos(Pitch), MathF.Sin(Pitch), MathF.Cos(Yaw) * MathF.Cos(Pitch));
         // A tall image shows less to the sides than up and down
@@ -48,7 +51,10 @@ internal sealed class OrbitCamera
         return GetCenter(boundsMin, boundsMax) + (direction * (GetRadius(boundsMin, boundsMax) / MathF.Sin(halfAngle) / Zoom));
     }
 
-    public Matrix4x4 GetViewProjection(Vector3 boundsMin, Vector3 boundsMax, float aspectRatio)
+    public Matrix4x4 GetViewProjection(
+        Vector3 boundsMin,
+        Vector3 boundsMax,
+        float aspectRatio)
     {
         var center = GetCenter(boundsMin, boundsMax);
         var radius = GetRadius(boundsMin, boundsMax);

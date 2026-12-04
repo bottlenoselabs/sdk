@@ -35,7 +35,11 @@ public readonly record struct MouseButtonEvent
     public readonly Vector2 Position;
 
     internal MouseButtonEvent(
-        Window window, MouseButton button, bool isDown, int clicksCount, Vector2 position)
+        Window window,
+        MouseButton button,
+        bool isDown,
+        int clicksCount,
+        Vector2 position)
     {
         Window = window;
         MouseButton = button;

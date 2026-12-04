@@ -43,7 +43,11 @@ internal static class Log
     /// <param name="rawPath">The asset's raw file.</param>
     /// <param name="cooked">The cooked file, or files.</param>
     /// <param name="warnings">What could be better about it, with each line indented by two spaces; or null.</param>
-    public static void Cooked(AssetProject project, string rawPath, string cooked, string? warnings = null)
+    public static void Cooked(
+        AssetProject project,
+        string rawPath,
+        string cooked,
+        string? warnings = null)
     {
         var text = $"{project.Relative(rawPath)} -> {cooked}";
         Write(Console.Out, warnings == null ? text : $"{text}\n{warnings}", Create("cooked", project, rawPath) with { Message = warnings });
@@ -52,7 +56,10 @@ internal static class Log
     /// <summary>
     ///     An asset is the same as when it was last cooked.
     /// </summary>
-    public static void Unchanged(AssetProject project, string rawPath, bool isOnlyJson = false)
+    public static void Unchanged(
+        AssetProject project,
+        string rawPath,
+        bool isOnlyJson = false)
     {
         Write(Console.Out, isOnlyJson ? null : $"{project.Relative(rawPath)}: unchanged", Create("unchanged", project, rawPath));
     }
@@ -63,7 +70,10 @@ internal static class Log
     /// <param name="project">The asset's project.</param>
     /// <param name="rawPath">The asset's raw file.</param>
     /// <param name="reason">Why, with each line indented by two spaces.</param>
-    public static void Failed(AssetProject project, string rawPath, string reason)
+    public static void Failed(
+        AssetProject project,
+        string rawPath,
+        string reason)
     {
         Write(
             Console.Error,
@@ -71,7 +81,10 @@ internal static class Log
             Create("failed", project, rawPath) with { Message = reason, IsError = true });
     }
 
-    public static void Deleted(AssetProject project, string rawPath, string cooked)
+    public static void Deleted(
+        AssetProject project,
+        string rawPath,
+        string cooked)
     {
         Write(Console.Out, $"{project.Relative(rawPath)}: deleted, so its cooked {cooked} too", Create("deleted", project, rawPath));
     }
@@ -84,12 +97,18 @@ internal static class Log
         Write(Console.Out, null, new LogEvent("ready"));
     }
 
-    private static LogEvent Create(string type, AssetProject project, string rawPath)
+    private static LogEvent Create(
+        string type,
+        AssetProject project,
+        string rawPath)
     {
         return new LogEvent(type, rawPath, project.Relative(rawPath).Replace('\\', '/'));
     }
 
-    private static void Write(TextWriter writer, string? text, LogEvent logEvent)
+    private static void Write(
+        TextWriter writer,
+        string? text,
+        LogEvent logEvent)
     {
         lock (WriteLock)
         {

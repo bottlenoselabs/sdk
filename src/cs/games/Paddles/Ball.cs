@@ -51,7 +51,10 @@ internal sealed class Ball
         Velocity = new Vector2(direction * MathF.Cos(angle), MathF.Sin(angle)) * _speed;
     }
 
-    public void Update(TimeSpan deltaTime, Paddle left, Paddle right)
+    public void Update(
+        TimeSpan deltaTime,
+        Paddle left,
+        Paddle right)
     {
         Position += Velocity * (float)deltaTime.TotalSeconds;
 

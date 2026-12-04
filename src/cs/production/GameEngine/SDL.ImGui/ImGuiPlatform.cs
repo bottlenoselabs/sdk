@@ -39,7 +39,10 @@ internal static unsafe class ImGuiPlatform
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static void SetTextInput(ImGuiContext* context, ImGuiViewport* viewport, ImGuiPlatformImeData* data)
+    private static void SetTextInput(
+        ImGuiContext* context,
+        ImGuiViewport* viewport,
+        ImGuiPlatformImeData* data)
     {
         // The window that's typed in is kept, to stop it there: it can be the game's, or one outside of it
         var platform = ImGui_GetPlatformIO();

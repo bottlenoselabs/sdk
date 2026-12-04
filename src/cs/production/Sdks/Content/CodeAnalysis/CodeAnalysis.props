@@ -21,4 +21,9 @@
     <GlobalAnalyzerConfigFiles Include="$(MSBuildThisFileDirectory)CodeAnalysis.globalconfig" Link="Properties/CodeAnalysis.globalconfig" />
   </ItemGroup>
 
+  <!-- Our own analyzers, and their fixes. Only in the packed SDK: this repository's projects have them from source (Sdk.Analyzers/FromSource.targets) -->
+  <ItemGroup Condition=" '$(IsEnabledAnalyzers)' == 'true' ">
+    <Analyzer Include="$(MSBuildThisFileDirectory)Analyzers/*.dll" />
+  </ItemGroup>
+
 </Project>

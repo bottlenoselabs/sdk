@@ -33,7 +33,10 @@ internal sealed class ModelsPanel : IDisposable
     private bool _isPlaying = true;
     private bool _isDrawn;
 
-    public ModelsPanel(GpuDevice device, Assets assets, bool isCollapsedAtFirst)
+    public ModelsPanel(
+        GpuDevice device,
+        Assets assets,
+        bool isCollapsedAtFirst)
     {
         _device = device;
         _assets = assets;
@@ -138,7 +141,10 @@ internal sealed class ModelsPanel : IDisposable
         ShowImage(overlay, _renderer);
     }
 
-    private void ShowAnimation(GpuModel model, GpuModelPose pose, TimeSpan deltaTime)
+    private void ShowAnimation(
+        GpuModel model,
+        GpuModelPose pose,
+        TimeSpan deltaTime)
     {
         pose.Reset();
         if (model.Animations.Length == 0)

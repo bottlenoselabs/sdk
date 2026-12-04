@@ -74,7 +74,11 @@ AddFlag(new Vector3(0.6f, -2.4f, 0));
 AddBall(new Vector3(-1.4f, -2, 0));
 model.Save();
 
-void AddToHut(string name, Vector3 size, Vector3 position, Material material)
+void AddToHut(
+    string name,
+    Vector3 size,
+    Vector3 position,
+    Material material)
 {
     var item = model.AddMesh(name, Mesh.CreateBox(size), material);
     item.Parent = hut;

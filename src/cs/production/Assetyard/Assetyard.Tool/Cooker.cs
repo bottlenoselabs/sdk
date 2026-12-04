@@ -77,7 +77,10 @@ internal static class Cooker
     ///     Cooks one raw file. Returns true when it cooked, false when it failed, and null when there was nothing to do: an
     ///     include, a hidden or leftover file, or a cooked file that's already up to date.
     /// </summary>
-    public static bool? Cook(AssetProject project, string rawPath, ShaderCross shaderCross)
+    public static bool? Cook(
+        AssetProject project,
+        string rawPath,
+        ShaderCross shaderCross)
     {
         if (AssetProject.IsHidden(rawPath) ||
             ShaderCooker.IsInclude(rawPath) ||

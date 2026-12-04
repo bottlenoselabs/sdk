@@ -136,7 +136,10 @@ internal sealed class SpirvUniforms
     }
 
     // Matrices are laid out by the struct they're in, also when they're in an array
-    private uint GetSize(uint type, uint parent, uint member)
+    private uint GetSize(
+        uint type,
+        uint parent,
+        uint member)
     {
         var words = _instructions[type];
         switch ((Operation)(words[0] & 0xFFFF))

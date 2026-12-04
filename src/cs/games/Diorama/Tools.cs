@@ -76,7 +76,11 @@ internal sealed class Tools
         }
     }
 
-    public void Show(ImGuiOverlay overlay, GpuModel model, string[] modelPaths, ArcballCamera camera)
+    public void Show(
+        ImGuiOverlay overlay,
+        GpuModel model,
+        string[] modelPaths,
+        ArcballCamera camera)
     {
         ShowControls(model, modelPaths, camera);
         ShowTextures(overlay, model);
@@ -86,12 +90,20 @@ internal sealed class Tools
     ///     Shows how long frames take, how much memory the game uses, and how much there is to the model.
     /// </summary>
     /// <returns><c>true</c> if the user changed <paramref name="isWaitingForScreen" />; otherwise, <c>false</c>.</returns>
-    public bool ShowPerformance(FrameTimes times, MemoryHistory memory, GpuModel model, ModelInfo modelInfo, out bool isWaitingForScreen)
+    public bool ShowPerformance(
+        FrameTimes times,
+        MemoryHistory memory,
+        GpuModel model,
+        ModelInfo modelInfo,
+        out bool isWaitingForScreen)
     {
         return _performance.Show(times, memory, modelInfo, model.Parts.Length, out isWaitingForScreen);
     }
 
-    private void ShowControls(GpuModel model, string[] modelPaths, ArcballCamera camera)
+    private void ShowControls(
+        GpuModel model,
+        string[] modelPaths,
+        ArcballCamera camera)
     {
         IsOpeningModel = false;
         Gui.SetNextWindowPosition(new Vector2(16, 16));

@@ -117,12 +117,18 @@ internal sealed class GltfReader
         return BinaryPrimitives.ReadUInt32LittleEndian(file.Span[offset..]);
     }
 
-    private static float GetFloat(JsonElement element, string name, float defaultValue)
+    private static float GetFloat(
+        JsonElement element,
+        string name,
+        float defaultValue)
     {
         return element.TryGetProperty(name, out var value) ? value.GetSingle() : defaultValue;
     }
 
-    private static int GetInt(JsonElement element, string name, int defaultValue)
+    private static int GetInt(
+        JsonElement element,
+        string name,
+        int defaultValue)
     {
         return element.TryGetProperty(name, out var value) ? value.GetInt32() : defaultValue;
     }
@@ -132,7 +138,10 @@ internal sealed class GltfReader
         return element.TryGetProperty("name", out var name) ? name.GetString()! : string.Empty;
     }
 
-    private static float[]? GetFloats(JsonElement element, string name, int count)
+    private static float[]? GetFloats(
+        JsonElement element,
+        string name,
+        int count)
     {
         if (!element.TryGetProperty(name, out var value))
         {
@@ -408,7 +417,11 @@ internal sealed class GltfReader
         return result;
     }
 
-    private void ReadMesh(string name, int meshIndex, int node, int skin)
+    private void ReadMesh(
+        string name,
+        int meshIndex,
+        int node,
+        int skin)
     {
         var primitiveIndex = -1;
         foreach (var primitive in _root.GetProperty("meshes")[meshIndex].GetProperty("primitives").EnumerateArray())
@@ -562,7 +575,10 @@ internal sealed class GltfReader
     }
 
     // One, or with morph targets, one for each of them
-    private List<GltfChannel> ReadChannels(JsonElement sampler, int node, GltfProperty property)
+    private List<GltfChannel> ReadChannels(
+        JsonElement sampler,
+        int node,
+        GltfProperty property)
     {
         var interpolation = sampler.TryGetProperty("interpolation", out var value) ? value.GetString() : "LINEAR";
         var kind = interpolation switch
@@ -607,7 +623,10 @@ internal sealed class GltfReader
         return [new GltfChannel(node, property, kind, times, values)];
     }
 
-    private MeshRange ReadPrimitive(JsonElement primitive, bool isMirrored, int jointCount)
+    private MeshRange ReadPrimitive(
+        JsonElement primitive,
+        bool isMirrored,
+        int jointCount)
     {
         var mode = GetInt(primitive, "mode", ModeTriangles);
         if (mode != ModeTriangles)
@@ -703,7 +722,10 @@ internal sealed class GltfReader
         return result;
     }
 
-    private static Vector3 GetNormal(Vector3 a, Vector3 b, Vector3 c)
+    private static Vector3 GetNormal(
+        Vector3 a,
+        Vector3 b,
+        Vector3 c)
     {
         var normal = Vector3.Cross(b - a, c - a);
         return normal.LengthSquared() > 0 ? Vector3.Normalize(normal) : Vector3.UnitY;
@@ -740,7 +762,10 @@ internal sealed class GltfReader
         return [.. result];
     }
 
-    private float[]? ReadOffsets(JsonElement target, string name, int vertexCount)
+    private float[]? ReadOffsets(
+        JsonElement target,
+        string name,
+        int vertexCount)
     {
         if (!target.TryGetProperty(name, out var accessor))
         {
@@ -751,7 +776,10 @@ internal sealed class GltfReader
         return size == 3 ? result : throw new InvalidDataException("The .glb file is damaged: a morph target doesn't fit its mesh.");
     }
 
-    private void ReadJoints(JsonElement attributes, int jointCount, GpuModelVertex[] vertices)
+    private void ReadJoints(
+        JsonElement attributes,
+        int jointCount,
+        GpuModelVertex[] vertices)
     {
         if (jointCount == 0)
         {
@@ -800,7 +828,10 @@ internal sealed class GltfReader
         }
     }
 
-    private float[]? ReadAttribute(JsonElement attributes, string name, out int size)
+    private float[]? ReadAttribute(
+        JsonElement attributes,
+        string name,
+        out int size)
     {
         size = 0;
         return attributes.TryGetProperty(name, out var accessor) ? ReadAccessor(accessor.GetInt32(), out size) : null;
@@ -823,7 +854,10 @@ internal sealed class GltfReader
         return result;
     }
 
-    private static int ReadIndex(ReadOnlySpan<byte> element, int componentType, int vertexCount)
+    private static int ReadIndex(
+        ReadOnlySpan<byte> element,
+        int componentType,
+        int vertexCount)
     {
         var index = componentType switch
         {
@@ -837,7 +871,10 @@ internal sealed class GltfReader
     }
 
     // With an expected count, it can be sparse: 0 or other data, where only some elements are replaced, as morph targets often are
-    private float[] ReadAccessor(int accessorIndex, out int size, int expectedCount = -1)
+    private float[] ReadAccessor(
+        int accessorIndex,
+        out int size,
+        int expectedCount = -1)
     {
         var accessor = _root.GetProperty("accessors")[accessorIndex];
         if (expectedCount < 0)
@@ -873,7 +910,10 @@ internal sealed class GltfReader
         return result;
     }
 
-    private static float[] ReadNumbers((JsonElement Accessor, ReadOnlyMemory<byte> Data, int Stride, int Count) source, int componentType, int size)
+    private static float[] ReadNumbers(
+        (JsonElement Accessor, ReadOnlyMemory<byte> Data, int Stride, int Count) source,
+        int componentType,
+        int size)
     {
         var (accessor, data, stride, count) = source;
         var isNormalized = accessor.TryGetProperty("normalized", out var normalized) && normalized.GetBoolean();
@@ -899,7 +939,10 @@ internal sealed class GltfReader
         return result;
     }
 
-    private (JsonElement Accessor, ReadOnlyMemory<byte> Data, int Stride, int Count) GetAccessor(int index, out int componentType, out int size)
+    private (JsonElement Accessor, ReadOnlyMemory<byte> Data, int Stride, int Count) GetAccessor(
+        int index,
+        out int componentType,
+        out int size)
     {
         var accessor = _root.GetProperty("accessors")[index];
         componentType = accessor.GetProperty("componentType").GetInt32();
@@ -927,7 +970,11 @@ internal sealed class GltfReader
 
     // The place is the accessor itself, or a part of a sparse one
     private (JsonElement Accessor, ReadOnlyMemory<byte> Data, int Stride, int Count) GetData(
-        JsonElement accessor, JsonElement place, int componentType, int size, int count)
+        JsonElement accessor,
+        JsonElement place,
+        int componentType,
+        int size,
+        int count)
     {
         var viewData = GetBufferView(place.GetProperty("bufferView").GetInt32(), out var view);
         var elementSize = GetComponentSize(componentType) * size;
@@ -965,5 +1012,10 @@ internal sealed class GltfReader
     }
 
     // A part of a mesh, and where it is among all vertices and indices. Objects with the same mesh share it
-    private sealed record MeshRange(int FirstVertex, GpuModelVertex[] Vertices, int FirstIndex, uint[] Indices, GpuModelMorphOffset[][] Targets);
+    private sealed record MeshRange(
+        int FirstVertex,
+        GpuModelVertex[] Vertices,
+        int FirstIndex,
+        uint[] Indices,
+        GpuModelMorphOffset[][] Targets);
 }

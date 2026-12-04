@@ -14,7 +14,11 @@ public sealed class MeshObject : ModelObject
     private readonly Dictionary<string, VertexGroup> _vertexGroups = [];
     private readonly List<ShapeKey> _shapeKeys = [];
 
-    internal MeshObject(Model model, string name, Mesh mesh, IEnumerable<Material> materials)
+    internal MeshObject(
+        Model model,
+        string name,
+        Mesh mesh,
+        IEnumerable<Material> materials)
         : base(model, name)
     {
         Mesh = mesh;
@@ -96,7 +100,10 @@ public sealed class MeshObject : ModelObject
     /// <summary>
     ///     Sets how much a bone of <see cref="Skeleton" /> moves a vertex, from 0 to 1. The weights of a vertex usually add up to 1.
     /// </summary>
-    public void SetBoneWeight(Bone bone, int vertex, float weight)
+    public void SetBoneWeight(
+        Bone bone,
+        int vertex,
+        float weight)
     {
         ArgumentNullException.ThrowIfNull(bone);
         if (bone.Skeleton != Skeleton)

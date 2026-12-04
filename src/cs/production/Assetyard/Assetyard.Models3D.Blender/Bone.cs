@@ -10,7 +10,12 @@ namespace bottlenoselabs.Assetyard.Models3D.Blender;
 /// </summary>
 public sealed class Bone
 {
-    internal Bone(SkeletonObject skeleton, string name, Vector3 head, Vector3 tail, Bone? parent)
+    internal Bone(
+        SkeletonObject skeleton,
+        string name,
+        Vector3 head,
+        Vector3 tail,
+        Bone? parent)
     {
         Skeleton = skeleton;
         Name = name;

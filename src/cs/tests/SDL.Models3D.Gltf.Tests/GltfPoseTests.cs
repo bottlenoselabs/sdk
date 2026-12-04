@@ -205,12 +205,19 @@ public sealed class GltfPoseTests
         return GltfReader.Read(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Models", "Worm.glb")));
     }
 
-    private static GltfChannel CreateChannel(GltfProperty property, GltfInterpolation interpolation, float[] times, float[] values)
+    private static GltfChannel CreateChannel(
+        GltfProperty property,
+        GltfInterpolation interpolation,
+        float[] times,
+        float[] values)
     {
         return new GltfChannel(0, property, interpolation, times, [.. values.Select(x => new Vector4(x, 0, 0, 0))]);
     }
 
-    private static GltfModel CreateModel(GltfNode[] nodes, GltfJoint joint, params GltfChannel[] channels)
+    private static GltfModel CreateModel(
+        GltfNode[] nodes,
+        GltfJoint joint,
+        params GltfChannel[] channels)
     {
         var duration = TimeSpan.FromSeconds(channels.Max(channel => channel.Times[^1]));
         var animation = new GpuModelAnimation("Test", duration, [.. channels]);
@@ -218,7 +225,12 @@ public sealed class GltfPoseTests
     }
 
     // Where a point of an object is at a time in an animation
-    private static Vector3 Move(Vector3 position, double time, float weight, bool isLooping, params GltfChannel[] channels)
+    private static Vector3 Move(
+        Vector3 position,
+        double time,
+        float weight,
+        bool isLooping,
+        params GltfChannel[] channels)
     {
         var pose = new GltfPose(CreateModel([new GltfNode(-1, Rest, null)], new GltfJoint(0, Matrix4x4.Identity), channels));
         Assert.True(pose.TryBlend("Test", TimeSpan.FromSeconds(time), weight, isLooping));

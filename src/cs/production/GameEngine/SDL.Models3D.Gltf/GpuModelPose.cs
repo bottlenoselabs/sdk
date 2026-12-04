@@ -55,7 +55,10 @@ public sealed class GpuModelPose : Disposable
     ///     If <c>true</c>, the animation starts again when it ends; otherwise, it stays at its last keyframe.
     /// </param>
     /// <returns><c>true</c> if the model has the animation; otherwise, <c>false</c>, and the pose stays as it was.</returns>
-    public bool TrySetAnimation(string name, TimeSpan time, bool isLooping = true)
+    public bool TrySetAnimation(
+        string name,
+        TimeSpan time,
+        bool isLooping = true)
     {
         return TryBlendAnimation(name, time, 1, isLooping);
     }
@@ -71,7 +74,11 @@ public sealed class GpuModelPose : Disposable
     ///     If <c>true</c>, the animation starts again when it ends; otherwise, it stays at its last keyframe.
     /// </param>
     /// <returns><c>true</c> if the model has the animation; otherwise, <c>false</c>, and the pose stays as it was.</returns>
-    public bool TryBlendAnimation(string name, TimeSpan time, float weight, bool isLooping = true)
+    public bool TryBlendAnimation(
+        string name,
+        TimeSpan time,
+        float weight,
+        bool isLooping = true)
     {
         ArgumentNullException.ThrowIfNull(name);
         Update();

@@ -97,7 +97,10 @@ public sealed class PaddlesTests
         return float.Parse(text, CultureInfo.InvariantCulture);
     }
 
-    private static void SetKey(GameDriver game, KeyboardKey key, bool isDown)
+    private static void SetKey(
+        GameDriver game,
+        KeyboardKey key,
+        bool isDown)
     {
         if (isDown)
         {

@@ -74,7 +74,10 @@ public sealed unsafe class GpuRenderPass : Poolable<GpuRenderPass>
     /// <param name="offset">The starting byte index of the data to bind in the index buffer.</param>
     /// <param name="indexElementSize">The size of each index element.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="indexElementSize" /> is not 2 nor 4.</exception>
-    public void BindIndexBuffer(GpuDataBuffer? buffer, int offset = 0, int indexElementSize = 2)
+    public void BindIndexBuffer(
+        GpuDataBuffer? buffer,
+        int offset = 0,
+        int indexElementSize = 2)
     {
         ArgumentNullException.ThrowIfNull(buffer);
 
@@ -119,7 +122,10 @@ public sealed unsafe class GpuRenderPass : Poolable<GpuRenderPass>
     /// <exception cref="ArgumentException">
     ///     <paramref name="texture" /> usage flags are not <see cref="GpuTextureUsages.Sampler" />.
     /// </exception>
-    public void BindFragmentSampler(GpuTexture? texture, GpuSampler? sampler, int slotIndex = 0)
+    public void BindFragmentSampler(
+        GpuTexture? texture,
+        GpuSampler? sampler,
+        int slotIndex = 0)
     {
         ArgumentNullException.ThrowIfNull(texture);
         ArgumentNullException.ThrowIfNull(sampler);
@@ -185,7 +191,10 @@ public sealed unsafe class GpuRenderPass : Poolable<GpuRenderPass>
     /// <param name="firstInstanceId">The identifier of the first instance to draw.</param>
     /// <exception cref="InvalidOperationException">No graphics pipeline is bound.</exception>
     public void DrawPrimitives(
-        int vertexCount, int instanceCount, int firstVertexIndex, int firstInstanceId)
+        int vertexCount,
+        int instanceCount,
+        int firstVertexIndex,
+        int firstInstanceId)
     {
         if (_pipeline == null)
         {
@@ -212,7 +221,11 @@ public sealed unsafe class GpuRenderPass : Poolable<GpuRenderPass>
     /// <param name="firstInstanceId">The identifier of the first instance to draw.</param>
     /// <exception cref="InvalidOperationException">No graphics pipeline is bound.</exception>
     public void DrawPrimitivesIndexed(
-        int indexCount, int instanceCount, int firstIndex, int vertexOffset, int firstInstanceId)
+        int indexCount,
+        int instanceCount,
+        int firstIndex,
+        int vertexOffset,
+        int firstInstanceId)
     {
         if (_pipeline == null)
         {

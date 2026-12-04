@@ -1,0 +1,23 @@
+<!--
+  The fixes for ../Sdk.Analyzers, for editors and `dotnet format`, shipped next to it. They need Roslyn's workspaces, which compilers don't have.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <AssemblyName>bottlenoselabs.Sdk.Analyzers.CodeFixes</AssemblyName>
+    <RootNamespace>bottlenoselabs.Sdk.Analyzers</RootNamespace>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <IsPackable>false</IsPackable>
+    <!-- Editors load it into their own process: no NativeAOT, trimming or single file -->
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Sdk.Analyzers/Sdk.Analyzers.csproj" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="4.14.0" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="4.14.0" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

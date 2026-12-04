@@ -24,7 +24,12 @@ public sealed partial class GpuModel : Disposable
     private readonly ILogger _logger;
     private GpuModelResources _resources;
 
-    internal GpuModel(GpuDevice device, Assets assets, ILogger logger, string assetPath, GpuModelResources resources)
+    internal GpuModel(
+        GpuDevice device,
+        Assets assets,
+        ILogger logger,
+        string assetPath,
+        GpuModelResources resources)
     {
         _assets = assets;
         _logger = logger;

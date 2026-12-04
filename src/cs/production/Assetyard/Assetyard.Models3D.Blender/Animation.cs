@@ -34,7 +34,10 @@ public sealed class Animation
     /// <summary>
     ///     Sets an object's position, relative to its parent, at a time in seconds.
     /// </summary>
-    public void SetPosition(ModelObject target, float time, Vector3 position)
+    public void SetPosition(
+        ModelObject target,
+        float time,
+        Vector3 position)
     {
         Set(target, null, "location", time, new Vector4(position, 0));
     }
@@ -43,7 +46,10 @@ public sealed class Animation
     ///     Sets how far a bone is from where it's at rest, at a time in seconds, along the bone's own axes: Y goes from its head to its
     ///     tail.
     /// </summary>
-    public void SetPosition(Bone target, float time, Vector3 offset)
+    public void SetPosition(
+        Bone target,
+        float time,
+        Vector3 offset)
     {
         ArgumentNullException.ThrowIfNull(target);
         Set(target.Skeleton, target, "location", time, new Vector4(offset, 0));
@@ -52,7 +58,10 @@ public sealed class Animation
     /// <summary>
     ///     Sets an object's rotation, relative to its parent, at a time in seconds.
     /// </summary>
-    public void SetRotation(ModelObject target, float time, Quaternion rotation)
+    public void SetRotation(
+        ModelObject target,
+        float time,
+        Quaternion rotation)
     {
         Set(target, null, "rotation_quaternion", time, rotation.AsVector4());
     }
@@ -61,7 +70,10 @@ public sealed class Animation
     ///     Sets how far a bone is turned from how it's at rest, at a time in seconds, around the bone's own axes: Y goes from its head to
     ///     its tail.
     /// </summary>
-    public void SetRotation(Bone target, float time, Quaternion rotation)
+    public void SetRotation(
+        Bone target,
+        float time,
+        Quaternion rotation)
     {
         ArgumentNullException.ThrowIfNull(target);
         Set(target.Skeleton, target, "rotation_quaternion", time, rotation.AsVector4());
@@ -70,7 +82,10 @@ public sealed class Animation
     /// <summary>
     ///     Sets an object's scale, relative to its parent, at a time in seconds.
     /// </summary>
-    public void SetScale(ModelObject target, float time, Vector3 scale)
+    public void SetScale(
+        ModelObject target,
+        float time,
+        Vector3 scale)
     {
         Set(target, null, "scale", time, new Vector4(scale, 0));
     }
@@ -78,7 +93,10 @@ public sealed class Animation
     /// <summary>
     ///     Sets a bone's scale, at a time in seconds, along the bone's own axes: Y goes from its head to its tail.
     /// </summary>
-    public void SetScale(Bone target, float time, Vector3 scale)
+    public void SetScale(
+        Bone target,
+        float time,
+        Vector3 scale)
     {
         ArgumentNullException.ThrowIfNull(target);
         Set(target.Skeleton, target, "scale", time, new Vector4(scale, 0));
@@ -87,7 +105,10 @@ public sealed class Animation
     /// <summary>
     ///     Sets how much of a shape key its object has, from 0 to 1, at a time in seconds.
     /// </summary>
-    public void SetShapeKey(ShapeKey target, float time, float value)
+    public void SetShapeKey(
+        ShapeKey target,
+        float time,
+        float value)
     {
         ArgumentNullException.ThrowIfNull(target);
         if (value is not (>= 0 and <= 1))
@@ -157,7 +178,13 @@ public sealed class Animation
         json.WriteEndObject();
     }
 
-    private void Set(ModelObject target, Bone? bone, string property, float time, Vector4 value, ShapeKey? shapeKey = null)
+    private void Set(
+        ModelObject target,
+        Bone? bone,
+        string property,
+        float time,
+        Vector4 value,
+        ShapeKey? shapeKey = null)
     {
         ArgumentNullException.ThrowIfNull(target);
         if (target.Model != _model)

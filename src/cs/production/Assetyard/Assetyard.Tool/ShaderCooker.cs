@@ -77,7 +77,10 @@ internal static partial class ShaderCooker
     /// <summary>
     ///     Cooks a shader. On an error, logs it and leaves the shader's previous cooked file as it was.
     /// </summary>
-    public static bool Cook(AssetProject project, string rawPath, ShaderCross shaderCross)
+    public static bool Cook(
+        AssetProject project,
+        string rawPath,
+        ShaderCross shaderCross)
     {
         Log.Cooking(project, rawPath);
         var rawBase = RemoveExtension(rawPath);

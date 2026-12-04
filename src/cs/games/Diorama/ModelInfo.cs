@@ -26,7 +26,10 @@ internal sealed record ModelInfo(
     int TextureCount,
     long TextureSize)
 {
-    public static ModelInfo Create(GpuModel model, string filePath, TimeSpan? loadTime)
+    public static ModelInfo Create(
+        GpuModel model,
+        string filePath,
+        TimeSpan? loadTime)
     {
         // Materials can share textures. Those without one have one of 1 by 1
         var textures = model.Parts

@@ -58,7 +58,10 @@ public static unsafe class Gui
     /// <param name="isOpen">Becomes <c>false</c> when the user closes the window. Don't call this while it is.</param>
     /// <param name="flags">How the window looks and behaves.</param>
     /// <returns><c>true</c> if the window's controls can be seen; <c>false</c> if they can be skipped, such as when it's collapsed.</returns>
-    public static bool Begin(ReadOnlySpan<char> title, ref bool isOpen, GuiWindowFlags flags = GuiWindowFlags.None)
+    public static bool Begin(
+        ReadOnlySpan<char> title,
+        ref bool isOpen,
+        GuiWindowFlags flags = GuiWindowFlags.None)
     {
         fixed (byte* titlePointer = ToUtf8(title, stackalloc byte[StackSize]))
         {
@@ -269,7 +272,11 @@ public static unsafe class Gui
     /// <param name="minimum">The number at the left.</param>
     /// <param name="maximum">The number at the right.</param>
     /// <returns><c>true</c> if the user changed it; otherwise, <c>false</c>.</returns>
-    public static bool Slider(ReadOnlySpan<char> label, ref float value, float minimum, float maximum)
+    public static bool Slider(
+        ReadOnlySpan<char> label,
+        ref float value,
+        float minimum,
+        float maximum)
     {
         fixed (byte* labelPointer = ToUtf8(label, stackalloc byte[StackSize]))
         fixed (float* valuePointer = &value)
@@ -315,7 +322,10 @@ public static unsafe class Gui
     /// <param name="selectedIndex">The index of what's chosen. Nothing is if there's no such item, such as for -1.</param>
     /// <param name="items">The names of what to choose from.</param>
     /// <returns><c>true</c> if the user chose something else; otherwise, <c>false</c>.</returns>
-    public static bool Combo(ReadOnlySpan<char> label, ref int selectedIndex, ReadOnlySpan<string> items)
+    public static bool Combo(
+        ReadOnlySpan<char> label,
+        ref int selectedIndex,
+        ReadOnlySpan<string> items)
     {
         var selectedItem = selectedIndex >= 0 && selectedIndex < items.Length ? items[selectedIndex] : string.Empty;
         fixed (byte* labelPointer = ToUtf8(label, stackalloc byte[StackSize]))
@@ -509,7 +519,12 @@ public static unsafe class Gui
     /// <param name="size">How big to show it. At least 1 by 1.</param>
     /// <param name="drag">How far the mouse was dragged since the last frame, also after it leaves the image.</param>
     /// <param name="wheel">How far the mouse wheel was turned over the image since the last frame. Away from the user is positive.</param>
-    public static void DragImage(ReadOnlySpan<char> id, ImTextureRef texture, Vector2 size, out Vector2 drag, out float wheel)
+    public static void DragImage(
+        ReadOnlySpan<char> id,
+        ImTextureRef texture,
+        Vector2 size,
+        out Vector2 drag,
+        out float wheel)
     {
         fixed (byte* idPointer = ToUtf8(id, stackalloc byte[StackSize]))
         {
@@ -534,7 +549,13 @@ public static unsafe class Gui
         };
     }
 
-    private static void PlotBars(ReadOnlySpan<char> label, ReadOnlySpan<float> values, float minimum, float maximum, Vector2 size, int firstIndex)
+    private static void PlotBars(
+        ReadOnlySpan<char> label,
+        ReadOnlySpan<float> values,
+        float minimum,
+        float maximum,
+        Vector2 size,
+        int firstIndex)
     {
         fixed (byte* labelPointer = ToUtf8(label, stackalloc byte[StackSize]))
         fixed (float* valuesPointer = values)

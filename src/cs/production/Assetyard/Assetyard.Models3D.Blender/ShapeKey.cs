@@ -11,7 +11,10 @@ namespace bottlenoselabs.Assetyard.Models3D.Blender;
 /// </summary>
 public sealed class ShapeKey
 {
-    internal ShapeKey(MeshObject owner, string name, IEnumerable<Vector3> vertices)
+    internal ShapeKey(
+        MeshObject owner,
+        string name,
+        IEnumerable<Vector3> vertices)
     {
         Owner = owner;
         Name = name;

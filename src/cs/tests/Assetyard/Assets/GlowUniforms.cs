@@ -3,4 +3,7 @@
 
 using System.Numerics;
 
-public record struct GlowUniforms(Vector3 Color, float Time, Vector2 Center);
+public record struct GlowUniforms(
+    Vector3 Color,
+    float Time,
+    Vector2 Center);

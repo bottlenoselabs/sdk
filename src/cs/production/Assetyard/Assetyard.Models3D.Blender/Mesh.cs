@@ -79,7 +79,10 @@ public sealed class Mesh
     /// <summary>
     ///     Creates a flat grid around the origin that faces up, such as for terrain: move its vertices up and down.
     /// </summary>
-    public static Mesh CreateGrid(Vector2 size, int columns, int rows)
+    public static Mesh CreateGrid(
+        Vector2 size,
+        int columns,
+        int rows)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(columns, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(rows, 1);
@@ -110,7 +113,10 @@ public sealed class Mesh
     /// <summary>
     ///     Creates a cylinder around the origin, along the Z axis.
     /// </summary>
-    public static Mesh CreateCylinder(float radius, float height, int sides)
+    public static Mesh CreateCylinder(
+        float radius,
+        float height,
+        int sides)
     {
         return CreateRevolved([(radius, -height / 2), (radius, height / 2)], sides);
     }
@@ -118,7 +124,10 @@ public sealed class Mesh
     /// <summary>
     ///     Creates a cone around the origin, along the Z axis, with its tip up.
     /// </summary>
-    public static Mesh CreateCone(float radius, float height, int sides)
+    public static Mesh CreateCone(
+        float radius,
+        float height,
+        int sides)
     {
         return CreateRevolved([(radius, -height / 2), (0, height / 2)], sides);
     }
@@ -126,7 +135,10 @@ public sealed class Mesh
     /// <summary>
     ///     Creates a sphere around the origin from rings around the Z axis, as on a globe.
     /// </summary>
-    public static Mesh CreateSphere(float radius, int sides, int rings)
+    public static Mesh CreateSphere(
+        float radius,
+        int sides,
+        int rings)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(rings, 2);
 
@@ -351,7 +363,10 @@ public sealed class Mesh
         Edges.Add((start, end));
     }
 
-    internal void Write(Utf8JsonWriter json, string objectName, int materialCount)
+    internal void Write(
+        Utf8JsonWriter json,
+        string objectName,
+        int materialCount)
     {
         void Check(bool isValid, string problem)
         {
@@ -423,7 +438,10 @@ public sealed class Mesh
         json.WriteEndObject();
     }
 
-    private static Vector2 GetEndTexCoord(int side, int sides, int up)
+    private static Vector2 GetEndTexCoord(
+        int side,
+        int sides,
+        int up)
     {
         var (sin, cos) = MathF.SinCos(MathF.Tau * side / sides);
         return (new Vector2(cos, sin * up) / 2) + new Vector2(0.5f);

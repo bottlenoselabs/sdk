@@ -33,7 +33,10 @@ internal sealed class GameProcess : IDisposable
         }
     }
 
-    public static GameProcess Start(string filePath, GameDriverOptions options, string pipeName)
+    public static GameProcess Start(
+        string filePath,
+        GameDriverOptions options,
+        string pipeName)
     {
         // A game that was built but not published can be just a .dll
         var isAssembly = Path.GetExtension(filePath).Equals(".dll", StringComparison.OrdinalIgnoreCase);

@@ -103,13 +103,40 @@ Properties that describe the computer doing the build, for use in your own condi
 | `AnalysisMode`, `AnalysisLevel` | `all`, `latest`: every .NET analyzer rule |
 | `TreatWarningsAsErrors` | `true` |
 
-The code style rules are in [`CodeAnalysis.globalconfig`](../src/cs/production/Sdks/Content/CodeAnalysis/CodeAnalysis.globalconfig). They follow StyleCop's conventions using the analyzers built into .NET, so StyleCop isn't needed.
+The code style rules are in [`CodeAnalysis.globalconfig`](../src/cs/production/Sdks/Content/CodeAnalysis/CodeAnalysis.globalconfig). They follow StyleCop's conventions using the analyzers built into .NET, so StyleCop isn't needed. One rule is [our own](#parameters-on-their-own-lines).
 
 To require a header, such as a copyright notice, at the top of every C# file, set `file_header_template` in your `.editorconfig`. Files without it then fail the build:
 
 ```ini
 [*.cs]
 file_header_template = Copyright (c) Acme Inc. All rights reserved.
+```
+
+#### Parameters on their own lines
+
+`BLSTYLE0001` is a rule of the SDKs themselves, because .NET's analyzers don't have it. When a method, constructor, type, delegate, local function or indexer has 3 or more parameters, each has to be on its own line:
+
+```csharp
+public static Mesh CreateGrid(
+    Vector2 size,
+    int columns,
+    int rows)
+```
+
+Lambdas and calls aren't checked. To fix a whole solution at once:
+
+```bash
+dotnet format analyzers <solution> --diagnostics BLSTYLE0001 --severity warn
+```
+
+To allow more or fewer parameters on one line, or turn the rule off, use your `.editorconfig`. The first two settings are also those of [Rider and ReSharper](https://www.jetbrains.com/help/rider/EditorConfig_CSHARP_LineBreaksPageSchema.html):
+
+```ini
+[*.cs]
+csharp_max_formal_parameters_on_line = 3
+csharp_max_primary_constructor_parameters_on_line = 3
+# Or turn it off
+dotnet_diagnostic.BLSTYLE0001.severity = none
 ```
 
 ### Code coverage

@@ -35,7 +35,11 @@ public readonly record struct KeyboardEvent
     public readonly bool IsRepeat;
 
     internal KeyboardEvent(
-        Window window, KeyboardButton button, KeyboardKey key, bool isDown, bool isRepeat)
+        Window window,
+        KeyboardButton button,
+        KeyboardKey key,
+        bool isDown,
+        bool isRepeat)
     {
         Window = window;
         Button = button;
