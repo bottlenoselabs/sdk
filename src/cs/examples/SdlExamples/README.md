@@ -9,7 +9,7 @@ ext/build-sdl.sh                                                        # Once: 
 dotnet run --project src/cs/examples/SdlExamples
 ```
 
-Keys 1 and 2 go to the previous and the next example, and Escape quits. To start with one, add its name: `dotnet run --project src/cs/examples/SdlExamples -- Primitives`.
+Keys 1 and 2, or page up and page down, go to the previous and the next example, and Escape quits. To start with one, add its name: `dotnet run --project src/cs/examples/SdlExamples -- Primitives`.
 
 ## Renderer
 
@@ -83,6 +83,23 @@ Playing sound. The first four have nothing to see.
 | --- | --- | --- |
 | 1 | [`Power`](Misc/01_Power.cs) | The battery |
 | 2 | [`CopyAndPaste`](Misc/02_CopyAndPaste.cs) | Text in the clipboard, and buttons for the mouse |
+
+## Demo
+
+Small games and programs.
+
+| Number | Example | What it shows |
+| --- | --- | --- |
+| 1 | [`Snake`](Demo/01_Snake.cs) | The game Snake, with the arrow keys or the hat of a joystick. R starts again, and Q quits |
+| 2 | [`Woodeneye008`](Demo/02_Woodeneye008.cs) | A shooter for up to four players on one screen, each with a mouse and a keyboard. W, A, S and D walk, the space bar jumps, and any button of the mouse shoots |
+| 3 | [`InfiniteMonkeys`](Demo/03_InfiniteMonkeys.cs) | Monkeys that hit random keys until they've typed a poem |
+| 4 | [`BytePusher`](Demo/04_BytePusher.cs) | A computer that can only copy bytes, with a picture, sound and 16 keys |
+
+In `Woodeneye008`, players join when they move their mouse or press a key. On some systems, such as macOS, all mice and keyboards are one, so there's only one player.
+
+`InfiniteMonkeys` can have another number of monkeys and another text: `-- InfiniteMonkeys --monkeys 1000 text.txt`.
+
+`BytePusher` needs a program. Drop one on the window, or add its path: `-- BytePusher program.BytePusher`. The [page about BytePusher](https://esolangs.org/wiki/BytePusher) has some. Programs use keys 1 and 2 themselves, so only page up and page down go to the other examples there.
 
 The numbers are those of SDL's examples, which have gaps.
 

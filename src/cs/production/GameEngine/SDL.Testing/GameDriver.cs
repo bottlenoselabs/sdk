@@ -31,6 +31,9 @@ public sealed class GameDriver : IDisposable
 {
     private const int OutputLinesInErrors = 30;
 
+    // Far from those of the computer's own mice and keyboards
+    private const int FirstDeviceId = 1001;
+
     private readonly GameProcess _process;
     private readonly NamedPipeServerStream _pipe;
     private readonly BinaryReader _reader;
@@ -39,6 +42,7 @@ public sealed class GameDriver : IDisposable
     private bool _isExiting;
     private bool _isDisposed;
     private Vector2 _mousePosition;
+    private int _lastDeviceId = FirstDeviceId - 1;
 
     /// <summary>
     ///     Gets the time that passes in the game with each frame.
@@ -50,6 +54,18 @@ public sealed class GameDriver : IDisposable
     ///     it is at first: the game's first window.
     /// </summary>
     public int WindowId { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the ID of the mouse that input comes from, from <see cref="ConnectMouse" />. If 0, which it is at first: a mouse that the
+    ///     system doesn't tell apart from others.
+    /// </summary>
+    public int MouseId { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the ID of the keyboard that input comes from, from <see cref="ConnectKeyboard" />. If 0, which it is at first: a keyboard
+    ///     that the system doesn't tell apart from others.
+    /// </summary>
+    public int KeyboardId { get; set; }
 
     /// <summary>
     ///     Gets a value indicating whether the game has exited or is about to. It can't be sent anything then.
@@ -377,7 +393,14 @@ public sealed class GameDriver : IDisposable
     public void MoveMouse(float x, float y)
     {
         _mousePosition = new Vector2(x, y);
-        SendInput(TestCommand.MouseMove, WindowId, writer => Write(writer, new Vector2(x, y)));
+        SendInput(
+            TestCommand.MouseMove,
+            WindowId,
+            writer =>
+            {
+                writer.Write(MouseId);
+                Write(writer, new Vector2(x, y));
+            });
     }
 
     /// <summary>
@@ -417,7 +440,79 @@ public sealed class GameDriver : IDisposable
     /// <param name="x">How far to the right, for a wheel that can.</param>
     public void Scroll(float y, float x = 0)
     {
-        SendInput(TestCommand.MouseWheel, WindowId, writer => Write(writer, new Vector2(x, y)));
+        SendInput(
+            TestCommand.MouseWheel,
+            WindowId,
+            writer =>
+            {
+                writer.Write(MouseId);
+                Write(writer, new Vector2(x, y));
+            });
+        Step();
+    }
+
+    /// <summary>
+    ///     Connects another mouse, for games with a mouse for each player. The game is told at the start of the next frame. Set
+    ///     <see cref="MouseId" /> to use it. All of them move the same position.
+    /// </summary>
+    /// <returns>The mouse's ID.</returns>
+    public int ConnectMouse()
+    {
+        var id = ++_lastDeviceId;
+        SendInput(TestCommand.MouseConnection, id, static writer => writer.Write(true));
+        return id;
+    }
+
+    /// <summary>
+    ///     Disconnects a mouse. The game is told at the start of the next frame.
+    /// </summary>
+    /// <param name="mouseId">The mouse's ID.</param>
+    public void DisconnectMouse(int mouseId)
+    {
+        SendInput(TestCommand.MouseConnection, mouseId, static writer => writer.Write(false));
+    }
+
+    /// <summary>
+    ///     Connects another keyboard, for games with a keyboard for each player. The game is told at the start of the next frame. Set
+    ///     <see cref="KeyboardId" /> to use it.
+    /// </summary>
+    /// <returns>The keyboard's ID.</returns>
+    public int ConnectKeyboard()
+    {
+        var id = ++_lastDeviceId;
+        SendInput(TestCommand.KeyboardConnection, id, static writer => writer.Write(true));
+        return id;
+    }
+
+    /// <summary>
+    ///     Disconnects a keyboard. The game is told at the start of the next frame.
+    /// </summary>
+    /// <param name="keyboardId">The keyboard's ID.</param>
+    public void DisconnectKeyboard(int keyboardId)
+    {
+        SendInput(TestCommand.KeyboardConnection, keyboardId, static writer => writer.Write(false));
+    }
+
+    /// <summary>
+    ///     Drops a file or a folder on the window. Steps a frame.
+    /// </summary>
+    /// <param name="path">The path. The game gets the full one.</param>
+    /// <param name="x">The distance from the left of the window, in the units of <see cref="GameWindow.Size" />.</param>
+    /// <param name="y">The distance from its top.</param>
+    public void DropFile(
+        string path,
+        float x = 0,
+        float y = 0)
+    {
+        var fullPath = Path.GetFullPath(path);
+        SendInput(
+            TestCommand.DropFile,
+            WindowId,
+            writer =>
+            {
+                Write(writer, new Vector2(x, y));
+                writer.Write(fullPath);
+            });
         Step();
     }
 
@@ -719,6 +814,7 @@ public sealed class GameDriver : IDisposable
             WindowId,
             writer =>
             {
+                writer.Write(KeyboardId);
                 writer.Write((uint)key);
                 writer.Write(isDown);
                 writer.Write(isRepeat);
@@ -740,6 +836,7 @@ public sealed class GameDriver : IDisposable
             WindowId,
             writer =>
             {
+                writer.Write(MouseId);
                 writer.Write((byte)button);
                 writer.Write(isDown);
                 writer.Write((byte)click);

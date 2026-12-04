@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using SdlExamples.AsyncIO;
 using SdlExamples.Audio;
 using SdlExamples.Cameras;
+using SdlExamples.Demo;
 using SdlExamples.Input;
 using SdlExamples.Misc;
 using SdlExamples.Pen;
@@ -19,7 +20,10 @@ namespace SdlExamples;
 /// <summary>
 ///     Has the window, and shows one example at a time.
 /// </summary>
-internal sealed partial class Game(ApplicationOptions options, int firstExample) : Application(options)
+internal sealed partial class Game(
+    ApplicationOptions options,
+    int firstExample,
+    ImmutableArray<string> arguments) : Application(options)
 {
     // To add an example, add it here. The categories and numbers are those of SDL's examples, which have gaps
     private static readonly ImmutableArray<(string Category, int Number, string Name, Func<Game, Example> Create)> AllExamples =
@@ -53,12 +57,17 @@ internal sealed partial class Game(ApplicationOptions options, int firstExample)
         ("pen", 1, nameof(DrawingLines), game => new DrawingLines(game)),
         ("asyncio", 1, nameof(LoadBitmaps), game => new LoadBitmaps(game)),
         ("misc", 1, nameof(Power), game => new Power(game)),
-        ("misc", 2, nameof(CopyAndPaste), game => new CopyAndPaste(game))
+        ("misc", 2, nameof(CopyAndPaste), game => new CopyAndPaste(game)),
+        ("demo", 1, nameof(Snake), game => new Snake(game)),
+        ("demo", 2, nameof(Woodeneye008), game => new Woodeneye008(game)),
+        ("demo", 3, nameof(InfiniteMonkeys), game => new InfiniteMonkeys(game)),
+        ("demo", 4, nameof(BytePusher), game => new BytePusher(game))
     ];
 
     private int _index = firstExample;
     private bool _hasChanged;
     private Example? _example;
+    private Size _exampleWindowSize = new() { Width = Example.Width, Height = Example.Height };
 
     /// <summary>
     ///     Gets the names of all examples, in order.
@@ -69,6 +78,11 @@ internal sealed partial class Game(ApplicationOptions options, int firstExample)
     ///     Gets the window that the examples draw into.
     /// </summary>
     public Window Window { get; private set; } = null!;
+
+    /// <summary>
+    ///     Gets what's after the name of the first example in the command line, which is only for that one.
+    /// </summary>
+    public ImmutableArray<string> Arguments => _hasChanged ? [] : arguments;
 
     /// <summary>
     ///     Gets the process's exit code: 1 if the first example doesn't work here.
@@ -132,13 +146,38 @@ internal sealed partial class Game(ApplicationOptions options, int firstExample)
         {
             Exit();
         }
-        else if (e.Key is KeyboardKey.Number1 or KeyboardKey.Number2)
+        else if (e.Key == KeyboardKey.PageUp || (e.Key == KeyboardKey.Number1 && !_example!.UsesNumberKeys))
         {
-            var step = e.Key == KeyboardKey.Number1 ? -1 : 1;
-            _index = (_index + step + AllExamples.Length) % AllExamples.Length;
-            _hasChanged = true;
-            StartExample();
+            ChangeExample(-1);
         }
+        else if (e.Key == KeyboardKey.PageDown || (e.Key == KeyboardKey.Number2 && !_example!.UsesNumberKeys))
+        {
+            ChangeExample(1);
+        }
+        else
+        {
+            _example!.OnKeyDown(e);
+        }
+    }
+
+    protected override void OnKeyUp(in KeyboardEvent e)
+    {
+        _example!.OnKeyUp(e);
+    }
+
+    protected override void OnKeyboardDisconnected(int keyboardId)
+    {
+        _example!.OnKeyboardDisconnected(keyboardId);
+    }
+
+    protected override void OnFileDropped(in FileDropEvent e)
+    {
+        _example!.OnFileDropped(e);
+    }
+
+    protected override void OnMouseMove(in MouseMoveEvent e)
+    {
+        _example!.OnMouseMove(e);
     }
 
     protected override void OnMouseDown(in MouseButtonEvent e)
@@ -149,6 +188,11 @@ internal sealed partial class Game(ApplicationOptions options, int firstExample)
     protected override void OnMouseUp(in MouseButtonEvent e)
     {
         _example!.OnMouseUp(e);
+    }
+
+    protected override void OnMouseDisconnected(int mouseId)
+    {
+        _example!.OnMouseDisconnected(mouseId);
     }
 
     protected override void OnJoystickConnected(Joystick joystick)
@@ -253,6 +297,13 @@ internal sealed partial class Game(ApplicationOptions options, int firstExample)
         Window.Dispose();
     }
 
+    private void ChangeExample(int step)
+    {
+        _index = (_index + step + AllExamples.Length) % AllExamples.Length;
+        _hasChanged = true;
+        StartExample();
+    }
+
     private void StartExample()
     {
         _example?.OnStop();
@@ -274,9 +325,21 @@ internal sealed partial class Game(ApplicationOptions options, int firstExample)
         var (category, number, name, create) = AllExamples[_index];
         Window.Title = $"({category} {number}) {name}";
         _example = create(this);
+        SetWindowSize(_example.StartWindowSize);
         if (!_example.TryStart())
         {
             FailExample();
+        }
+    }
+
+    // Only if the last example had another one, so that the window stays as the user wants it
+    private void SetWindowSize(Size size)
+    {
+        if (size != _exampleWindowSize)
+        {
+            _exampleWindowSize = size;
+            _ = Window.TrySetSize(size.Width, size.Height);
+            _ = Window.TryCenter();
         }
     }
 

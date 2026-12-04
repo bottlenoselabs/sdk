@@ -24,20 +24,29 @@ internal enum TestCommand : byte
     /// <summary>Window (int).</summary>
     CloseWindow,
 
-    /// <summary>Window (int), key (uint), whether it's down (bool), whether it repeats (bool).</summary>
+    /// <summary>Window (int), keyboard (int), key (uint), whether it's down (bool), whether it repeats (bool).</summary>
     Key,
 
     /// <summary>Window (int), text (string).</summary>
     Text,
 
-    /// <summary>Window (int), position (2 floats).</summary>
+    /// <summary>Window (int), mouse (int), position (2 floats).</summary>
     MouseMove,
 
-    /// <summary>Window (int), button (byte), whether it's down (bool), which click in a row it is (byte).</summary>
+    /// <summary>Window (int), mouse (int), button (byte), whether it's down (bool), which click in a row it is (byte).</summary>
     MouseButton,
 
-    /// <summary>Window (int), amount (2 floats).</summary>
+    /// <summary>Window (int), mouse (int), amount (2 floats).</summary>
     MouseWheel,
+
+    /// <summary>Mouse (int), whether it's connected (bool).</summary>
+    MouseConnection,
+
+    /// <summary>Keyboard (int), whether it's connected (bool).</summary>
+    KeyboardConnection,
+
+    /// <summary>Window (int), position (2 floats), path (string).</summary>
+    DropFile,
 
     /// <summary>Window (int), finger (int), <see cref="TestTouchPhase" /> (byte), position (2 floats).</summary>
     Touch,

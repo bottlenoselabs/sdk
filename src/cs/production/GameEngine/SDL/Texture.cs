@@ -10,6 +10,7 @@ namespace bottlenoselabs.SDL;
 public sealed unsafe class Texture : NativeHandleTyped<SDL_Texture>
 {
     private readonly Renderer2D _renderer;
+    private Palette? _palette;
 
     /// <summary>
     ///     Gets the width of the texture.
@@ -56,6 +57,25 @@ public sealed unsafe class Texture : NativeHandleTyped<SDL_Texture>
     {
         get => GetBlendMode();
         set => SetBlendMode(value);
+    }
+
+    /// <summary>
+    ///     Gets or sets how the texture is drawn when it's larger or smaller than its own size. It's <see cref="ScaleMode.Linear" /> at first.
+    /// </summary>
+    public ScaleMode ScaleMode
+    {
+        get => GetScaleMode();
+        set => SetScaleMode(value);
+    }
+
+    /// <summary>
+    ///     Gets or sets the colors of a texture whose pixels are only numbers of colors, or <c>null</c> if it has none. It's not for other
+    ///     pixel formats.
+    /// </summary>
+    public Palette? Palette
+    {
+        get => _palette;
+        set => SetPalette(value);
     }
 
     internal Texture(Renderer2D renderer, SDL_Texture* handle)
@@ -273,5 +293,34 @@ public sealed unsafe class Texture : NativeHandleTyped<SDL_Texture>
         {
             Error.NativeFunctionFailed(nameof(SDL_SetTextureBlendMode), isExceptionThrown: true);
         }
+    }
+
+    private ScaleMode GetScaleMode()
+    {
+        ScaleMode scaleMode;
+        if (!SDL_GetTextureScaleMode(HandleTyped, (SDL_ScaleMode*)&scaleMode))
+        {
+            Error.NativeFunctionFailed(nameof(SDL_GetTextureScaleMode), isExceptionThrown: true);
+        }
+
+        return scaleMode;
+    }
+
+    private void SetScaleMode(ScaleMode scaleMode)
+    {
+        if (!SDL_SetTextureScaleMode(HandleTyped, (SDL_ScaleMode)scaleMode))
+        {
+            Error.NativeFunctionFailed(nameof(SDL_SetTextureScaleMode), isExceptionThrown: true);
+        }
+    }
+
+    private void SetPalette(Palette? palette)
+    {
+        if (!SDL_SetTexturePalette(HandleTyped, palette == null ? null : palette.HandleTyped))
+        {
+            Error.NativeFunctionFailed(nameof(SDL_SetTexturePalette), isExceptionThrown: true);
+        }
+
+        _palette = palette;
     }
 }

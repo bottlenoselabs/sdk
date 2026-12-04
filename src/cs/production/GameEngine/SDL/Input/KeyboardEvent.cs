@@ -34,17 +34,32 @@ public readonly record struct KeyboardEvent
     /// </summary>
     public readonly bool IsRepeat;
 
+    /// <summary>
+    ///     The modifiers, such as shift, that are down at the time of the event.
+    /// </summary>
+    public readonly KeyboardModifiers Modifiers;
+
+    /// <summary>
+    ///     The ID of the keyboard, to tell several apart, or 0 if it's unknown. On Windows it's only known with
+    ///     <see cref="Keyboard.IsToldApartOnWindows" />.
+    /// </summary>
+    public readonly int KeyboardId;
+
     internal KeyboardEvent(
         Window window,
         KeyboardButton button,
         KeyboardKey key,
         bool isDown,
-        bool isRepeat)
+        bool isRepeat,
+        KeyboardModifiers modifiers,
+        int keyboardId)
     {
         Window = window;
         Button = button;
         Key = key;
         IsDown = isDown;
         IsRepeat = isRepeat;
+        Modifiers = modifiers;
+        KeyboardId = keyboardId;
     }
 }

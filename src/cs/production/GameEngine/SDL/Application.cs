@@ -21,7 +21,6 @@ public abstract unsafe partial class Application : Disposable
     private readonly LogLevel _sdlLogLevel;
     private readonly bool? _isEnabledPoolLeakTracking;
 
-    private readonly Dictionary<IntPtr, string> _keyNamesByPointer = new();
     private readonly string? _testPipeName;
 
     private static readonly TimeSpan FramesCounterElapsedTime = TimeSpan.FromSeconds(1);
@@ -503,6 +502,36 @@ public abstract unsafe partial class Application : Disposable
                     break;
                 }
 
+            case SDL_EventType.SDL_EVENT_MOUSE_ADDED:
+                {
+                    OnMouseConnected((int)e.mdevice.which.Data);
+                    break;
+                }
+
+            case SDL_EventType.SDL_EVENT_MOUSE_REMOVED:
+                {
+                    OnMouseDisconnected((int)e.mdevice.which.Data);
+                    break;
+                }
+
+            case SDL_EventType.SDL_EVENT_KEYBOARD_ADDED:
+                {
+                    OnKeyboardConnected((int)e.kdevice.which.Data);
+                    break;
+                }
+
+            case SDL_EventType.SDL_EVENT_KEYBOARD_REMOVED:
+                {
+                    OnKeyboardDisconnected((int)e.kdevice.which.Data);
+                    break;
+                }
+
+            case SDL_EventType.SDL_EVENT_DROP_FILE:
+                {
+                    HandleFileDropEvent(e.drop);
+                    break;
+                }
+
             case SDL_EventType.SDL_EVENT_JOYSTICK_ADDED:
             case SDL_EventType.SDL_EVENT_JOYSTICK_REMOVED:
             case SDL_EventType.SDL_EVENT_JOYSTICK_BUTTON_DOWN:
@@ -561,7 +590,12 @@ public abstract unsafe partial class Application : Disposable
         var position = new Vector2(mouseMotionEvent.x, mouseMotionEvent.y);
         var positionDelta = new Vector2(mouseMotionEvent.xrel, mouseMotionEvent.yrel);
         var mouseButtonState = (MouseButtonState)mouseMotionEvent.state.Data;
-        var e = new MouseMoveEvent(window, position, positionDelta, mouseButtonState);
+        var e = new MouseMoveEvent(
+            window,
+            position,
+            positionDelta,
+            mouseButtonState,
+            (int)mouseMotionEvent.which.Data);
 
         OnMouseMove(e);
     }
@@ -604,7 +638,8 @@ public abstract unsafe partial class Application : Disposable
             mouseButton,
             isDown,
             mouseButtonEvent.clicks,
-            new Vector2(mouseButtonEvent.x, mouseButtonEvent.y));
+            new Vector2(mouseButtonEvent.x, mouseButtonEvent.y),
+            (int)mouseButtonEvent.which.Data);
 
         if (isDown)
         {
@@ -618,15 +653,6 @@ public abstract unsafe partial class Application : Disposable
 
     private void HandleKeyboardEvent(SDL_KeyboardEvent keyboardEvent)
     {
-        var nameC = SDL_GetKeyName(keyboardEvent.key);
-
-        // NOTE: It's assumed that pointers for key names are constant
-        if (!_keyNamesByPointer.TryGetValue(nameC.Pointer, out var name))
-        {
-            name = CString.ToString(nameC);
-            _keyNamesByPointer.Add(nameC.Pointer, name);
-        }
-
         var isDown = (bool)keyboardEvent.down;
         var isRepeat = (bool)keyboardEvent.repeat;
 
@@ -639,53 +665,17 @@ public abstract unsafe partial class Application : Disposable
 
         var key = (KeyboardKey)keyboardEvent.key.Data;
 
-        // NOTE: Scancode Key is for keyboard layout independent buttons. Virtual keys are for layout dependent buttons.
-        var button = keyboardEvent.scancode switch
-        {
-            SDL_Scancode.SDL_SCANCODE_LEFT => KeyboardButton.Left,
-            SDL_Scancode.SDL_SCANCODE_RIGHT => KeyboardButton.Right,
-            SDL_Scancode.SDL_SCANCODE_UP => KeyboardButton.Up,
-            SDL_Scancode.SDL_SCANCODE_DOWN => KeyboardButton.Down,
-            SDL_Scancode.SDL_SCANCODE_A => KeyboardButton.A,
-            SDL_Scancode.SDL_SCANCODE_B => KeyboardButton.B,
-            SDL_Scancode.SDL_SCANCODE_C => KeyboardButton.C,
-            SDL_Scancode.SDL_SCANCODE_D => KeyboardButton.D,
-            SDL_Scancode.SDL_SCANCODE_E => KeyboardButton.E,
-            SDL_Scancode.SDL_SCANCODE_F => KeyboardButton.F,
-            SDL_Scancode.SDL_SCANCODE_G => KeyboardButton.G,
-            SDL_Scancode.SDL_SCANCODE_H => KeyboardButton.H,
-            SDL_Scancode.SDL_SCANCODE_I => KeyboardButton.I,
-            SDL_Scancode.SDL_SCANCODE_J => KeyboardButton.J,
-            SDL_Scancode.SDL_SCANCODE_K => KeyboardButton.K,
-            SDL_Scancode.SDL_SCANCODE_L => KeyboardButton.L,
-            SDL_Scancode.SDL_SCANCODE_M => KeyboardButton.M,
-            SDL_Scancode.SDL_SCANCODE_N => KeyboardButton.N,
-            SDL_Scancode.SDL_SCANCODE_O => KeyboardButton.O,
-            SDL_Scancode.SDL_SCANCODE_P => KeyboardButton.P,
-            SDL_Scancode.SDL_SCANCODE_Q => KeyboardButton.Q,
-            SDL_Scancode.SDL_SCANCODE_R => KeyboardButton.R,
-            SDL_Scancode.SDL_SCANCODE_S => KeyboardButton.S,
-            SDL_Scancode.SDL_SCANCODE_T => KeyboardButton.T,
-            SDL_Scancode.SDL_SCANCODE_U => KeyboardButton.U,
-            SDL_Scancode.SDL_SCANCODE_V => KeyboardButton.V,
-            SDL_Scancode.SDL_SCANCODE_W => KeyboardButton.W,
-            SDL_Scancode.SDL_SCANCODE_X => KeyboardButton.X,
-            SDL_Scancode.SDL_SCANCODE_Y => KeyboardButton.Y,
-            SDL_Scancode.SDL_SCANCODE_Z => KeyboardButton.Z,
-            SDL_Scancode.SDL_SCANCODE_1 => KeyboardButton.Number1,
-            SDL_Scancode.SDL_SCANCODE_2 => KeyboardButton.Number2,
-            SDL_Scancode.SDL_SCANCODE_3 => KeyboardButton.Number3,
-            SDL_Scancode.SDL_SCANCODE_4 => KeyboardButton.Number4,
-            SDL_Scancode.SDL_SCANCODE_5 => KeyboardButton.Number5,
-            SDL_Scancode.SDL_SCANCODE_6 => KeyboardButton.Number6,
-            SDL_Scancode.SDL_SCANCODE_7 => KeyboardButton.Number7,
-            SDL_Scancode.SDL_SCANCODE_8 => KeyboardButton.Number8,
-            SDL_Scancode.SDL_SCANCODE_9 => KeyboardButton.Number9,
-            SDL_Scancode.SDL_SCANCODE_0 => KeyboardButton.Number0,
-            _ => KeyboardButton.Unknown
-        };
+        // NOTE: Scancode Key is for keyboard layout independent buttons. Virtual keys are for layout dependent buttons. Both have SDL's numbers.
+        var button = (KeyboardButton)keyboardEvent.scancode;
 
-        var e = new KeyboardEvent(window, button, key, isDown, isRepeat);
+        var e = new KeyboardEvent(
+            window,
+            button,
+            key,
+            isDown,
+            isRepeat,
+            (KeyboardModifiers)keyboardEvent.mod.Data,
+            (int)keyboardEvent.which.Data);
 
         if (isDown)
         {
