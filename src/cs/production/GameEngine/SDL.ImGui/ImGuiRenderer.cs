@@ -1,6 +1,8 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Numerics;
+
 namespace bottlenoselabs.SDL.ImGui;
 
 // Draws what ImGui made of a frame, with the GPU API
@@ -118,7 +120,7 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
         GpuTexture target)
     {
         var scale = new Vector2(2) / drawData->DisplaySize;
-        commandBuffer.PushVertexShaderUniformData(new Uniforms(scale, -Vector2.One - (drawData->DisplayPos * scale)));
+        commandBuffer.PushVertexShaderUniformData(new ImGuiVertexUniforms(scale, -Vector2.One - (drawData->DisplayPos * scale)));
         renderPass.BindPipeline(_pipeline);
         renderPass.BindVertexBuffer(_vertexBuffer);
         renderPass.BindIndexBuffer(_indexBuffer);
@@ -167,7 +169,7 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
         }
 
         renderPass.SetScissorRectangle(new Rectangle { X = (int)minimum.X, Y = (int)minimum.Y, Width = width, Height = height });
-        renderPass.CommandBuffer.PushFragmentShaderUniformData(IsSrgb(texture.Format) ? 1u : 0u);
+        renderPass.CommandBuffer.PushFragmentShaderUniformData(new ImGuiFragmentUniforms(IsSrgb(texture.Format) ? 1u : 0u));
         renderPass.BindFragmentSampler(texture, _sampler);
         renderPass.DrawPrimitivesIndexed(
             (int)command->ElemCount, 1, firstIndex + (int)command->IdxOffset, firstVertex + (int)command->VtxOffset, 0);
@@ -370,8 +372,4 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
         };
         return _device.TryCreateSampler(options, out _sampler);
     }
-
-    // The same as VertexUniforms in ImGui.hlsl
-    [StructLayout(LayoutKind.Sequential)]
-    private readonly record struct Uniforms(Vector2 Scale, Vector2 Translation);
 }
