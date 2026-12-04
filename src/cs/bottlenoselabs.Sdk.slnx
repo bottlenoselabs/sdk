@@ -8,6 +8,7 @@
   <Folder Name="/production/Assetyard/">
     <Project Path="production/Assetyard/Assetyard.Models3D.Blender/Assetyard.Models3D.Blender.csproj" />
     <Project Path="production/Assetyard/Assetyard.Shaders/Assetyard.Shaders.csproj" />
+    <Project Path="production/Assetyard/Assetyard.Shaders.Analyzers/Assetyard.Shaders.Analyzers.csproj" />
     <Project Path="production/Assetyard/Assetyard.Tool/Assetyard.Tool.csproj" />
   </Folder>
   <Folder Name="/production/GameEngine/">

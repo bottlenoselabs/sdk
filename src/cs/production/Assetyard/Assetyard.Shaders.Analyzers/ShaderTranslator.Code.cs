@@ -2,11 +2,10 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Globalization;
-using bottlenoselabs.Assetyard.Shaders;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Operations;
 
-namespace bottlenoselabs.Assetyard;
+namespace bottlenoselabs.Assetyard.Shaders.Analyzers;
 
 /// <summary>
 ///     The code in a shader's functions, from Roslyn's operations: the statements and expressions after the compiler worked out what they
@@ -93,16 +92,16 @@ internal sealed partial class ShaderTranslator
         return EscapeName(symbol.Name);
     }
 
-    private static InvalidDataException Error(IOperation operation, string message)
+    private static ShaderException Error(DiagnosticDescriptor descriptor, IOperation operation, string message)
     {
-        return ShaderSource.CreateError(operation.Syntax.GetLocation(), message);
+        return new ShaderException(descriptor, operation.Syntax.GetLocation(), message);
     }
 
-    private static InvalidDataException Unsupported(IOperation operation)
+    private static ShaderException Unsupported(IOperation operation)
     {
         var code = operation.Syntax.ToString();
         var line = code.Split('\n')[0].Trim();
-        return Error(operation, $"a shader can't use this C#: {line}");
+        return Error(Diagnostics.UnsupportedCode, operation, $"a shader can't use this C#: {line}");
     }
 
     private static string GetOperator(BinaryOperatorKind kind, IOperation operation)
@@ -148,16 +147,16 @@ internal sealed partial class ShaderTranslator
             case uint number:
                 return number.ToString(CultureInfo.InvariantCulture) + "u";
 
-            case float number when !float.IsFinite(number):
-                return $"asfloat({BitConverter.SingleToUInt32Bits(number).ToString(CultureInfo.InvariantCulture)}u)";
+            case float number when float.IsNaN(number) || float.IsInfinity(number):
+                return $"asfloat({BitConverter.ToUInt32(BitConverter.GetBytes(number), 0).ToString(CultureInfo.InvariantCulture)}u)";
 
             case float number:
                 var text = number.ToString("R", CultureInfo.InvariantCulture);
-                text = text.AsSpan().ContainsAny('.', 'E') ? text + "f" : text + ".0f";
+                text = text.IndexOfAny(['.', 'E']) >= 0 ? text + "f" : text + ".0f";
                 return text[0] == '-' ? $"({text})" : text;
 
             default:
-                throw Error(operation, operation.Type == null ? "a shader can't use this value" : GetTypeError(operation.Type));
+                throw Error(Diagnostics.UnsupportedType, operation, operation.Type == null ? "a shader can't use this value" : GetTypeError(operation.Type));
         }
     }
 
@@ -168,9 +167,10 @@ internal sealed partial class ShaderTranslator
         var syntax = method.DeclaringSyntaxReferences[0].GetSyntax();
         if (_compilation.GetSemanticModel(syntax.SyntaxTree).GetOperation(syntax) is not IMethodBodyOperation operation)
         {
-            throw Error(method, $"{method.Name} has no code");
+            throw Error(Diagnostics.UnsupportedCode, method, $"{method.Name} has no code");
         }
 
+        _bodies.Add(operation);
         _functions.Append(signature).Append("\n{\n");
         _indentation = 1;
         AddStatements((operation.BlockBody ?? operation.ExpressionBody)!.Operations);
@@ -189,7 +189,7 @@ internal sealed partial class ShaderTranslator
     private void AddLine(IOperation operation, string line)
     {
         var position = operation.Syntax.GetLocation().GetLineSpan();
-        _functions.Append(CultureInfo.InvariantCulture, $"#line {position.StartLinePosition.Line + 1} \"{position.Path.Replace('\\', '/')}\"\n");
+        _functions.Append($"#line {position.StartLinePosition.Line + 1} \"{position.Path.Replace('\\', '/')}\"\n");
         AddLine(line);
     }
 
@@ -326,7 +326,7 @@ internal sealed partial class ShaderTranslator
     {
         return type == null
             ? throw Unsupported(operation)
-            : TryGetTypeName(type) ?? throw Error(operation, GetTypeError(type));
+            : TryGetTypeName(type) ?? throw Error(Diagnostics.UnsupportedType, operation, GetTypeError(type));
     }
 
     // In parentheses when it has operators, so the order is always that of C#
@@ -355,7 +355,7 @@ internal sealed partial class ShaderTranslator
                 _uses[_method].Add((parameter.Parameter, parameter.Syntax.GetLocation()));
                 return GetBuiltInType(parameter.Parameter.Type) != null
                     ? _globalNames[parameter.Parameter]
-                    : throw Error(operation, $"uniforms can't be used as a whole yet: use the fields of {parameter.Parameter.Name}");
+                    : throw Error(Diagnostics.UniformsAsWhole, operation, $"uniforms can't be used as a whole yet: use the fields of {parameter.Parameter.Name}");
 
             case IParameterReferenceOperation parameter:
                 return GetLocalName(parameter.Parameter);
@@ -451,13 +451,13 @@ internal sealed partial class ShaderTranslator
                 (false, true, _) => $"{GetExpression(property.Instance!)}[{GetExpression(property.Arguments[0].Value)}]",
                 (true, _, "Zero") => $"(({type})0)",
                 (true, _, "One") => $"(({type})1)",
-                (true, _, "UnitX" or "UnitY" or "UnitZ" or "UnitW") => GetUnit(type, symbol.Name[^1]),
+                (true, _, "UnitX" or "UnitY" or "UnitZ" or "UnitW") => GetUnit(type, symbol.Name[symbol.Name.Length - 1]),
                 _ => throw Unsupported(property)
             };
         }
 
         // An extension's properties are in a type of their own, in the class
-        if (symbol.ContainingAssembly.Name == typeof(Swizzles).Assembly.GetName().Name && IsSwizzles(symbol.ContainingType))
+        if (symbol.ContainingAssembly.Name == "Assetyard.Shaders" && IsSwizzles(symbol.ContainingType))
         {
             return $"{GetExpression(property.Instance!)}.{GetSwizzle(symbol.Name)}";
         }
@@ -468,13 +468,13 @@ internal sealed partial class ShaderTranslator
 
         static bool IsSwizzles(INamedTypeSymbol? type)
         {
-            return type != null && (type.Name == nameof(Swizzles) || IsSwizzles(type.ContainingType));
+            return type != null && (type.Name == "Swizzles" || IsSwizzles(type.ContainingType));
         }
     }
 
     private static string GetUnit(string type, char axis)
     {
-        var values = "XYZW"[..(type[^1] - '0')].Select(item => item == axis ? "1.0f" : "0.0f");
+        var values = "XYZW".Take(type[type.Length - 1] - '0').Select(item => item == axis ? "1.0f" : "0.0f");
         return $"{type}({string.Join(", ", values)})";
     }
 
@@ -493,7 +493,7 @@ internal sealed partial class ShaderTranslator
 
         if (instance is null or IInstanceReferenceOperation)
         {
-            throw Error(operation, $"a shader has no fields of its own: make {member.Name} a constant, or a parameter of its constructor for uniforms");
+            throw Error(Diagnostics.ChangingField, operation, $"a shader has no fields of its own: make {member.Name} a constant, or a parameter of its constructor for uniforms");
         }
 
         // A vector's X, Y, Z and W
@@ -514,7 +514,7 @@ internal sealed partial class ShaderTranslator
         if (!field.IsReadOnly || field.DeclaringSyntaxReferences.Length == 0 ||
             field.DeclaringSyntaxReferences[0].GetSyntax() is not Microsoft.CodeAnalysis.CSharp.Syntax.VariableDeclaratorSyntax { Initializer: { } initializer })
         {
-            throw Error(reference, $"a shader can only use static fields that are readonly and have their value where they're declared: {field.Name}");
+            throw Error(Diagnostics.ChangingField, reference, $"a shader can only use static fields that are readonly and have their value where they're declared: {field.Name}");
         }
 
         var value = _compilation.GetSemanticModel(initializer.SyntaxTree).GetOperation(initializer.Value) ?? throw Unsupported(reference);
@@ -526,7 +526,7 @@ internal sealed partial class ShaderTranslator
         }
 
         name = GetGlobalName(field, field.Name);
-        _constants.Append(CultureInfo.InvariantCulture, $"static const {GetTypeName(field.Type, reference)} {name} = {expression};\n");
+        _constants.Append($"static const {GetTypeName(field.Type, reference)} {name} = {expression};\n");
         return name;
     }
 
@@ -535,9 +535,9 @@ internal sealed partial class ShaderTranslator
         var method = invocation.TargetMethod;
         // Named arguments can be in another order
         var arguments = invocation.Arguments.OrderBy(argument => argument.Parameter!.Ordinal).Select(argument => GetExpression(argument.Value)).ToList();
-        if (IsLibraryType(method.ContainingType, nameof(Shader)))
+        if (IsLibraryType(method.ContainingType, ShaderClass))
         {
-            var attribute = method.GetAttributes().FirstOrDefault(attribute => IsLibraryType(attribute.AttributeClass, nameof(HlslAttribute)));
+            var attribute = method.GetAttributes().FirstOrDefault(attribute => IsLibraryType(attribute.AttributeClass, "HlslAttribute"));
             return attribute == null ? throw Unsupported(invocation) : $"{attribute.ConstructorArguments[0].Value}({string.Join(", ", arguments)})";
         }
 
@@ -609,7 +609,7 @@ internal sealed partial class ShaderTranslator
             if (creation.Constructor!.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() is not Microsoft.CodeAnalysis.CSharp.Syntax.RecordDeclarationSyntax ||
                 fields.All(field => field.Symbol.Name != argument.Parameter!.Name))
             {
-                throw Error(creation, "a shader can only use the constructor of a record struct: set the fields of others in braces");
+                throw Error(Diagnostics.UnsupportedStruct, creation, "a shader can only use the constructor of a record struct: set the fields of others in braces");
             }
 
             values[argument.Parameter!.Name] = GetExpression(argument.Value);
@@ -627,7 +627,7 @@ internal sealed partial class ShaderTranslator
             values[member.Name] = GetExpression(((ISimpleAssignmentOperation)initializer).Value);
         }
 
-        var fieldValues = fields.Select(field => values.GetValueOrDefault(field.Symbol.Name) ?? $"(({GetTypeName(field.Type, creation)})0)");
+        var fieldValues = fields.Select(field => values.TryGetValue(field.Symbol.Name, out var value) ? value : $"(({GetTypeName(field.Type, creation)})0)");
         return $"{GetCreatorName(type)}({string.Join(", ", fieldValues)})";
     }
 }

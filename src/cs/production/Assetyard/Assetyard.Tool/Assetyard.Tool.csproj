@@ -43,6 +43,7 @@
   <!-- Shaders in C# are translated to HLSL: Roslyn reads them, with the library that they use -->
   <ItemGroup>
     <ProjectReference Include="../Assetyard.Shaders/Assetyard.Shaders.csproj" />
+    <ProjectReference Include="../Assetyard.Shaders.Analyzers/Assetyard.Shaders.Analyzers.csproj" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />
   </ItemGroup>
 

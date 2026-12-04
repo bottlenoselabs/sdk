@@ -168,6 +168,7 @@ jobs:
           dotnet pack src/cs/production/Assetyard/Assetyard.Models3D.Blender --nologo --verbosity minimal --configuration Release
           # The library that shaders in C# use
           dotnet pack src/cs/production/Assetyard/Assetyard.Shaders --nologo --verbosity minimal --configuration Release
+          unzip -Z1 nupkg/bottlenoselabs.Assetyard.Shaders.*.nupkg | grep -qx "analyzers/dotnet/cs/Assetyard.Shaders.Analyzers.dll" || { echo "bottlenoselabs.Assetyard.Shaders is missing its analyzer" >&2; exit 1; }
           for rid in win-x64 win-arm64 osx-x64 osx-arm64 linux-x64 linux-arm64; do
             package="$(ls nupkg/bottlenoselabs.Assetyard."$rid".*.nupkg)"
             tool=shadercross; [[ "$rid" == win-* ]] && tool=shadercross.exe
