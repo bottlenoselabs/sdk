@@ -311,7 +311,7 @@ cd src/cs && dotnet test --project tests/ImGui.Tests
 
 The native library is in the GameEngine package for all six platforms. `buildTransitive/bottlenoselabs.GameEngine.targets` in that project leaves it out of Release builds.
 
-Its shaders are cooked by Assetyard, and the cooked files are committed, so they're part of its assembly. After changing them in `Assets/Raw`, cook them again:
+Its shader is in C#. Assetyard cooks it, and the cooked file is committed, so it's part of the assembly. After changing it in `Assets/Raw`, or `ImGuiUniforms.cs`, which it includes, cook it again:
 
 ```bash
 dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/production/GameEngine/SDL.ImGui

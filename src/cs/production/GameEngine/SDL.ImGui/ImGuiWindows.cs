@@ -1,6 +1,8 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Numerics;
+
 namespace bottlenoselabs.SDL.ImGui;
 
 // The desktop windows that ImGui's windows are in: the game's, and one for each that's dragged out of it. ImGui calls them viewports,
