@@ -14,7 +14,7 @@ internal static class ShaderReadability
     /// <summary>
     ///     Finds them in the code of a function.
     /// </summary>
-    public static IEnumerable<Diagnostic> Check(IMethodBodyOperation body, int maximumCalculations)
+    public static IEnumerable<Diagnostic> Check(IOperation body, int maximumCalculations)
     {
         foreach (var operation in body.Descendants())
         {

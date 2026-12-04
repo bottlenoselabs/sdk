@@ -2,7 +2,6 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.Operations;
 
 namespace bottlenoselabs.Assetyard.Shaders.Analyzers;
 
@@ -17,4 +16,4 @@ internal sealed record ShaderTranslation(
     string Hlsl,
     IReadOnlyList<(DiagnosticDescriptor Descriptor, Location Location, string Message)> Errors,
     IReadOnlyList<IMethodSymbol> MainFunctions,
-    IReadOnlyList<IMethodBodyOperation> Bodies);
+    IReadOnlyList<IOperation> Bodies);

@@ -123,12 +123,15 @@ public sealed class ShaderAnalyzerTests : IDisposable
     [InlineData("BLSHADER0012", "public sealed class Test([FragmentUniforms] bool x) : Shader { public Vector4 FragmentMain() => default; }")]
     [InlineData("BLSHADER0013", "public struct U { public Vector3 A; public Vector2 B; } public sealed class Test([FragmentUniforms] U u) : Shader { public Vector4 FragmentMain() => default; }")]
     [InlineData("BLSHADER0014", "public sealed class Test([VertexUniforms] float x) : Shader { public Vector4 FragmentMain() => new(x); }")]
-    [InlineData("BLSHADER0015", "public struct U { public float A; } public sealed class Test([FragmentUniforms] U u) : Shader { public Vector4 FragmentMain() { var all = u; return new(all.A); } }")]
     [InlineData("BLSHADER0021", "public sealed class Test : Shader { public Vector4 FragmentMain() { double x = 1; return default; } }")]
     [InlineData("BLSHADER0022", "public sealed class Test : Shader { public Vector4 FragmentMain() { try { return default; } finally { } } }")]
     [InlineData("BLSHADER0023", "public sealed class Test : Shader { public Vector4 FragmentMain() => new(A(1)); private static float A(float x) => A(x); }")]
     [InlineData("BLSHADER0024", "public sealed class Test : Shader { private float _x; public Vector4 FragmentMain() => new(_x); }")]
     [InlineData("BLSHADER0025", "public struct Empty; public sealed class Test : Shader { public Vector4 FragmentMain() { var x = new Empty(); return default; } }")]
+    [InlineData("BLSHADER0026", "public struct S { public float A; public void Change() { A = 1; } } public sealed class Test : Shader { public Vector4 FragmentMain() { var s = new S(); s.Change(); return new(s.A); } }")]
+    [InlineData("BLSHADER0026", "public struct S { public float A; public void Change() { this = default; } } public sealed class Test : Shader { public Vector4 FragmentMain() { var s = new S(); s.Change(); return new(s.A); } }")]
+    [InlineData("BLSHADER0026", "public struct S { public float A; public void Change() { A++; } } public sealed class Test : Shader { public Vector4 FragmentMain() { var s = new S(); s.Change(); return new(s.A); } }")]
+    [InlineData("BLSHADER0026", "public struct S { public float A; public void Change() { Set(ref A); } private static void Set(ref float a) { a = 1; } } public sealed class Test : Shader { public Vector4 FragmentMain() { var s = new S(); s.Change(); return new(s.A); } }")]
     public void EachKindOfErrorHasItsOwnId(string id, string code)
     {
         var exception = Assert.Throws<InvalidDataException>(() => Translate(code));

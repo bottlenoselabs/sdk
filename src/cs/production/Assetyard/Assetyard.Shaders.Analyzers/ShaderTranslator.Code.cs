@@ -19,7 +19,7 @@ internal sealed partial class ShaderTranslator
         abs all any asfloat asint asm asuint atan bool buffer cbuffer centroid clamp clip column_major compile cos cross ddx ddy degrees
         determinant discard distance dot double exp export exp2 extern floor fmod frac fwidth globallycoupled groupshared half inline inout
         length lerp line lineadj linear log log2 matrix max min mul nointerpolation noperspective normalize numthreads out packoffset pass
-        pixelfragment point pow precise radians register reflect refract row_major rsqrt sample sampler saturate shared sign sin sincos
+        pixelfragment point pow precise radians register reflect refract row_major rsqrt sample sampler saturate self shared sign sin sincos
         smoothstep snorm sqrt static step string tan tbuffer technique texture transpose triangle triangleadj trunc uniform unorm unsigned
         vector vertexfragment volatile
         """.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries),
@@ -67,6 +67,9 @@ internal sealed partial class ShaderTranslator
         ["SquareRoot"] = "sqrt",
         ["Truncate"] = "trunc"
     };
+
+    // What a method of a struct calls the struct. It's in ReservedNames, so nothing else has this name
+    private const string Self = "self";
 
     private IMethodSymbol _method = null!;
     private int _indentation;
@@ -165,15 +168,18 @@ internal sealed partial class ShaderTranslator
         _method = method;
         _uses.Add(method, []);
         var syntax = method.DeclaringSyntaxReferences[0].GetSyntax();
-        if (_compilation.GetSemanticModel(syntax.SyntaxTree).GetOperation(syntax) is not IMethodBodyOperation operation)
+        var operation = _compilation.GetSemanticModel(syntax.SyntaxTree).GetOperation(syntax);
+        // A property like `float Area => ...` only has a block
+        var block = operation is IMethodBodyOperation body ? body.BlockBody ?? body.ExpressionBody : operation as IBlockOperation;
+        if (operation == null || block == null)
         {
-            throw Error(Diagnostics.UnsupportedCode, method, $"{method.Name} has no code");
+            throw Error(Diagnostics.UnsupportedCode, method, $"{GetDisplayName(method)} has no code");
         }
 
         _bodies.Add(operation);
         _functions.Append(signature).Append("\n{\n");
         _indentation = 1;
-        AddStatements((operation.BlockBody ?? operation.ExpressionBody)!.Operations);
+        AddStatements(block.Operations);
         _functions.Append("}\n\n");
     }
 
@@ -355,10 +361,13 @@ internal sealed partial class ShaderTranslator
                 _uses[_method].Add((parameter.Parameter, parameter.Syntax.GetLocation()));
                 return GetBuiltInType(parameter.Parameter.Type) != null
                     ? _globalNames[parameter.Parameter]
-                    : throw Error(Diagnostics.UniformsAsWhole, operation, $"uniforms can't be used as a whole yet: use the fields of {parameter.Parameter.Name}");
+                    : GetUniforms(parameter.Parameter);
 
             case IParameterReferenceOperation parameter:
                 return GetLocalName(parameter.Parameter);
+
+            case IInstanceReferenceOperation when IsInStruct():
+                return Self;
 
             case IFieldReferenceOperation field:
                 return GetField(field);
@@ -395,18 +404,57 @@ internal sealed partial class ShaderTranslator
 
             // HLSL would give a value to both sides in another order than C#, so only as a statement
             case ISimpleAssignmentOperation { IsRef: false, Parent: IExpressionStatementOperation or IForLoopOperation } assignment:
-                return $"{GetExpression(assignment.Target)} = {GetExpression(assignment.Value)}";
+                return $"{GetTarget(assignment.Target)} = {GetExpression(assignment.Value)}";
 
             case ICompoundAssignmentOperation { IsLifted: false, Parent: IExpressionStatementOperation or IForLoopOperation } assignment
                 when IsOperatorSupported(assignment.OperatorMethod):
-                return $"{GetExpression(assignment.Target)} {GetOperator(assignment.OperatorKind, assignment)}= {GetExpression(assignment.Value)}";
+                return $"{GetTarget(assignment.Target)} {GetOperator(assignment.OperatorKind, assignment)}= {GetExpression(assignment.Value)}";
 
             case IIncrementOrDecrementOperation { IsLifted: false, OperatorMethod: null, Parent: IExpressionStatementOperation or IForLoopOperation } increment:
-                return GetExpression(increment.Target) + (increment.Kind == OperationKind.Increment ? "++" : "--");
+                return GetTarget(increment.Target) + (increment.Kind == OperationKind.Increment ? "++" : "--");
 
             default:
                 throw Unsupported(operation);
         }
+    }
+
+    // What gets a value. A method of a struct has a copy of it in HLSL, so changing that wouldn't change the struct
+    private string GetTarget(IOperation target)
+    {
+        var root = target;
+        while (root is IFieldReferenceOperation { Instance: not null } or IPropertyReferenceOperation { Instance: not null })
+        {
+            root = root is IFieldReferenceOperation field ? field.Instance! : ((IPropertyReferenceOperation)root).Instance!;
+        }
+
+        if (root is IInstanceReferenceOperation && IsInStruct())
+        {
+            throw Error(Diagnostics.ChangingStruct, target, $"{GetDisplayName(_method)} changes the struct that it's in: change a copy, and return that");
+        }
+
+        return target is IPropertyReferenceOperation { Property: var property } && !IsNumericsType(property.ContainingType) && !IsSwizzle(property) && !IsAutoProperty(property)
+            ? throw Unsupported(target)
+            : GetExpression(target);
+    }
+
+    // The uniforms are separate values in HLSL, so this puts them in their struct
+    private string GetUniforms(IParameterSymbol parameter)
+    {
+        var name = GetStruct(parameter.Type);
+        var fields = GetFields(parameter.Type, parameter).Select(field => $"{_globalNames[parameter]}_{field.Symbol.Name}");
+        return $"{GetCreatorName(name)}({string.Join(", ", fields)})";
+    }
+
+    // Whether the function is a method of a struct, and not of the shader or a static one
+    private bool IsInStruct()
+    {
+        return _method is { IsStatic: false, ContainingType.TypeKind: TypeKind.Struct };
+    }
+
+    // A property's code is a method called get_Area
+    private static string GetDisplayName(IMethodSymbol method)
+    {
+        return (method.AssociatedSymbol ?? method).Name;
     }
 
     private static bool IsOperatorSupported(IMethodSymbol? method)
@@ -456,15 +504,26 @@ internal sealed partial class ShaderTranslator
             };
         }
 
-        // An extension's properties are in a type of their own, in the class
-        if (symbol.ContainingAssembly.Name == "Assetyard.Shaders" && IsSwizzles(symbol.ContainingType))
+        if (IsSwizzle(symbol))
         {
             return $"{GetExpression(property.Instance!)}.{GetSwizzle(symbol.Name)}";
         }
 
-        return !symbol.IsStatic && GetBackingField(symbol) != null
-            ? GetMember(property.Instance, symbol, property)
+        if (!symbol.IsStatic && IsAutoProperty(symbol))
+        {
+            return GetMember(property.Instance, symbol, property);
+        }
+
+        // One with code
+        return GetBackingField(symbol) == null && !symbol.IsIndexer && symbol.GetMethod is { } getter
+            ? GetCall(getter, property.Instance, [], property)
             : throw Unsupported(property);
+    }
+
+    // An extension's properties are in a type of their own, in the class
+    private static bool IsSwizzle(IPropertySymbol property)
+    {
+        return property.ContainingAssembly.Name == "Assetyard.Shaders" && IsSwizzles(property.ContainingType);
 
         static bool IsSwizzles(INamedTypeSymbol? type)
         {
@@ -476,6 +535,16 @@ internal sealed partial class ShaderTranslator
     {
         var values = "XYZW".Take(type[type.Length - 1] - '0').Select(item => item == axis ? "1.0f" : "0.0f");
         return $"{type}({string.Join(", ", values)})";
+    }
+
+    // Only a field, so not `get => field * 2`
+    private static bool IsAutoProperty(IPropertySymbol property)
+    {
+        return GetBackingField(property) != null && new[] { property.GetMethod, property.SetMethod }.All(accessor =>
+            accessor?.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() is
+                not (Microsoft.CodeAnalysis.CSharp.Syntax.ArrowExpressionClauseSyntax or
+                Microsoft.CodeAnalysis.CSharp.Syntax.AccessorDeclarationSyntax { Body: not null } or
+                Microsoft.CodeAnalysis.CSharp.Syntax.AccessorDeclarationSyntax { ExpressionBody: not null }));
     }
 
     private static IFieldSymbol? GetBackingField(IPropertySymbol property)
@@ -491,7 +560,7 @@ internal sealed partial class ShaderTranslator
             return $"{_globalNames[parameter.Parameter]}_{member.Name}";
         }
 
-        if (instance is null or IInstanceReferenceOperation)
+        if (instance is null || (instance is IInstanceReferenceOperation && !IsInStruct()))
         {
             throw Error(Diagnostics.ChangingField, operation, $"a shader has no fields of its own: make {member.Name} a constant, or a parameter of its constructor for uniforms");
         }
@@ -534,7 +603,10 @@ internal sealed partial class ShaderTranslator
     {
         var method = invocation.TargetMethod;
         // Named arguments can be in another order
-        var arguments = invocation.Arguments.OrderBy(argument => argument.Parameter!.Ordinal).Select(argument => GetExpression(argument.Value)).ToList();
+        var arguments = invocation.Arguments
+            .OrderBy(argument => argument.Parameter!.Ordinal)
+            .Select(argument => argument.Parameter!.RefKind is RefKind.Ref or RefKind.Out ? GetTarget(argument.Value) : GetExpression(argument.Value))
+            .ToList();
         if (IsLibraryType(method.ContainingType, ShaderClass))
         {
             var attribute = method.GetAttributes().FirstOrDefault(attribute => IsLibraryType(attribute.AttributeClass, "HlslAttribute"));
@@ -565,19 +637,33 @@ internal sealed partial class ShaderTranslator
             };
         }
 
-        if (method is not { MethodKind: MethodKind.Ordinary, IsGenericMethod: false } || method.DeclaringSyntaxReferences.Length == 0 ||
-            (!method.IsStatic && invocation.Instance is not IInstanceReferenceOperation))
+        return GetCall(method, invocation.Instance, arguments, invocation);
+    }
+
+    // Of a function in the shader's own code
+    private string GetCall(IMethodSymbol method, IOperation? instance, List<string> arguments, IOperation operation)
+    {
+        var isOfStruct = !method.IsStatic && IsStruct(method.ContainingType);
+        if (method is not { MethodKind: MethodKind.Ordinary or MethodKind.PropertyGet, IsGenericMethod: false, IsImplicitlyDeclared: false } ||
+            method.DeclaringSyntaxReferences.Length == 0 ||
+            (!method.IsStatic && !isOfStruct && instance is not IInstanceReferenceOperation))
         {
-            throw Unsupported(invocation);
+            throw Unsupported(operation);
+        }
+
+        if (isOfStruct)
+        {
+            arguments.Insert(0, GetExpression(instance!));
         }
 
         if (!_globalNames.ContainsKey(method))
         {
-            GetGlobalName(method, method.Name);
+            var name = GetDisplayName(method);
+            GetGlobalName(method, isOfStruct ? $"{method.ContainingType.Name}_{name}" : name);
             _pendingMethods.Enqueue(method);
         }
 
-        _uses[_method].Add((method, invocation.Syntax.GetLocation()));
+        _uses[_method].Add((method, operation.Syntax.GetLocation()));
         return $"{_globalNames[method]}({string.Join(", ", arguments)})";
     }
 
