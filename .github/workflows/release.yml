@@ -4,12 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       pre-release:
-        description: 'Is pre-release? (NOTE: A default version gets an `-rc` suffix; a custom version must include its own pre-release suffix, for example `1.0.0-rc.1`.)'
+        description: 'Is pre-release? (NOTE: A default version gets an `-rc.1` suffix, or the next number; a custom version must include its own, for example `26.12.0-rc.1`.)'
         type: boolean
         required: true
         default: true
       version:
-        description: 'Version (NOTE: If left blank, the current date is used as the version.)'
+        description: 'Version (NOTE: If left blank, the next one of this month: `26.12.0`, then `26.12.1`.)'
         type: string
         required: false
         default: ''

@@ -3,7 +3,7 @@
 This guide gets you from nothing to a running project on one of these SDKs. It assumes you know C# and the `dotnet` command line, but not MSBuild SDKs.
 
 > [!NOTE]
-> Replace `<version>` below with a version from [Releases](https://github.com/bottlenoselabs/sdk/releases). While the packages are in pre-release, the version must be named explicitly, for example `bottlenoselabs.Templates@2026.11.27-rc`.
+> Replace `<version>` below with a version from [Releases](https://github.com/bottlenoselabs/sdk/releases). Versions are the year, the month, and a number: `26.12.0` is the first release of December 2026. To try a pre-release, name its version, for example `bottlenoselabs.Templates@26.12.0-rc.1`.
 
 ## What you need
 

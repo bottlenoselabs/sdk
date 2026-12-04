@@ -133,13 +133,23 @@ jobs:
 | --- | --- | --- |
 | `path` | `.` | Solution, project or directory to pack |
 | `global-json-file` | `global.json` | The `global.json` that pins the .NET SDK version |
-| `pre-release` | `true` | Mark the GitHub release as a pre-release. A generated version gets an `-rc` suffix |
-| `version` | The date, for example `2026.11.27` | The version. A custom pre-release version needs its own suffix, for example `1.0.0-rc.1` |
+| `pre-release` | `true` | Mark the GitHub release as a pre-release. A generated version gets an `-rc.1` suffix, or the next number |
+| `version` | The next one of this month | The version, with three numbers. A custom pre-release version needs its own suffix, for example `1.0.0-rc.1` |
 | `nuget-user` | (required to push) | Your NuGet.org user name: the account that created the trusted publishing policy |
 | `push` | `true` | Set to `false` to only pack, for example to test the release in a pull request |
 | `github-token` | `github.token` | Token used to create the tag and the release |
 
 The `version` output is the version that was released.
+
+Versions are the year, the month, and a number that starts at 0 each month. The action finds the next one from the repository's Git tags:
+
+| Release | Version |
+| --- | --- |
+| The first in December 2026 | `26.12.0` |
+| The next one that month | `26.12.1` |
+| Pre-releases before `26.12.0` | `26.12.0-rc.1`, `26.12.0-rc.2` |
+
+To use other versions, such as `1.0.0`, set `version`. NuGet orders versions by their numbers, so if your packages had versions that start with a full year, such as `2026.11.27`, unlist those.
 
 ### Setting up NuGet.org
 
