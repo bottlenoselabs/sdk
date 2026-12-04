@@ -271,6 +271,9 @@ echo "Hello from a raw asset." > "$work/TestGame/src/cs/TestGame/Assets/Raw/Text
 # The template's .gitignore keeps cooked assets out of Git, in the project's folder too, not only at the repository's root
 (cd "$work/TestGame" && git init -q && git check-ignore -q src/cs/TestGame/Assets/Cooked/Text/raw.txt) ||
     { echo "The bl-game template's .gitignore doesn't ignore src/cs/TestGame/Assets/Cooked/" >&2; exit 1; }
+# Its .gitattributes says which assets are binary files
+(cd "$work/TestGame" && [[ "$(git check-attr binary -- src/cs/TestGame/Assets/Raw/Textures/player.png)" == *": set" ]]) ||
+    { echo "The bl-game template's .gitattributes doesn't say that a .png is a binary file" >&2; exit 1; }
 
 # The game template publishes and runs. Its game runs until its window is closed, so check that it's still running after a few
 # seconds (it opened its window and is drawing frames), then stop it
