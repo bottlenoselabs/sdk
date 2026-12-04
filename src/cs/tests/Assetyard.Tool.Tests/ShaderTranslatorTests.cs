@@ -1,0 +1,221 @@
+// Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
+
+using System.Text.RegularExpressions;
+
+namespace bottlenoselabs.Assetyard.Tests;
+
+public sealed partial class ShaderTranslatorTests : IDisposable
+{
+    private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("assetyard-tests-");
+
+    public void Dispose()
+    {
+        _folder.Delete(recursive: true);
+    }
+
+    [Theory]
+    // Conversions that C# does by itself, and the order of operators
+    [InlineData("float a = 1; int i = 2; return a + i * 3;", "return (a + ((float)((i * 3))));")]
+    [InlineData("float a = 1; return (a + 2) * -a;", "return ((a + 2.0f) * (-a));")]
+    [InlineData("var i = 7; return i / 2;", "return ((float)((i / 2)));")]
+    [InlineData("uint i = 7; return i >> 1;", "return ((float)((i >> 1)));")]
+    [InlineData("return 1e-30f;", "return 1E-30f;")]
+    [InlineData("return float.PositiveInfinity;", "return asfloat(2139095040u);")]
+    // Vectors
+    [InlineData("var v = new Vector3(1, 2, 3); return v.Y;", "float3 v = float3(1.0f, 2.0f, 3.0f);")]
+    [InlineData("var v = new Vector4(Vector3.One, 2); return v.W;", "float4 v = float4(((float3)1), 2.0f);")]
+    [InlineData("var v = Vector2.UnitY; return v.X;", "float2 v = float2(0.0f, 1.0f);")]
+    [InlineData("var v = Vector4.One; return v.XYZ.YZ.X;", "return v.xyz.yz.x;")]
+    [InlineData("var v = Vector3.One; v.X = 2; v *= 3; return v[1];", "v *= 3.0f;")]
+    [InlineData("var v = Vector3.One; return v == Vector3.Zero ? 1 : 0;", "(all(v == ((float3)0)) ? 1 : 0)")]
+    [InlineData("var v = Vector3.One; return v != Vector3.Zero ? 1 : 0;", "(any(v != ((float3)0)) ? 1 : 0)")]
+    // Functions: those of Shader, MathF and the vectors
+    [InlineData("return Saturate(MathF.Sqrt(2) + Vector3.Dot(Vector3.One, Vector3.One));", "return saturate((sqrt(2.0f) + dot(((float3)1), ((float3)1))));")]
+    [InlineData("var v = Vector3.One; return v.Length() + v.LengthSquared();", "return (length(v) + dot(v, v));")]
+    [InlineData("return Lerp(amount: 0.5f, a: 1, b: 2);", "return lerp(1.0f, 2.0f, 0.5f);")]
+    // Statements
+    [InlineData("var a = 0f; while (a < 2) { a++; if (a == 1) { continue; } break; } return a;", "while ((a < 2.0f))")]
+    [InlineData("var a = 0f; do { a += 1; } while (a < 2); return a;", "while ((a < 2.0f));")]
+    [InlineData("for (int i = 0, j = 9; i < j; i++, j--) { } return 0;", "for (; (i < j); i++, j--)")]
+    // Names that mean something in HLSL
+    [InlineData("float sample = 1; float dot = 2; return sample + dot;", "return (sample_ + dot_);")]
+    public void TranslatesCode(string code, string expected)
+    {
+        Assert.Contains(expected, TranslateCode(code), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("double a = 1; return (float)a;", "a shader can't use double: use float")]
+    [InlineData("var a = new int[2]; return a[0];", "a shader can't use int[]")]
+    [InlineData("var a = \"text\"; return a.Length;", "a shader can't use string")]
+    [InlineData("return new Random().NextSingle();", "a shader can't use this C#: new Random().NextSingle()")]
+    [InlineData("foreach (var c in \"a\") { } return 0;", "a shader can't use this C#: foreach")]
+    [InlineData("try { return 0; } finally { }", "a shader can't use this C#: try")]
+    [InlineData("float F() { return 1; } return F();", "a shader can't use this C#: float F()")]
+    [InlineData("float a; var b = a = 1; return b;", "a shader can't use this C#: a = 1")]
+    [InlineData("return MathF.Cbrt(1);", "a shader can't use this C#: MathF.Cbrt(1)")]
+    [InlineData("return undefined;", "CS0103")]
+    public void SaysWhichCodeAShaderCannotHave(string code, string expected)
+    {
+        var exception = Assert.Throws<InvalidDataException>(() => TranslateCode(code));
+        Assert.Contains(expected, exception.Message, StringComparison.Ordinal);
+        // With the file, line and column
+        Assert.Matches(@"Test\.shader\.cs:8:\d+: error: ", exception.Message);
+    }
+
+    [Fact]
+    public void UniformsHaveTheLayoutOfTheStruct()
+    {
+        var hlsl = Translate(
+            """
+            public record struct First(float Time, Vector3 Color, Vector2 Size, uint Count);
+            public struct Second { public Vector4 A; public float B { get; set; } }
+            public sealed class Test([FragmentUniforms] First first, [VertexUniforms] Second second, [FragmentUniforms] Vector2 third) : Shader
+            {
+                public Vector4 VertexMain() => second.A * second.B;
+                public Vector4 FragmentMain() => new(first.Color * first.Time, third.X);
+            }
+            """);
+
+        Assert.Contains("cbuffer FragmentUniforms0 : register(b0, space3)", hlsl, StringComparison.Ordinal);
+        Assert.Contains("float first_Time : packoffset(c0.x);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("float3 first_Color : packoffset(c0.y);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("float2 first_Size : packoffset(c1.x);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("uint first_Count : packoffset(c1.z);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("cbuffer VertexUniforms0 : register(b0, space1)", hlsl, StringComparison.Ordinal);
+        Assert.Contains("float second_B : packoffset(c1.x);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("cbuffer FragmentUniforms1 : register(b1, space3)", hlsl, StringComparison.Ordinal);
+        Assert.Contains("return float4((first_Color * first_Time), third.x);", hlsl, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Vector3 A, Vector2 B", "B is at byte 12 and goes across a multiple of 16 bytes")]
+    [InlineData("bool A", "a bool can't be in uniforms: use a uint")]
+    [InlineData("double A", "a struct in a struct can't be in uniforms yet")]
+    public void SaysWhichUniformsGpusCannotRead(string fields, string expected)
+    {
+        var exception = Assert.Throws<InvalidDataException>(() => Translate(
+            $$"""
+              public record struct Uniforms({{fields}});
+              public sealed class Test([FragmentUniforms] Uniforms uniforms) : Shader
+              {
+                  public Vector4 FragmentMain() => default;
+              }
+              """));
+        Assert.Contains(expected, exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AStageCannotReadTheUniformsOfTheOther()
+    {
+        var exception = Assert.Throws<InvalidDataException>(() => Translate(
+            """
+            public sealed class Test([FragmentUniforms] Vector4 color) : Shader
+            {
+                public Vector4 VertexMain() => GetColor();
+                public Vector4 FragmentMain() => GetColor();
+                private Vector4 GetColor() => color;
+            }
+            """));
+        Assert.Contains("color has the uniforms of the Fragment stage, and this is used in the Vertex stage", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void UsesMethodsAndConstantsOfOtherClasses()
+    {
+        var hlsl = Translate(
+            """
+            public static class Colors
+            {
+                public const float Strength = 2;
+                public static readonly Vector3 Tint = new(1, 2, 3);
+                public static Vector3 Apply(Vector3 color) => (color * Strength) + Tint;
+            }
+            public sealed class Test([FragmentUniforms] Vector3 color) : Shader
+            {
+                public Vector4 FragmentMain() => new(GetColor(), 1);
+                private Vector3 GetColor() => Colors.Apply(color);
+            }
+            """);
+        Assert.Contains("static const float3 Tint = float3(1.0f, 2.0f, 3.0f);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("return ((color * 2.0f) + Tint);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("return Apply(color", hlsl, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("private readonly float _value = 1;", "a shader has no fields of its own")]
+    [InlineData("private static float _value = 1;", "a shader can only use static fields that are readonly")]
+    public void AShaderHasNoFieldsThatChange(string field, string expected)
+    {
+        var exception = Assert.Throws<InvalidDataException>(() => Translate(
+            $$"""
+              public sealed class Test : Shader
+              {
+                  {{field}}
+                  public Vector4 FragmentMain() => new(_value);
+              }
+              """));
+        Assert.Contains(expected, exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AFunctionCannotCallItself()
+    {
+        var exception = Assert.Throws<InvalidDataException>(() => Translate(
+            """
+            public sealed class Test : Shader
+            {
+                public Vector4 FragmentMain() => new(A(1));
+                private static float A(float value) => B(value);
+                private static float B(float value) => A(value);
+            }
+            """));
+        Assert.Contains("calls itself, which GPUs can't do", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FunctionsOfTwoClassesWithTheSameNameStayApart()
+    {
+        File.WriteAllText(Path.Combine(_folder.FullName, "Other.cs"), "public static class Other { public static float Get() => 2; }");
+        var hlsl = Translate(
+            """
+            public sealed class Test : Shader
+            {
+                public Vector4 FragmentMain() => new(Get() + Other.Get());
+                private static float Get() => 1;
+            }
+            """,
+            "#:include Other.cs");
+        Assert.Contains("(Get() + Get_2())", hlsl, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SaysWhichIncludeIsMissing()
+    {
+        var exception = Assert.Throws<InvalidDataException>(() => Translate("public sealed class Test : Shader;", "#:include Missing.cs"));
+        Assert.Contains("Missing.cs, which isn't there", exception.Message, StringComparison.Ordinal);
+    }
+
+    [GeneratedRegex("^#line .*\n", RegexOptions.Multiline)]
+    private static partial Regex LineDirectives();
+
+    private string TranslateCode(string code)
+    {
+        return Translate(
+            $$"""
+              public sealed class Test : Shader
+              {
+                  public Vector4 FragmentMain() => new(Get());
+                  private static float Get() { {{code}} }
+              }
+              """);
+    }
+
+    private string Translate(string code, string directive = "#:property OutputType=Library")
+    {
+        var path = Path.Combine(_folder.FullName, "Test.shader.cs");
+        File.WriteAllText(path, $"{directive}\nusing System.Numerics;\nusing bottlenoselabs.Assetyard.Shaders;\n\n{code}");
+        return LineDirectives().Replace(ShaderTranslator.Translate(path), string.Empty);
+    }
+}

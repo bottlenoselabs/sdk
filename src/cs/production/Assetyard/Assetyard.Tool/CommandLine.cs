@@ -24,7 +24,7 @@ internal static class CommandLine
                                       when its input is closed
           assetyard extract <name>.shader [folder]
                                       Write the code in a cooked shader to [folder], as a file for each stage and format, to look
-                                      at it. It defaults to the current folder
+                                      at it. It defaults to the current folder. For <name>.shader.cs, write the HLSL it becomes
 
         Assets/Raw is next to a game's .csproj; Assets/Cooked gets the same folders and file names. [folder] is the project's
         folder, or any folder above it: every Assets/Raw inside is cooked. It defaults to the current folder.
@@ -34,6 +34,7 @@ internal static class CommandLine
                       to <name>.shader, with the code for Vulkan (SPIR-V), Metal (MSL) and Direct3D 12 (DXIL). .hlsli files can be
                       included with #include, by a path relative to the shader; changing one cooks every shader in its
                       Assets/Raw again.
+                      Or C# files named <name>.shader.cs, with the package bottlenoselabs.Assetyard.Shaders.
           Models      Blender files named <name>.blend, or C# scripts named <name>.model.cs that describe a model with the package
                       bottlenoselabs.Assetyard.Models3D.Blender, cooked to <name>.glb (binary glTF). Needs Blender, from PATH, its
                       usual folder, or the ASSETYARD_BLENDER environment variable. Other .cs files can be included with

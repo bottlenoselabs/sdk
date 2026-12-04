@@ -1,0 +1,633 @@
+// Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
+
+using System.Globalization;
+using bottlenoselabs.Assetyard.Shaders;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Operations;
+
+namespace bottlenoselabs.Assetyard;
+
+/// <summary>
+///     The code in a shader's functions, from Roslyn's operations: the statements and expressions after the compiler worked out what they
+///     mean, with each conversion that C# does by itself.
+/// </summary>
+internal sealed partial class ShaderTranslator
+{
+    // HLSL's keywords and functions that a C# variable could be called, as a whole line of HLSL could mean something else then
+    private static readonly HashSet<string> ReservedNames = new(
+        """
+        abs all any asfloat asint asm asuint atan bool buffer cbuffer centroid clamp clip column_major compile cos cross ddx ddy degrees
+        determinant discard distance dot double exp export exp2 extern floor fmod frac fwidth globallycoupled groupshared half inline inout
+        length lerp line lineadj linear log log2 matrix max min mul nointerpolation noperspective normalize numthreads out packoffset pass
+        pixelfragment point pow precise radians register reflect refract row_major rsqrt sample sampler saturate shared sign sin sincos
+        smoothstep snorm sqrt static step string tan tbuffer technique texture transpose triangle triangleadj trunc uniform unorm unsigned
+        vector vertexfragment volatile
+        """.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries),
+        StringComparer.Ordinal);
+
+    // The functions of .NET that are one function in HLSL. Those of Shader have [Hlsl]
+    private static readonly Dictionary<string, string> MathFunctions = new(StringComparer.Ordinal)
+    {
+        ["Abs"] = "abs",
+        ["Acos"] = "acos",
+        ["Asin"] = "asin",
+        ["Atan"] = "atan",
+        ["Atan2"] = "atan2",
+        ["Ceiling"] = "ceil",
+        ["Cos"] = "cos",
+        ["Exp"] = "exp",
+        ["Floor"] = "floor",
+        ["Log2"] = "log2",
+        ["Max"] = "max",
+        ["Min"] = "min",
+        ["Pow"] = "pow",
+        ["Sin"] = "sin",
+        ["Sqrt"] = "sqrt",
+        ["Tan"] = "tan",
+        ["Truncate"] = "trunc"
+    };
+
+    private static readonly Dictionary<string, string> VectorFunctions = new(StringComparer.Ordinal)
+    {
+        ["Abs"] = "abs",
+        ["Clamp"] = "clamp",
+        ["Cos"] = "cos",
+        ["Cross"] = "cross",
+        ["Distance"] = "distance",
+        ["Dot"] = "dot",
+        ["Exp"] = "exp",
+        ["Length"] = "length",
+        ["Lerp"] = "lerp",
+        ["Log2"] = "log2",
+        ["Max"] = "max",
+        ["Min"] = "min",
+        ["Normalize"] = "normalize",
+        ["Reflect"] = "reflect",
+        ["Sin"] = "sin",
+        ["SquareRoot"] = "sqrt",
+        ["Truncate"] = "trunc"
+    };
+
+    private IMethodSymbol _method = null!;
+    private int _indentation;
+
+    private static string EscapeName(string name)
+    {
+        return ReservedNames.Contains(name) ? name + "_" : name;
+    }
+
+    private static string GetFieldName(ISymbol symbol)
+    {
+        return EscapeName(symbol.Name);
+    }
+
+    // xyz for XYZ
+    private static string GetSwizzle(string name)
+    {
+        return string.Concat(name.Select(char.ToLowerInvariant));
+    }
+
+    private static string GetLocalName(ISymbol symbol)
+    {
+        return EscapeName(symbol.Name);
+    }
+
+    private static InvalidDataException Error(IOperation operation, string message)
+    {
+        return ShaderSource.CreateError(operation.Syntax.GetLocation(), message);
+    }
+
+    private static InvalidDataException Unsupported(IOperation operation)
+    {
+        var code = operation.Syntax.ToString();
+        var line = code.Split('\n')[0].Trim();
+        return Error(operation, $"a shader can't use this C#: {line}");
+    }
+
+    private static string GetOperator(BinaryOperatorKind kind, IOperation operation)
+    {
+        return kind switch
+        {
+            BinaryOperatorKind.Add => "+",
+            BinaryOperatorKind.Subtract => "-",
+            BinaryOperatorKind.Multiply => "*",
+            BinaryOperatorKind.Divide => "/",
+            BinaryOperatorKind.Remainder => "%",
+            BinaryOperatorKind.LeftShift => "<<",
+            BinaryOperatorKind.RightShift => ">>",
+            BinaryOperatorKind.And => "&",
+            BinaryOperatorKind.Or => "|",
+            BinaryOperatorKind.ExclusiveOr => "^",
+            BinaryOperatorKind.ConditionalAnd => "&&",
+            BinaryOperatorKind.ConditionalOr => "||",
+            BinaryOperatorKind.Equals => "==",
+            BinaryOperatorKind.NotEquals => "!=",
+            BinaryOperatorKind.LessThan => "<",
+            BinaryOperatorKind.LessThanOrEqual => "<=",
+            BinaryOperatorKind.GreaterThan => ">",
+            BinaryOperatorKind.GreaterThanOrEqual => ">=",
+            _ => throw Unsupported(operation)
+        };
+    }
+
+    private static string GetLiteral(object? value, IOperation operation)
+    {
+        switch (value)
+        {
+            case bool boolean:
+                return boolean ? "true" : "false";
+
+            // The smallest one isn't a literal in HLSL: the minus isn't part of the number
+            case int.MinValue:
+                return "(-2147483647 - 1)";
+
+            case int number:
+                return number < 0 ? $"({number.ToString(CultureInfo.InvariantCulture)})" : number.ToString(CultureInfo.InvariantCulture);
+
+            case uint number:
+                return number.ToString(CultureInfo.InvariantCulture) + "u";
+
+            case float number when !float.IsFinite(number):
+                return $"asfloat({BitConverter.SingleToUInt32Bits(number).ToString(CultureInfo.InvariantCulture)}u)";
+
+            case float number:
+                var text = number.ToString("R", CultureInfo.InvariantCulture);
+                text = text.AsSpan().ContainsAny('.', 'E') ? text + "f" : text + ".0f";
+                return text[0] == '-' ? $"({text})" : text;
+
+            default:
+                throw Error(operation, operation.Type == null ? "a shader can't use this value" : GetTypeError(operation.Type));
+        }
+    }
+
+    private void AddFunctionBody(IMethodSymbol method, string signature)
+    {
+        _method = method;
+        _uses.Add(method, []);
+        var syntax = method.DeclaringSyntaxReferences[0].GetSyntax();
+        if (_compilation.GetSemanticModel(syntax.SyntaxTree).GetOperation(syntax) is not IMethodBodyOperation operation)
+        {
+            throw Error(method, $"{method.Name} has no code");
+        }
+
+        _functions.Append(signature).Append("\n{\n");
+        _indentation = 1;
+        AddStatements((operation.BlockBody ?? operation.ExpressionBody)!.Operations);
+        _functions.Append("}\n\n");
+    }
+
+    private void AddStatements(IEnumerable<IOperation> operations)
+    {
+        foreach (var operation in operations)
+        {
+            AddStatement(operation);
+        }
+    }
+
+    // The HLSL compiler's errors are for lines of the C# with this
+    private void AddLine(IOperation operation, string line)
+    {
+        var position = operation.Syntax.GetLocation().GetLineSpan();
+        _functions.Append(CultureInfo.InvariantCulture, $"#line {position.StartLinePosition.Line + 1} \"{position.Path.Replace('\\', '/')}\"\n");
+        AddLine(line);
+    }
+
+    private void AddLine(string line)
+    {
+        _functions.Append(' ', _indentation * 4).Append(line).Append('\n');
+    }
+
+    private void AddBlock(IOperation operation)
+    {
+        AddLine("{");
+        _indentation++;
+        AddStatement(operation);
+        _indentation--;
+        AddLine("}");
+    }
+
+    private void AddStatement(IOperation operation)
+    {
+        switch (operation)
+        {
+            // Braces, because C# can have the same name in two blocks that follow each other
+            case IBlockOperation block when block.Syntax.Parent is { } parent && parent.IsKind(Microsoft.CodeAnalysis.CSharp.SyntaxKind.Block):
+                AddLine("{");
+                _indentation++;
+                AddStatements(block.Operations);
+                _indentation--;
+                AddLine("}");
+                break;
+
+            case IBlockOperation block:
+                AddStatements(block.Operations);
+                break;
+
+            case IVariableDeclarationGroupOperation or IVariableDeclarationOperation:
+                foreach (var declaration in GetDeclarations(operation))
+                {
+                    AddLine(operation, declaration + ";");
+                }
+
+                break;
+
+            case IExpressionStatementOperation statement:
+                AddLine(statement, GetExpression(statement.Operation) + ";");
+                break;
+
+            case IConditionalOperation condition:
+                AddLine(condition, $"if ({GetExpression(condition.Condition)})");
+                AddBlock(condition.WhenTrue);
+                if (condition.WhenFalse != null)
+                {
+                    AddLine("else");
+                    AddBlock(condition.WhenFalse);
+                }
+
+                break;
+
+            case IForLoopOperation loop:
+                AddLine("{");
+                _indentation++;
+                AddStatements(loop.Before);
+                var bottom = loop.AtLoopBottom.Select(item => GetExpression(item is IExpressionStatementOperation expression ? expression.Operation : item));
+                AddLine(loop, $"for (; {(loop.Condition == null ? "true" : GetExpression(loop.Condition))}; {string.Join(", ", bottom)})");
+                AddBlock(loop.Body);
+                _indentation--;
+                AddLine("}");
+                break;
+
+            case IWhileLoopOperation { Condition: not null, ConditionIsUntil: false } loop:
+                var loopCondition = GetExpression(loop.Condition);
+                if (loop.ConditionIsTop)
+                {
+                    AddLine(loop, $"while ({loopCondition})");
+                    AddBlock(loop.Body);
+                }
+                else
+                {
+                    AddLine(loop, "do");
+                    AddBlock(loop.Body);
+                    AddLine($"while ({loopCondition});");
+                }
+
+                break;
+
+            case IBranchOperation { BranchKind: BranchKind.Break }:
+                AddLine(operation, "break;");
+                break;
+
+            case IBranchOperation { BranchKind: BranchKind.Continue }:
+                AddLine(operation, "continue;");
+                break;
+
+            // C# adds the last one at the end of a function that returns nothing
+            case IReturnOperation { ReturnedValue: null }:
+                AddLine("return;");
+                break;
+
+            case IReturnOperation { ReturnedValue: { } value }:
+                AddLine(operation, $"return {GetExpression(value)};");
+                break;
+
+            case IEmptyOperation:
+                break;
+
+            default:
+                throw Unsupported(operation);
+        }
+    }
+
+    private IEnumerable<string> GetDeclarations(IOperation operation)
+    {
+        var declarations = operation is IVariableDeclarationGroupOperation group ? group.Declarations : [(IVariableDeclarationOperation)operation];
+        foreach (var declarator in declarations.SelectMany(declaration => declaration.Declarators))
+        {
+            var local = declarator.Symbol;
+            if (local.IsConst)
+            {
+                // Where it's used, it's its value
+                continue;
+            }
+
+            if (local.RefKind != RefKind.None)
+            {
+                throw Unsupported(operation);
+            }
+
+            var type = GetTypeName(local.Type, declarator);
+            var initializer = declarator.GetVariableInitializer();
+            yield return initializer == null ? $"{type} {GetLocalName(local)}" : $"{type} {GetLocalName(local)} = {GetExpression(initializer.Value)}";
+        }
+    }
+
+    private string GetTypeName(ITypeSymbol? type, IOperation operation)
+    {
+        return type == null
+            ? throw Unsupported(operation)
+            : TryGetTypeName(type) ?? throw Error(operation, GetTypeError(type));
+    }
+
+    // In parentheses when it has operators, so the order is always that of C#
+    private string GetExpression(IOperation operation)
+    {
+        if (operation.ConstantValue is { HasValue: true } constant)
+        {
+            return GetLiteral(constant.Value, operation);
+        }
+
+        switch (operation)
+        {
+            case IParenthesizedOperation parenthesized:
+                return GetExpression(parenthesized.Operand);
+
+            case IConversionOperation { OperatorMethod: null } conversion:
+                var operand = GetExpression(conversion.Operand);
+                return SymbolEqualityComparer.Default.Equals(conversion.Type, conversion.Operand.Type)
+                    ? operand
+                    : $"(({GetTypeName(conversion.Type, conversion)})({operand}))";
+
+            case ILocalReferenceOperation local:
+                return GetLocalName(local.Local);
+
+            case IParameterReferenceOperation parameter when _uniformStages.ContainsKey(parameter.Parameter):
+                _uses[_method].Add((parameter.Parameter, parameter.Syntax.GetLocation()));
+                return GetBuiltInType(parameter.Parameter.Type) != null
+                    ? _globalNames[parameter.Parameter]
+                    : throw Error(operation, $"uniforms can't be used as a whole yet: use the fields of {parameter.Parameter.Name}");
+
+            case IParameterReferenceOperation parameter:
+                return GetLocalName(parameter.Parameter);
+
+            case IFieldReferenceOperation field:
+                return GetField(field);
+
+            case IPropertyReferenceOperation property:
+                return GetProperty(property);
+
+            case IInvocationOperation invocation:
+                return GetInvocation(invocation);
+
+            case IObjectCreationOperation creation:
+                return GetCreation(creation);
+
+            case IDefaultValueOperation:
+                return $"(({GetTypeName(operation.Type, operation)})0)";
+
+            case IBinaryOperation binary when IsOperatorSupported(binary.OperatorMethod) && !binary.IsLifted:
+                return GetBinary(binary);
+
+            case IUnaryOperation unary when IsOperatorSupported(unary.OperatorMethod) && !unary.IsLifted:
+                var unaryOperator = unary.OperatorKind switch
+                {
+                    UnaryOperatorKind.Minus => "-",
+                    UnaryOperatorKind.Plus => "+",
+                    UnaryOperatorKind.Not => "!",
+                    UnaryOperatorKind.BitwiseNegation => "~",
+                    _ => throw Unsupported(unary)
+                };
+                return $"({unaryOperator}{GetExpression(unary.Operand)})";
+
+            case IConditionalOperation { WhenFalse: not null } condition:
+                GetTypeName(condition.Type, condition);
+                return $"({GetExpression(condition.Condition)} ? {GetExpression(condition.WhenTrue)} : {GetExpression(condition.WhenFalse)})";
+
+            // HLSL would give a value to both sides in another order than C#, so only as a statement
+            case ISimpleAssignmentOperation { IsRef: false, Parent: IExpressionStatementOperation or IForLoopOperation } assignment:
+                return $"{GetExpression(assignment.Target)} = {GetExpression(assignment.Value)}";
+
+            case ICompoundAssignmentOperation { IsLifted: false, Parent: IExpressionStatementOperation or IForLoopOperation } assignment
+                when IsOperatorSupported(assignment.OperatorMethod):
+                return $"{GetExpression(assignment.Target)} {GetOperator(assignment.OperatorKind, assignment)}= {GetExpression(assignment.Value)}";
+
+            case IIncrementOrDecrementOperation { IsLifted: false, OperatorMethod: null, Parent: IExpressionStatementOperation or IForLoopOperation } increment:
+                return GetExpression(increment.Target) + (increment.Kind == OperationKind.Increment ? "++" : "--");
+
+            default:
+                throw Unsupported(operation);
+        }
+    }
+
+    private static bool IsOperatorSupported(IMethodSymbol? method)
+    {
+        return method == null || IsNumericsType(method.ContainingType);
+    }
+
+    private string GetBinary(IBinaryOperation binary)
+    {
+        // Only between what HLSL has, so not two strings
+        GetTypeName(binary.LeftOperand.Type, binary);
+        GetTypeName(binary.Type, binary);
+        var left = GetExpression(binary.LeftOperand);
+        var right = GetExpression(binary.RightOperand);
+        // HLSL compares each of a vector's values
+        if (binary.OperatorMethod != null && binary.OperatorKind is BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals && IsNumericsType(binary.LeftOperand.Type))
+        {
+            return binary.OperatorKind == BinaryOperatorKind.Equals ? $"all({left} == {right})" : $"any({left} != {right})";
+        }
+
+        return $"({left} {GetOperator(binary.OperatorKind, binary)} {right})";
+    }
+
+    private string GetField(IFieldReferenceOperation field)
+    {
+        if (field.Field.IsStatic)
+        {
+            return GetConstant(field);
+        }
+
+        return GetMember(field.Instance, field.Field, field);
+    }
+
+    private string GetProperty(IPropertyReferenceOperation property)
+    {
+        var symbol = property.Property;
+        if (IsNumericsType(symbol.ContainingType))
+        {
+            var type = GetTypeName(property.Type, property);
+            return (symbol.IsStatic, symbol.IsIndexer, symbol.Name) switch
+            {
+                (false, true, _) => $"{GetExpression(property.Instance!)}[{GetExpression(property.Arguments[0].Value)}]",
+                (true, _, "Zero") => $"(({type})0)",
+                (true, _, "One") => $"(({type})1)",
+                (true, _, "UnitX" or "UnitY" or "UnitZ" or "UnitW") => GetUnit(type, symbol.Name[^1]),
+                _ => throw Unsupported(property)
+            };
+        }
+
+        // An extension's properties are in a type of their own, in the class
+        if (symbol.ContainingAssembly.Name == typeof(Swizzles).Assembly.GetName().Name && IsSwizzles(symbol.ContainingType))
+        {
+            return $"{GetExpression(property.Instance!)}.{GetSwizzle(symbol.Name)}";
+        }
+
+        return !symbol.IsStatic && GetBackingField(symbol) != null
+            ? GetMember(property.Instance, symbol, property)
+            : throw Unsupported(property);
+
+        static bool IsSwizzles(INamedTypeSymbol? type)
+        {
+            return type != null && (type.Name == nameof(Swizzles) || IsSwizzles(type.ContainingType));
+        }
+    }
+
+    private static string GetUnit(string type, char axis)
+    {
+        var values = "XYZW"[..(type[^1] - '0')].Select(item => item == axis ? "1.0f" : "0.0f");
+        return $"{type}({string.Join(", ", values)})";
+    }
+
+    private static IFieldSymbol? GetBackingField(IPropertySymbol property)
+    {
+        return property.ContainingType.GetMembers().OfType<IFieldSymbol>().FirstOrDefault(field => SymbolEqualityComparer.Default.Equals(field.AssociatedSymbol, property));
+    }
+
+    private string GetMember(IOperation? instance, ISymbol member, IOperation operation)
+    {
+        if (instance is IParameterReferenceOperation parameter && _uniformStages.ContainsKey(parameter.Parameter) && GetBuiltInType(parameter.Parameter.Type) == null)
+        {
+            _uses[_method].Add((parameter.Parameter, operation.Syntax.GetLocation()));
+            return $"{_globalNames[parameter.Parameter]}_{member.Name}";
+        }
+
+        if (instance is null or IInstanceReferenceOperation)
+        {
+            throw Error(operation, $"a shader has no fields of its own: make {member.Name} a constant, or a parameter of its constructor for uniforms");
+        }
+
+        // A vector's X, Y, Z and W
+        return IsNumericsType(member.ContainingType)
+            ? $"{GetExpression(instance)}.{GetSwizzle(member.Name)}"
+            : $"{GetExpression(instance)}.{GetFieldName(member)}";
+    }
+
+    // static readonly, with a value that doesn't change
+    private string GetConstant(IFieldReferenceOperation reference)
+    {
+        var field = reference.Field;
+        if (_globalNames.TryGetValue(field, out var name))
+        {
+            return name;
+        }
+
+        if (!field.IsReadOnly || field.DeclaringSyntaxReferences.Length == 0 ||
+            field.DeclaringSyntaxReferences[0].GetSyntax() is not Microsoft.CodeAnalysis.CSharp.Syntax.VariableDeclaratorSyntax { Initializer: { } initializer })
+        {
+            throw Error(reference, $"a shader can only use static fields that are readonly and have their value where they're declared: {field.Name}");
+        }
+
+        var value = _compilation.GetSemanticModel(initializer.SyntaxTree).GetOperation(initializer.Value) ?? throw Unsupported(reference);
+        // Any constants in it are added before this one
+        var expression = GetExpression(value);
+        if (!SymbolEqualityComparer.Default.Equals(value.Type, field.Type))
+        {
+            expression = $"(({GetTypeName(field.Type, reference)})({expression}))";
+        }
+
+        name = GetGlobalName(field, field.Name);
+        _constants.Append(CultureInfo.InvariantCulture, $"static const {GetTypeName(field.Type, reference)} {name} = {expression};\n");
+        return name;
+    }
+
+    private string GetInvocation(IInvocationOperation invocation)
+    {
+        var method = invocation.TargetMethod;
+        // Named arguments can be in another order
+        var arguments = invocation.Arguments.OrderBy(argument => argument.Parameter!.Ordinal).Select(argument => GetExpression(argument.Value)).ToList();
+        if (IsLibraryType(method.ContainingType, nameof(Shader)))
+        {
+            var attribute = method.GetAttributes().FirstOrDefault(attribute => IsLibraryType(attribute.AttributeClass, nameof(HlslAttribute)));
+            return attribute == null ? throw Unsupported(invocation) : $"{attribute.ConstructorArguments[0].Value}({string.Join(", ", arguments)})";
+        }
+
+        if (method.ContainingType.ToDisplayString() is "System.MathF" or "System.Math")
+        {
+            GetTypeName(invocation.Type, invocation);
+            return MathFunctions.TryGetValue(method.Name, out var name) ? $"{name}({string.Join(", ", arguments)})" : throw Unsupported(invocation);
+        }
+
+        if (IsNumericsType(method.ContainingType))
+        {
+            GetTypeName(invocation.Type, invocation);
+            if (!method.IsStatic)
+            {
+                arguments.Insert(0, GetExpression(invocation.Instance!));
+            }
+
+            return (method.Name, arguments.Count) switch
+            {
+                ("LengthSquared", 1) => $"dot({arguments[0]}, {arguments[0]})",
+                // Vector2's, which HLSL doesn't have
+                ("Cross", 2) when method.ContainingType.Name != "Vector3" => throw Unsupported(invocation),
+                _ when VectorFunctions.TryGetValue(method.Name, out var name) => $"{name}({string.Join(", ", arguments)})",
+                _ => throw Unsupported(invocation)
+            };
+        }
+
+        if (method is not { MethodKind: MethodKind.Ordinary, IsGenericMethod: false } || method.DeclaringSyntaxReferences.Length == 0 ||
+            (!method.IsStatic && invocation.Instance is not IInstanceReferenceOperation))
+        {
+            throw Unsupported(invocation);
+        }
+
+        if (!_globalNames.ContainsKey(method))
+        {
+            GetGlobalName(method, method.Name);
+            _pendingMethods.Enqueue(method);
+        }
+
+        _uses[_method].Add((method, invocation.Syntax.GetLocation()));
+        return $"{_globalNames[method]}({string.Join(", ", arguments)})";
+    }
+
+    private string GetCreation(IObjectCreationOperation creation)
+    {
+        var type = GetTypeName(creation.Type, creation);
+        var arguments = creation.Arguments.OrderBy(argument => argument.Parameter!.Ordinal).ToList();
+        if (GetBuiltInType(creation.Type!) != null)
+        {
+            if (creation.Initializer != null || arguments.Any(argument => GetBuiltInType(argument.Parameter!.Type) == null))
+            {
+                throw Unsupported(creation);
+            }
+
+            return arguments.Count switch
+            {
+                0 => $"(({type})0)",
+                // The same value for each, which isn't a constructor in HLSL
+                1 => $"(({type})({GetExpression(arguments[0].Value)}))",
+                _ => $"{type}({string.Join(", ", arguments.Select(argument => GetExpression(argument.Value)))})"
+            };
+        }
+
+        // The parameters of a struct are its fields then, with the same names
+        var fields = GetFields(creation.Type!, _method);
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var argument in arguments)
+        {
+            if (creation.Constructor!.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() is not Microsoft.CodeAnalysis.CSharp.Syntax.RecordDeclarationSyntax ||
+                fields.All(field => field.Symbol.Name != argument.Parameter!.Name))
+            {
+                throw Error(creation, "a shader can only use the constructor of a record struct: set the fields of others in braces");
+            }
+
+            values[argument.Parameter!.Name] = GetExpression(argument.Value);
+        }
+
+        foreach (var initializer in creation.Initializer?.Initializers ?? [])
+        {
+            var target = (initializer as ISimpleAssignmentOperation)?.Target;
+            var member = target switch
+            {
+                IFieldReferenceOperation { Instance: IInstanceReferenceOperation } field => field.Field,
+                IPropertyReferenceOperation { Instance: IInstanceReferenceOperation } property => (ISymbol)property.Property,
+                _ => throw Unsupported(initializer)
+            };
+            values[member.Name] = GetExpression(((ISimpleAssignmentOperation)initializer).Value);
+        }
+
+        var fieldValues = fields.Select(field => values.GetValueOrDefault(field.Symbol.Name) ?? $"(({GetTypeName(field.Type, creation)})0)");
+        return $"{GetCreatorName(type)}({string.Join(", ", fieldValues)})";
+    }
+}

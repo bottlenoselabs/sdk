@@ -47,11 +47,11 @@ internal static class ModelCooker
     }
 
     /// <summary>
-    ///     Gets whether <paramref name="path" /> is C# that model scripts include, so it isn't cooked itself.
+    ///     Gets whether <paramref name="path" /> is C# that model scripts and shaders include, so it isn't cooked itself.
     /// </summary>
     public static bool IsInclude(string path)
     {
-        return !AssetProject.IsHidden(path) && HasExtension(path, CodeExtension) && !IsScript(path);
+        return !AssetProject.IsHidden(path) && HasExtension(path, CodeExtension) && !IsScript(path) && !ShaderCooker.IsCSharp(path);
     }
 
     /// <summary>

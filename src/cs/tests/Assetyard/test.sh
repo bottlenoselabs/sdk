@@ -43,24 +43,26 @@ echo "Installed: $(ls "$packages" | tr '\n' ' ')"
 dotnet assetyard cook
 cooked=Assets/Cooked
 # One file for each shader, and the include itself isn't cooked
-[[ "$(cd "$cooked/Shaders" && echo *)" == "Particles.shader Sprite.shader" ]] || { echo "Unexpected files:" >&2; ls "$cooked/Shaders" >&2; exit 1; }
+[[ "$(cd "$cooked/Shaders" && echo *)" == "Glow.shader Particles.shader Sprite.shader" ]] || { echo "Unexpected files:" >&2; ls "$cooked/Shaders" >&2; exit 1; }
 # What's in them
-for shader in Particles Sprite; do
+for shader in Glow Particles Sprite; do
     dotnet assetyard extract "$cooked/Shaders/$shader.shader" extracted >> extract.log
 done
-for shader in Sprite.vert Sprite.frag Particles.comp; do
+for shader in Glow.vert Glow.frag Sprite.vert Sprite.frag Particles.comp; do
     for extension in spv msl dxil; do
         [[ -s "extracted/$shader.$extension" ]] || { echo "Missing or empty: $shader.$extension" >&2; exit 1; }
     done
 done
-[[ "$(ls extracted | wc -l | tr -d ' ')" == "9" ]] || { echo "Unexpected files:" >&2; ls extracted >&2; exit 1; }
+[[ "$(ls extracted | wc -l | tr -d ' ')" == "15" ]] || { echo "Unexpected files:" >&2; ls extracted >&2; exit 1; }
 # Each stage only has the resources it uses itself
 for counts in "Sprite.vert: .* Samplers = 0, .* UniformBuffers = 2,.* uniform buffers of 64, 168 bytes" "Sprite.frag: .* Samplers = 1, .* UniformBuffers = 0,.* uniform buffers of 0 bytes" \
-    "Particles.comp: .* WritableStorageBuffers = 1, .* ThreadsX = 64, ThreadsY = 1,"; do
+    "Glow.frag: .* UniformBuffers = 1,.* uniform buffers of 24 bytes" "Particles.comp: .* WritableStorageBuffers = 1, .* ThreadsX = 64, ThreadsY = 1,"; do
     grep -q "$counts" extract.log || { echo "Missing: $counts. The output:" >&2; cat extract.log >&2; exit 1; }
 done
 # The include's tint is in the Metal shader
 grep -q "0.5" extracted/Sprite.frag.msl || { echo "Sprite.frag.msl doesn't use Colors.hlsli" >&2; exit 1; }
+# The shader in C# is also a valid single-file app, so editors can show its errors, with the packed library
+dotnet build Assets/Raw/Shaders/Glow.shader.cs --verbosity quiet --nologo --property:PublishAot=false
 if dotnet assetyard extract Assets/Raw/Data/Level1.json extracted > extract.log 2>&1 || ! grep -q "It isn't a cooked shader" extract.log; then
     echo "Extracting a file that isn't a shader should fail:" >&2; cat extract.log >&2
     exit 1
@@ -82,6 +84,14 @@ fi
 grep -q "Broken.hlsl:3:12: error: use of undeclared identifier 'undefinedThing'" cook.log ||
     { echo "Unexpected error output:" >&2; cat cook.log >&2; exit 1; }
 [[ ! -e "$cooked/Shaders/Broken.shader" ]] || { echo "A broken shader was cooked" >&2; exit 1; }
+# The same for one in C#, also for C# that a GPU can't run
+printf 'using System.Numerics;\nusing bottlenoselabs.Assetyard.Shaders;\npublic sealed class Broken : Shader\n{\n    public Vector4 FragmentMain() => new("text".Length);\n}\n' > Assets/Raw/Shaders/BrokenToo.shader.cs
+if dotnet assetyard cook > cook.log 2>&1 || ! grep -q "BrokenToo.shader.cs:5:[0-9]*: error: a shader can't use" cook.log; then
+    echo "Unexpected output for a broken shader in C#:" >&2; cat cook.log >&2
+    exit 1
+fi
+rm Assets/Raw/Shaders/BrokenToo.shader.cs
+
 # A shader without a stage: the one in the comment doesn't count
 printf '// FragmentMain() is missing\nfloat4 main() : SV_Target0\n{\n    return 1;\n}\n' > Assets/Raw/Shaders/NoStage.hlsl
 if dotnet assetyard cook > cook.log 2>&1 || ! grep -q "NoStage.hlsl: it has no VertexMain, FragmentMain or ComputeMain function" cook.log; then

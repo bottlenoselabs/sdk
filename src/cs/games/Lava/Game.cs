@@ -36,7 +36,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
             return;
         }
 
-        // Cooked by Assetyard from Assets/Raw/Shaders/Lava.hlsl. In Debug they're reloaded when they're cooked again, and so
+        // Cooked by Assetyard from Assets/Raw/Shaders/Lava.shader.cs. In Debug they're reloaded when they're cooked again, and so
         // is the pipeline: this code doesn't change
         if (!_device.TryLoadGraphicsShader("Shaders/Lava", GpuGraphicsShaderStage.Vertex, out _vertexShader) ||
             !_device.TryLoadGraphicsShader("Shaders/Lava", GpuGraphicsShaderStage.Fragment, out _fragmentShader))
@@ -94,11 +94,9 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
             StoreOp = GpuRenderTargetStoreOp.Store
         });
         renderPass.BindPipeline(_pipeline);
-        commandBuffer.PushFragmentShaderUniformData(new Vector4(
+        commandBuffer.PushFragmentShaderUniformData(new LavaUniforms(
             (float)_time.TotalSeconds,
-            _window.SizeInPixels.Width,
-            _window.SizeInPixels.Height,
-            0.0f));
+            new Vector2(_window.SizeInPixels.Width, _window.SizeInPixels.Height)));
         renderPass.DrawPrimitives(3, 1, 0, 0);
         renderPass.End();
         commandBuffer.Submit();

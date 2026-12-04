@@ -52,12 +52,12 @@ internal static class Cooker
     }
 
     /// <summary>
-    ///     Cooks every shader of <paramref name="project" />, after an include they may use changed.
+    ///     Cooks every HLSL shader of <paramref name="project" />, after an include they may use changed.
     /// </summary>
     public static void CookShaders(AssetProject project, ShaderCross shaderCross)
     {
         var shaders = Directory.EnumerateFiles(project.RawPath, "*", SearchOption.AllDirectories)
-            .Where(path => ShaderCooker.IsShader(path) && !IsInHiddenFolder(project, path));
+            .Where(path => ShaderCooker.IsShader(path) && !ShaderCooker.IsCSharp(path) && !IsInHiddenFolder(project, path));
         Parallel.ForEach(shaders, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, shader =>
             ShaderCooker.Cook(project, shader, shaderCross));
     }

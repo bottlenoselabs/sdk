@@ -1,6 +1,6 @@
 <!--
   Package bottlenoselabs.Assetyard: a .NET tool that cooks a game's assets, from Assets/Raw into Assets/Cooked: `assetyard cook`
-  once, or `assetyard watch` while the game runs. Shaders are the first kind of asset: HLSL is compiled to SPIR-V, MSL and DXIL with
+  once, or `assetyard watch` while the game runs. Shaders are the first kind of asset: HLSL, or C# translated to it, is compiled to SPIR-V, MSL and DXIL with
   SDL_shadercross, which each platform package carries for its own platform, from lib/shadercross/<platform>/
   (ext/build-shadercross.sh). Models are cooked to glTF with Blender, which isn't in the packages: it's found on the computer.
 
@@ -20,9 +20,11 @@
     <ToolCommandName>assetyard</ToolCommandName>
     <RuntimeIdentifiers>win-x64;win-arm64;osx-x64;osx-arm64;linux-x64;linux-arm64</RuntimeIdentifiers>
     <SelfContained>false</SelfContained>
+    <!-- Not Roslyn's messages in other languages -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- The tool's SDL_shadercross .dll files are in tools/, not lib/ -->
     <NoWarn>$(NoWarn);NU5100</NoWarn>
-    <!-- Assetyard: MIT, like this repository. The SDL_shadercross it carries: zlib (SDL_shadercross, SDL), Apache 2.0 (SPIRV-Cross),
+    <!-- Assetyard: MIT, like this repository, and so is Roslyn. The SDL_shadercross it carries: zlib (SDL_shadercross, SDL), Apache 2.0 (SPIRV-Cross),
          LLVM's University of Illinois/NCSA license (DirectXShaderCompiler), and what's in that: Apache 2.0 (SPIRV-Tools), MIT
          (SPIRV-Headers, DirectX-Headers) -->
     <PackageLicenseExpression>MIT AND Zlib AND Apache-2.0 AND NCSA</PackageLicenseExpression>
@@ -38,10 +40,22 @@
     <Compile Include="../../GameEngine/SDL/GPU/ShaderFile.cs" Link="ShaderFile.cs" />
   </ItemGroup>
 
+  <!-- Shaders in C# are translated to HLSL: Roslyn reads them, with the library that they use -->
+  <ItemGroup>
+    <ProjectReference Include="../Assetyard.Shaders/Assetyard.Shaders.csproj" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Assetyard.Tool.Tests" />
+  </ItemGroup>
+
   <ItemGroup>
     <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="README.md" />
     <!-- Run inside Blender, to cook models -->
     <None Update="Blender/*.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Of the libraries in the tool -->
+    <None Update="Licenses/*.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- SDL_shadercross for the platform being built or packed (this computer's for a plain build), in shadercross/ next to the tool.

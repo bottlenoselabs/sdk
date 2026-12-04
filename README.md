@@ -35,6 +35,7 @@ Use one in your `.csproj`:
 | `bottlenoselabs.SDL.Native` | SDL's native library for Windows, macOS and Linux | `bottlenoselabs.SDL` |
 | `bottlenoselabs.SDL.ShaderCross.Native` | [SDL_shadercross](https://github.com/libsdl-org/SDL_shadercross)'s native library, for apps that compile shaders while they run | You, when you need it |
 | `bottlenoselabs.Assetyard.Models3D.Blender` | Describe 3D models in C#, which Assetyard cooks with Blender | Your model scripts, with `#:package` |
+| `bottlenoselabs.Assetyard.Shaders` | Write shaders in C#, which Assetyard cooks. An experiment, for simple shaders | Your shaders, with `#:package` |
 
 | Tool | What it is | Install |
 | --- | --- | --- |
