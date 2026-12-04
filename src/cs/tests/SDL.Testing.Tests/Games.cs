@@ -1,6 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Diagnostics;
 using System.Reflection;
 
 namespace bottlenoselabs.SDL.Testing.Tests;
@@ -14,6 +15,9 @@ internal static class Games
     ///     Gets the path of the repository's folder.
     /// </summary>
     public static string RepositoryPath { get; } = FindRepository();
+
+    // Once, as tests that run at the same time would write the same files
+    private static readonly Lazy<string> CookedTestShaders = new(CookTestShaders);
 
     private static bool HasDummyDriver => Environment.GetEnvironmentVariable("SDL_VIDEODRIVER") == "dummy";
 
@@ -51,6 +55,27 @@ internal static class Games
     {
         return Directory.EnumerateFiles(Path.GetDirectoryName(gamePath)!, $"*{name}*")
             .Any(path => Path.GetExtension(path) is ".dylib" or ".so" or ".dll");
+    }
+
+    /// <summary>
+    ///     Cooks the test game's shaders, and gets the path of one.
+    /// </summary>
+    public static string CookTestShader(string name)
+    {
+        Assert.SkipUnless(
+            Directory.Exists(Path.Combine(Path.GetDirectoryName(GetAssemblyPath("Assetyard"))!, "shadercross")),
+            "Needs SDL_shadercross: run ext/build-shadercross.sh");
+        return Path.Combine(CookedTestShaders.Value, name + ".shader");
+    }
+
+    private static string CookTestShaders()
+    {
+        var project = Path.Combine(RepositoryPath, "src/cs/tests/SDL.Testing.Tests.Game");
+        using var process = Process.Start(new ProcessStartInfo("dotnet", [GetAssemblyPath("Assetyard"), "cook", project]) { RedirectStandardError = true })!;
+        var errors = process.StandardError.ReadToEnd();
+        process.WaitForExit();
+        Assert.True(process.ExitCode == 0, errors);
+        return Path.Combine(project, "Assets/Cooked/Shaders");
     }
 
     private static string FindRepository()

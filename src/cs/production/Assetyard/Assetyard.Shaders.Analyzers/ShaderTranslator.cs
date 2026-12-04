@@ -16,6 +16,7 @@ internal sealed partial class ShaderTranslator
 {
     private const string LibraryNamespace = "bottlenoselabs.Assetyard.Shaders";
     private const string ShaderClass = "Shader";
+    private const string TextureClass = "Texture2D";
     private const int RegisterSize = 16;
 
     private readonly CSharpCompilation _compilation;
@@ -23,6 +24,7 @@ internal sealed partial class ShaderTranslator
 
     // Each part of the HLSL, in the order it's needed
     private readonly StringBuilder _uniforms = new();
+    private readonly StringBuilder _textures = new();
     private readonly StringBuilder _structs = new();
     private readonly StringBuilder _constants = new();
     private readonly StringBuilder _prototypes = new();
@@ -31,6 +33,7 @@ internal sealed partial class ShaderTranslator
     private readonly Dictionary<ISymbol, string> _globalNames = new(SymbolEqualityComparer.Default);
     private readonly HashSet<string> _usedGlobalNames = new(StringComparer.Ordinal);
     private readonly Dictionary<ISymbol, ShaderStage> _uniformStages = new(SymbolEqualityComparer.Default);
+    private readonly HashSet<ISymbol> _textureParameters = new(SymbolEqualityComparer.Default);
     private readonly HashSet<ISymbol> _structsWithSemantics = new(SymbolEqualityComparer.Default);
     private readonly HashSet<ISymbol> _structsInProgress = new(SymbolEqualityComparer.Default);
     private readonly Queue<IMethodSymbol> _pendingMethods = new();
@@ -137,7 +140,7 @@ internal sealed partial class ShaderTranslator
             _usedGlobalNames.Add($"{stage}Main");
         }
 
-        Try(AddUniforms);
+        Try(AddResources);
         var varyings = entryPoints.FirstOrDefault(entryPoint => entryPoint.Stage == ShaderStage.Vertex).Method?.ReturnType;
         foreach (var (stage, method) in entryPoints)
         {
@@ -156,7 +159,7 @@ internal sealed partial class ShaderTranslator
         }
 
         var hlsl = new StringBuilder($"// From {fileName}, by Assetyard\n");
-        foreach (var part in new[] { _uniforms, _structs, _constants, _prototypes, _functions })
+        foreach (var part in new[] { _uniforms, _textures, _structs, _constants, _prototypes, _functions })
         {
             if (part.Length > 0)
             {
@@ -167,8 +170,8 @@ internal sealed partial class ShaderTranslator
         return new ShaderTranslation(hlsl.ToString(), _errors, [.. entryPoints.Select(entryPoint => entryPoint.Method)], _bodies);
     }
 
-    // Each is a cbuffer with the same layout as the C# struct, whatever that is: packoffset says where each field is
-    private void AddUniforms()
+    // What the game gives to the shader: the parameters of its constructor
+    private void AddResources()
     {
         if (_shader.InstanceConstructors.Length != 1)
         {
@@ -179,7 +182,19 @@ internal sealed partial class ShaderTranslator
         foreach (var parameter in _shader.InstanceConstructors[0].Parameters)
         {
             var isVertex = HasAttribute(parameter, "VertexUniformsAttribute");
-            if (isVertex == HasAttribute(parameter, "FragmentUniformsAttribute"))
+            var isFragment = HasAttribute(parameter, "FragmentUniformsAttribute");
+            if (IsTexture(parameter.Type))
+            {
+                if (isVertex || isFragment)
+                {
+                    throw Error(Diagnostics.UniformParameter, parameter, $"{parameter.Name} is a texture, and not uniforms: it has no attribute");
+                }
+
+                AddTexture(parameter);
+                continue;
+            }
+
+            if (isVertex == isFragment)
             {
                 throw Error(Diagnostics.UniformParameter, parameter, $"{parameter.Name} needs either [VertexUniforms] or [FragmentUniforms]");
             }
@@ -188,25 +203,45 @@ internal sealed partial class ShaderTranslator
             slots.TryGetValue(stage, out var slot);
             slots[stage] = slot + 1;
             _uniformStages.Add(parameter, stage);
-            var name = GetGlobalName(parameter, parameter.Name);
-            _uniforms.Append($"cbuffer {stage}Uniforms{slot} : register(b{slot}, space{(isVertex ? 1 : 3)})\n{{\n");
-            if (GetBuiltInType(parameter.Type) is { } type)
-            {
-                AddUniform(parameter, parameter.Type, type, name, 0);
-            }
-            else
-            {
-                var offset = 0;
-                foreach (var field in GetFields(parameter.Type, parameter))
-                {
-                    var fieldType = GetBuiltInType(field.Type) ?? throw Error(Diagnostics.UniformType, field.Symbol, "a struct in a struct can't be in uniforms yet");
-                    AddUniform(field.Symbol, field.Type, fieldType, $"{name}_{field.Symbol.Name}", offset);
-                    offset += GetSize(field.Type);
-                }
-            }
-
-            _uniforms.Append("};\n\n");
+            AddUniforms(parameter, stage, slot);
         }
+    }
+
+    // SDL has the fragment stage's textures in space2, each with the sampler that has the same number
+    private void AddTexture(IParameterSymbol parameter)
+    {
+        var slot = _textureParameters.Count;
+        _textureParameters.Add(parameter);
+        var name = GetGlobalName(parameter, parameter.Name);
+        _usedGlobalNames.Add(GetSamplerName(name));
+        _textures.Append($"Texture2D<float4> {name} : register(t{slot}, space2);\n");
+        _textures.Append($"SamplerState {GetSamplerName(name)} : register(s{slot}, space2);\n");
+    }
+
+    // A cbuffer with the same layout as the C# struct, whatever that is: packoffset says where each field is
+    private void AddUniforms(
+        IParameterSymbol parameter,
+        ShaderStage stage,
+        int slot)
+    {
+        var name = GetGlobalName(parameter, parameter.Name);
+        _uniforms.Append($"cbuffer {stage}Uniforms{slot} : register(b{slot}, space{(stage == ShaderStage.Vertex ? 1 : 3)})\n{{\n");
+        if (GetBuiltInType(parameter.Type) is { } type)
+        {
+            AddUniform(parameter, parameter.Type, type, name, 0);
+        }
+        else
+        {
+            var offset = 0;
+            foreach (var field in GetFields(parameter.Type, parameter))
+            {
+                var fieldType = GetBuiltInType(field.Type) ?? throw Error(Diagnostics.UniformType, field.Symbol, "a struct in a struct can't be in uniforms yet");
+                AddUniform(field.Symbol, field.Type, fieldType, $"{name}_{field.Symbol.Name}", offset);
+                offset += GetSize(field.Type);
+            }
+        }
+
+        _uniforms.Append("};\n\n");
     }
 
     private void AddUniform(
@@ -336,6 +371,12 @@ internal sealed partial class ShaderTranslator
     {
         var parameters = method.Parameters.Select(parameter =>
         {
+            if (IsTexture(parameter.Type))
+            {
+                var name = GetLocalName(parameter);
+                return $"Texture2D<float4> {name}, SamplerState {GetSamplerName(name)}";
+            }
+
             var modifier = parameter.RefKind switch
             {
                 RefKind.Ref => "inout ",
@@ -374,6 +415,11 @@ internal sealed partial class ShaderTranslator
             if (_uniformStages.TryGetValue(symbol, out var uniformStage) && uniformStage != stage)
             {
                 throw new ShaderException(Diagnostics.UniformOfOtherStage, location, $"{symbol.Name} has the uniforms of the {uniformStage} stage, and this is used in the {stage} stage");
+            }
+
+            if (_textureParameters.Contains(symbol) && stage != ShaderStage.Fragment)
+            {
+                throw new ShaderException(Diagnostics.TextureInVertexStage, location, $"{symbol.Name} is a texture, which only the fragment stage can use, and this is used in the {stage} stage");
             }
 
             if (symbol is IMethodSymbol calledMethod)
@@ -449,6 +495,11 @@ internal sealed partial class ShaderTranslator
         };
     }
 
+    private static bool IsTexture(ITypeSymbol? type)
+    {
+        return IsLibraryType(type, TextureClass);
+    }
+
     private static bool IsMatrix(ITypeSymbol? type)
     {
         return IsNumericsType(type) && type!.Name == "Matrix4x4";
@@ -461,11 +512,21 @@ internal sealed partial class ShaderTranslator
 
     private string GetTypeName(ITypeSymbol type, ISymbol usedBy)
     {
-        return TryGetTypeName(type) ?? throw Error(Diagnostics.UnsupportedType, usedBy, GetTypeError(type));
+        return TryGetTypeName(type) ?? throw Error(GetTypeErrorKind(type), usedBy, GetTypeError(type));
+    }
+
+    private static DiagnosticDescriptor GetTypeErrorKind(ITypeSymbol type)
+    {
+        return IsTexture(type) ? Diagnostics.TextureAsValue : Diagnostics.UnsupportedType;
     }
 
     private static string GetTypeError(ITypeSymbol type)
     {
+        if (IsTexture(type))
+        {
+            return "a texture can't be a value: a shader can only sample it, or give it to a function";
+        }
+
         return $"a shader can't use {type.ToDisplayString()}" + type.SpecialType switch
         {
             SpecialType.System_Double => ": use float",
@@ -558,6 +619,11 @@ internal sealed partial class ShaderTranslator
 
         _structs.Append("    return result;\n}\n\n");
         return name;
+    }
+
+    private static string GetSamplerName(string textureName)
+    {
+        return $"{textureName}_Sampler";
     }
 
     private static string GetCreatorName(string structName)

@@ -23,12 +23,13 @@ internal static partial class ShaderCooker
     // The files each shader in C# included when it was last cooked, with when they were last written: they can be outside of Assets/Raw
     private static readonly ConcurrentDictionary<string, Dictionary<string, DateTime>> CSharpIncludes = new(StringComparer.OrdinalIgnoreCase);
 
-    // SDL_shadercross's name for each stage, the extension of its extracted code, and the space that SDL has its uniform buffers in
-    private static readonly (ShaderFileStage Stage, string Name, string Extension, uint UniformSpace)[] Stages =
+    // SDL_shadercross's name for each stage, the extension of its extracted code, and the spaces that SDL has its textures and its
+    // uniform buffers in
+    private static readonly (ShaderFileStage Stage, string Name, string Extension, uint TextureSpace, uint UniformSpace)[] Stages =
     [
-        (ShaderFileStage.Vertex, "vertex", ".vert", 1),
-        (ShaderFileStage.Fragment, "fragment", ".frag", 3),
-        (ShaderFileStage.Compute, "compute", ".comp", 2)
+        (ShaderFileStage.Vertex, "vertex", ".vert", 0, 1),
+        (ShaderFileStage.Fragment, "fragment", ".frag", 2, 3),
+        (ShaderFileStage.Compute, "compute", ".comp", 0, 2)
     ];
 
     private static readonly (ShaderFileFormat Format, string Name, string Extension)[] Formats =
@@ -108,12 +109,12 @@ internal static partial class ShaderCooker
             var source = Comments().Replace(File.ReadAllText(hlslPath), " ");
             var entryPoints = EntryPoints().Matches(source).Select(match => match.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
             var stages = new List<ShaderFile.Stage>();
-            foreach (var (stage, name, _, uniformSpace) in Stages)
+            foreach (var (stage, name, _, textureSpace, uniformSpace) in Stages)
             {
                 var entryPoint = GetEntryPoint(stage);
                 if (entryPoints.Contains(entryPoint))
                 {
-                    stages.Add(Compile(rawPath, hlslPath, stage, name, uniformSpace, entryPoint, shaderCross, temporaryFolder.FullName));
+                    stages.Add(Compile(rawPath, hlslPath, stage, name, textureSpace, uniformSpace, entryPoint, shaderCross, temporaryFolder.FullName));
                 }
             }
 
@@ -238,6 +239,7 @@ internal static partial class ShaderCooker
         string hlslPath,
         ShaderFileStage stage,
         string stageName,
+        uint textureSpace,
         uint uniformSpace,
         string entryPoint,
         ShaderCross shaderCross,
@@ -246,9 +248,17 @@ internal static partial class ShaderCooker
         var codes = Formats
             .Select(format => new ShaderFile.Code(format.Format, Run(format.Name)))
             .ToList();
-        var uniformSizes = SpirvUniforms.GetSizes(codes.First(code => code.Format == ShaderFileFormat.Spirv).Data.ToArray(), uniformSpace);
+        var spirv = codes.First(code => code.Format == ShaderFileFormat.Spirv).Data.ToArray();
+        var uniformSizes = SpirvResources.GetUniformSizes(spirv, uniformSpace);
         using var json = JsonDocument.Parse(Run("JSON"));
-        return new ShaderFile.Stage(stage, entryPoint, ReadCounts(json.RootElement, stage), uniformSizes, codes);
+        var counts = ReadCounts(json.RootElement, stage);
+        // SDL_shadercross only counts what the shader uses, and SDL needs the slots before the last one too
+        counts = counts with
+        {
+            Samplers = Math.Max(counts.Samplers, SpirvResources.GetSamplerSlotCount(spirv, textureSpace)),
+            UniformBuffers = Math.Max(counts.UniformBuffers, (uint)uniformSizes.Length)
+        };
+        return new ShaderFile.Stage(stage, entryPoint, counts, uniformSizes, codes);
 
         byte[] Run(string format)
         {

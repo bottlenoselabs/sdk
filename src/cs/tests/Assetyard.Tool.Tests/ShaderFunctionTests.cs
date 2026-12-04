@@ -43,6 +43,37 @@ public sealed class ShaderFunctionTests
         Assert.Equal((0, 0.5f, 1), (Shader.SmoothStep(1, 3, 0), Shader.SmoothStep(1, 3, 2), Shader.SmoothStep(1, 3, 4)));
     }
 
+    [Fact]
+    public void TexturesGiveTheNearestPixelOrAMix()
+    {
+        // 0 1
+        // 2 4
+        Vector4[] pixels = [Vector4.Zero, Vector4.One, new(2), new(4)];
+        var center = new Vector2(0.5f);
+        var topLeftPixel = new Vector2(0.25f);
+
+        var nearest = new Texture2D(2, 2, pixels);
+        Assert.Equal(Vector4.Zero, nearest.Sample(new Vector2(0.49f)));
+        Assert.Equal(new Vector4(4), nearest.Sample(new Vector2(0.51f)));
+        Assert.Equal(new Vector4(4), nearest.Sample(new Vector2(-0.01f)));
+        Assert.Equal(Vector4.One, nearest.Sample(new Vector2(-1.25f, 2.25f)));
+
+        var linear = new Texture2D(2, 2, pixels) { IsLinear = true };
+        Assert.Equal(Vector4.Zero, linear.Sample(topLeftPixel));
+        Assert.Equal(new Vector4(1.75f), linear.Sample(center));
+        Assert.Equal(new Vector4(1.75f), linear.Sample(Vector2.Zero));
+
+        var clamped = new Texture2D(2, 2, pixels) { IsLinear = true, IsClamped = true };
+        Assert.Equal(Vector4.Zero, clamped.Sample(Vector2.Zero));
+        Assert.Equal(new Vector4(4), clamped.Sample(new Vector2(9)));
+    }
+
+    [Fact]
+    public void ATextureHasAsManyPixelsAsItsSize()
+    {
+        Assert.Throws<ArgumentException>(() => new Texture2D(2, 2, new Vector4[3]));
+    }
+
     private static void Check(
         Func<float, float> number,
         Func<Vector2, Vector2> vector2,

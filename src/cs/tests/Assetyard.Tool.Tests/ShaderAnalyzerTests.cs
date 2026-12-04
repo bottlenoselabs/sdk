@@ -132,6 +132,17 @@ public sealed class ShaderAnalyzerTests : IDisposable
     [InlineData("BLSHADER0026", "public struct S { public float A; public void Change() { this = default; } } public sealed class Test : Shader { public Vector4 FragmentMain() { var s = new S(); s.Change(); return new(s.A); } }")]
     [InlineData("BLSHADER0026", "public struct S { public float A; public void Change() { A++; } } public sealed class Test : Shader { public Vector4 FragmentMain() { var s = new S(); s.Change(); return new(s.A); } }")]
     [InlineData("BLSHADER0026", "public struct S { public float A; public void Change() { Set(ref A); } private static void Set(ref float a) { a = 1; } } public sealed class Test : Shader { public Vector4 FragmentMain() { var s = new S(); s.Change(); return new(s.A); } }")]
+    [InlineData("BLSHADER0011", "public sealed class Test([FragmentUniforms] Texture2D t) : Shader { public Vector4 FragmentMain() => t.Sample(Vector2.Zero); }")]
+    [InlineData("BLSHADER0031", "public sealed class Test(Texture2D t) : Shader { public Vector4 VertexMain() => t.Sample(Vector2.Zero); }")]
+    [InlineData("BLSHADER0031", "public sealed class Test(Texture2D t) : Shader { public Vector4 VertexMain() => Get(t); private static Vector4 Get(Texture2D t) => t.Sample(Vector2.Zero); }")]
+    [InlineData("BLSHADER0032", "public sealed class Test(Texture2D t) : Shader { public Vector4 FragmentMain() { var x = t; return x.Sample(Vector2.Zero); } }")]
+    [InlineData("BLSHADER0032", "public sealed class Test(Texture2D a, Texture2D b) : Shader { public Vector4 FragmentMain() => (1 > 2 ? a : b).Sample(Vector2.Zero); }")]
+    [InlineData("BLSHADER0032", "public sealed class Test(Texture2D t) : Shader { public Vector4 FragmentMain() => Get().Sample(Vector2.Zero); private Texture2D Get() => t; }")]
+    [InlineData("BLSHADER0032", "public sealed class Test(Texture2D t) : Shader { public Vector4 FragmentMain() => Get(null!); private static Vector4 Get(Texture2D t) => t.Sample(Vector2.Zero); }")]
+    [InlineData("BLSHADER0032", "public sealed class Test(Texture2D t) : Shader { public Vector4 FragmentMain() => new(t.IsLinear ? 1 : 0); }")]
+    [InlineData("BLSHADER0032", "public sealed class Test(Texture2D t) : Shader { public Vector4 FragmentMain() { var x = new Texture2D(1, 1, default); return default; } }")]
+    [InlineData("BLSHADER0032", "public struct S { public Texture2D T; } public sealed class Test(Texture2D t) : Shader { public Vector4 FragmentMain() { S s; s.T = t; return default; } }")]
+    [InlineData("BLSHADER0032", "public sealed class Test(Texture2D a, Texture2D b) : Shader { public Vector4 FragmentMain() { a = b; return default; } }")]
     public void EachKindOfErrorHasItsOwnId(string id, string code)
     {
         var exception = Assert.Throws<InvalidDataException>(() => Translate(code));
@@ -179,7 +190,7 @@ public sealed class ShaderAnalyzerTests : IDisposable
         const string code =
             """
             public record struct Uniforms(float Time, Vector2 Size);
-            public sealed class Test([FragmentUniforms] Uniforms uniforms, [VertexUniforms] Vector4 offset) : Shader
+            public sealed class Test([FragmentUniforms] Uniforms uniforms, [VertexUniforms] Vector4 offset, Texture2D image) : Shader
             {
                 private static readonly Vector3 Tint = new(1, 2, 3);
                 public struct Varyings { public Vector2 TexCoord; [Position] public Vector4 Position; }
@@ -194,8 +205,9 @@ public sealed class ShaderAnalyzerTests : IDisposable
                     var sum = 0f;
                     for (var i = 0; i < 3; i++) { sum += Get(input.TexCoord, i) * uniforms.Time; }
                     while (sum > 1) { sum /= uniforms.Size.Length(); }
-                    return new Vector4(sum > 0 ? Tint : Vector3.One, 1);
+                    return new Vector4(sum > 0 ? Tint : Vector3.One, 1) * GetColor(image, input.TexCoord);
                 }
+                private static Vector4 GetColor(Texture2D texture, Vector2 position) => texture.Sample(position);
                 private static float Get(Vector2 position, int i) => Sin(position.X + i) * MathF.Sqrt(2);
             }
             """;

@@ -6,21 +6,24 @@ using System.Runtime.InteropServices;
 namespace bottlenoselabs.Assetyard;
 
 /// <summary>
-///     Reads from SPIR-V how large a shader's uniform buffers are, which SDL_shadercross doesn't say. The numbers are from the SPIR-V
+///     Reads from SPIR-V what SDL_shadercross doesn't say: how large a shader's uniform buffers are, and how many slots it needs for its
+///     textures when it doesn't use all of them. The numbers are from the SPIR-V
 ///     specification: https://registry.khronos.org/SPIR-V/specs/unified1/SPIRV.html.
 /// </summary>
-internal sealed class SpirvUniforms
+internal sealed class SpirvResources
 {
     private const int HeaderLength = 5;
+    private const uint UniformConstantStorageClass = 0;
     private const uint UniformStorageClass = 2;
 
     // Each instruction that says what a type, constant or variable is, by the identifier it gives it
     private readonly Dictionary<uint, uint[]> _instructions = [];
     private readonly List<uint> _uniformVariables = [];
+    private readonly List<uint> _constantVariables = [];
     private readonly Dictionary<(uint Target, Decoration Decoration), uint> _decorations = [];
     private readonly Dictionary<(uint Struct, uint Member, Decoration Decoration), uint> _memberDecorations = [];
 
-    private SpirvUniforms(ReadOnlySpan<uint> words)
+    private SpirvResources(ReadOnlySpan<uint> words)
     {
         for (var i = HeaderLength; i < words.Length;)
         {
@@ -41,6 +44,7 @@ internal sealed class SpirvUniforms
         TypeFloat = 22,
         TypeVector = 23,
         TypeMatrix = 24,
+        TypeSampler = 26,
         TypeArray = 28,
         TypeStruct = 30,
         TypePointer = 32,
@@ -67,9 +71,9 @@ internal sealed class SpirvUniforms
     /// </summary>
     /// <param name="spirv">The shader's code.</param>
     /// <param name="space">The HLSL space of the stage's uniform buffers. The SPIR-V can also have those of the shader's other stages.</param>
-    public static int[] GetSizes(byte[] spirv, uint space)
+    public static int[] GetUniformSizes(byte[] spirv, uint space)
     {
-        var module = new SpirvUniforms(MemoryMarshal.Cast<byte, uint>(spirv));
+        var module = new SpirvResources(MemoryMarshal.Cast<byte, uint>(spirv));
         var sizes = new List<int>();
         foreach (var variable in module._uniformVariables)
         {
@@ -94,12 +98,36 @@ internal sealed class SpirvUniforms
         return [.. sizes];
     }
 
+    /// <summary>
+    ///     Gets how many slots a shader needs for its textures with a sampler: up to the last one that it uses. SDL_shadercross only counts
+    ///     those that it uses, and those after one that it doesn't would have no slot then.
+    /// </summary>
+    /// <param name="spirv">The shader's code.</param>
+    /// <param name="space">The HLSL space of the stage's textures and samplers.</param>
+    public static uint GetSamplerSlotCount(byte[] spirv, uint space)
+    {
+        var module = new SpirvResources(MemoryMarshal.Cast<byte, uint>(spirv));
+        var count = 0u;
+        foreach (var variable in module._constantVariables)
+        {
+            var type = module._instructions[module._instructions[variable][1]][3];
+            if (module._instructions.TryGetValue(type, out var words) &&
+                (Operation)(words[0] & 0xFFFF) == Operation.TypeSampler &&
+                module._decorations[(variable, Decoration.DescriptorSet)] == space)
+            {
+                count = Math.Max(count, module._decorations[(variable, Decoration.Binding)] + 1);
+            }
+        }
+
+        return count;
+    }
+
     private void Add(Operation operation, ReadOnlySpan<uint> words)
     {
         switch (operation)
         {
-            case Operation.TypeInt or Operation.TypeFloat or Operation.TypeVector or Operation.TypeMatrix or Operation.TypeArray or
-                Operation.TypeStruct or Operation.TypePointer:
+            case Operation.TypeInt or Operation.TypeFloat or Operation.TypeVector or Operation.TypeMatrix or Operation.TypeSampler or
+                Operation.TypeArray or Operation.TypeStruct or Operation.TypePointer:
                 _instructions[words[1]] = words.ToArray();
                 break;
 
@@ -111,6 +139,11 @@ internal sealed class SpirvUniforms
             case Operation.Variable when words[3] == UniformStorageClass:
                 _instructions[words[2]] = words.ToArray();
                 _uniformVariables.Add(words[2]);
+                break;
+
+            case Operation.Variable when words[3] == UniformConstantStorageClass:
+                _instructions[words[2]] = words.ToArray();
+                _constantVariables.Add(words[2]);
                 break;
 
             case Operation.Decorate:

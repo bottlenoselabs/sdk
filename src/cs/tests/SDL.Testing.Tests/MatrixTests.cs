@@ -1,7 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Diagnostics;
 using System.Numerics;
 using bottlenoselabs.SDL.Testing.Tests.Game;
 
@@ -17,7 +16,7 @@ public sealed class MatrixTests
     {
         Games.SkipWithoutGpu();
         var path = Games.GetPath("SDL.Testing.Tests.Game");
-        using var game = GameDriver.Start(path, new GameDriverOptions { Arguments = ["matrices", CookShader()] });
+        using var game = GameDriver.Start(path, new GameDriverOptions { Arguments = ["matrices", Games.CookTestShader("Matrices")] });
         game.Step(2);
         var screenshot = game.TakeScreenshot();
 
@@ -41,20 +40,5 @@ public sealed class MatrixTests
         }
 
         Assert.True(wrong.Count == 0, string.Join(Environment.NewLine, wrong));
-    }
-
-    private static string CookShader()
-    {
-        var assetyard = Games.GetAssemblyPath("Assetyard");
-        Assert.SkipUnless(
-            Directory.Exists(Path.Combine(Path.GetDirectoryName(assetyard)!, "shadercross")),
-            "Needs SDL_shadercross: run ext/build-shadercross.sh");
-
-        var project = Path.Combine(Games.RepositoryPath, "src/cs/tests/SDL.Testing.Tests.Game");
-        using var process = Process.Start(new ProcessStartInfo("dotnet", [assetyard, "cook", project]) { RedirectStandardError = true })!;
-        var errors = process.StandardError.ReadToEnd();
-        process.WaitForExit();
-        Assert.True(process.ExitCode == 0, errors);
-        return Path.Combine(project, "Assets/Cooked/Shaders/Matrices.shader");
     }
 }
