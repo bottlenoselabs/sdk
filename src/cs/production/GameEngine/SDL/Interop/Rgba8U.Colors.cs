@@ -13,9 +13,9 @@ public partial struct Rgba8U
     public static readonly Rgba8U TransparentBlack = 0x00000000;
 
     /// <summary>
-    ///     Gets a <see cref="Rgba8U" /> that has a RGBA value of #000000FF.
+    ///     Gets a <see cref="Rgba8U" /> that has a RGBA value of #00000000.
     /// </summary>
-    public static readonly Rgba8U Transparent = 0x000000FF;
+    public static readonly Rgba8U Transparent = 0x00000000;
 
     /// <summary>
     ///     Gets a <see cref="Rgba8U" /> that has a RGBA value of #E73C00FF.

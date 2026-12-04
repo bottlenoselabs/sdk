@@ -13,9 +13,9 @@ public partial struct Rgba32F
     public static readonly Rgba32F TransparentBlack = 0x00000000;
 
     /// <summary>
-    ///     Gets a <see cref="Rgba32F" /> that has a RGBA value of #000000FF.
+    ///     Gets a <see cref="Rgba32F" /> that has a RGBA value of #00000000.
     /// </summary>
-    public static readonly Rgba32F Transparent = 0x000000FF;
+    public static readonly Rgba32F Transparent = 0x00000000;
 
     /// <summary>
     ///     Gets a <see cref="Rgba32F" /> that has a RGBA value of #E73C00FF.
