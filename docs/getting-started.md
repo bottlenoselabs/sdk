@@ -18,7 +18,7 @@ You can build and run in Debug without the linker; it is only needed for NativeA
 
 ## Start a new repository from a template
 
-The quickest start. Each template creates a whole repository: the project, `global.json`, `.gitignore`, `.editorconfig`, a README, and GitHub Actions workflows.
+The quickest start. Each template creates a whole repository: the project, `global.json`, `.gitignore`, `.editorconfig`, a README, and GitHub Actions workflows. The one for games also has a `.gitattributes`, which says which assets are binary files.
 
 ```bash
 dotnet new install bottlenoselabs.Templates

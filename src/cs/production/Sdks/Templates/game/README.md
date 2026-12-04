@@ -26,6 +26,8 @@ dotnet assetyard watch      # or: cook each asset again when you save it, while 
 
 While `dotnet assetyard watch` runs, a Debug build of the game reloads assets as they're cooked again: edit a shader and see it in the running game. `Assets/Cooked/` is in `.gitignore`; CI cooks the assets before building.
 
+`.gitattributes` has the extensions of assets that aren't text, such as `.png` and `.wav`. When you add one with another extension, add it there.
+
 ## Publish
 
 ```bash
