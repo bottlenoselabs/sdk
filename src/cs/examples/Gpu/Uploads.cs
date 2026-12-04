@@ -187,4 +187,43 @@ internal static class Uploads
 
         return texture != null;
     }
+
+    /// <summary>
+    ///     Creates a texture from a photo in the game's assets that has colors brighter than white.
+    /// </summary>
+    public static bool TryLoadHdrTexture(
+        this Game game,
+        string path,
+        [NotNullWhen(true)] out GpuTexture? texture,
+        GpuTextureUsages usages = GpuTextureUsages.Sampler)
+    {
+        var image = HdrImage.Read(File.ReadAllBytes(game.Assets.GetFullPath(path)));
+        var bytes = MemoryMarshal.AsBytes<Half>(image.Values);
+        using var textureOptions = new GpuTextureOptions
+        {
+            Type = GpuTextureType.TwoDimensional,
+            Format = GpuTextureFormat.R16G16B16A16_FLOAT,
+            Usage = usages,
+            Width = image.Width,
+            Height = image.Height,
+            LayersCountOrDepth = 1,
+            MipmapLevelsCount = 1
+        };
+        if (!game.Device.TryCreateTexture(textureOptions, out texture) ||
+            !game.Device.TryCreateUploadTransferBuffer(bytes.Length, out var transferBuffer))
+        {
+            return false;
+        }
+
+        bytes.CopyTo(transferBuffer.MapAsSpan());
+        transferBuffer.Unmap();
+
+        var commandBuffer = game.Device.GetCommandBuffer();
+        var copyPass = commandBuffer.BeginCopyPass();
+        copyPass.UploadToTexture(transferBuffer, 0, texture, image.Width, image.Height);
+        copyPass.End();
+        commandBuffer.Submit();
+        transferBuffer.Dispose();
+        return true;
+    }
 }

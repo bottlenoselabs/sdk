@@ -4,7 +4,6 @@
 // Changed from Examples/Bloom.c of SDL_gpu_examples: see README.md
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
-using System.Runtime.InteropServices;
 using bottlenoselabs.SDL;
 using static bottlenoselabs.SDL.Interop;
 
@@ -61,8 +60,12 @@ internal sealed class Bloom(Game game) : Example(game)
         }
 
         // A photo of a church, whose windows are much brighter than white. A game would draw its world instead
-        var image = HdrImage.Read(File.ReadAllBytes(Game.Assets.GetFullPath("Images/memorial.hdr")));
-        var (width, height) = (image.Width, image.Height);
+        if (!Game.TryLoadHdrTexture("Images/memorial.hdr", out _picture))
+        {
+            return false;
+        }
+
+        var (width, height) = (_picture.Width, _picture.Height);
         _ = Window.TrySetSize(width, height);
         for (var i = 0; i < _smallerTextures.Length; i++)
         {
@@ -80,9 +83,7 @@ internal sealed class Bloom(Game game) : Example(game)
             AddressModeV = GpuSamplerAddressMode.ClampToEdge
         };
         return Device.TryCreateSampler(samplerOptions, out _sampler) &&
-               TryCreateTexture(width, height, out _result) &&
-               TryCreateTexture(width, height, out _picture) &&
-               TryUploadPicture(image, _picture);
+               TryCreateTexture(width, height, out _result);
     }
 
     public override void OnKeyDown(KeyboardKey key)
@@ -238,25 +239,5 @@ internal sealed class Bloom(Game game) : Example(game)
             MipmapLevelsCount = 1
         };
         return Device.TryCreateTexture(textureOptions, out texture);
-    }
-
-    private bool TryUploadPicture(HdrImage image, GpuTexture picture)
-    {
-        var bytes = MemoryMarshal.AsBytes<Half>(image.Values);
-        if (!Device.TryCreateUploadTransferBuffer(bytes.Length, out var transferBuffer))
-        {
-            return false;
-        }
-
-        bytes.CopyTo(transferBuffer.MapAsSpan());
-        transferBuffer.Unmap();
-
-        var commandBuffer = Device.GetCommandBuffer();
-        var copyPass = commandBuffer.BeginCopyPass();
-        copyPass.UploadToTexture(transferBuffer, 0, picture, image.Width, image.Height);
-        copyPass.End();
-        commandBuffer.Submit();
-        transferBuffer.Dispose();
-        return true;
     }
 }

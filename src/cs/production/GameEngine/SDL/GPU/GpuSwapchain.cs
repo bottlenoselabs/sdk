@@ -30,6 +30,11 @@ public sealed unsafe class GpuSwapchain : Disposable
     public GpuSwapchainComposition Composition { get; private set; }
 
     /// <summary>
+    ///     Gets when the window shows the frames that are drawn into it.
+    /// </summary>
+    public GpuPresentMode PresentMode { get; private set; }
+
+    /// <summary>
     ///     Gets the texture format of the swapchain.
     /// </summary>
     public GpuTextureFormat TextureFormat => Texture.Format;
@@ -41,8 +46,7 @@ public sealed unsafe class GpuSwapchain : Disposable
         Device = device;
         Window = window;
         Composition = GpuSwapchainComposition.SDR;
-        var format = (GpuTextureFormat)SDL_GetGPUSwapchainTextureFormat(
-            (SDL_GPUDevice*)device.Handle, (SDL_Window*)window.Handle);
+        PresentMode = GpuPresentMode.VSync;
 
         // NOTE: Swapchain texture handles are managed by the driver backend.
         //  Width and height are subject to change on the fly as the window could resize, so they are zero here.
@@ -50,7 +54,7 @@ public sealed unsafe class GpuSwapchain : Disposable
             device,
             null,
             GpuTextureType.TwoDimensional,
-            format,
+            GetTextureFormat(),
             0,
             0,
             1,
@@ -58,6 +62,63 @@ public sealed unsafe class GpuSwapchain : Disposable
             1,
             GpuTextureUsages.ColorRenderTarget,
             isSwapchain: true);
+    }
+
+    /// <summary>
+    ///     Checks whether the window can use a texture format and color-space, on the display where it is now.
+    /// </summary>
+    /// <param name="composition">The texture format and color-space.</param>
+    /// <returns><c>true</c> if the window can use it; otherwise, <c>false</c>.</returns>
+    public bool IsCompositionSupported(GpuSwapchainComposition composition)
+    {
+        return SDL_WindowSupportsGPUSwapchainComposition(
+            Device.HandleTyped, Window.HandleTyped, (SDL_GPUSwapchainComposition)composition);
+    }
+
+    /// <summary>
+    ///     Checks whether the window can use a <see cref="GpuPresentMode" />.
+    /// </summary>
+    /// <param name="presentMode">The <see cref="GpuPresentMode" />.</param>
+    /// <returns><c>true</c> if the window can use it; otherwise, <c>false</c>.</returns>
+    public bool IsPresentModeSupported(GpuPresentMode presentMode)
+    {
+        return SDL_WindowSupportsGPUPresentMode(Device.HandleTyped, Window.HandleTyped, (SDL_GPUPresentMode)presentMode);
+    }
+
+    /// <summary>
+    ///     Attempts to change the texture format and color-space of the swapchain, and when the window shows its frames.
+    /// </summary>
+    /// <param name="composition">The texture format and color-space. See <see cref="IsCompositionSupported" />.</param>
+    /// <param name="presentMode">When the window shows its frames. See <see cref="IsPresentModeSupported" />.</param>
+    /// <returns><c>true</c> if they were successfully changed; otherwise, <c>false</c>, and the swapchain stays as it was.</returns>
+    /// <remarks>
+    ///     <para>
+    ///         Call it between frames, and not while a command buffer has the swapchain's texture. It waits for the GPU.
+    ///     </para>
+    ///     <para>
+    ///         Another <paramref name="composition" /> changes <see cref="TextureFormat" />. A <see cref="GpuGraphicsPipeline" /> is for one
+    ///         format, so those that draw into the window have to be created again.
+    ///     </para>
+    /// </remarks>
+    public bool TrySetParameters(GpuSwapchainComposition composition, GpuPresentMode presentMode)
+    {
+        if (!SDL_SetGPUSwapchainParameters(
+                Device.HandleTyped,
+                Window.HandleTyped,
+                (SDL_GPUSwapchainComposition)composition,
+                (SDL_GPUPresentMode)presentMode))
+        {
+            Error.NativeFunctionFailed(nameof(SDL_SetGPUSwapchainParameters));
+            return false;
+        }
+
+        Composition = composition;
+        PresentMode = presentMode;
+
+        // The next frame gets a texture with the new format
+        ReleaseTestTexture();
+        Texture.ResetSwapchain(GetTextureFormat());
+        return true;
     }
 
     /// <summary>
@@ -95,6 +156,11 @@ public sealed unsafe class GpuSwapchain : Disposable
 
         texture = Texture;
         return true;
+    }
+
+    private GpuTextureFormat GetTextureFormat()
+    {
+        return (GpuTextureFormat)SDL_GetGPUSwapchainTextureFormat(Device.HandleTyped, Window.HandleTyped);
     }
 
     private void ReleaseTestTexture()

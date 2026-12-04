@@ -18,6 +18,11 @@ internal sealed class TestSession : IDisposable
     private readonly BinaryWriter _writer;
     private readonly TestInput _input = new();
 
+    /// <summary>
+    ///     Gets where the test's mouse is, as the computer's own isn't the game's.
+    /// </summary>
+    public Vector2 MousePosition => _input.MousePosition;
+
     public TestSession(Application application, string pipeName)
     {
         _application = application;
@@ -75,6 +80,14 @@ internal sealed class TestSession : IDisposable
             // The test ended, or was stopped
             _application.Exit();
         }
+    }
+
+    /// <summary>
+    ///     Moves the test's mouse, for the game. The game gets the event in the next frame.
+    /// </summary>
+    public void MoveMouse(Window window, Vector2 position)
+    {
+        _input.MoveMouse(window, position);
     }
 
     private void Step()

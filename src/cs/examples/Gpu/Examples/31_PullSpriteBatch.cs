@@ -53,7 +53,7 @@ internal sealed class PullSpriteBatch(Game game) : Example(game)
         return Device.TryCreateGraphicsPipeline(pipelineOptions, out _pipeline) &&
                Game.TryLoadTexture("Images/ravioli_atlas.bmp", out _texture) &&
                Device.TryCreateSampler(samplerOptions, out _sampler) &&
-               _sprites.TryCreate(Device, GpuDataBufferUsages.GraphicsStorageRead);
+               _sprites.TryCreate(Device, Window.Swapchain!, GpuDataBufferUsages.GraphicsStorageRead);
     }
 
     public override void OnDraw()

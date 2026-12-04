@@ -15,7 +15,7 @@ namespace Gpu;
 /// </summary>
 internal sealed partial class Game(ApplicationOptions options, int firstExample) : Application(options)
 {
-    // To add an example, add it here. The numbers are its place in SDL_gpu_examples, and some of those aren't here yet
+    // To add an example, add it here. The numbers are its place in SDL_gpu_examples
     private static readonly ImmutableArray<(int Number, string Name, Func<Game, Example> Create)> AllExamples =
     [
         (1, nameof(ClearScreen), game => new ClearScreen(game)),
@@ -30,6 +30,7 @@ internal sealed partial class Game(ApplicationOptions options, int firstExample)
         (10, nameof(Clear3DSlice), game => new Clear3DSlice(game)),
         (11, nameof(BasicCompute), game => new BasicCompute(game)),
         (12, nameof(ComputeUniforms), game => new ComputeUniforms(game)),
+        (13, nameof(ToneMapping), game => new ToneMapping(game)),
         (14, nameof(CustomSampling), game => new CustomSampling(game)),
         (15, nameof(DrawIndirect), game => new DrawIndirect(game)),
         (16, nameof(ComputeSampler), game => new ComputeSampler(game)),
@@ -43,6 +44,7 @@ internal sealed partial class Game(ApplicationOptions options, int firstExample)
         (24, nameof(BlitCube), game => new BlitCube(game)),
         (25, nameof(BlitMirror), game => new BlitMirror(game)),
         (26, nameof(GenerateMipmaps), game => new GenerateMipmaps(game)),
+        (27, nameof(Latency), game => new Latency(game)),
         (28, nameof(DepthSampler), game => new DepthSampler(game)),
         (29, nameof(DepthArray), game => new DepthArray(game)),
         (30, nameof(ComputeSpriteBatch), game => new ComputeSpriteBatch(game)),

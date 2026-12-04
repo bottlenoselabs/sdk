@@ -19,13 +19,31 @@ internal sealed class Sprites
     /// </summary>
     public const int Count = 8192;
 
+    private GpuSwapchain? _swapchain;
     private GpuTransferBuffer? _transferBuffer;
     private GpuDataBuffer? _buffer;
 
     public GpuDataBuffer? Buffer => _buffer;
 
-    public bool TryCreate(GpuDevice device, GpuDataBufferUsages usages)
+    public bool TryCreate(
+        GpuDevice device,
+        GpuSwapchain swapchain,
+        GpuDataBufferUsages usages)
     {
+        // As many frames as the GPU can draw, and not only as many as the screen shows
+        var presentMode = GpuPresentMode.VSync;
+        if (swapchain.IsPresentModeSupported(GpuPresentMode.Immediate))
+        {
+            presentMode = GpuPresentMode.Immediate;
+        }
+        else if (swapchain.IsPresentModeSupported(GpuPresentMode.Mailbox))
+        {
+            presentMode = GpuPresentMode.Mailbox;
+        }
+
+        _swapchain = swapchain;
+        _ = swapchain.TrySetParameters(GpuSwapchainComposition.SDR, presentMode);
+
         // The same random numbers each time. With 0 they'd be others
         SDL_srand(1);
         return device.TryCreateDataBuffer<Sprite>(Count, out _buffer, usages: usages) &&
@@ -58,6 +76,8 @@ internal sealed class Sprites
 
     public void Dispose()
     {
+        // For the other examples
+        _ = _swapchain?.TrySetParameters(GpuSwapchainComposition.SDR, GpuPresentMode.VSync);
         _transferBuffer?.Dispose();
         _buffer?.Dispose();
     }
