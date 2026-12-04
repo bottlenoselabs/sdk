@@ -38,11 +38,11 @@ Keys 1 and 2 go to the previous and the next example, and Escape quits. To start
 
 The numbers are the places in SDL_gpu_examples, so there are gaps: not all of those are here yet.
 
-`Game.cs` has the window and the list of examples. `Uploads.cs`, `Samplers.cs`, `Sprite.cs`, `Sprites.cs` and the vertices are for more than one example.
+`Game.cs` has the window and the list of examples. `Uploads.cs`, `Samplers.cs`, `Sprite.cs`, `Sprites.cs` and the vertices are for more than one example. `HdrImage.cs` reads the photo for Bloom.
 
 ## Where they're from
 
-These are changed versions of the [SDL_gpu_examples](https://github.com/TheSpydog/SDL_gpu_examples) by Caleb Cornett, which are in C and HLSL. They were rewritten in C# for this repository's engine, and aren't the original software. The images are theirs, unchanged. The C version of Bloom uses a photo, `memorial.hdr`, that isn't here: this one makes the raviolis glow instead. This is their license:
+These are changed versions of the [SDL_gpu_examples](https://github.com/TheSpydog/SDL_gpu_examples) by Caleb Cornett, which are in C and HLSL. They were rewritten in C# for this repository's engine, and aren't the original software. The images are theirs, unchanged. This is their license:
 
 ```text
 Copyright (C) 2024 Caleb Cornett <caleb.cornett@outlook.com>

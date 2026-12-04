@@ -259,28 +259,30 @@ public sealed class GpuExamplesTests
     {
         using var game = Start("Bloom");
         var withGlow = game.TakeScreenshot();
-
-        // Left of the raviolis, and it's weaker further away
-        var near = withGlow.GetPixel(180, 240);
-        var far = withGlow.GetPixel(60, 240);
-        Assert.True(near.G > far.G, $"{near} isn't brighter than {far}");
-        Assert.NotEqual(0, near.G);
+        Assert.Equal((512, 768), (withGlow.Width, withGlow.Height));
 
         // Wider
         game.Press(KeyboardKey.Right);
         Assert.NotEqual(0, withGlow.CountDifferentPixels(game.TakeScreenshot(), 2));
 
-        // Without the glow, there are only the raviolis. It can't be less than nothing
+        // Without the glow, there's only the photo. It can't be less than nothing
         for (var i = 0; i < 12; i++)
         {
             game.Press(KeyboardKey.Down);
         }
 
         var withoutGlow = game.TakeScreenshot();
-        AssertColor(Black, withoutGlow, (180, 240));
-        Assert.NotEqual(0, CountNotBlack(withoutGlow));
+        AssertColor(new Rgba8U(152, 98, 27, 255), withoutGlow, (100, 220));
+        AssertColor(new Rgba8U(231, 124, 35, 255), withoutGlow, (180, 520));
+        AssertColor(new Rgba8U(173, 84, 25, 255), withoutGlow, (420, 460));
+        Assert.True(GetBrightness(withGlow) > GetBrightness(withoutGlow), "The glow doesn't make it brighter");
         game.Press(KeyboardKey.Up);
-        AssertNotBlack(game.TakeScreenshot(), (180, 240));
+        Assert.NotEqual(0, withoutGlow.CountDifferentPixels(game.TakeScreenshot(), 2));
+
+        // The other examples have their size again
+        game.Press(KeyboardKey.Number2);
+        var next = game.TakeScreenshot();
+        Assert.Equal((640, 480), (next.Width, next.Height));
     }
 
     [Fact]
@@ -388,6 +390,17 @@ public sealed class GpuExamplesTests
     private static bool IsBlack(GameImage screenshot, (int X, int Y) position)
     {
         return screenshot.GetPixel(position.X, position.Y) == Black;
+    }
+
+    private static long GetBrightness(GameImage screenshot)
+    {
+        var sum = 0L;
+        foreach (var value in screenshot.Pixels.Span)
+        {
+            sum += value;
+        }
+
+        return sum;
     }
 
     private static int CountNotBlack(GameImage screenshot)

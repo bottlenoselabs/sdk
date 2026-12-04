@@ -19,12 +19,6 @@ internal sealed class Bloom(Game game) : Example(game)
     // More than 0 to 1 for each color, and shaders can sample and blend it on all GPUs
     private const GpuTextureFormat Format = GpuTextureFormat.R16G16B16A16_FLOAT;
 
-    // How large a pixel of the image is in the picture
-    private const int ImageScale = 8;
-
-    // White is 1
-    private const float Brightness = 40;
-
     // The first has half the width and height of the picture, the next half of that, and so on
     private readonly GpuTexture?[] _smallerTextures = new GpuTexture?[5];
     private GpuGraphicsShader? _vertexShader;
@@ -66,7 +60,10 @@ internal sealed class Bloom(Game game) : Example(game)
             return false;
         }
 
-        var (width, height) = (Window.SizeInPixels.Width, Window.SizeInPixels.Height);
+        // A photo of a church, whose windows are much brighter than white. A game would draw its world instead
+        var image = HdrImage.Read(File.ReadAllBytes(Game.Assets.GetFullPath("Images/memorial.hdr")));
+        var (width, height) = (image.Width, image.Height);
+        _ = Window.TrySetSize(width, height);
         for (var i = 0; i < _smallerTextures.Length; i++)
         {
             if (!TryCreateTexture(width >> (i + 1), height >> (i + 1), out _smallerTextures[i]))
@@ -85,7 +82,7 @@ internal sealed class Bloom(Game game) : Example(game)
         return Device.TryCreateSampler(samplerOptions, out _sampler) &&
                TryCreateTexture(width, height, out _result) &&
                TryCreateTexture(width, height, out _picture) &&
-               TryUploadPicture(_picture);
+               TryUploadPicture(image, _picture);
     }
 
     public override void OnKeyDown(KeyboardKey key)
@@ -158,6 +155,8 @@ internal sealed class Bloom(Game game) : Example(game)
 
     public override void OnStop()
     {
+        // For the other examples
+        _ = Window.TrySetSize(640, 480);
         foreach (var smallerTexture in _smallerTextures)
         {
             smallerTexture?.Dispose();
@@ -241,54 +240,23 @@ internal sealed class Bloom(Game game) : Example(game)
         return Device.TryCreateTexture(textureOptions, out texture);
     }
 
-    // The raviolis, much brighter than white, in the middle of a black picture. Other games would draw their world here
-    private bool TryUploadPicture(GpuTexture picture)
+    private bool TryUploadPicture(HdrImage image, GpuTexture picture)
     {
-        if (!Game.FileSystem.TryLoadImage(Game.Assets.GetFullPath("Images/ravioli_atlas.bmp"), out var image, PixelFormat.Abgr8888))
+        var bytes = MemoryMarshal.AsBytes<Half>(image.Values);
+        if (!Device.TryCreateUploadTransferBuffer(bytes.Length, out var transferBuffer))
         {
             return false;
         }
 
-        using (image)
-        {
-            var imageBytes = new byte[image.Width * image.Height * 4];
-            Marshal.Copy(image.DataPointer, imageBytes, 0, imageBytes.Length);
-            var imagePixels = MemoryMarshal.Cast<byte, Rgba8U>(imageBytes);
+        bytes.CopyTo(transferBuffer.MapAsSpan());
+        transferBuffer.Unmap();
 
-            // Red, green, blue and alpha for each pixel
-            var values = new Half[picture.Width * picture.Height * 4];
-            var left = (picture.Width - (image.Width * ImageScale)) / 2;
-            var top = (picture.Height - (image.Height * ImageScale)) / 2;
-            for (var y = 0; y < image.Height * ImageScale; y++)
-            {
-                for (var x = 0; x < image.Width * ImageScale; x++)
-                {
-                    var color = imagePixels[(y / ImageScale * image.Width) + (x / ImageScale)];
-                    var scale = color.A / 255f * Brightness / 255f;
-                    var pixel = values.AsSpan((((top + y) * picture.Width) + left + x) * 4, 4);
-                    pixel[0] = (Half)(color.R * scale);
-                    pixel[1] = (Half)(color.G * scale);
-                    pixel[2] = (Half)(color.B * scale);
-                    pixel[3] = Half.One;
-                }
-            }
-
-            var bytes = MemoryMarshal.AsBytes<Half>(values);
-            if (!Device.TryCreateUploadTransferBuffer(bytes.Length, out var transferBuffer))
-            {
-                return false;
-            }
-
-            bytes.CopyTo(transferBuffer.MapAsSpan());
-            transferBuffer.Unmap();
-
-            var commandBuffer = Device.GetCommandBuffer();
-            var copyPass = commandBuffer.BeginCopyPass();
-            copyPass.UploadToTexture(transferBuffer, 0, picture, picture.Width, picture.Height);
-            copyPass.End();
-            commandBuffer.Submit();
-            transferBuffer.Dispose();
-            return true;
-        }
+        var commandBuffer = Device.GetCommandBuffer();
+        var copyPass = commandBuffer.BeginCopyPass();
+        copyPass.UploadToTexture(transferBuffer, 0, picture, image.Width, image.Height);
+        copyPass.End();
+        commandBuffer.Submit();
+        transferBuffer.Dispose();
+        return true;
     }
 }
