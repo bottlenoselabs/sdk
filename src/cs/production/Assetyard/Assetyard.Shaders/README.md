@@ -36,8 +36,9 @@ public sealed class GlowShader([FragmentUniforms] GlowUniforms uniforms) : Shade
         }
 
         var topLeft = new Vector2(-1, 1);
-        var windowSize = new Vector2(2, -2);
-        var position = topLeft + (texCoord * windowSize);
+        var bottomRight = new Vector2(1, -1);
+        var topLeftToBottomRight = bottomRight - topLeft;
+        var position = topLeft + (texCoord * topLeftToBottomRight);
 
         Varyings output;
         output.TexCoord = texCoord;

@@ -39,8 +39,9 @@ internal sealed class LavaShader([FragmentUniforms] LavaUniforms uniforms) : Sha
 
         // On the GPU, the window goes from (-1, 1) at its top left to (1, -1) at its bottom right
         var topLeft = new Vector2(-1, 1);
-        var windowSize = new Vector2(2, -2);
-        var position = topLeft + (texCoord * windowSize);
+        var bottomRight = new Vector2(1, -1);
+        var topLeftToBottomRight = bottomRight - topLeft;
+        var position = topLeft + (texCoord * topLeftToBottomRight);
 
         Varyings output;
         output.TexCoord = texCoord;
@@ -56,15 +57,16 @@ internal sealed class LavaShader([FragmentUniforms] LavaUniforms uniforms) : Sha
         var aspectRatio = uniforms.WindowSize.X / height;
         var viewSize = new Vector2(aspectRatio, 1);
 
-        var fromCenter = input.TexCoord - new Vector2(0.5f);
-        var position = fromCenter * viewSize;
+        // The origin of positions is the center of the window
+        var windowCenter = new Vector2(0.5f);
+        var pixelPosition = (input.TexCoord - windowCenter) * viewSize;
 
         var heat = 0f;
         for (var blob = 0; blob < BlobCount; blob++)
         {
-            var blobCenter = GetBlobCenter(blob) * viewSize;
+            var blobPosition = GetBlobPosition(blob) * viewSize;
             var blobRadius = GetBlobRadius(blob);
-            heat += GetHeat(position, blobCenter, blobRadius);
+            heat += GetHeat(pixelPosition, blobPosition, blobRadius);
         }
 
         var brightness = Saturate(heat * Brightness);
@@ -73,13 +75,13 @@ internal sealed class LavaShader([FragmentUniforms] LavaUniforms uniforms) : Sha
     }
 
     // Blobs swing from side to side, and up and down, each at its own speed
-    private Vector2 GetBlobCenter(int blob)
+    private Vector2 GetBlobPosition(int blob)
     {
-        var speed = new Vector2(0.21f, 0.27f) + (blob * new Vector2(0.05f, 0.04f));
-        var start = blob * new Vector2(1.7f, 2.3f);
-        var angle = (uniforms.Time * speed) + start;
-        var swing = Sin(angle);
-        return swing * Reach;
+        // Two angles in radians, one for x and one for y, and how fast each of them changes in a second
+        var startAngles = blob * new Vector2(1.7f, 2.3f);
+        var angularVelocity = new Vector2(0.21f, 0.27f) + (blob * new Vector2(0.05f, 0.04f));
+        var angles = (uniforms.Time * angularVelocity) + startAngles;
+        return Sin(angles) * Reach;
     }
 
     // Blobs grow and shrink slowly, not all at the same time
@@ -91,10 +93,10 @@ internal sealed class LavaShader([FragmentUniforms] LavaUniforms uniforms) : Sha
     }
 
     // 1 at the blob's edge, more inside, and less further away
-    private static float GetHeat(Vector2 position, Vector2 blobCenter, float blobRadius)
+    private static float GetHeat(Vector2 pixelPosition, Vector2 blobPosition, float blobRadius)
     {
-        var offset = position - blobCenter;
-        var distanceSquared = Dot(offset, offset);
+        var blobToPixel = pixelPosition - blobPosition;
+        var distanceSquared = Dot(blobToPixel, blobToPixel);
         var radiusSquared = blobRadius * blobRadius;
 
         // Not 0, in the middle of the blob
