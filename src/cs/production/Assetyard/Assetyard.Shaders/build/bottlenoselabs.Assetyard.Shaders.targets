@@ -1,0 +1,9 @@
+<Project>
+
+  <!-- The code style rules of the bottlenoselabs.Sdk.* packages, which shaders don't use. Only for shaders, which are single-file C# apps: a
+       project that uses this package to run one on the CPU, such as for tests, has a code style of its own, or those SDKs already -->
+  <ItemGroup Condition=" '$(FileBasedProgram)' == 'true' AND $(MSBuildProjectName.Contains('.shader')) AND '$(IsEnabledAnalyzers)' != 'false' ">
+    <Analyzer Include="$(MSBuildThisFileDirectory)CodeStyle/*.dll" />
+  </ItemGroup>
+
+</Project>

@@ -168,7 +168,7 @@ In uniforms, a vector can't go across a multiple of 16 bytes, because GPUs can't
 
 ## Errors and warnings
 
-The package has an analyzer, so your editor shows these while you write. `assetyard cook` and `assetyard watch` print the same ones, with their file and line.
+The package has analyzers, so your editor shows these while you write. `assetyard cook` and `assetyard watch` print the same ones, with their file and line.
 
 **Errors:** the shader can't be cooked.
 
@@ -203,6 +203,16 @@ The package has an analyzer, so your editor shows these while you write. `assety
 | `BLSHADER0101` | A statement does more than 3 calculations. Give the steps names. Operators, calls and `new` with values that aren't constants count; `new Vector2(1, 2)` doesn't |
 | `BLSHADER0102` | There's a calculation in a result of `? :`. Use `if`, or give both results names first |
 | `BLSHADER0103` | A main function isn't `public`, so a test can't call it |
+
+The package also has the [code style rules](https://github.com/bottlenoselabs/sdk/blob/main/docs/reference.md#parameters-on-their-own-lines) of our SDKs, for shaders and the files they include:
+
+| ID | What it says |
+| --- | --- |
+| `BLSTYLE0001` | A declaration with 3 or more parameters doesn't have each on its own line |
+| `BLSTYLE0101` | XML documentation has an element without text |
+| `BLSTYLE0102` | XML documentation has no `<summary>` |
+
+Projects that use the package to run a shader on the CPU, such as for tests, don't get these three.
 
 A shader with warnings is still cooked. Change them in `.editorconfig`, or turn one off for some lines with `#pragma warning disable`. Errors can't be turned off:
 

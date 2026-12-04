@@ -79,6 +79,17 @@ public sealed class ShaderAnalyzerTests : IDisposable
     }
 
     [Fact]
+    public void TheCodeStyleOfTheSdksIsCheckedToo()
+    {
+        const string code = "public sealed class Test : Shader { public Vector4 FragmentMain() => new(Add(1, 2, 3)); private static float Add(float a, float b, float c) => a + b + c; }";
+        Assert.Contains("warning: BLSTYLE0001: 'Add' has 3 parameters", Translate(code).Warnings, StringComparison.Ordinal);
+        Assert.Contains("warning: BLSTYLE0101: <summary> has no text", Translate("/// <summary></summary>\npublic sealed class Test : Shader { public Vector4 FragmentMain() => default; }").Warnings, StringComparison.Ordinal);
+
+        WriteEditorConfig("csharp_max_formal_parameters_on_line = 3");
+        Assert.Null(Translate(code).Warnings);
+    }
+
+    [Fact]
     public void EditorConfigChangesTheWarnings()
     {
         const string code = "return 1 + (2 * Sin((x * 3) + x));";

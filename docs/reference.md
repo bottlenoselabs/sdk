@@ -164,6 +164,10 @@ The C# compiler checks most of it: that public types and members have documentat
 | `BLSTYLE0101` | A `<summary>`, `<remarks>`, `<param>`, `<typeparam>`, `<returns>` or `<value>` has no text |
 | `BLSTYLE0102` | There's documentation, but no `<summary>`. `<inheritdoc />` and `<include />` count as one |
 
+#### Shaders in C#
+
+[Shaders](../src/cs/production/Assetyard/Assetyard.Shaders/README.md#errors-and-warnings) aren't part of a project, so they don't use an SDK. The `bottlenoselabs.Assetyard.Shaders` package has the `BLSTYLE` rules for them, and `assetyard cook` prints the same warnings.
+
 #### Rider and ReSharper
 
 They have their own formatter, which doesn't agree with these rules by default. The templates' [`.editorconfig`](../src/cs/production/Sdks/Templates/shared/.editorconfig) has settings that make it agree. Copy them to use them in an existing repository.

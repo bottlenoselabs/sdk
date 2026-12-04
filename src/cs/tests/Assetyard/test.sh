@@ -108,6 +108,27 @@ grep -q "Private.shader.cs:[0-9]*:[0-9]*: error: BLSHADER0103" cook.log ||
     { echo "Unexpected output for a warning that's an error:" >&2; cat cook.log >&2; exit 1; }
 rm .editorconfig Assets/Raw/Shaders/Private.shader.cs "$cooked/Shaders/Private.shader"
 
+# The SDKs' code style rules are for shaders too, in editors and when cooking. Not for a project that only runs a shader, such as its tests
+sed 's/public Vector4 FragmentMain/private static float Add(float a, float b, float c) => a + b + c;\n    public Vector4 FragmentMain/' Assets/Raw/Shaders/Glow.shader.cs > Assets/Raw/Shaders/Style.shader.cs
+dotnet assetyard cook > cook.log 2>&1 || true # Broken.hlsl
+grep -q "Style.shader.cs:[0-9]*:[0-9]*: warning: BLSTYLE0001" cook.log && [[ -s "$cooked/Shaders/Style.shader" ]] ||
+    { echo "Unexpected output for a shader with another code style:" >&2; cat cook.log >&2; exit 1; }
+dotnet build Assets/Raw/Shaders/Style.shader.cs --nologo --property:PublishAot=false > build.log 2>&1 && grep -q "warning BLSTYLE0001" build.log ||
+    { echo "The packed library didn't check the code style of a shader:" >&2; cat build.log >&2; exit 1; }
+mkdir Runner
+cat > Runner/Runner.csproj << XML
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup>
+  <ItemGroup><PackageReference Include="bottlenoselabs.Assetyard.Shaders" Version="$version" /></ItemGroup>
+</Project>
+XML
+echo 'public static class Runner { public static float Add(float a, float b, float c) => bottlenoselabs.Assetyard.Shaders.Shader.Max(a, b) + c; }' > Runner/Runner.cs
+if ! dotnet build Runner --nologo > build.log 2>&1 || grep -q BLSTYLE build.log; then
+    echo "A project that uses the packed library should build, with its own code style:" >&2; cat build.log >&2
+    exit 1
+fi
+rm -r Runner Assets/Raw/Shaders/Style.shader.cs "$cooked/Shaders/Style.shader"
+
 # A shader without a stage: the one in the comment doesn't count
 printf '// FragmentMain() is missing\nfloat4 main() : SV_Target0\n{\n    return 1;\n}\n' > Assets/Raw/Shaders/NoStage.hlsl
 if dotnet assetyard cook > cook.log 2>&1 || ! grep -q "NoStage.hlsl: it has no VertexMain, FragmentMain or ComputeMain function" cook.log; then

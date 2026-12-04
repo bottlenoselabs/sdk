@@ -130,7 +130,7 @@ Our own rules for all C# code are in `Sdks/Sdk.Analyzers`, with IDs that start w
 
 A new rule can break the CI of every project that updates its SDK. Say so in the pull request, with how to fix the code and how to turn the rule off.
 
-This repository's projects use the analyzers from source, through `Sdks/Sdk.Analyzers/FromSource.targets`.
+This repository's projects use the analyzers from source, through `Sdks/Sdk.Analyzers/FromSource.targets`. Shaders in other repositories don't use the SDKs, so the `Assetyard.Shaders` package has the analyzers too, and Assetyard runs them when it cooks a shader: add a new analyzer to the list in `ShaderSource.cs`.
 
 ### JetBrains' formatter
 
