@@ -184,6 +184,8 @@ The output in `artifacts/publish/MyGame/release_<runtime>/` is in the platform's
 
 To get a plain folder instead, set `IsEnabledPlatformPackaging` to `false`.
 
+The game comes with the license texts of what's in it, in a `Licenses` folder. Put those of fonts, sounds and other files you didn't make in a `Licenses` folder next to the project file. See [Licenses](licenses.md#shipping-a-game).
+
 ### Windows
 
 The `.exe` has your icon and a manifest built in. The manifest:

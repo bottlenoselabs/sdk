@@ -10,7 +10,8 @@ Every package on NuGet.org has the license texts of what's in it.
 
 | Package | License | Contains |
 | --- | --- | --- |
-| `bottlenoselabs.Sdk.*`, `bottlenoselabs.Templates` | MIT | Only this repository's work |
+| `bottlenoselabs.Sdk.*` | MIT | Only this repository's work |
+| `bottlenoselabs.Templates` | MIT-0 | Only this repository's work |
 | `bottlenoselabs.SDL` | MIT | Only this repository's work |
 | `bottlenoselabs.GameEngine` | MIT | This repository's work, and [Dear ImGui](https://github.com/ocornut/imgui) with [dear_bindings](https://github.com/dearimgui/dear_bindings) (MIT) |
 | `bottlenoselabs.SDL.Native` | zlib | [SDL](https://github.com/libsdl-org/SDL) |
@@ -20,25 +21,30 @@ Every package on NuGet.org has the license texts of what's in it.
 
 ## Shipping a game
 
-Include the license texts of what's in your game, for example in a `Licenses` folder next to it, or on a credits screen. Publishing doesn't do this for you.
+Most licenses ask you to include their text with every copy. With `bottlenoselabs.Sdk.GameApp`, `dotnet publish` does that: the published game has a `Licenses` folder next to its executable, with:
 
-| In your game | License | Text |
-| --- | --- | --- |
-| `bottlenoselabs.SDL` and `bottlenoselabs.GameEngine` | MIT | `LICENSE` in either package |
-| .NET, which NativeAOT compiles into your game | MIT | `LICENSE.txt` and `ThirdPartyNotices.txt` in the folder .NET is installed in |
-| SDL | zlib | `SDL-LICENSE.txt` in `bottlenoselabs.SDL.Native`. Only required with its source code, but good to include |
-| Dear ImGui, only if you set `IsEnabledImGui` to `true` for Release | MIT | `ImGui-LICENSE.txt` in `bottlenoselabs.GameEngine` |
-| SDL_shadercross, only if you added `bottlenoselabs.SDL.ShaderCross.Native` | See above | The `licenses` folder in that package |
-| Other packages, fonts, sounds and models that you added | Theirs | Theirs |
+| In `Licenses/` | What it's for |
+| --- | --- |
+| `bottlenoselabs.SDL/`, `bottlenoselabs.GameEngine/` | This repository's code, and Dear ImGui, which is only in the game if you set `IsEnabledImGui` to `true` for Release |
+| `bottlenoselabs.SDL.Native/` | SDL |
+| `dotnet/` | .NET, which NativeAOT compiles into the game |
+| A folder for each other package | What you added with `PackageReference` |
+| The files in your project's own `Licenses` folder | What you added otherwise |
 
-NuGet keeps packages in `~/.nuget/packages/<package>/<version>/`, with the name in lowercase.
+Two things are up to you:
+
+- **Fonts, sounds, models and other files you didn't make.** Put their license texts in a `Licenses` folder next to your project file.
+- **Packages without a license text.** Not all have one. Publishing names those, so that you can add it to your project's `Licenses` folder. Also check that their licenses suit your game: publishing copies the texts, but doesn't read them.
+
+On macOS, the folder is in `MyGame.app/Contents/Resources/`, and on Linux in `MyGame.AppDir/usr/bin/`. To show the licenses in the game instead, for example on a credits screen, set `IsEnabledPublishLicenses` to `false`.
 
 An AppImage also starts with a small program from [AppImage](https://github.com/AppImage/type2-runtime), which has its own licenses.
 
 ## Using the tools
 
-Nothing of these ends up in what you ship, so they ask nothing of it:
+These ask nothing of what you make with them:
 
+- **The templates** are under MIT-0, which is MIT without having to keep the notice. A project that you start from one is yours, under any license you like.
 - **The SDKs** (`bottlenoselabs.Sdk.*`) are settings for the build. The packages that an SDK adds to your project do end up in it: those in the table above for games, [MudBlazor](https://github.com/MudBlazor/MudBlazor) (MIT) for web apps.
 - **Assetyard** only makes files. The shaders and models it cooks are yours, as far as what you made them from is.
 - **Blender** is under the GPL, but isn't in any package: Assetyard starts the one that you installed. The GPL is about Blender itself, [not about what you make with it](https://www.blender.org/about/license/).
@@ -46,4 +52,4 @@ Nothing of these ends up in what you ship, so they ask nothing of it:
 
 ## Changing or copying this repository's code
 
-You can, under the [MIT license](../LICENSE): keep its copyright line and text with your copy. Code from others is in `ext/`, each with its own license.
+You can, under the [MIT license](../LICENSE): keep its copyright line and text with your copy. The templates, in `src/cs/production/Sdks/Templates`, don't ask for that. Code from others is in `ext/`, each with its own license.

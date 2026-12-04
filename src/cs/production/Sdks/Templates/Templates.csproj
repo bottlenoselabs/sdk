@@ -5,6 +5,9 @@
     <TargetFramework>net11.0</TargetFramework>
     <PackageType>Template</PackageType>
     <PackageDescription>`dotnet new` templates for repositories on the bottlenoselabs.Sdk.* MSBuild SDKs: bl-game, bl-webapp and bl-lib.</PackageDescription>
+    <!-- MIT without having to keep the notice: what people make with a template is theirs. In the LICENSE file next to this one -->
+    <PackageLicenseExpression>MIT-0</PackageLicenseExpression>
+    <_UseRepositoryPackageLicense>false</_UseRepositoryPackageLicense>
     <PackageTags>dotnet-new;templates;game;webapp;library</PackageTags>
     <RepositoryUrl>https://github.com/bottlenoselabs/sdk</RepositoryUrl>
     <IsPackable>true</IsPackable>
@@ -18,6 +21,10 @@
     <!-- Keep dotfiles and dot folders: .gitignore, .editorconfig, .github/, .template.config/ -->
     <NoDefaultExcludes>true</NoDefaultExcludes>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="LICENSE" Pack="true" PackagePath="" />
+  </ItemGroup>
 
   <!--
     Before packing: copy each template, plus the files in shared/, to obj/, and fill in the placeholders, so a new repository pins

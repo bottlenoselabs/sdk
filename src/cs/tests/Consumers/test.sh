@@ -73,6 +73,14 @@ for assets in "$(echo artifacts/bin/GameApp/debug*/Assets)" "$published_assets";
     done
 done
 
+# The license texts of what's in the published game: its packages, .NET, and the project's own Licenses folder
+published_licenses="$(find artifacts/publish/GameApp -type d -name Licenses | head -n 1)"
+for file in bottlenoselabs.GameEngine/LICENSE bottlenoselabs.SDL/LICENSE bottlenoselabs.SDL.Native/SDL-LICENSE.txt dotnet/LICENSE.TXT dotnet/THIRD-PARTY-NOTICES.TXT Font.txt; do
+    # SDL's is only there when its source is, which releases check
+    [[ "$file" == *SDL-LICENSE.txt && ! -f ../../../../ext/SDL/LICENSE.txt ]] && continue
+    [[ -f "$published_licenses/$file" ]] || { echo "Missing in the published game's licenses: $file" >&2; exit 1; }
+done
+
 # Debug loads assets from the project's Assets/Cooked, with hot reload
 debug_game="$(echo artifacts/bin/GameApp/debug*/GameApp)"
 debug_output="$("$debug_game")"
@@ -169,6 +177,10 @@ fi
 dotnet publish --disable-build-servers GameApp --nologo --configuration Release -p:IsEnabledImGui=true --output artifacts/publish-imgui
 imgui_output="$("$(published_executable artifacts/publish-imgui GameApp)")"
 grep -q "ImGui: True" <<< "$imgui_output" || { echo "The Release game with IsEnabledImGui should have the native ImGui library:" >&2; echo "$imgui_output" >&2; exit 1; }
+
+# A game with .NET next to it, instead of compiled into it, has .NET's licenses too
+dotnet publish --disable-build-servers GameApp --nologo --configuration Debug --self-contained --runtime "$HOST_RID" --output artifacts/publish-self-contained
+[[ -n "$(find artifacts/publish-self-contained -ipath "*/Licenses/dotnet/LICENSE.TXT")" ]] || { echo "The self-contained game should have .NET's license" >&2; exit 1; }
 
 # Templates: create a repository from each one, outside this repository like a real new repository, and build it against the packed SDKs
 # The real path: on macOS the temporary folder is under /var, a link to /private/var, and a project reached by both paths confuses the web SDKs

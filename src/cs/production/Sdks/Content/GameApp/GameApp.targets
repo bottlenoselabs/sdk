@@ -57,6 +57,9 @@
     <AssemblyAttribute Include="System.Runtime.CompilerServices.DisableRuntimeMarshallingAttribute" />
   </ItemGroup>
 
+  <!-- The license texts of what's in the game, on publish -->
+  <Import Project="$(MSBuildThisFileDirectory)Licenses.targets" />
+
   <!-- Icon, Windows manifest, and the platform's app format on publish -->
   <Import Project="$(MSBuildThisFileDirectory)Packaging/Packaging.targets" />
 

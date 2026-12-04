@@ -64,4 +64,4 @@ dotnet run --project ./src/cs/MyGame
 
 ## License
 
-[MIT](LICENSE). Packages that also contain code from others, such as SDL, have its [licenses](docs/licenses.md) too.
+[MIT](LICENSE). What you make with the templates is yours, without having to keep a notice. Packages that also contain code from others, such as SDL, have its [licenses](docs/licenses.md) too.

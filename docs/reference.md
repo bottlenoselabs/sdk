@@ -198,6 +198,7 @@ Wraps `Microsoft.NET.Sdk`. See [Games](games.md).
 | `GameAppIcon` | `icon.png` next to the project, or a neutral game controller icon |
 | `ApplicationManifest` | A Windows manifest: per-monitor DPI awareness, long paths, UTF-8 |
 | `IsEnabledPlatformPackaging` | `true`: publishing makes `MyGame.app` on macOS and `MyGame.AppDir` on Linux |
+| `IsEnabledPublishLicenses` | `true`: publishing puts the [license texts](licenses.md#shipping-a-game) of what's in the game in its `Licenses` folder |
 | `GameAppDisplayName` | `$(Product)` |
 | `GameAppBundleIdentifier` | `com.<company>.<assembly name>` in lowercase, or `com.<assembly name>` when `Company` is not set |
 | `GameAppMinimumMacOSVersion` | `15.0` |
