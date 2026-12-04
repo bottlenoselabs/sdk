@@ -131,8 +131,7 @@ public sealed class GameDriverTests
     public void AGameThatFailsToStartSaysWhy()
     {
         var path = Games.GetPath("SDL.Testing.Tests.Game");
-        var exception = Assert.Throws<InvalidOperationException>(
-            () => GameDriver.Start(path, new GameDriverOptions { Arguments = ["renderer", "fail"] }));
+        var exception = Assert.Throws<InvalidOperationException>(() => GameDriver.Start(path, new GameDriverOptions { Arguments = ["renderer", "fail"] }));
         Assert.Contains("exit code 5", exception.Message, StringComparison.Ordinal);
         Assert.Contains("This game fails to start.", exception.Message, StringComparison.Ordinal);
     }

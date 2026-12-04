@@ -15,7 +15,7 @@ public enum GpuGraphicsPipelineFrontFace
     CounterClockwise = 0,
 
     /// <summary>
-    ///      Primitives with clockwise vertex winding will be considered as front-facing.
+    ///     Primitives with clockwise vertex winding will be considered as front-facing.
     /// </summary>
     Clockwise = 1
 }

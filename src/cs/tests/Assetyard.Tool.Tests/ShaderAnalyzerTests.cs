@@ -103,8 +103,7 @@ public sealed class ShaderAnalyzerTests : IDisposable
     public void ErrorsCannotBeTurnedOff()
     {
         WriteEditorConfig("dotnet_diagnostic.BLSHADER0002.severity = none");
-        var exception = Assert.Throws<InvalidDataException>(
-            () => Translate("#pragma warning disable BLSHADER0002\npublic sealed class Test : Shader;"));
+        var exception = Assert.Throws<InvalidDataException>(() => Translate("#pragma warning disable BLSHADER0002\npublic sealed class Test : Shader;"));
         Assert.Contains("error: BLSHADER0002: Test has no VertexMain or FragmentMain", exception.Message, StringComparison.Ordinal);
     }
 

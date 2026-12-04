@@ -4,18 +4,18 @@
 namespace bottlenoselabs.SDL;
 
 /// <summary>
-///  TODO.
+///     TODO.
 /// </summary>
 [PublicAPI]
 public ref struct GpuComputePassParameters
 {
     /// <summary>
-    ///  TODO.
+    ///     TODO.
     /// </summary>
     public Span<GpuComputePassBindingTextureReadWrite> TextureWriteBindings;
 
     /// <summary>
-    ///  TODO.
+    ///     TODO.
     /// </summary>
     public Span<GpuComputePassBindingDataBufferReadWrite> DataBufferWriteBindings;
 }

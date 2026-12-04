@@ -221,7 +221,7 @@ public sealed unsafe class NativeFileSystem : Disposable
         return true;
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc />
     protected override void Dispose(bool isDisposing)
     {
         _poolFile.Dispose();

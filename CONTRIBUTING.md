@@ -121,17 +121,28 @@ The SDKs must never put Bottlenose Labs' name on other people's projects: no com
 
 ## Code style rules
 
-Rules in the build are how we keep code readable, whether a person or an AI tool writes it: both see what's wrong right away. They're warnings on your computer and errors in CI, so build with `CI=true dotnet build` in `src/cs` before you push. AI tools should always build that way. Run `dotnet test` without `CI=true`, which skips the tests that need a GPU. For a new rule, use the first of these that can do it:
+Rules in the build are how we keep code readable, whether a person or an AI tool writes it: both see what's wrong right away. They're warnings on your computer and errors in CI, so build with `CI=true dotnet build` in `src/cs` before you push. AI tools should always build that way. Run `dotnet test` without `CI=true`, which skips the tests that need a GPU. For a new rule, use the first of these that can do it. We don't add analyzers from others, such as StyleCop, to the SDKs:
 
 1. An analyzer that's built into .NET. Turn it on in `Content/CodeAnalysis/CodeAnalysis.globalconfig`, as a `warning`: an `error` there would also be one on people's own computers.
-2. An analyzer that others maintain, if it's worth a package in every project.
-3. Our own. Use the same setting names as JetBrains' tools when they have the same rule, and write a fix so `dotnet format` can change existing code.
+2. Our own, so we have full control. Use the same setting names as JetBrains' tools when they have the same rule, and write a fix so `dotnet format` can change existing code.
 
-Our own rules for all C# code are in `Sdks/Sdk.Analyzers`, with IDs that start with `BLSTYLE`. Those for shaders are in `Assetyard/Assetyard.Shaders.Analyzers`. When .NET gets a rule that does the same as one of ours, use .NET's and delete ours.
+Our own rules for all C# code are in `Sdks/Sdk.Analyzers`, with IDs that start with `BLSTYLE`. Similar rules have similar numbers: `BLSTYLE00xx` is for layout, and `BLSTYLE01xx` for documentation. Start a new hundred for a new kind of rule, and never change or reuse a number that was released, because it's in people's `.editorconfig`. Those for shaders are in `Assetyard/Assetyard.Shaders.Analyzers`. When .NET gets a rule that does the same as one of ours, use .NET's and delete ours.
 
 A new rule can break the CI of every project that updates its SDK. Say so in the pull request, with how to fix the code and how to turn the rule off.
 
 This repository's projects use the analyzers from source, through `Sdks/Sdk.Analyzers/FromSource.targets`.
+
+### JetBrains' formatter
+
+It's optional, and can clean up what the analyzers don't check, such as the indentation of XML documentation. `.editorconfig` has the settings that make it agree with the analyzers, and `bottlenoselabs.Sdk.slnx.DotSettings` has the `Format` profile, which only changes layout. The tool needs 1 GB:
+
+```bash
+dotnet tool install --global JetBrains.ReSharper.GlobalTools
+cd src/cs
+jb cleanupcode bottlenoselabs.Sdk.slnx --profile=Format --include="**/*.cs" --exclude="**/Generated/**"
+```
+
+When it changes code that the analyzers accept, look whether the result is better. If it isn't, change its settings, also in the templates' `.editorconfig`.
 
 ## Upgrading .NET
 
