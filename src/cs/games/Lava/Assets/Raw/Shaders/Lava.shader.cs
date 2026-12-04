@@ -75,14 +75,10 @@ internal sealed class LavaShader([FragmentUniforms] LavaUniforms uniforms) : Sha
     // Blobs swing from side to side, and up and down, each at its own speed
     private Vector2 GetBlobCenter(int blob)
     {
-        var speedX = 0.21f + (blob * 0.05f);
-        var speedY = 0.27f + (blob * 0.04f);
-        var startX = blob * 1.7f;
-        var startY = blob * 2.3f;
-
-        var angleX = (uniforms.Time * speedX) + startX;
-        var angleY = (uniforms.Time * speedY) + startY;
-        var swing = new Vector2(Sin(angleX), Sin(angleY));
+        var speed = new Vector2(0.21f, 0.27f) + (blob * new Vector2(0.05f, 0.04f));
+        var start = blob * new Vector2(1.7f, 2.3f);
+        var angle = (uniforms.Time * speed) + start;
+        var swing = Sin(angle);
         return swing * Reach;
     }
 
