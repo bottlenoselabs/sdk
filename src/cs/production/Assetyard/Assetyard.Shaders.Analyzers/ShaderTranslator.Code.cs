@@ -21,7 +21,7 @@ internal sealed partial class ShaderTranslator
         length lerp line lineadj linear log log2 matrix max min mul nointerpolation noperspective normalize numthreads out packoffset pass
         pixelfragment point pow precise radians register reflect refract row_major rsqrt sample sampler saturate self shared sign sin sincos
         smoothstep snorm sqrt static step string tan tbuffer technique texture transpose triangle triangleadj trunc uniform unorm unsigned
-        vector vertexfragment volatile SamplerState Texture2D ByteAddressBuffer RWByteAddressBuffer RWTexture2D
+        vector vertexfragment volatile SamplerState Texture2D Texture2DArray TextureCube ByteAddressBuffer RWByteAddressBuffer RWTexture2D
         storage_address
         """.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries),
         StringComparer.Ordinal);
@@ -756,6 +756,12 @@ internal sealed partial class ShaderTranslator
         {
             var texture = invocation.Instance == null ? throw Unsupported(invocation) : GetResource(invocation.Instance);
             _uses[_method].Add((method, invocation.Syntax.GetLocation()));
+            if (IsTextureArray(method.ContainingType))
+            {
+                // HLSL has the position and the layer in one vector
+                arguments = [$"float3({arguments[0]}, (float)({arguments[1]}))", .. arguments.Skip(2)];
+            }
+
             return $"{texture}.{GetHlslName(method, invocation)}({string.Join(", ", arguments.Prepend(GetSamplerName(texture)))})";
         }
 

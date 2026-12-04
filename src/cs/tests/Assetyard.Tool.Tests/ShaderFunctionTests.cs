@@ -76,6 +76,57 @@ public sealed class ShaderFunctionTests
     }
 
     [Fact]
+    public void ATextureArrayGivesOneOfItsLayers()
+    {
+        var first = new Texture2D(2, 1, [Vector4.Zero, Vector4.One]) { IsLinear = true, IsClamped = true };
+        var second = new Texture2D(2, 1, [new(2), new(3)]);
+        var layers = new Texture2DArray(first, second);
+        Assert.Equal(new Vector4(0.5f), layers.Sample(new Vector2(0.5f), 0));
+        Assert.Equal(new Vector4(3), layers.Sample(new Vector2(0.5f), 1));
+        Assert.Equal(new Vector4(3), layers.SampleLevel(new Vector2(0.5f), 9, 0));
+        Assert.Throws<ArgumentException>(() => new Texture2DArray());
+        Assert.Throws<ArgumentException>(() => new Texture2DArray(first, new Texture2D(1, 1, [Vector4.Zero])));
+    }
+
+    // The position is the first pixel, at the top left as Direct3D, Vulkan and Metal have it for each side
+    [Theory]
+    [InlineData(0, 1, 0.5f, 0.5f)]
+    [InlineData(1, -1, 0.5f, -0.5f)]
+    [InlineData(2, -0.5f, 1, -0.5f)]
+    [InlineData(3, -0.5f, -1, 0.5f)]
+    [InlineData(4, -0.5f, 0.5f, 1)]
+    [InlineData(5, 0.5f, 0.5f, -1)]
+    public void ATextureCubeGivesWhatIsInADirection(
+        int side,
+        float x,
+        float y,
+        float z)
+    {
+        // Each pixel has the side, and where it is there
+        var sides = Enumerable.Range(0, 6)
+            .Select(i => new Texture2D(2, 2, [new(i, 0, 0, 1), new(i, 1, 0, 1), new(i, 0, 1, 1), new(i, 1, 1, 1)]))
+            .ToArray();
+        var cube = new TextureCube(sides);
+        var direction = new Vector3(x, y, z);
+        Assert.Equal(new Vector4(side, 0, 0, 1), cube.Sample(direction));
+        Assert.Equal(new Vector4(side, 0, 0, 1), cube.SampleLevel(direction * 20, 0));
+
+        // The opposite corner of the side
+        var sideDirection = new Vector3(MathF.Truncate(x), MathF.Truncate(y), MathF.Truncate(z));
+        Assert.Equal(new Vector4(side, 1, 1, 1), cube.Sample((sideDirection * 2) - direction));
+    }
+
+    [Fact]
+    public void ATextureCubeHasSixSquares()
+    {
+        var square = new Texture2D(1, 1, [Vector4.Zero]);
+        var wide = new Texture2D(2, 1, new Vector4[2]);
+        Assert.Throws<ArgumentException>(() => new TextureCube(square));
+        Assert.Throws<ArgumentException>(() => new TextureCube(wide, wide, wide, wide, wide, wide));
+        Assert.Throws<ArgumentException>(() => new TextureCube(square, square, square, square, square, wide));
+    }
+
+    [Fact]
     public void WholeNumbersHaveAnIndex()
     {
         var value = new UInt4(5, 6, 7, 8);

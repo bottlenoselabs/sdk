@@ -17,6 +17,8 @@ internal sealed partial class ShaderTranslator
     private const string LibraryNamespace = "bottlenoselabs.Assetyard.Shaders";
     private const string ShaderClass = "Shader";
     private const string TextureClass = "Texture2D";
+    private const string TextureArrayClass = "Texture2DArray";
+    private const string TextureCubeClass = "TextureCube";
     private const string WritableTextureClass = "WritableTexture2D";
     private const string StorageBufferClass = "StorageBuffer";
     private const string WritableStorageBufferClass = "WritableStorageBuffer";
@@ -51,6 +53,9 @@ internal sealed partial class ShaderTranslator
     // The functions that read and write storage buffers, and write textures
     private readonly HashSet<string> _storageFunctions = new(StringComparer.Ordinal);
     private readonly HashSet<ISymbol> _structsWithSemantics = new(SymbolEqualityComparer.Default);
+
+    // What FragmentMain returns, when that's more than a color
+    private readonly HashSet<ISymbol> _fragmentOutputs = new(SymbolEqualityComparer.Default);
     private readonly HashSet<ISymbol> _structsInProgress = new(SymbolEqualityComparer.Default);
     private readonly Queue<IMethodSymbol> _pendingMethods = new();
 
@@ -272,7 +277,7 @@ internal sealed partial class ShaderTranslator
             else if (IsTexture(type))
             {
                 var space = _resourceStages[parameter] == ShaderStage.Compute ? 0 : 2;
-                _resources.Append($"Texture2D<float4> {name} : register(t{slot}, space{space});\n");
+                _resources.Append($"{GetTextureType(type)} {name} : register(t{slot}, space{space});\n");
                 _resources.Append($"SamplerState {GetSamplerName(name)} : register(s{slot}, space{space});\n");
             }
             else
@@ -300,10 +305,10 @@ internal sealed partial class ShaderTranslator
             .Max();
     }
 
-    // Those of the same kind, by their slot
+    // Those of the same kind, by their slot. All textures with a sampler are one kind
     private List<IParameterSymbol> GetResources(ITypeSymbol type)
     {
-        return _shader.InstanceConstructors[0].Parameters.Where(parameter => IsResource(parameter.Type) && parameter.Type.Name == type.Name).ToList();
+        return _shader.InstanceConstructors[0].Parameters.Where(parameter => IsResource(parameter.Type) && (parameter.Type.Name == type.Name || (IsTexture(parameter.Type) && IsTexture(type)))).ToList();
     }
 
     // A cbuffer with the same layout as the C# struct, whatever that is: packoffset says where each field is
@@ -435,12 +440,7 @@ internal sealed partial class ShaderTranslator
                 parameters.Add($"{GetStructWithSemantics(parameter.Type, parameter)} {GetLocalName(parameter)}");
             }
 
-            if (GetBuiltInType(method.ReturnType) != "float4")
-            {
-                throw Error(Diagnostics.MainFunctionReturnType, method, "FragmentMain returns the color: a Vector4");
-            }
-
-            returnSemantic = " : SV_Target0";
+            returnSemantic = GetFragmentReturnSemantic(method);
         }
         else
         {
@@ -507,6 +507,42 @@ internal sealed partial class ShaderTranslator
         return string.Empty;
     }
 
+    private string GetFragmentReturnSemantic(IMethodSymbol method)
+    {
+        var type = method.ReturnType;
+        if (method.ReturnsVoid)
+        {
+            return string.Empty;
+        }
+
+        if (GetBuiltInType(type) == "float4")
+        {
+            return " : SV_Target0";
+        }
+
+        var fields = IsStruct(type) ? GetFields(type, method) : [];
+        if (fields.Count != 2 ||
+            fields.Count(IsDepth) != 1 ||
+            fields.Count(field => GetBuiltInType(field.Type) == "float4" && !HasAttribute(field.Symbol, "PositionAttribute") && !IsDepth(field)) != 1)
+        {
+            throw Error(Diagnostics.MainFunctionReturnType, method, "FragmentMain returns the color, which is a Vector4, or a struct with the color and a float that has [Depth], or nothing");
+        }
+
+        if (_globalNames.ContainsKey(type))
+        {
+            throw Error(Diagnostics.StageField, method, $"{type.Name} is also in another struct of a stage");
+        }
+
+        _fragmentOutputs.Add(type);
+        GetStruct(type);
+        return string.Empty;
+    }
+
+    private static bool IsDepth((ISymbol Symbol, ITypeSymbol Type) field)
+    {
+        return HasAttribute(field.Symbol, "DepthAttribute") && GetBuiltInType(field.Type) == "float";
+    }
+
     private void AddFunction(IMethodSymbol method)
     {
         var parameters = method.Parameters.Select(parameter =>
@@ -514,7 +550,7 @@ internal sealed partial class ShaderTranslator
             if (IsTexture(parameter.Type))
             {
                 var name = GetLocalName(parameter);
-                return $"Texture2D<float4> {name}, SamplerState {GetSamplerName(name)}";
+                return $"{GetTextureType(parameter.Type)} {name}, SamplerState {GetSamplerName(name)}";
             }
 
             if (IsWritableTexture(parameter.Type))
@@ -694,9 +730,21 @@ internal sealed partial class ShaderTranslator
         return IsLibraryType(type, WritableStorageBufferClass);
     }
 
+    // One with a sampler
     private static bool IsTexture(ITypeSymbol? type)
     {
-        return IsLibraryType(type, TextureClass);
+        return IsLibraryType(type, TextureClass) || IsTextureArray(type) || IsLibraryType(type, TextureCubeClass);
+    }
+
+    private static bool IsTextureArray(ITypeSymbol? type)
+    {
+        return IsLibraryType(type, TextureArrayClass);
+    }
+
+    // The classes have the same names as in HLSL
+    private static string GetTextureType(ITypeSymbol type)
+    {
+        return $"{type.Name}<float4>";
     }
 
     private static bool IsWritableTexture(ITypeSymbol? type)
@@ -804,9 +852,19 @@ internal sealed partial class ShaderTranslator
                     throw Error(Diagnostics.StageField, field.Symbol, isPosition ? "[Position] is a Vector4" : "what a stage takes or returns has numbers and vectors in it");
                 }
 
+                if (HasAttribute(field.Symbol, "DepthAttribute"))
+                {
+                    throw Error(Diagnostics.StageField, field.Symbol, "[Depth] is for the struct that FragmentMain returns");
+                }
+
                 semantic = isPosition ? " : SV_Position" : $" : TEXCOORD{texCoord++}";
                 // Whole numbers can't be mixed between the corners of a triangle
                 interpolation = fieldTypes[i] is "int" or "uint" or "uint2" or "uint4" ? "nointerpolation " : string.Empty;
+            }
+
+            if (_fragmentOutputs.Contains(type))
+            {
+                semantic = IsDepth(field) ? " : SV_Depth" : " : SV_Target0";
             }
 
             _structs.Append($"    {interpolation}{fieldTypes[i]} {GetFieldName(field.Symbol)}{semantic};\n");

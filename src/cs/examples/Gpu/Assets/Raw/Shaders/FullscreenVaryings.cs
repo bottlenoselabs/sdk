@@ -13,4 +13,29 @@ internal struct FullscreenVaryings
 
     [Position]
     public Vector4 Position;
+
+    /// <summary>
+    ///     Gets a corner of one triangle that covers the whole texture: two of its corners are outside of it.
+    /// </summary>
+    public static FullscreenVaryings GetCorner(uint id)
+    {
+        var texCoord = Vector2.Zero;
+        if (id == 1)
+        {
+            texCoord.X = 2;
+        }
+        else if (id == 2)
+        {
+            texCoord.Y = 2;
+        }
+
+        var topLeft = new Vector2(-1, 1);
+        var bottomRight = new Vector2(1, -1);
+        var position = topLeft + (texCoord * (bottomRight - topLeft));
+
+        FullscreenVaryings output;
+        output.TexCoord = texCoord;
+        output.Position = new Vector4(position, 0, 1);
+        return output;
+    }
 }

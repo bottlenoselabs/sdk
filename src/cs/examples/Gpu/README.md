@@ -28,9 +28,15 @@ Keys 1 and 2 go to the previous and the next example, and Escape quits. To start
 | 11 | [`BasicCompute`](Examples/11_BasicCompute.cs) | A compute shader that fills a texture |  |
 | 12 | [`ComputeUniforms`](Examples/12_ComputeUniforms.cs) | A compute shader with uniforms, in each frame |  |
 | 16 | [`ComputeSampler`](Examples/16_ComputeSampler.cs) | A compute shader that reads a texture | Left, Right |
+| 19 | [`Texture2DArray`](Examples/19_Texture2DArray.cs) | Two images in one texture: the shader chooses which one it reads |  |
+| 21 | [`Cubemap`](Examples/21_Cubemap.cs) | A texture with the six sides of a cube, such as for the sky, from its center | Left, Right |
 | 22 | [`WindowResize`](Examples/22_WindowResize.cs) | Changing the size of the window | Left, Right |
+| 23 | [`Blit2DArray`](Examples/23_Blit2DArray.cs) | Copying the images of a texture array, to half their size |  |
+| 24 | [`BlitCube`](Examples/24_BlitCube.cs) | Copying the sides of a cube | Left, Right |
 | 25 | [`BlitMirror`](Examples/25_BlitMirror.cs) | Copying a texture to the window, also mirrored |  |
 | 26 | [`GenerateMipmaps`](Examples/26_GenerateMipmaps.cs) | Smaller versions of a texture, made by the GPU |  |
+| 28 | [`DepthSampler`](Examples/28_DepthSampler.cs) | A shader that reads how far away everything is, to draw outlines |  |
+| 29 | [`DepthArray`](Examples/29_DepthArray.cs) | Drawing only depth, into the two layers of a texture |  |
 | 30 | [`ComputeSpriteBatch`](Examples/30_ComputeSpriteBatch.cs) | 8192 sprites, whose vertices a compute shader makes |  |
 | 31 | [`PullSpriteBatch`](Examples/31_PullSpriteBatch.cs) | 8192 sprites, whose vertices the vertex shader makes. It's faster |  |
 | 34 | [`Bloom`](Examples/34_Bloom.cs) | A glow around what's brighter than white, in several render passes | Left, Right, Up, Down |
@@ -38,7 +44,7 @@ Keys 1 and 2 go to the previous and the next example, and Escape quits. To start
 
 The numbers are the places in SDL_gpu_examples, so there are gaps: not all of those are here yet.
 
-`Game.cs` has the window and the list of examples. `Uploads.cs`, `Samplers.cs`, `Sprite.cs`, `Sprites.cs` and the vertices are for more than one example. `HdrImage.cs` reads the photo for Bloom.
+`Game.cs` has the window and the list of examples. `Uploads.cs`, `Samplers.cs`, `Sprite.cs`, `Sprites.cs`, `Cube.cs` and the vertices are for more than one example. `HdrImage.cs` reads the photo for Bloom.
 
 ## Where they're from
 
