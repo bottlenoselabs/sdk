@@ -6,11 +6,11 @@ using bottlenoselabs.SDL;
 
 namespace bottlenoselabs.GameEngine.Editor;
 
-// The same as in Model.vert.hlsl
+// The same as VertexUniforms in Model.hlsl
 [StructLayout(LayoutKind.Sequential)]
 internal readonly record struct ModelVertexUniforms(Matrix4x4 Transform, Matrix4x4 NormalTransform, int FirstJoint, int FirstMorphVertex);
 
-// The same as in Model.frag.hlsl
+// The same as FragmentUniforms in Model.hlsl
 [StructLayout(LayoutKind.Sequential)]
 internal readonly record struct ModelFragmentUniforms(
     Rgba32F BaseColor,

@@ -16,7 +16,7 @@
   <!-- Cooked by Assetyard from Assets/Raw, and committed, so neither this project nor a game that uses it has to cook them. See
        CONTRIBUTING.md -->
   <ItemGroup>
-    <EmbeddedResource Include="Assets/Cooked/Shaders/*.spv;Assets/Cooked/Shaders/*.msl;Assets/Cooked/Shaders/*.dxil" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Assets/Cooked/Shaders/*.shader" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

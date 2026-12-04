@@ -75,7 +75,7 @@ internal sealed class AssetProject
     }
 
     /// <summary>
-    ///     Gets <paramref name="path" /> relative to the Assets folder, for messages: <c>Raw/Shaders/Sprite.frag.hlsl</c>.
+    ///     Gets <paramref name="path" /> relative to the Assets folder, for messages: <c>Raw/Shaders/Sprite.hlsl</c>.
     /// </summary>
     public string Relative(string path)
     {
@@ -84,7 +84,7 @@ internal sealed class AssetProject
 
     /// <summary>
     ///     Gets whether <paramref name="path" /> is hidden: editors and tools save through hidden temporary files, such as
-    ///     <c>.Sprite.frag.hlsl.swp</c> or <c>.!31993!Sprite.frag.hlsl</c>, and these are never assets.
+    ///     <c>.Sprite.hlsl.swp</c> or <c>.!31993!Sprite.hlsl</c>, and these are never assets.
     /// </summary>
     public static bool IsHidden(string path)
     {

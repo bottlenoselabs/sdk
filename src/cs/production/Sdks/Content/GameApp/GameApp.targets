@@ -3,7 +3,7 @@
   <!-- Imported by bottlenoselabs.Sdk.GameApp last, after Microsoft.NET.Sdk's targets -->
 
   <!-- Assets, copied to the output and publish folders as Assets/ (GameAssetsDirectory), keeping the folder structure:
-       - Assets/Cooked: what Assetyard cooks; its contents go into Assets/ itself, so the game loads Assets/Shaders/Sprite.frag.spv;
+       - Assets/Cooked: what Assetyard cooks; its contents go into Assets/ itself, so the game loads Assets/Shaders/Sprite.shader;
        - Assets/Raw: what Assetyard cooks from; never copied, but still shown in IDEs;
        - anything else in Assets/: copied as it is, for games that don't use Assetyard.
        Assetyard writes through *.assetyard-tmp files, which are never copied. -->

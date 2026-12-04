@@ -36,10 +36,10 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
             return;
         }
 
-        // Cooked by Assetyard from Assets/Raw/Shaders/Lava.*.hlsl. In Debug they're reloaded when they're cooked again, and so
+        // Cooked by Assetyard from Assets/Raw/Shaders/Lava.hlsl. In Debug they're reloaded when they're cooked again, and so
         // is the pipeline: this code doesn't change
-        if (!_device.TryLoadGraphicsShader("Shaders/Lava.vert", out _vertexShader) ||
-            !_device.TryLoadGraphicsShader("Shaders/Lava.frag", out _fragmentShader))
+        if (!_device.TryLoadGraphicsShader("Shaders/Lava", GpuGraphicsShaderStage.Vertex, out _vertexShader) ||
+            !_device.TryLoadGraphicsShader("Shaders/Lava", GpuGraphicsShaderStage.Fragment, out _fragmentShader))
         {
             ExitWithError("The shaders aren't cooked. Cook them with: dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/games/Lava");
             return;

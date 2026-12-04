@@ -52,6 +52,7 @@
   <!-- The other side of Testing/ -->
   <ItemGroup>
     <InternalsVisibleTo Include="SDL.Testing" />
+    <InternalsVisibleTo Include="SDL.Tests" />
   </ItemGroup>
 
   <!-- Partial types split across files -->

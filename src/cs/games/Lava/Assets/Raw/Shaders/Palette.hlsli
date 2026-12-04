@@ -1,5 +1,5 @@
 // The lava's colors, from 0 (the background) to 1 (the hottest). Change them while the game runs, with `assetyard watch` running,
-// to see hot reload: Lava.frag.hlsl includes this file, so it's cooked again too
+// to see hot reload: Lava.hlsl includes this file, so it's cooked again too
 float3 Palette(float heat)
 {
     const float3 background = float3(0.08f, 0.02f, 0.06f);

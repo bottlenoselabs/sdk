@@ -278,7 +278,11 @@ dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/p
 
 ## Assetyard
 
-`src/cs/production/Assetyard/Assetyard.Tool` is a .NET tool that cooks a game's assets, from `Assets/Raw` into `Assets/Cooked` with the same folders and file names: `assetyard cook` once, or `assetyard watch` while the game runs. It compiles shaders with SDL_shadercross (see below), and cooks models by running `Blender/cook_model.py` in the computer's Blender, which isn't in the packages. A C# model script runs first: `Model.Save` writes the model as JSON, and `Blender/model.py` makes it in Blender. When that JSON changes, change `Format` in `Model.cs`, `FORMAT` in `model.py`, and the check in `test.sh`. Files with nothing to cook are copied as they are. Its README explains how games use it.
+`src/cs/production/Assetyard/Assetyard.Tool` is a .NET tool that cooks a game's assets, from `Assets/Raw` into `Assets/Cooked` with the same folders and names: `assetyard cook` once, or `assetyard watch` while the game runs. It compiles shaders with SDL_shadercross (see below), and cooks models by running `Blender/cook_model.py` in the computer's Blender, which isn't in the packages. A C# model script runs first: `Model.Save` writes the model as JSON, and `Blender/model.py` makes it in Blender. When that JSON changes, change `Format` in `Model.cs`, `FORMAT` in `model.py`, and the check in `test.sh`. Files with nothing to cook are copied as they are.
+
+Cooked shaders are `.shader` files. `ShaderFile.cs` in `bottlenoselabs.SDL` has their format, and Assetyard compiles the same file, so one can't change without the other. When the format changes, change `Version` in it, and cook the committed shaders of `SDL.ImGui` and `Editor` again. `assetyard extract` writes what's in one to files.
+
+Assetyard's README explains how games use it.
 
 It's packed as one package per platform, plus a small one that points to them, so `dotnet tool install` downloads only the user's platform. Each platform package carries that platform's SDL_shadercross from `lib/shadercross/`, in `shadercross/` next to the tool. The packages are framework-dependent, so all six pack on any computer: a local pack only has SDL_shadercross for the platforms in `lib/shadercross/`, and releases set `RequireShaderCrossTools` to fail unless every package has its own.
 
@@ -306,7 +310,7 @@ To upgrade Blender, run both steps with the new version, then `dotnet test --pro
 
 ## SDL_shadercross
 
-[SDL_shadercross](https://github.com/libsdl-org/SDL_shadercross) compiles HLSL shaders to the formats SDL's GPU API needs: SPIR-V (Vulkan), MSL (Metal) and DXIL (Direct3D 12). It also writes a JSON file per shader with the resource counts SDL needs to create it. It's in the `ext/SDL_shadercross` submodule, pinned to a commit, because it has no releases.
+[SDL_shadercross](https://github.com/libsdl-org/SDL_shadercross) compiles HLSL shaders to the formats SDL's GPU API needs: SPIR-V (Vulkan), MSL (Metal) and DXIL (Direct3D 12). It also writes the resource counts SDL needs to create a shader, as JSON. Assetyard puts them all in one file. It's in the `ext/SDL_shadercross` submodule, pinned to a commit, because it has no releases.
 
 Build its command line tool for your computer with `ext/build-shadercross.sh`, and check it with `ext/test-shadercross.sh`. It writes `lib/shadercross/<platform>/`: the tool and the libraries it loads, set up to find each other in that folder. `osx` is one universal build for Apple Silicon and Intel Macs. You need CMake and a C/C++ compiler; on Linux, also patchelf. The script prints the submodule commands it needs.
 

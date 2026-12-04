@@ -171,8 +171,8 @@ internal sealed unsafe class ModelRenderer : IDisposable
 
     private bool TryCreatePipelines()
     {
-        using var vertexShader = LoadShader("Model.vert", GpuGraphicsShaderStage.Vertex);
-        using var fragmentShader = LoadShader("Model.frag", GpuGraphicsShaderStage.Fragment);
+        using var vertexShader = LoadShader(GpuGraphicsShaderStage.Vertex);
+        using var fragmentShader = LoadShader(GpuGraphicsShaderStage.Fragment);
         if (vertexShader == null || fragmentShader == null)
         {
             return false;
@@ -231,32 +231,11 @@ internal sealed unsafe class ModelRenderer : IDisposable
         return true;
     }
 
-    private GpuGraphicsShader? LoadShader(string name, GpuGraphicsShaderStage stage)
+    private GpuGraphicsShader? LoadShader(GpuGraphicsShaderStage stage)
     {
-        var (format, extension, entryPoint) = _device.SupportedShaderFormats switch
-        {
-            var formats when (formats & GpuShaderFormats.SPIRV) != 0 => (GpuShaderFormats.SPIRV, ".spv", "main"),
-            var formats when (formats & GpuShaderFormats.MSL) != 0 => (GpuShaderFormats.MSL, ".msl", "main0"),
-            _ => (GpuShaderFormats.DXIL, ".dxil", "main")
-        };
-
-        using var stream = typeof(ModelRenderer).Assembly.GetManifestResourceStream(name + extension)!;
-        var code = new byte[stream.Length];
-        stream.ReadExactly(code);
-        fixed (byte* codePointer = code)
-        {
-            using var options = new GpuGraphicsShaderOptions
-            {
-                DataPointer = (IntPtr)codePointer,
-                DataSize = code.Length,
-                Format = format,
-                EntryPoint = entryPoint,
-                Stage = stage,
-                SamplerCount = stage == GpuGraphicsShaderStage.Fragment ? 5 : 0,
-                StorageBufferCount = stage == GpuGraphicsShaderStage.Vertex ? 2 : 0,
-                UniformBufferCount = 1
-            };
-            return _device.TryCreateGraphicsShader(options, out var shader) ? shader : null;
-        }
+        using var stream = typeof(ModelRenderer).Assembly.GetManifestResourceStream("Model.shader")!;
+        var cookedShader = new byte[stream.Length];
+        stream.ReadExactly(cookedShader);
+        return _device.TryCreateGraphicsShader("Model", cookedShader, stage, out var shader) ? shader : null;
     }
 }

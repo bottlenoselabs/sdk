@@ -49,7 +49,7 @@ float4 baseColor = BaseColor * color * BaseColorTexture.Sample(BaseColorSampler,
 - Textures have mipmaps, and repeat and filter as set in the file: in Blender, the image's Linear or Closest.
 - Base color and emissive textures have an sRGB format, so shaders read them as linear, like the material's values.
 - `Material.AlphaMode` says whether the opacity cuts holes (use `discard` below `AlphaCutoff`), blends, or means nothing.
-- Vertices have no tangents. A shader that uses normal maps can get them from `ddx` and `ddy` of the position and UV, as [Diorama's shader](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/games/Diorama/Assets/Raw/Shaders/Model.frag.hlsl) does. It uses all of the textures.
+- Vertices have no tangents. A shader that uses normal maps can get them from `ddx` and `ddy` of the position and UV, as [Diorama's shader](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/games/Diorama/Assets/Raw/Shaders/Model.hlsl) does. It uses all of the textures.
 
 ## Skeletons and animations
 
@@ -92,7 +92,7 @@ float3x4 joint = LoadJoint(input.Joints.x) * input.Weights.x + LoadJoint(input.J
 float3 position = mul(joint, float4(input.Position, 1.0f));
 ```
 
-Objects without a skeleton have one joint, themselves, so the same shader draws characters and everything else, animated or not. [Diorama's shader](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/games/Diorama/Assets/Raw/Shaders/Model.vert.hlsl) does this, and moves the normals too.
+Objects without a skeleton have one joint, themselves, so the same shader draws characters and everything else, animated or not. [Diorama's shader](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/games/Diorama/Assets/Raw/Shaders/Model.hlsl) does this, and moves the normals too.
 
 ## Morph targets
 
