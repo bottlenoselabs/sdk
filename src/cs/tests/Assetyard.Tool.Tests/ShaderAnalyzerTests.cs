@@ -124,6 +124,8 @@ public sealed class ShaderAnalyzerTests : IDisposable
     [InlineData("BLSHADER0002", "public sealed class Test : Shader;")]
     [InlineData("BLSHADER0003", "public sealed class Test : Shader { public Vector4 FragmentMain() => default; public Vector4 FragmentMain(float x) => default; }")]
     [InlineData("BLSHADER0004", "public sealed class Test : Shader { public Vector4 VertexMain([VertexId] int id) => default; }")]
+    [InlineData("BLSHADER0004", "public sealed class Test : Shader { public Vector4 VertexMain([InstanceId] int id) => default; }")]
+    [InlineData("BLSHADER0004", "public struct V { public Vector4 A; } public sealed class Test : Shader { public Vector4 VertexMain(V a, V b) => default; }")]
     [InlineData("BLSHADER0004", "public sealed class Test : Shader { public Vector4 FragmentMain(float x) => default; }")]
     [InlineData("BLSHADER0005", "public sealed class Test : Shader { public float FragmentMain() => 1; }")]
     [InlineData("BLSHADER0005", "public struct V { public Vector4 A; } public sealed class Test : Shader { public V VertexMain() => default; }")]

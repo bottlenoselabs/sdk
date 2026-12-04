@@ -90,5 +90,6 @@ public sealed class GpuGraphicsPipelineDepthStencilState
         WriteMask = 0;
         IsEnabledDepthTest = false;
         IsEnabledDepthWrite = false;
+        IsEnabledStencilTest = false;
     }
 }

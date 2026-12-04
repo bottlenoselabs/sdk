@@ -1,0 +1,5 @@
+<Project>
+
+  <Import Project="../games/Directory.Build.targets" />
+
+</Project>

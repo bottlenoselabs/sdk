@@ -451,6 +451,8 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
         blitInfo.destination.w = (uint)info.Destination.Bounds.Width;
         blitInfo.destination.h = (uint)info.Destination.Bounds.Height;
         blitInfo.load_op = (SDL_GPULoadOp)info.LoadOperation;
+        blitInfo.clear_color = info.ClearColor;
+        blitInfo.flip_mode = (SDL_FlipMode)info.FlipMode;
         blitInfo.filter = (SDL_GPUFilter)info.FilterMode;
         blitInfo.cycle = info.IsDestinationTextureCycled;
         SDL_BlitGPUTexture(HandleTyped, &blitInfo);

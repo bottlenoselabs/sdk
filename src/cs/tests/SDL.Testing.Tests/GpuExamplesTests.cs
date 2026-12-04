@@ -1,0 +1,291 @@
+// Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
+
+using System.Numerics;
+
+namespace bottlenoselabs.SDL.Testing.Tests;
+
+/// <summary>
+///     The examples of SDL's GPU API: each draws what it should, also after its keys are pressed.
+/// </summary>
+public sealed class GpuExamplesTests
+{
+    private static readonly Rgba8U Black = Rgba8U.Black;
+
+    // Positions in a window of 640 by 480
+    private static readonly (int X, int Y) Center = (320, 240);
+
+    [Fact]
+    public void ClearScreen()
+    {
+        using var game = Start("ClearScreen");
+        AssertColor(new Rgba8U(77, 102, 128, 255), game.TakeScreenshot(), Center);
+    }
+
+    [Fact]
+    public void ClearScreenMultiWindow()
+    {
+        using var game = Start("ClearScreenMultiWindow");
+        var windows = game.GetWindows();
+        Assert.Equal(2, windows.Length);
+        AssertColor(new Rgba8U(77, 102, 128, 255), TakeScreenshot(game, windows.Single(window => window.Title != "Second window")), Center);
+        AssertColor(new Rgba8U(255, 128, 153, 255), TakeScreenshot(game, windows.Single(window => window.Title == "Second window")), Center);
+    }
+
+    [Fact]
+    public void BasicTriangle()
+    {
+        using var game = Start("BasicTriangle");
+        var screenshot = game.TakeScreenshot();
+        AssertTriangle(screenshot, 0, 0, 640, 480);
+
+        game.Press(KeyboardKey.Down);
+        screenshot = game.TakeScreenshot();
+        AssertTriangle(screenshot, 160, 120, 320, 240);
+        AssertColor(Black, screenshot, (320, 60));
+
+        game.Press(KeyboardKey.Right);
+        screenshot = game.TakeScreenshot();
+        AssertColor(Black, screenshot, (300, 300));
+        AssertNotBlack(screenshot, (340, 300));
+
+        // Only the lines, which are at the edges
+        game.Press(KeyboardKey.Down);
+        game.Press(KeyboardKey.Right);
+        game.Press(KeyboardKey.Left);
+        screenshot = game.TakeScreenshot();
+        AssertColor(Black, screenshot, Center);
+        Assert.InRange(CountNotBlack(screenshot), 500, 5000);
+    }
+
+    [Fact]
+    public void BasicVertexBuffer()
+    {
+        using var game = Start("BasicVertexBuffer");
+        AssertTriangle(game.TakeScreenshot(), 0, 0, 640, 480);
+    }
+
+    [Fact]
+    public void CullMode()
+    {
+        // In each mode, whether the counter-clockwise and the clockwise triangle are there
+        (bool IsLeftDrawn, bool IsRightDrawn)[] modes = [(true, true), (false, true), (true, false), (true, true), (true, false), (false, true)];
+        using var game = Start("CullMode");
+        foreach (var (isLeftDrawn, isRightDrawn) in modes)
+        {
+            var screenshot = game.TakeScreenshot();
+            Assert.Equal(isLeftDrawn, !IsBlack(screenshot, (160, 240)));
+            Assert.Equal(isRightDrawn, !IsBlack(screenshot, (480, 240)));
+            game.Press(KeyboardKey.Right);
+        }
+
+        // Back from the first to the last
+        game.Press(KeyboardKey.Left);
+        Assert.True(IsBlack(game.TakeScreenshot(), (160, 240)));
+    }
+
+    [Fact]
+    public void BasicStencil()
+    {
+        using var game = Start("BasicStencil");
+        var screenshot = game.TakeScreenshot();
+
+        // The large triangle's colors, where the small one is
+        AssertColor(new Rgba8U(64, 64, 128, 255), screenshot, Center);
+        AssertColor(Black, screenshot, (320, 60));
+        AssertColor(Black, screenshot, (320, 420));
+    }
+
+    [Fact]
+    public void InstancedIndexed()
+    {
+        using var game = Start("InstancedIndexed");
+        var screenshot = game.TakeScreenshot();
+        for (var row = 0; row < 4; row++)
+        {
+            for (var column = 0; column < 4; column++)
+            {
+                AssertTriangle(screenshot, column * 160, row * 120, 160, 120);
+            }
+        }
+
+        // The third triangle, which is white
+        game.Press(KeyboardKey.Left);
+        game.Press(KeyboardKey.Right);
+        AssertColor(Rgba8U.White, game.TakeScreenshot(), (80, 60));
+
+        // Without indices there's only the vertex offset: the second one
+        game.Press(KeyboardKey.Up);
+        AssertColor(new Rgba8U(64, 201, 128, 255), game.TakeScreenshot(), (80, 60));
+    }
+
+    [Fact]
+    public void TexturedQuad()
+    {
+        using var game = Start("TexturedQuad");
+        AssertSamplers(game);
+    }
+
+    [Fact]
+    public void TexturedAnimatedQuad()
+    {
+        using var game = Start("TexturedAnimatedQuad");
+        var before = game.TakeScreenshot();
+        foreach (var (x, y) in ((int, int)[])[(160, 120), (480, 120), (160, 360), (480, 360)])
+        {
+            AssertNotBlack(before, (x, y));
+        }
+
+        game.Step(30);
+        Assert.NotEqual(0, before.CountDifferentPixels(game.TakeScreenshot(), 10));
+    }
+
+    [Fact]
+    public void Clear3DSlice()
+    {
+        using var game = Start("Clear3DSlice");
+        var screenshot = game.TakeScreenshot();
+        AssertColor(Rgba8U.Red, screenshot, (10, 10));
+        AssertColor(Rgba8U.Lime, screenshot, (630, 10));
+        AssertColor(Rgba8U.Blue, screenshot, (10, 470));
+        AssertColor(Rgba8U.Magenta, screenshot, (630, 470));
+    }
+
+    [Fact]
+    public void BasicCompute()
+    {
+        using var game = Start("BasicCompute");
+        var screenshot = game.TakeScreenshot();
+        AssertColor(Rgba8U.Yellow, screenshot, (0, 0));
+        AssertColor(Rgba8U.Yellow, screenshot, (639, 479));
+    }
+
+    [Fact]
+    public void ComputeUniforms()
+    {
+        using var game = Start("ComputeUniforms");
+        game.Step(59);
+
+        // After a second, as Start steps once
+        var time = (float)(game.FrameTime * 60).TotalSeconds;
+        var screenshot = game.TakeScreenshot();
+        foreach (var (x, y) in ((int, int)[])[(0, 0), (639, 0), (0, 479), Center])
+        {
+            var angles = new Vector3(time) + new Vector3(x / 640f, y / 480f, x / 640f) + new Vector3(0, 2, 4);
+            var color = ((Vector3.Cos(angles) * 0.5f) + new Vector3(0.5f)) * 255;
+            AssertColor(new Rgba8U((byte)color.X, (byte)color.Y, (byte)color.Z, 255), screenshot, (x, y));
+        }
+    }
+
+    [Fact]
+    public void ComputeSampler()
+    {
+        using var game = Start("ComputeSampler");
+        AssertSamplers(game);
+    }
+
+    [Fact]
+    public void KeysGoToTheOtherExamples()
+    {
+        using var game = Start("ClearScreen");
+        var titles = new HashSet<string>();
+        for (var i = 0; i < 13; i++)
+        {
+            titles.Add(game.GetWindows()[0].Title.Split(':')[0]);
+            game.Press(KeyboardKey.Number2);
+        }
+
+        Assert.Equal(13, titles.Count);
+        Assert.Equal("ClearScreen", game.GetWindows()[0].Title);
+        game.Press(KeyboardKey.Number1);
+        Assert.StartsWith("ComputeSampler:", game.GetWindows()[0].Title, StringComparison.Ordinal);
+        game.KeyDown(KeyboardKey.Escape);
+        game.Step();
+        Assert.Equal(0, game.WaitForExit());
+    }
+
+    private static GameDriver Start(string name)
+    {
+        Games.SkipWithoutGpu();
+        var path = Games.GetPath("Gpu");
+        Games.CookExamples();
+        var game = GameDriver.Start(path, new GameDriverOptions { Arguments = [name] });
+        game.Step();
+        return game;
+    }
+
+    private static GameImage TakeScreenshot(GameDriver game, GameWindow window)
+    {
+        game.WindowId = window.Id;
+        return game.TakeScreenshot();
+    }
+
+    // There are six, and then the first one again
+    private static void AssertSamplers(GameDriver game)
+    {
+        var screenshots = new List<GameImage>();
+        for (var i = 0; i < 6; i++)
+        {
+            screenshots.Add(game.TakeScreenshot());
+            game.Press(KeyboardKey.Right);
+        }
+
+        Assert.Equal(0, screenshots[0].CountDifferentPixels(game.TakeScreenshot()));
+        Assert.NotEqual(0, screenshots[0].CountDifferentPixels(screenshots[1]));
+        Assert.NotEqual(0, screenshots[0].CountDifferentPixels(screenshots[2]));
+        Assert.NotEqual(0, screenshots[1].CountDifferentPixels(screenshots[3]));
+    }
+
+    // Red at its bottom left, green at its bottom right, and blue at its top
+    private static void AssertTriangle(
+        GameImage screenshot,
+        int x,
+        int y,
+        int width,
+        int height)
+    {
+        AssertColor(new Rgba8U(64, 64, 128, 255), screenshot, (x + (width / 2), y + (height / 2)), 5);
+        AssertColor(Black, screenshot, (x + (width / 10), y + (height / 10)));
+        AssertColor(Black, screenshot, (x + (width * 9 / 10), y + (height / 10)));
+        var bottom = y + (height * 9 / 10);
+        var left = screenshot.GetPixel(x + (width / 10), bottom);
+        Assert.True(left.R > 200 && left.G < 50 && left.B < 50, $"{left} isn't red");
+        var right = screenshot.GetPixel(x + (width * 9 / 10), bottom);
+        Assert.True(right.G > 200 && right.R < 50 && right.B < 50, $"{right} isn't green");
+    }
+
+    private static void AssertColor(
+        Rgba8U expected,
+        GameImage screenshot,
+        (int X, int Y) position,
+        int tolerance = 2)
+    {
+        var actual = screenshot.GetPixel(position.X, position.Y);
+        int[] differences = [expected.R - actual.R, expected.G - actual.G, expected.B - actual.B, expected.A - actual.A];
+        Assert.True(differences.All(difference => Math.Abs(difference) <= tolerance), $"At {position}: {actual}, not {expected}");
+    }
+
+    private static void AssertNotBlack(GameImage screenshot, (int X, int Y) position)
+    {
+        Assert.False(IsBlack(screenshot, position), $"Nothing at {position}");
+    }
+
+    private static bool IsBlack(GameImage screenshot, (int X, int Y) position)
+    {
+        return screenshot.GetPixel(position.X, position.Y) == Black;
+    }
+
+    private static int CountNotBlack(GameImage screenshot)
+    {
+        var count = 0;
+        for (var y = 0; y < screenshot.Height; y++)
+        {
+            for (var x = 0; x < screenshot.Width; x++)
+            {
+                count += IsBlack(screenshot, (x, y)) ? 0 : 1;
+            }
+        }
+
+        return count;
+    }
+}
