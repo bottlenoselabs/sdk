@@ -92,6 +92,11 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
     }
 
     /// <summary>
+    ///     Gets the name of what draws, such as <c>metal</c>, <c>direct3d11</c>, or <c>software</c> for the CPU.
+    /// </summary>
+    public string Name => CString.ToString(SDL_GetRendererName(HandleTyped));
+
+    /// <summary>
     ///     Gets the current <see cref="bottlenoselabs.SDL.VSyncMode" />.
     /// </summary>
     public VSyncMode VSyncMode => GetVSyncMode();

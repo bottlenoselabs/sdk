@@ -55,30 +55,59 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
     protected override void OnKeyDown(in KeyboardEvent e)
     {
         _isDown = true;
-        Add($"key down {e.Key}{(e.IsRepeat ? " repeat" : string.Empty)}");
+        Add($"key down {e.Key}{(e.IsRepeat ? " repeat" : string.Empty)}{FormatId("keyboard", e.KeyboardId)}");
+        if (e.Modifiers != KeyboardModifiers.None)
+        {
+            Add($"{e.Button} with {e.Modifiers}");
+        }
     }
 
     protected override void OnKeyUp(in KeyboardEvent e)
     {
         _isDown = false;
-        Add($"key up {e.Key}");
+        Add($"key up {e.Key}{FormatId("keyboard", e.KeyboardId)}");
+    }
+
+    protected override void OnKeyboardConnected(int keyboardId)
+    {
+        Add($"added{FormatId("keyboard", keyboardId)}");
+    }
+
+    protected override void OnKeyboardDisconnected(int keyboardId)
+    {
+        Add($"removed{FormatId("keyboard", keyboardId)}");
+    }
+
+    protected override void OnMouseConnected(int mouseId)
+    {
+        Add($"added{FormatId("mouse", mouseId)}");
+    }
+
+    protected override void OnMouseDisconnected(int mouseId)
+    {
+        Add($"removed{FormatId("mouse", mouseId)}");
+    }
+
+    protected override void OnFileDropped(in FileDropEvent e)
+    {
+        Add($"dropped {e.Path} {Format(e.Position)} {e.Window == _window}");
     }
 
     protected override void OnMouseMove(in MouseMoveEvent e)
     {
-        Add($"mouse move {Format(e.Position)} by {Format(e.PositionDelta)}");
+        Add($"mouse move {Format(e.Position)} by {Format(e.PositionDelta)}{FormatId("mouse", e.MouseId)}");
     }
 
     protected override void OnMouseDown(in MouseButtonEvent e)
     {
         _isDown = true;
-        Add($"mouse down {e.MouseButton} {Format(e.Position)}");
+        Add($"mouse down {e.MouseButton} {Format(e.Position)}{FormatId("mouse", e.MouseId)}");
     }
 
     protected override void OnMouseUp(in MouseButtonEvent e)
     {
         _isDown = false;
-        Add($"mouse up {e.MouseButton} {Format(e.Position)}");
+        Add($"mouse up {e.MouseButton} {Format(e.Position)}{FormatId("mouse", e.MouseId)}");
     }
 
     protected override void OnJoystickConnected(Joystick joystick)
@@ -185,9 +214,6 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
     {
         switch ((SDL_EventType)e.type)
         {
-            case SDL_EventType.SDL_EVENT_KEY_DOWN when ((uint)e.key.mod.Data & SDL_KMOD_CTRL) != 0:
-                Add($"control and {e.key.scancode}");
-                break;
             case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN when e.button.clicks > 1:
                 Add($"click {e.button.clicks}");
                 break;
@@ -263,6 +289,15 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
             case "ball and battery":
                 SendBallAndBattery(Joysticks[0]);
                 return string.Empty;
+            case "keyboard":
+                return TestKeyboard();
+            case "relative mouse":
+                var isChanged = _window.TrySetRelativeMouseMode(argument == "on");
+                return $"{isChanged} {_window.IsRelativeMouseMode}";
+            case "display":
+                return _window.TryGetUsableDisplayBounds(out var bounds) ? $"{bounds.Width} {bounds.Height}" : "unknown";
+            case "palette":
+                return TestPalette(_window.Renderer!);
             case "sound":
                 return TestSound();
             case "open camera":
@@ -323,6 +358,50 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
         e.jbattery.state = SDL_PowerState.SDL_POWERSTATE_ERROR;
         e.jbattery.percent = -1;
         SDL_PushEvent(&e);
+    }
+
+    private static string TestKeyboard()
+    {
+        // Where the digits and letters are depends on the layout, but enter doesn't
+        var isFound = Keyboard.TryGetButton(KeyboardKey.Return, out var button, out var modifiers);
+        var lines = new List<string> { $"{isFound} {button} {modifiers} {Keyboard.GetKey(button)}" };
+        isFound = Keyboard.TryGetButton((KeyboardKey)0x1F600, out button, out modifiers);
+        lines.Add($"{isFound} {button} {modifiers}");
+        lines.Add($"{Keyboard.TryGetButton(KeyboardKey.A, out button, out _)} {(char)Keyboard.GetKey(button, KeyboardModifiers.Shift)}");
+        Keyboard.IsToldApartOnWindows = true;
+        lines.Add($"{Keyboard.IsToldApartOnWindows}");
+        Keyboard.IsToldApartOnWindows = false;
+        lines.Add($"{Keyboard.IsToldApartOnWindows}");
+        return string.Join('\n', lines);
+    }
+
+    private static string TestPalette(Renderer2D renderer)
+    {
+        using var palette = new Palette([Rgba8U.Red, Rgba8U.Blue]);
+        using var texture = renderer.CreateTexture(2, 1, TextureAccess.Static, PixelFormat.Index8);
+        var lines = new List<string> { $"{palette.Count} {texture.Palette == null} {texture.ScaleMode}" };
+        texture.Palette = palette;
+        texture.ScaleMode = ScaleMode.Nearest;
+        texture.Update([0, 1], 2);
+        lines.Add($"{texture.Palette == palette} {texture.ScaleMode} {ReadPixels(renderer, texture)}");
+        palette.SetColors([Rgba8U.White], 1);
+        lines.Add(ReadPixels(renderer, texture));
+        lines.Add(GetError(() => palette.SetColors([Rgba8U.White], 2)));
+        lines.Add(GetError(() => palette.SetColors([Rgba8U.White], -1)));
+        lines.Add(GetError(() => _ = new Palette([])));
+
+        // The texture keeps the colors
+        palette.Dispose();
+        lines.Add(ReadPixels(renderer, texture));
+        return string.Join('\n', lines);
+    }
+
+    // The texture fills the window. Two pixels next to each other, in its center
+    private static string ReadPixels(Renderer2D renderer, Texture texture)
+    {
+        renderer.RenderTexture(texture);
+        using var surface = renderer.ReadPixels(new Rectangle(159, 100, 2, 1)).ConvertTo(PixelFormat.Abgr8888);
+        return Convert.ToHexString(surface.Pixels[..8]);
     }
 
     private string TestSound()
@@ -430,6 +509,11 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
     private void Add(string text)
     {
         _events.Add(text);
+    }
+
+    private static string FormatId(string device, int id)
+    {
+        return id == 0 ? string.Empty : $" {device} {id}";
     }
 
     private static string Format(Vector2 value)

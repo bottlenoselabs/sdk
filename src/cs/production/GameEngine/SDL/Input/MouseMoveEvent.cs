@@ -29,15 +29,23 @@ public readonly record struct MouseMoveEvent
     /// </summary>
     public readonly MouseButtonState ButtonState;
 
+    /// <summary>
+    ///     The ID of the mouse, to tell several apart, 0 if it's unknown, or -1 if it's a finger. Some systems only know it with a
+    ///     <see cref="bottlenoselabs.SDL.Window.IsRelativeMouseMode">relative mouse</see>, and others have one ID for all of them.
+    /// </summary>
+    public readonly int MouseId;
+
     internal MouseMoveEvent(
         Window window,
         Vector2 position,
         Vector2 positionDelta,
-        MouseButtonState buttonState)
+        MouseButtonState buttonState,
+        int mouseId)
     {
         Window = window;
         Position = position;
         PositionDelta = positionDelta;
         ButtonState = buttonState;
+        MouseId = mouseId;
     }
 }

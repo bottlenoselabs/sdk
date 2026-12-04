@@ -5,9 +5,11 @@
 //
 //   dotnet run --project src/cs/examples/SdlExamples
 //
-// Keys 1 and 2 go to the previous and the next example, and Escape quits. Add the name of an example to start with it:
+// Keys 1 and 2, or page up and page down, go to the previous and the next example, and Escape quits. Add the name of an example to start with
+// it. What's after the name is for the example:
 //
 //   dotnet run --project src/cs/examples/SdlExamples -- Primitives
+//   dotnet run --project src/cs/examples/SdlExamples -- InfiniteMonkeys --monkeys 1000
 using Microsoft.Extensions.Logging;
 using SdlExamples;
 
@@ -20,6 +22,6 @@ if (firstExample < 0)
 
 using var loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
 using var options = new bottlenoselabs.SDL.ApplicationOptions { LoggerFactory = loggerFactory };
-using var game = new Game(options, firstExample);
+using var game = new Game(options, firstExample, [.. args.Skip(1)]);
 game.Run();
 return game.ExitCode;

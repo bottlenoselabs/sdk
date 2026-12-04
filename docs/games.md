@@ -82,6 +82,8 @@ _jumpStream?.Put(_jump!.Bytes);
 
 The [SDL examples](https://github.com/bottlenoselabs/sdk/tree/main/src/cs/examples/SdlExamples) have more, also for cameras, and for loading files while the game goes on.
 
+A game that looks around with the mouse calls `TrySetRelativeMouseMode` on its window: the mouse is hidden then, and `OnMouseMove` says how far it moves, without an end. `OnFileDropped` is for files that someone drops on the window.
+
 To run a game without a display, for example in CI, set the environment variable `SDL_VIDEODRIVER` to `dummy`: windows and rendering work, but draw to memory.
 
 On macOS, a game run from a terminal (`dotnet run`) is brought to the front when it starts, so its window has the keyboard instead of the terminal. Published `.app` bundles don't need this: macOS brings them to the front itself. To turn it off, set the environment variable `SDL_MAC_BACKGROUND_APP` to `1`.

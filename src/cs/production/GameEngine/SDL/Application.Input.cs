@@ -3,7 +3,7 @@
 
 namespace bottlenoselabs.SDL;
 
-// Joysticks, gamepads and pens
+// Several mice and keyboards, dropped files, joysticks, gamepads and pens
 public abstract unsafe partial class Application
 {
     private readonly List<Joystick> _joysticks = [];
@@ -18,6 +18,46 @@ public abstract unsafe partial class Application
     ///     Gets the gamepads that are connected, the first one first. It's empty until <see cref="OnStart" /> is done.
     /// </summary>
     public IReadOnlyList<Gamepad> Gamepads => _gamepads;
+
+    /// <summary>
+    ///     Called when a mouse is connected, and for those that already are when the application starts.
+    /// </summary>
+    /// <param name="mouseId">Its ID, as in <see cref="MouseMoveEvent.MouseId" />.</param>
+    protected virtual void OnMouseConnected(int mouseId)
+    {
+    }
+
+    /// <summary>
+    ///     Called when a mouse is disconnected.
+    /// </summary>
+    /// <param name="mouseId">Its ID, as in <see cref="MouseMoveEvent.MouseId" />.</param>
+    protected virtual void OnMouseDisconnected(int mouseId)
+    {
+    }
+
+    /// <summary>
+    ///     Called when a keyboard is connected, and for those that already are when the application starts.
+    /// </summary>
+    /// <param name="keyboardId">Its ID, as in <see cref="KeyboardEvent.KeyboardId" />.</param>
+    protected virtual void OnKeyboardConnected(int keyboardId)
+    {
+    }
+
+    /// <summary>
+    ///     Called when a keyboard is disconnected.
+    /// </summary>
+    /// <param name="keyboardId">Its ID, as in <see cref="KeyboardEvent.KeyboardId" />.</param>
+    protected virtual void OnKeyboardDisconnected(int keyboardId)
+    {
+    }
+
+    /// <summary>
+    ///     Called when a file or a folder is dropped on a window, once for each if there are several.
+    /// </summary>
+    /// <param name="e">The event.</param>
+    protected virtual void OnFileDropped(in FileDropEvent e)
+    {
+    }
 
     /// <summary>
     ///     Called when a joystick is connected, and for each one that already is when the application starts.
@@ -137,6 +177,13 @@ public abstract unsafe partial class Application
     /// <param name="e">The event.</param>
     protected virtual void OnPenAxisChanged(in PenAxisEvent e)
     {
+    }
+
+    private void HandleFileDropEvent(in SDL_DropEvent e)
+    {
+        // NOTE: Without a window, it must be created outside of managed C# code.
+        var window = WindowsById.GetValueOrDefault((int)e.windowID.Data)!;
+        OnFileDropped(new FileDropEvent(window, CString.ToString(e.data), new Vector2(e.x, e.y)));
     }
 
     private void HandleJoystickEvent(in SDL_Event e)

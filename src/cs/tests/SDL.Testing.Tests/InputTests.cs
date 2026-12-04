@@ -34,6 +34,80 @@ public sealed class InputTests : IDisposable
     }
 
     [Fact]
+    public void MiceAndKeyboardsCanBeToldApart()
+    {
+        var mouse = _game.ConnectMouse();
+        var otherMouse = _game.ConnectMouse();
+        var keyboard = _game.ConnectKeyboard();
+        _game.Step();
+        AssertEvents($"added mouse {mouse}", $"added mouse {otherMouse}", $"added keyboard {keyboard}");
+
+        _game.MoveMouse(10, 10);
+        _game.MouseId = mouse;
+        _game.KeyboardId = keyboard;
+        _game.Click(20, 10);
+        _game.Press(KeyboardKey.Space);
+        _game.MouseId = otherMouse;
+        _game.KeyboardId = 0;
+        _game.MoveMouseBy(1, 2);
+        _game.Press(KeyboardKey.Space);
+        AssertEvents(
+            "mouse move 10,10 by 10,10",
+            $"mouse move 20,10 by 10,0 mouse {mouse}",
+            $"mouse down Left 20,10 mouse {mouse}",
+            $"mouse up Left 20,10 mouse {mouse}",
+            $"key down Space keyboard {keyboard}",
+            $"key up Space keyboard {keyboard}",
+            $"mouse move 21,12 by 1,2 mouse {otherMouse}",
+            "key down Space",
+            "key up Space");
+
+        _game.DisconnectMouse(mouse);
+        _game.DisconnectKeyboard(keyboard);
+        _game.Step();
+        AssertEvents($"removed mouse {mouse}", $"removed keyboard {keyboard}");
+    }
+
+    [Fact]
+    public void ARelativeMouseIsOnlyTheGames()
+    {
+        Assert.Equal("True True", _game.SendCommand("relative mouse", "on"));
+        _game.MoveMouseBy(-50, 5000);
+        _game.Step();
+        AssertEvents("mouse move -50,5000 by -50,5000");
+        Assert.Equal("True False", _game.SendCommand("relative mouse", "off"));
+    }
+
+    [Fact]
+    public void FilesCanBeDropped()
+    {
+        _game.DropFile("Some folder/Größe.txt", 30, 40);
+        AssertEvents($"dropped {Path.GetFullPath("Some folder/Größe.txt")} 30,40 True");
+    }
+
+    [Fact]
+    public void ButtonsHaveKeys()
+    {
+        Assert.Equal("True Return None Return\nFalse Unknown None\nTrue A\nTrue\nFalse", _game.SendCommand("keyboard"));
+        _game.Press(KeyboardKey.LeftShift, KeyboardKey.F1);
+        AssertEvents(
+            "key down LeftShift",
+            "LeftShift with LeftShift",
+            "key down F1",
+            "F1 with LeftShift",
+            "key up F1",
+            "key up LeftShift");
+    }
+
+    [Fact]
+    public void TheDisplayHasASize()
+    {
+        var size = _game.SendCommand("display").Split(' ').Select(int.Parse).ToArray();
+        Assert.Equal(2, size.Length);
+        Assert.All(size, length => Assert.InRange(length, 200, 20_000));
+    }
+
+    [Fact]
     public void CamerasAreOnlyTheTests()
     {
         Assert.Equal("no camera", _game.SendCommand("open camera"));
@@ -63,9 +137,9 @@ public sealed class InputTests : IDisposable
         _game.Press(KeyboardKey.LeftControl, KeyboardKey.S);
         AssertEvents(
             "key down LeftControl",
-            "control and SDL_SCANCODE_LCTRL",
+            "LeftControl with LeftControl",
             "key down S",
-            "control and SDL_SCANCODE_S",
+            "S with LeftControl",
             "key up S",
             "key up LeftControl");
 
@@ -130,13 +204,13 @@ public sealed class InputTests : IDisposable
         _game.TouchUp(1, 160, 50);
         _game.Step();
         AssertEvents(
-            "mouse move 160,100 by 160,100",
-            "mouse down Left 160,100",
+            "mouse move 160,100 by 160,100 mouse -1",
+            "mouse down Left 160,100 mouse -1",
             "finger 1 down 0.5,0.5",
             "finger 2 down 0.25,0.25",
             "finger 2 move 0.5,0.25",
-            "mouse move 160,100 by 0,0",
-            "mouse up Left 160,100",
+            "mouse move 160,100 by 0,0 mouse -1",
+            "mouse up Left 160,100 mouse -1",
             "finger 1 up 0.5,0.5",
             "finger 2 up 0.5,0.25");
     }

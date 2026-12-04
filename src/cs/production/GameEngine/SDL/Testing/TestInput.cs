@@ -77,6 +77,7 @@ internal sealed unsafe class TestInput : IDisposable
 
     public static void SetKey(
         Window window,
+        uint keyboard,
         uint key,
         bool isDown,
         bool isRepeat)
@@ -91,6 +92,7 @@ internal sealed unsafe class TestInput : IDisposable
         var e = default(SDL_Event);
         e.key.type = isDown ? SDL_EventType.SDL_EVENT_KEY_DOWN : SDL_EventType.SDL_EVENT_KEY_UP;
         e.key.windowID = SDL_GetWindowID(window.HandleTyped);
+        e.key.which.Data = keyboard;
         e.key.key.Data = key;
         e.key.scancode = SDL_GetScancodeFromKey(e.key.key, null);
         e.key.mod = sdlModifiers;
@@ -107,26 +109,22 @@ internal sealed unsafe class TestInput : IDisposable
                 "The game isn't taking text now, so a keyboard wouldn't send it any. Click its text field first, and step a few frames.");
         }
 
-        // The event only points to it
-        var textPointer = Marshal.StringToCoTaskMemUTF8(text);
-        _texts.Add(textPointer);
-
         var e = default(SDL_Event);
         e.text.type = SDL_EventType.SDL_EVENT_TEXT_INPUT;
         e.text.windowID = SDL_GetWindowID(window.HandleTyped);
-        e.text.text = new CString((byte*)textPointer);
+        e.text.text = Allocate(text);
         Push(ref e);
     }
 
     public void MoveMouse(
         Window window,
         Vector2 position,
-        bool isTouch = false)
+        uint mouse = 0)
     {
         var e = default(SDL_Event);
         e.motion.type = SDL_EventType.SDL_EVENT_MOUSE_MOTION;
         e.motion.windowID = SDL_GetWindowID(window.HandleTyped);
-        e.motion.which = isTouch ? SDL_TOUCH_MOUSEID : default;
+        e.motion.which.Data = mouse;
         e.motion.state.Data = _mouseButtons;
         e.motion.x = position.X;
         e.motion.y = position.Y;
@@ -141,7 +139,7 @@ internal sealed unsafe class TestInput : IDisposable
         MouseButton button,
         bool isDown,
         byte clicks,
-        bool isTouch = false)
+        uint mouse = 0)
     {
         // SDL's numbers are the same as MouseButton's
         var mask = 1u << ((int)button - 1);
@@ -150,7 +148,7 @@ internal sealed unsafe class TestInput : IDisposable
         var e = default(SDL_Event);
         e.button.type = isDown ? SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EventType.SDL_EVENT_MOUSE_BUTTON_UP;
         e.button.windowID = SDL_GetWindowID(window.HandleTyped);
-        e.button.which = isTouch ? SDL_TOUCH_MOUSEID : default;
+        e.button.which.Data = mouse;
         e.button.button = (byte)button;
         e.button.down = isDown;
         e.button.clicks = clicks;
@@ -159,17 +157,51 @@ internal sealed unsafe class TestInput : IDisposable
         Push(ref e);
     }
 
-    public void TurnMouseWheel(Window window, Vector2 amount)
+    public void TurnMouseWheel(
+        Window window,
+        uint mouse,
+        Vector2 amount)
     {
         var e = default(SDL_Event);
         e.wheel.type = SDL_EventType.SDL_EVENT_MOUSE_WHEEL;
         e.wheel.windowID = SDL_GetWindowID(window.HandleTyped);
+        e.wheel.which.Data = mouse;
         e.wheel.x = amount.X;
         e.wheel.y = amount.Y;
         e.wheel.integer_x = (int)amount.X;
         e.wheel.integer_y = (int)amount.Y;
         e.wheel.mouse_x = MousePosition.X;
         e.wheel.mouse_y = MousePosition.Y;
+        Push(ref e);
+    }
+
+    public static void SetMouseConnected(uint mouse, bool isConnected)
+    {
+        var e = default(SDL_Event);
+        e.mdevice.type = isConnected ? SDL_EventType.SDL_EVENT_MOUSE_ADDED : SDL_EventType.SDL_EVENT_MOUSE_REMOVED;
+        e.mdevice.which.Data = mouse;
+        Push(ref e);
+    }
+
+    public static void SetKeyboardConnected(uint keyboard, bool isConnected)
+    {
+        var e = default(SDL_Event);
+        e.kdevice.type = isConnected ? SDL_EventType.SDL_EVENT_KEYBOARD_ADDED : SDL_EventType.SDL_EVENT_KEYBOARD_REMOVED;
+        e.kdevice.which.Data = keyboard;
+        Push(ref e);
+    }
+
+    public void DropFile(
+        Window window,
+        Vector2 position,
+        string path)
+    {
+        var e = default(SDL_Event);
+        e.drop.type = SDL_EventType.SDL_EVENT_DROP_FILE;
+        e.drop.windowID = SDL_GetWindowID(window.HandleTyped);
+        e.drop.x = position.X;
+        e.drop.y = position.Y;
+        e.drop.data = Allocate(path);
         Push(ref e);
     }
 
@@ -309,6 +341,14 @@ internal sealed unsafe class TestInput : IDisposable
         Push(ref e);
     }
 
+    // Events only point to their text
+    private CString Allocate(string text)
+    {
+        var textPointer = Marshal.StringToCoTaskMemUTF8(text);
+        _texts.Add(textPointer);
+        return new CString((byte*)textPointer);
+    }
+
     private uint Connect(SDL_VirtualJoystickDesc description)
     {
         description.version = (uint)sizeof(SDL_VirtualJoystickDesc);
@@ -342,15 +382,15 @@ internal sealed unsafe class TestInput : IDisposable
         if (phase == TestTouchPhase.Down && _mouseFinger == null && SDL_GetHintBoolean(SDL_HINT_TOUCH_MOUSE_EVENTS, true))
         {
             _mouseFinger = finger;
-            MoveMouse(window, position, isTouch: true);
-            SetMouseButton(window, MouseButton.Left, isDown: true, clicks: 1, isTouch: true);
+            MoveMouse(window, position, SDL_TOUCH_MOUSEID.Data);
+            SetMouseButton(window, MouseButton.Left, isDown: true, clicks: 1, SDL_TOUCH_MOUSEID.Data);
         }
         else if (_mouseFinger == finger)
         {
-            MoveMouse(window, position, isTouch: true);
+            MoveMouse(window, position, SDL_TOUCH_MOUSEID.Data);
             if (phase == TestTouchPhase.Up)
             {
-                SetMouseButton(window, MouseButton.Left, isDown: false, clicks: 1, isTouch: true);
+                SetMouseButton(window, MouseButton.Left, isDown: false, clicks: 1, SDL_TOUCH_MOUSEID.Data);
                 _mouseFinger = null;
             }
         }

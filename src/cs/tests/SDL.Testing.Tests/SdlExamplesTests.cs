@@ -1,7 +1,9 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Collections.Immutable;
 using System.Diagnostics;
+using System.Numerics;
 using System.Runtime.InteropServices;
 
 namespace bottlenoselabs.SDL.Testing.Tests;
@@ -787,13 +789,289 @@ public sealed class SdlExamplesTests
     }
 
     [Fact]
+    public void Snake()
+    {
+        var food = new Rgba8U(80, 80, 255, 255);
+        var body = new Rgba8U(0, 128, 0, 255);
+        using var game = Start("Snake");
+        var screenshot = game.TakeScreenshot();
+        Assert.Equal((24 * 24, 18 * 24), (screenshot.Width, screenshot.Height));
+        Assert.Equal([new Vector2(12, 9)], FindCells(screenshot, Rgba8U.Yellow));
+        Assert.Equal(4, FindCells(screenshot, food).Count);
+        Assert.Equal(5 * 24 * 24, CountNotBlack(screenshot));
+
+        // A step takes 7 or 8 frames. It can't turn around
+        game.KeyDown(KeyboardKey.Left);
+        game.Step(8);
+        Assert.Equal([new Vector2(13, 9)], FindCells(game.TakeScreenshot(), Rgba8U.Yellow));
+        game.Step(15);
+        Assert.Equal([new Vector2(15, 9)], FindCells(game.TakeScreenshot(), Rgba8U.Yellow));
+
+        // To the first food, over the edge of the window if it's on the way
+        var target = FindCells(game.TakeScreenshot(), food)[0];
+        game.KeyDown(KeyboardKey.Up);
+        game.StepUntil(() => FindCells(game.TakeScreenshot(), Rgba8U.Yellow)[0].Y == target.Y, TimeSpan.FromSeconds(4));
+        Assert.Equal(3, FindCells(game.TakeScreenshot(), body).Count);
+        game.KeyDown(KeyboardKey.Left);
+        game.StepUntil(() => FindCells(game.TakeScreenshot(), Rgba8U.Yellow)[0] == target, TimeSpan.FromSeconds(4));
+        game.Step(8);
+        screenshot = game.TakeScreenshot();
+        Assert.Equal(4, FindCells(screenshot, body).Count);
+        Assert.Equal(4, FindCells(screenshot, food).Count);
+
+        game.KeyDown(KeyboardKey.R);
+        game.Step();
+        screenshot = game.TakeScreenshot();
+        Assert.Equal([new Vector2(12, 9)], FindCells(screenshot, Rgba8U.Yellow));
+        Assert.Empty(FindCells(screenshot, body));
+
+        var joystick = game.ConnectJoystick(2, 2, 1);
+        game.Step(2);
+        joystick.MoveHat(0, JoystickHat.Down);
+        game.Step(8);
+        Assert.Equal([new Vector2(12, 10)], FindCells(game.TakeScreenshot(), Rgba8U.Yellow));
+
+        // The other examples have a window of the usual size
+        game.Press(KeyboardKey.Number1);
+        screenshot = game.TakeScreenshot();
+        Assert.Equal((640, 480), (screenshot.Width, screenshot.Height));
+        game.Press(KeyboardKey.Number2);
+        game.KeyDown(KeyboardKey.Q);
+        game.Step();
+        Assert.Equal(0, game.WaitForExit());
+    }
+
+    [Fact]
+    public void Woodeneye008()
+    {
+        var magenta = new Rgba8U(255, 0, 255, 255);
+        using var game = Start("Woodeneye008");
+        game.Step(70);
+        var screenshot = game.TakeScreenshot();
+        AssertCrosshair(screenshot, 320, 240);
+        Assert.NotEqual(0, Count(screenshot.Crop(0, 0, 8, 8), White));
+
+        // The second player joins by moving another mouse, and is in front of the first one, whose view is in the upper half
+        var mouse = game.ConnectMouse();
+        game.MouseId = mouse;
+        game.MoveMouseBy(1, 1);
+        game.MouseId = game.ConnectMouse();
+        game.MoveMouseBy(1, 1);
+
+        // Until the second one has landed
+        game.Step(120);
+        screenshot = game.TakeScreenshot();
+        AssertCrosshair(screenshot, 320, 120);
+        AssertCrosshair(screenshot, 320, 360);
+        Assert.NotEqual(0, Count(screenshot.Crop(0, 240, 640, 240), Green));
+        Assert.Equal(0, Count(screenshot.Crop(0, 240, 640, 240), magenta));
+
+        // Up by as much as everyone looks down at first
+        game.MouseId = mouse;
+        game.MoveMouseBy(0, -256);
+        game.Step();
+        screenshot = game.TakeScreenshot();
+        Assert.NotEqual(0, Count(screenshot.Crop(300, 100, 40, 40), magenta));
+        game.MouseDown();
+        game.Step();
+        Assert.Equal(0, Count(game.TakeScreenshot().Crop(300, 100, 40, 40), magenta));
+
+        // Walking, only while W is down
+        game.Step(120);
+        screenshot = game.TakeScreenshot();
+        game.Step();
+        Assert.Equal(0, screenshot.Crop(0, 20, 640, 460).CountDifferentPixels(game.TakeScreenshot().Crop(0, 20, 640, 460)));
+        game.KeyDown(KeyboardKey.W);
+        game.Step();
+        game.KeyUp(KeyboardKey.W);
+        game.Step(5);
+        Assert.NotEqual(0, screenshot.Crop(0, 20, 640, 220).CountDifferentPixels(game.TakeScreenshot().Crop(0, 20, 640, 220)));
+
+        // Standing again
+        game.Step(90);
+        screenshot = game.TakeScreenshot();
+        game.Step();
+        Assert.Equal(0, screenshot.Crop(0, 20, 640, 460).CountDifferentPixels(game.TakeScreenshot().Crop(0, 20, 640, 460)));
+
+        static void AssertCrosshair(
+            GameImage screenshot,
+            int x,
+            int y)
+        {
+            AssertColor(White, screenshot, x, y);
+            AssertColor(White, screenshot, x - 9, y);
+            AssertColor(White, screenshot, x, y + 9);
+            AssertNotColor(White, screenshot, x + 9, y + 9);
+        }
+    }
+
+    [Fact]
+    public void InfiniteMonkeys()
+    {
+        using (var game = Start("InfiniteMonkeys"))
+        {
+            // Nobody has finished yet
+            game.Step(30);
+            var screenshot = game.TakeScreenshot();
+            AssertText(White, screenshot, 0, 57 * 8, "Monkeys: 100 - 0H:0M:0S".Length);
+            Assert.InRange(Count(screenshot.Crop(0, 59 * 8, 640, 8), Green), 8, 639 * 8);
+            Assert.NotEqual(0, Count(screenshot.Crop(0, 0, 640, 8), White));
+        }
+
+        var path = Path.GetTempFileName();
+        try
+        {
+            // The first line is longer than the window
+            File.WriteAllText(path, new string('a', 85) + "\n\nb€");
+            using var game = Start("InfiniteMonkeys", "--monkeys", "5000", path);
+            game.StepUntil(() => Count(game.TakeScreenshot().Crop(0, 59 * 8, 640, 8), Green) == 640 * 8, TimeSpan.FromSeconds(10));
+            var screenshot = game.TakeScreenshot();
+            AssertText(White, screenshot, 0, 0, 80);
+            AssertText(White, screenshot, 0, 8, 5);
+            Assert.Equal(0, CountNotBlack(screenshot.Crop(0, 16, 640, 8)));
+            AssertText(White, screenshot, 0, 24, 2);
+            AssertText(White, screenshot, 0, 57 * 8, "Monkeys: 5000 - 0H:0M:0S".Length);
+
+            // It's done, so the time stands still
+            game.Step(120);
+            Assert.Equal(0, screenshot.CountDifferentPixels(game.TakeScreenshot()));
+
+            // It only knows what it was told to the first time
+            game.Press(KeyboardKey.Number2);
+            game.Press(KeyboardKey.Number1);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+
+        var exception = Assert.Throws<InvalidOperationException>(() => Start("InfiniteMonkeys", "--monkeys"));
+        Assert.Contains("Usage: InfiniteMonkeys", exception.Message, StringComparison.Ordinal);
+        Assert.Throws<InvalidOperationException>(() => Start("InfiniteMonkeys", path));
+    }
+
+    [Fact]
+    public void BytePusher()
+    {
+        var path = WriteBytePusherProgram();
+        try
+        {
+            using var game = Start("BytePusher");
+            var screenshot = game.TakeScreenshot();
+            var zoom = screenshot.Width / 256;
+            Assert.Equal((256 * zoom, 256 * zoom), (screenshot.Width, screenshot.Height));
+            Assert.NotEqual(0, Count(GetArea(4, 4, 8), White));
+            Assert.NotEqual(0, Count(GetArea(4, 244, 8), White));
+
+            game.DropFile(path + "missing");
+            Assert.NotEqual(0, Count(GetArea(4, 4, 8), White));
+
+            // The number of a pixel's color is its X coordinate. The text is there for 3 seconds
+            game.DropFile(path);
+            Assert.NotEqual(0, Count(GetArea(4, 244, 8), White));
+            AssertColors();
+            AssertKeys(0);
+            game.Step(179);
+            Assert.NotEqual(0, Count(GetArea(4, 244, 8), White));
+            game.Step(2);
+            Assert.Equal(0, Count(GetArea(4, 244, 8), White));
+
+            // A is key A, and 2 is key 2
+            game.KeyDown(KeyboardKey.A);
+            game.KeyDown(KeyboardKey.Number2);
+            game.Step();
+            AssertKeys((1 << 0xA) | (1 << 2));
+            game.KeyUp(KeyboardKey.A);
+            game.Step();
+            AssertKeys(1 << 2);
+
+            // V is the last of 4 rows with 4 buttons each: key F
+            game.KeyDown(KeyboardKey.Return);
+            game.KeyDown(KeyboardKey.V);
+            game.Step();
+            Assert.NotEqual(0, Count(GetArea(4, 244, 8), White));
+            AssertKeys(1 << 0xF);
+
+            // Each pixel gets the same whole number of them
+            game.ResizeWindow(600, 700);
+            game.Step();
+            screenshot = game.TakeScreenshot();
+            AssertColor(Black, screenshot, 43, 350);
+            AssertColor(Black, screenshot, 44 + 511, 94);
+            AssertColor(GetColor(1), screenshot, 44 + 2, 94);
+            AssertColor(GetColor(1), screenshot, 44 + 3, 94 + 100);
+
+            GameImage GetArea(
+                int x,
+                int y,
+                int size)
+            {
+                return game.TakeScreenshot().Crop(x * zoom, y * zoom, size * zoom, size * zoom);
+            }
+
+            void AssertColors()
+            {
+                var screenshot = game.TakeScreenshot();
+                for (var x = 0; x < 256; x++)
+                {
+                    AssertColor(GetColor(x), screenshot, x * zoom, 100 * zoom, 0);
+                }
+            }
+
+            void AssertKeys(int keys)
+            {
+                var screenshot = game.TakeScreenshot();
+                AssertColor(GetColor(keys >> 8), screenshot, 0, 10 * zoom, 0);
+                AssertColor(GetColor(keys & 0xFF), screenshot, zoom, 10 * zoom, 0);
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+
+        static Rgba8U GetColor(int number)
+        {
+            return number >= 216
+                ? Black
+                : new Rgba8U((byte)(number / 36 * 51), (byte)(number / 6 % 6 * 51), (byte)(number % 6 * 51), 255);
+        }
+    }
+
+    [Fact]
+    public void BytePusherPlaysSound()
+    {
+        var path = WriteBytePusherProgram();
+        try
+        {
+            // A tenth of the loudest. There are 60 waves in a second, with two samples of 2 bytes at 44100 Hz
+            var samples = MemoryMarshal.Cast<byte, short>(Record("BytePusher", game => game.DropFile(path)));
+            samples = samples[samples.IndexOfAnyExceptInRange((short)-1000, (short)1000)..];
+            const int WaveLength = 44100 / 60;
+            Assert.InRange(samples[WaveLength / 4 * 2], 2500, 2620);
+            Assert.InRange(samples[WaveLength * 3 / 4 * 2], -2620, -2500);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void KeysGoToTheOtherExamples()
     {
         using var game = Start("Clear");
         Assert.Equal("(renderer 1) Clear", GetTitle(game));
         game.Press(KeyboardKey.Number1);
-        Assert.Equal("(misc 2) CopyAndPaste", GetTitle(game));
+        Assert.Equal("(demo 4) BytePusher", GetTitle(game));
+
+        // That one has other uses for 1 and 2
         game.Press(KeyboardKey.Number2);
+        Assert.Equal("(demo 4) BytePusher", GetTitle(game));
+        game.Press(KeyboardKey.PageUp);
+        Assert.Equal("(demo 3) InfiniteMonkeys", GetTitle(game));
+        game.Press(KeyboardKey.PageDown);
+        game.Press(KeyboardKey.PageDown);
         Assert.Equal("(renderer 1) Clear", GetTitle(game));
 
         // A viewport and a clip rectangle are only for the example that sets them
@@ -833,9 +1111,9 @@ public sealed class SdlExamplesTests
     }
 
     // After the first frame, at 1/60 s
-    private static GameDriver Start(string name)
+    private static GameDriver Start(params ImmutableArray<string> arguments)
     {
-        var game = GameDriver.Start(Games.GetPath("SdlExamples"), new GameDriverOptions { Arguments = [name] });
+        var game = GameDriver.Start(Games.GetPath("SdlExamples"), new GameDriverOptions { Arguments = arguments });
         try
         {
             game.Step();
@@ -880,6 +1158,67 @@ public sealed class SdlExamplesTests
         finally
         {
             File.Delete(path);
+        }
+    }
+
+    // The cells of the snake's game with a color, from left to right
+    private static List<Vector2> FindCells(GameImage screenshot, Rgba8U color)
+    {
+        var cells = new List<Vector2>();
+        for (var x = 0; x < 24; x++)
+        {
+            for (var y = 0; y < 18; y++)
+            {
+                if (screenshot.GetPixel((x * 24) + 12, (y * 24) + 12) == color)
+                {
+                    cells.Add(new Vector2(x, y));
+                }
+            }
+        }
+
+        return cells;
+    }
+
+    // Shows all colors, and the two bytes of the keys at the left of row 10. It plays a wave that's as long as a frame
+    private static string WriteBytePusherProgram()
+    {
+        const int Start = 0x100;
+        const int Screen = 0x20000;
+        const int Sound = 0x400;
+        var memory = new byte[Screen + (256 * 256)];
+        WriteAddress(2, Start);
+        memory[5] = Screen >> 16;
+        memory[6] = Sound >> 8 >> 8;
+        memory[7] = Sound >> 8;
+
+        // From where, to where, and what's next. The last one does nothing, over and over
+        ReadOnlySpan<(int Source, int Destination)> copies = [(0, Screen + (10 * 256)), (1, Screen + (10 * 256) + 1), (0x80, 0x80)];
+        for (var i = 0; i < copies.Length; i++)
+        {
+            var address = Start + (i * 9);
+            WriteAddress(address, copies[i].Source);
+            WriteAddress(address + 3, copies[i].Destination);
+            WriteAddress(address + 6, i == copies.Length - 1 ? address : address + 9);
+        }
+
+        for (var i = 0; i < 256; i++)
+        {
+            memory[Sound + i] = (byte)(sbyte)(i < 128 ? 100 : -100);
+            for (var y = 0; y < 256; y++)
+            {
+                memory[Screen + (y * 256) + i] = (byte)i;
+            }
+        }
+
+        var path = Path.GetTempFileName();
+        File.WriteAllBytes(path, memory);
+        return path;
+
+        void WriteAddress(int address, int value)
+        {
+            memory[address] = (byte)(value >> 16);
+            memory[address + 1] = (byte)(value >> 8);
+            memory[address + 2] = (byte)value;
         }
     }
 

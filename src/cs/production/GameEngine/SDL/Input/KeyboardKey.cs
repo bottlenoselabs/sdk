@@ -13,6 +13,10 @@ namespace bottlenoselabs.SDL;
 ///         Use <see cref="KeyboardKey" /> for when you don't care about the physical location of a key on a
 ///         keyboard nor the modifiers.
 ///     </para>
+///     <para>
+///         A key that types a character has the number of the character in Unicode. Characters that have no name here are possible too, such as
+///         'é', or the 'A' that <see cref="Keyboard.GetKey" /> returns with shift.
+///     </para>
 /// </remarks>
 [PublicAPI]
 public enum KeyboardKey : uint
@@ -773,6 +777,11 @@ public enum KeyboardKey : uint
     LeftAlt = 0x400000e2u,
 
     /// <summary>
+    ///     The left Windows virtual key, or command on macOS.
+    /// </summary>
+    LeftGui = 0x400000e3u,
+
+    /// <summary>
     ///     The right control virtual key.
     /// </summary>
     RightControl = 0x400000e4u,
@@ -786,4 +795,9 @@ public enum KeyboardKey : uint
     ///     The right alt virtual key.
     /// </summary>
     RightAlt = 0x400000e6u,
+
+    /// <summary>
+    ///     The right Windows virtual key, or command on macOS.
+    /// </summary>
+    RightGui = 0x400000e7u
 }

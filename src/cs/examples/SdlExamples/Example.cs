@@ -24,6 +24,16 @@ internal abstract class Example(Game game)
     /// </summary>
     public TimeSpan Time { get; set; }
 
+    /// <summary>
+    ///     Gets the size of the window that the example starts with, if it's another one than usual.
+    /// </summary>
+    public virtual Size StartWindowSize => new() { Width = Width, Height = Height };
+
+    /// <summary>
+    ///     Gets a value indicating whether keys 1 and 2 are for the example, instead of going to the previous and the next one.
+    /// </summary>
+    public virtual bool UsesNumberKeys => false;
+
     protected Game Game { get; } = game;
 
     protected Renderer2D Renderer => Game.Window.Renderer!;
@@ -56,11 +66,35 @@ internal abstract class Example(Game game)
     {
     }
 
+    public virtual void OnKeyDown(in KeyboardEvent e)
+    {
+    }
+
+    public virtual void OnKeyUp(in KeyboardEvent e)
+    {
+    }
+
+    public virtual void OnKeyboardDisconnected(int keyboardId)
+    {
+    }
+
+    public virtual void OnFileDropped(in FileDropEvent e)
+    {
+    }
+
+    public virtual void OnMouseMove(in MouseMoveEvent e)
+    {
+    }
+
     public virtual void OnMouseDown(in MouseButtonEvent e)
     {
     }
 
     public virtual void OnMouseUp(in MouseButtonEvent e)
+    {
+    }
+
+    public virtual void OnMouseDisconnected(int mouseId)
     {
     }
 

@@ -45,6 +45,11 @@ public sealed unsafe class Window : NativeHandleTyped<SDL_Window>
     public bool IsFullscreen => ((ulong)SDL_GetWindowFlags(HandleTyped) & SDL_WINDOW_FULLSCREEN) != 0;
 
     /// <summary>
+    ///     Gets a value indicating whether the mouse is only for moving, such as to look around. See <see cref="TrySetRelativeMouseMode" />.
+    /// </summary>
+    public bool IsRelativeMouseMode { get; private set; }
+
+    /// <summary>
     ///     Gets a value indicating whether the window is claimed by a <see cref="GpuDevice" />.
     /// </summary>
     public bool IsClaimed => Swapchain != null;
@@ -279,6 +284,50 @@ public sealed unsafe class Window : NativeHandleTyped<SDL_Window>
         {
             SDL_WarpMouseInWindow(HandleTyped, position.X, position.Y);
         }
+    }
+
+    /// <summary>
+    ///     Attempts to make the mouse only for moving, such as to look around, or to make it a usual one again. While it is and the window has
+    ///     the focus, it's hidden, it stays in the window, and it can move on without an end: use <see cref="MouseMoveEvent.PositionDelta" />.
+    /// </summary>
+    /// <param name="isRelative"><c>true</c> for a mouse that's only for moving; <c>false</c> for a usual one.</param>
+    /// <returns><c>true</c> if the mode was set; otherwise, <c>false</c>, such as when the system doesn't have it.</returns>
+    /// <remarks>
+    ///     <para>
+    ///         If <see cref="Application.IsHidden" /> is <c>true</c>, only <see cref="IsRelativeMouseMode" /> changes, because the mouse is for
+    ///         other applications then.
+    ///     </para>
+    /// </remarks>
+    public bool TrySetRelativeMouseMode(bool isRelative)
+    {
+        if (!Application.Current.IsHidden && !SDL_SetWindowRelativeMouseMode(HandleTyped, isRelative))
+        {
+            Error.NativeFunctionFailed(nameof(SDL_SetWindowRelativeMouseMode));
+            return false;
+        }
+
+        IsRelativeMouseMode = isRelative;
+        return true;
+    }
+
+    /// <summary>
+    ///     Attempts to get the part of the window's display that windows can use, without the menu bar, the Dock or the taskbar.
+    /// </summary>
+    /// <param name="bounds">The position and the size, in the units of <see cref="Size" />.</param>
+    /// <returns><c>true</c> if it's known; otherwise, <c>false</c>.</returns>
+    public bool TryGetUsableDisplayBounds(out Rectangle bounds)
+    {
+        bounds = default;
+        fixed (Rectangle* pointer = &bounds)
+        {
+            if (SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(HandleTyped), (SDL_Rect*)pointer))
+            {
+                return true;
+            }
+        }
+
+        Error.NativeFunctionFailed(nameof(SDL_GetDisplayUsableBounds));
+        return false;
     }
 
     /// <summary>

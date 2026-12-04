@@ -176,7 +176,7 @@ internal sealed class TestSession : IDisposable
 
     private void DoInput(TestCommand command)
     {
-        // A window, a joystick, a gamepad or a camera
+        // A window, or a device such as a joystick or a camera
         var id = _reader.ReadInt32();
         switch (command)
         {
@@ -188,24 +188,37 @@ internal sealed class TestSession : IDisposable
                 TestInput.Close(GetWindow(id));
                 break;
             case TestCommand.Key:
-                var (key, isKeyDown, isRepeat) = (_reader.ReadUInt32(), _reader.ReadBoolean(), _reader.ReadBoolean());
-                TestInput.SetKey(GetWindow(id), key, isKeyDown, isRepeat);
+                var (keyboard, key, isKeyDown, isRepeat) = (_reader.ReadUInt32(), _reader.ReadUInt32(), _reader.ReadBoolean(), _reader.ReadBoolean());
+                TestInput.SetKey(GetWindow(id), keyboard, key, isKeyDown, isRepeat);
                 break;
             case TestCommand.Text:
                 var text = _reader.ReadString();
                 _input.EnterText(GetWindow(id), text);
                 break;
             case TestCommand.MouseMove:
-                var mousePosition = ReadVector2();
-                _input.MoveMouse(GetWindow(id), mousePosition);
+                var (movedMouse, mousePosition) = (_reader.ReadUInt32(), ReadVector2());
+                _input.MoveMouse(GetWindow(id), mousePosition, movedMouse);
                 break;
             case TestCommand.MouseButton:
-                var (mouseButton, isMouseButtonDown, clicks) = ((MouseButton)_reader.ReadByte(), _reader.ReadBoolean(), _reader.ReadByte());
-                _input.SetMouseButton(GetWindow(id), mouseButton, isMouseButtonDown, clicks);
+                var (clickedMouse, mouseButton) = (_reader.ReadUInt32(), (MouseButton)_reader.ReadByte());
+                var (isMouseButtonDown, clicks) = (_reader.ReadBoolean(), _reader.ReadByte());
+                _input.SetMouseButton(GetWindow(id), mouseButton, isMouseButtonDown, clicks, clickedMouse);
                 break;
             case TestCommand.MouseWheel:
-                var wheelAmount = ReadVector2();
-                _input.TurnMouseWheel(GetWindow(id), wheelAmount);
+                var (turnedMouse, wheelAmount) = (_reader.ReadUInt32(), ReadVector2());
+                _input.TurnMouseWheel(GetWindow(id), turnedMouse, wheelAmount);
+                break;
+            case TestCommand.MouseConnection:
+                var isMouseConnected = _reader.ReadBoolean();
+                TestInput.SetMouseConnected((uint)id, isMouseConnected);
+                break;
+            case TestCommand.KeyboardConnection:
+                var isKeyboardConnected = _reader.ReadBoolean();
+                TestInput.SetKeyboardConnected((uint)id, isKeyboardConnected);
+                break;
+            case TestCommand.DropFile:
+                var (dropPosition, path) = (ReadVector2(), _reader.ReadString());
+                _input.DropFile(GetWindow(id), dropPosition, path);
                 break;
             case TestCommand.Touch:
                 var (finger, phase, fingerPosition) = (_reader.ReadInt32(), (TestTouchPhase)_reader.ReadByte(), ReadVector2());
