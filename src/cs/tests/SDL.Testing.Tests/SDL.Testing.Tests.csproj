@@ -13,11 +13,12 @@
     <ProjectReference Include="../../production/GameEngine/SDL.Testing/SDL.Testing.csproj" />
   </ItemGroup>
 
-  <!-- The shaders of Lava and the test game, to run them on the CPU -->
+  <!-- The shaders of Lava, Diorama and the test game, to run them on the CPU -->
   <ItemGroup>
     <ProjectReference Include="../../production/Assetyard/Assetyard.Shaders/Assetyard.Shaders.csproj" />
     <ProjectReference Include="../../production/Assetyard/Assetyard.Shaders.Analyzers/Assetyard.Shaders.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <Compile Include="../../games/Lava/LavaUniforms.cs;../../games/Lava/Assets/Raw/Shaders/*.cs" LinkBase="Lava" />
+    <Compile Include="../../games/Diorama/ModelUniforms.cs;../../games/Diorama/Assets/Raw/Shaders/*.cs" LinkBase="Diorama" />
     <Compile Include="../SDL.Testing.Tests.Game/MatrixUniforms.cs;../SDL.Testing.Tests.Game/TexturePixels.cs;../SDL.Testing.Tests.Game/StorageItem*.cs;../SDL.Testing.Tests.Game/Assets/Raw/Shaders/*.cs" LinkBase="TestGame" />
   </ItemGroup>
 
