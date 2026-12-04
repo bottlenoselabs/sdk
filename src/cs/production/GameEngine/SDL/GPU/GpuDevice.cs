@@ -35,6 +35,12 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
     /// <returns>The supported depth-stencil <see cref="GpuTextureFormat" />.</returns>
     public GpuTextureFormat SupportedDepthStencilTargetFormat { get; }
 
+    /// <summary>
+    ///     Gets how many frames the GPU can have left to draw before
+    ///     <see cref="GpuCommandBuffer.TryGetSwapchainTexture" /> waits for it. See <see cref="TrySetAllowedFramesInFlight" />.
+    /// </summary>
+    public int AllowedFramesInFlight { get; private set; } = 2;
+
     internal GpuDevice(
         ILogger<GpuDevice> logger,
         GpuDeviceOptions? options,
@@ -221,6 +227,31 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
 
         window.Swapchain!.Dispose();
         window.Swapchain = null;
+    }
+
+    /// <summary>
+    ///     Attempts to change how many frames the GPU can have left to draw before <see cref="GpuCommandBuffer.TryGetSwapchainTexture" /> waits
+    ///     for it.
+    /// </summary>
+    /// <param name="count">
+    ///     How many, from 1 to 3. With fewer, the screen shows sooner what the player does. With more, the CPU waits less for the GPU.
+    /// </param>
+    /// <returns><c>true</c> if it was successfully changed; otherwise, <c>false</c>.</returns>
+    /// <remarks>
+    ///     <para>It waits until the GPU has drawn everything.</para>
+    /// </remarks>
+    public bool TrySetAllowedFramesInFlight(int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(count, 3);
+        if (!SDL_SetGPUAllowedFramesInFlight(HandleTyped, (uint)count))
+        {
+            Error.NativeFunctionFailed(nameof(SDL_SetGPUAllowedFramesInFlight));
+            return false;
+        }
+
+        AllowedFramesInFlight = count;
+        return true;
     }
 
     /// <summary>

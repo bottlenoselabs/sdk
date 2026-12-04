@@ -37,6 +37,14 @@ public sealed unsafe class Window : NativeHandleTyped<SDL_Window>
     public Size SizeInPixels { get; private set; }
 
     /// <summary>
+    ///     Gets a value indicating whether the window covers its whole display. See <see cref="TrySetFullscreen" />.
+    /// </summary>
+    /// <remarks>
+    ///     The player can change it too, such as with the window's button on macOS.
+    /// </remarks>
+    public bool IsFullscreen => ((ulong)SDL_GetWindowFlags(HandleTyped) & SDL_WINDOW_FULLSCREEN) != 0;
+
+    /// <summary>
     ///     Gets a value indicating whether the window is claimed by a <see cref="GpuDevice" />.
     /// </summary>
     public bool IsClaimed => Swapchain != null;
@@ -200,6 +208,76 @@ public sealed unsafe class Window : NativeHandleTyped<SDL_Window>
         _ = SDL_SyncWindow(HandleTyped);
         OnResize();
         return true;
+    }
+
+    /// <summary>
+    ///     Attempts to make the window cover its whole display, or to go back to its size before that, and waits until it has changed.
+    /// </summary>
+    /// <param name="isFullscreen"><c>true</c> to cover the display; <c>false</c> to go back.</param>
+    /// <returns>
+    ///     <c>true</c> if the operating system took the request; otherwise, <c>false</c>. It can still decide otherwise: see
+    ///     <see cref="IsFullscreen" />. A hidden window changes when it's shown.
+    /// </returns>
+    public bool TrySetFullscreen(bool isFullscreen)
+    {
+        if (!SDL_SetWindowFullscreen(HandleTyped, isFullscreen))
+        {
+            Error.NativeFunctionFailed(nameof(SDL_SetWindowFullscreen));
+            return false;
+        }
+
+        // As in TrySetSize
+        _ = SDL_SyncWindow(HandleTyped);
+        OnResize();
+        return true;
+    }
+
+    /// <summary>
+    ///     Gets where the mouse is at this moment, and not at the last <see cref="Application.OnMouseMove" />.
+    /// </summary>
+    /// <returns>
+    ///     The position from the window's top left, in the units of <see cref="Size" />. It's outside of the window if the mouse is. Some
+    ///     systems, such as Wayland, only know where the mouse is while it's in one of the application's windows.
+    /// </returns>
+    public Vector2 GetMousePosition()
+    {
+        if (Application.Current.TestSession is { } testSession)
+        {
+            return testSession.MousePosition;
+        }
+
+        Vector2 position;
+        _ = SDL_GetGlobalMouseState(&position.X, &position.Y);
+        int x;
+        int y;
+        if (!SDL_GetWindowPosition(HandleTyped, &x, &y))
+        {
+            Error.NativeFunctionFailed(nameof(SDL_GetWindowPosition));
+        }
+
+        return position - new Vector2(x, y);
+    }
+
+    /// <summary>
+    ///     Moves the mouse.
+    /// </summary>
+    /// <param name="position">The position from the window's top left, in the units of <see cref="Size" />.</param>
+    /// <remarks>
+    ///     <para>
+    ///         It does nothing if <see cref="Application.IsHidden" /> is <c>true</c>, because the mouse is for other applications then. A test
+    ///         has a mouse of its own, which moves.
+    ///     </para>
+    /// </remarks>
+    public void MoveMouse(Vector2 position)
+    {
+        if (Application.Current.TestSession is { } testSession)
+        {
+            testSession.MoveMouse(this, position);
+        }
+        else if (!Application.Current.IsHidden)
+        {
+            SDL_WarpMouseInWindow(HandleTyped, position.X, position.Y);
+        }
     }
 
     /// <summary>

@@ -80,7 +80,7 @@ internal sealed class ComputeSpriteBatch(Game game) : Example(game)
                Device.TryCreateBuffer<int>(indices, GpuDataBufferUsages.Index, out _indexBuffer) &&
                Game.TryLoadTexture("Images/ravioli_atlas.bmp", out _texture) &&
                Device.TryCreateSampler(samplerOptions, out _sampler) &&
-               _sprites.TryCreate(Device, GpuDataBufferUsages.ComputeStorageRead);
+               _sprites.TryCreate(Device, Window.Swapchain!, GpuDataBufferUsages.ComputeStorageRead);
     }
 
     public override void OnDraw()

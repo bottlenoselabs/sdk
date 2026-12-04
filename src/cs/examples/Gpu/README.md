@@ -27,6 +27,7 @@ Keys 1 and 2 go to the previous and the next example, and Escape quits. To start
 | 10 | [`Clear3DSlice`](Examples/10_Clear3DSlice.cs) | The slices of a 3D texture |  |
 | 11 | [`BasicCompute`](Examples/11_BasicCompute.cs) | A compute shader that fills a texture |  |
 | 12 | [`ComputeUniforms`](Examples/12_ComputeUniforms.cs) | A compute shader with uniforms, in each frame |  |
+| 13 | [`ToneMapping`](Examples/13_ToneMapping.cs) | Making bright colors fit the screen, and windows with HDR | Left, Right, Up, Down |
 | 14 | [`CustomSampling`](Examples/14_CustomSampling.cs) | A shader that reads pixels without a sampler | Left, Right |
 | 15 | [`DrawIndirect`](Examples/15_DrawIndirect.cs) | Draw calls that are in a buffer on the GPU |  |
 | 16 | [`ComputeSampler`](Examples/16_ComputeSampler.cs) | A compute shader that reads a texture | Left, Right |
@@ -40,6 +41,7 @@ Keys 1 and 2 go to the previous and the next example, and Escape quits. To start
 | 24 | [`BlitCube`](Examples/24_BlitCube.cs) | Copying the sides of a cube | Left, Right |
 | 25 | [`BlitMirror`](Examples/25_BlitMirror.cs) | Copying a texture to the window, also mirrored |  |
 | 26 | [`GenerateMipmaps`](Examples/26_GenerateMipmaps.cs) | Smaller versions of a texture, made by the GPU |  |
+| 27 | [`Latency`](Examples/27_Latency.cs) | How many frames it takes until the screen shows what's drawn | Left, Right, Up, Down |
 | 28 | [`DepthSampler`](Examples/28_DepthSampler.cs) | A shader that reads how far away everything is, to draw outlines |  |
 | 29 | [`DepthArray`](Examples/29_DepthArray.cs) | Drawing only depth, into the two layers of a texture |  |
 | 30 | [`ComputeSpriteBatch`](Examples/30_ComputeSpriteBatch.cs) | 8192 sprites, whose vertices a compute shader makes |  |
@@ -49,9 +51,11 @@ Keys 1 and 2 go to the previous and the next example, and Escape quits. To start
 | 34 | [`Bloom`](Examples/34_Bloom.cs) | A glow around what's brighter than white, in several render passes | Left, Right, Up, Down |
 | 35 | [`UploadStride`](Examples/35_UploadStride.cs) | Uploading an image that has unused bytes between its rows |  |
 
-The numbers are the places in SDL_gpu_examples, so there are gaps: not all of those are here yet.
+The numbers are the places in SDL_gpu_examples.
 
-`Game.cs` has the window and the list of examples. `Uploads.cs`, `Samplers.cs`, `Sprite.cs`, `Sprites.cs`, `Cube.cs` and the vertices are for more than one example. `HdrImage.cs` reads the photo for Bloom, and `CompressedImage.cs` the images for CompressedTextures.
+The two sprite examples draw as many frames as they can, and the others wait for the screen. Latency moves your mouse after you press Left or Right, until you press one of them again.
+
+`Game.cs` has the window and the list of examples. `Uploads.cs`, `Samplers.cs`, `Sprite.cs`, `Sprites.cs`, `Cube.cs` and the vertices are for more than one example. `HdrImage.cs` reads the photo for Bloom and ToneMapping, and `CompressedImage.cs` the images for CompressedTextures.
 
 ## Where they're from
 

@@ -186,6 +186,50 @@ public sealed class GpuExamplesTests
     }
 
     [Fact]
+    public void ToneMapping()
+    {
+        // At two positions in the photo, with each way of tone mapping. They're calculated from the C version's shaders
+        (string Name, Rgba8U Wall, Rgba8U Window)[] toneMaps =
+        [
+            ("Reinhard", new Rgba8U(163, 142, 88, 255), new Rgba8U(182, 153, 97, 255)),
+            ("ExtendedReinhardLuminance", new Rgba8U(173, 141, 79, 255), new Rgba8U(200, 150, 85, 255)),
+            ("Hable", new Rgba8U(158, 135, 80, 255), new Rgba8U(180, 147, 89, 255)),
+            ("ACES", new Rgba8U(175, 145, 76, 255), new Rgba8U(202, 162, 93, 255))
+        ];
+        using var game = Start("ToneMapping");
+        foreach (var composition in (string[])["SDR", "SDRLinear", "HDRExtendedLinear", "HDR10ST2084"])
+        {
+            foreach (var (name, wall, window) in toneMaps)
+            {
+                // A screenshot of a window with HDR is converted to the usual colors. If the screen has no HDR, the window stays as it was
+                var title = game.GetWindows()[0].Title;
+                Assert.StartsWith($"(13) ToneMapping: {composition}", title, StringComparison.Ordinal);
+                Assert.Contains($" {name} (", title, StringComparison.Ordinal);
+                var screenshot = game.TakeScreenshot();
+                Assert.Equal((512, 768), (screenshot.Width, screenshot.Height));
+                AssertColor(wall, screenshot, (100, 220), 3);
+                AssertColor(window, screenshot, (180, 520), 3);
+                game.Press(KeyboardKey.Down);
+            }
+
+            game.Press(KeyboardKey.Right);
+        }
+
+        // Up and Left go back, from the first to the last
+        game.Press(KeyboardKey.Up);
+        game.Press(KeyboardKey.Left);
+        Assert.Contains(" ACES (", game.GetWindows()[0].Title, StringComparison.Ordinal);
+        Assert.Contains("HDR10ST2084", game.GetWindows()[0].Title, StringComparison.Ordinal);
+
+        // The other examples have their size and colors again, also when the window was HDR
+        game.Press(KeyboardKey.Number2);
+        var next = game.TakeScreenshot();
+        Assert.Equal((640, 480), (next.Width, next.Height));
+        game.Press(KeyboardKey.Number1);
+        AssertColor(toneMaps[0].Wall, game.TakeScreenshot(), (100, 220), 3);
+    }
+
+    [Fact]
     public void CustomSampling()
     {
         using var game = Start("CustomSampling");
@@ -560,6 +604,60 @@ public sealed class GpuExamplesTests
     }
 
     [Fact]
+    public void Latency()
+    {
+        using var game = Start("Latency");
+
+        // The mouse is at the window's corner, and the image doesn't go over the edge
+        Assert.Equal(0, CountNotBlack(game.TakeScreenshot()));
+        game.MoveMouse(100, 200);
+        game.Step();
+        AssertLatencyImage(game.TakeScreenshot(), 100, 200);
+
+        // The last position where all of the image is in the window, and the next one
+        game.MoveMouse(633, 453);
+        game.Step();
+        AssertLatencyImage(game.TakeScreenshot(), 633, 453);
+        game.MoveMouse(633, 454);
+        game.Step();
+        Assert.Equal(0, CountNotBlack(game.TakeScreenshot()));
+
+        // The example moves it one pixel in each frame, and only to the side.
+        game.MoveMouse(100, 200);
+        game.Step();
+        game.KeyDown(KeyboardKey.Right);
+        game.Step();
+        AssertLatencyImage(game.TakeScreenshot(), 1, 200);
+        game.Step(9);
+        AssertLatencyImage(game.TakeScreenshot(), 10, 200);
+        game.KeyUp(KeyboardKey.Right);
+
+        // From the right back to the left
+        game.Step(622);
+        AssertLatencyImage(game.TakeScreenshot(), 632, 200);
+        game.Step();
+        AssertLatencyImage(game.TakeScreenshot(), 1, 200);
+
+        // It stays where the example moved it
+        game.Press(KeyboardKey.Left);
+        game.Step(5);
+        AssertLatencyImage(game.TakeScreenshot(), 1, 200);
+
+        foreach (var count in (int[])[2, 3, 1, 2])
+        {
+            Assert.Contains($"{count} frames in flight", game.GetWindows()[0].Title, StringComparison.Ordinal);
+            game.Press(KeyboardKey.Down);
+        }
+
+        // A hidden window only remembers that it should be full screen
+        Assert.Contains("in a window", game.GetWindows()[0].Title, StringComparison.Ordinal);
+        game.Press(KeyboardKey.Up);
+        Assert.Contains("full screen", game.GetWindows()[0].Title, StringComparison.Ordinal);
+        game.Press(KeyboardKey.Up);
+        Assert.Contains("in a window", game.GetWindows()[0].Title, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void DepthSampler()
     {
         using var game = Start("DepthSampler");
@@ -607,13 +705,13 @@ public sealed class GpuExamplesTests
     {
         using var game = Start("1");
         var titles = new HashSet<string>();
-        for (var i = 0; i < 33; i++)
+        for (var i = 0; i < 35; i++)
         {
             titles.Add(game.GetWindows()[0].Title.Split(':')[0]);
             game.Press(KeyboardKey.Number2);
         }
 
-        Assert.Equal(33, titles.Count);
+        Assert.Equal(35, titles.Count);
         Assert.Equal("(1) ClearScreen", game.GetWindows()[0].Title);
         game.Press(KeyboardKey.Number1);
         Assert.StartsWith("(35) UploadStride", game.GetWindows()[0].Title, StringComparison.Ordinal);
@@ -659,6 +757,18 @@ public sealed class GpuExamplesTests
         AssertColor(right, screenshot, (580, 240));
         AssertColor(top, screenshot, (320, 5));
         AssertColor(bottom, screenshot, (320, 475));
+    }
+
+    // Eight stripes, whose second one is at the mouse
+    private static void AssertLatencyImage(
+        GameImage screenshot,
+        int mouseX,
+        int mouseY)
+    {
+        Assert.Equal(8 * 32, CountNotBlack(screenshot));
+        AssertColor(new Rgba8U(94, 94, 94, 255), screenshot, (mouseX - 1, mouseY - 5));
+        AssertColor(Rgba8U.White, screenshot, (mouseX, mouseY));
+        AssertColor(new Rgba8U(40, 107, 229, 255), screenshot, (mouseX + 6, mouseY + 26));
     }
 
     // There are six, and then the first one again

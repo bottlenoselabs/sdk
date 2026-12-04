@@ -110,6 +110,12 @@ public sealed unsafe class GpuTexture : GpuResource<SDL_GPUTexture>
         Height = height;
     }
 
+    internal void ResetSwapchain(GpuTextureFormat format)
+    {
+        Format = format;
+        UpdateTextureSwapchain(null, 0, 0);
+    }
+
     /// <inheritdoc />
     protected override void Dispose(bool isDisposing)
     {

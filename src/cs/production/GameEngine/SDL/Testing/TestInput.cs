@@ -14,9 +14,10 @@ internal sealed unsafe class TestInput : IDisposable
     private readonly Dictionary<uint, IntPtr> _gamepads = [];
     private readonly Dictionary<int, Vector2> _fingers = [];
     private readonly List<IntPtr> _texts = [];
-    private Vector2 _mousePosition;
     private uint _mouseButtons;
     private int? _mouseFinger;
+
+    public Vector2 MousePosition { get; private set; }
 
     public void Dispose()
     {
@@ -126,9 +127,9 @@ internal sealed unsafe class TestInput : IDisposable
         e.motion.state.Data = _mouseButtons;
         e.motion.x = position.X;
         e.motion.y = position.Y;
-        e.motion.xrel = position.X - _mousePosition.X;
-        e.motion.yrel = position.Y - _mousePosition.Y;
-        _mousePosition = position;
+        e.motion.xrel = position.X - MousePosition.X;
+        e.motion.yrel = position.Y - MousePosition.Y;
+        MousePosition = position;
         Push(ref e);
     }
 
@@ -150,8 +151,8 @@ internal sealed unsafe class TestInput : IDisposable
         e.button.button = (byte)button;
         e.button.down = isDown;
         e.button.clicks = clicks;
-        e.button.x = _mousePosition.X;
-        e.button.y = _mousePosition.Y;
+        e.button.x = MousePosition.X;
+        e.button.y = MousePosition.Y;
         Push(ref e);
     }
 
@@ -164,8 +165,8 @@ internal sealed unsafe class TestInput : IDisposable
         e.wheel.y = amount.Y;
         e.wheel.integer_x = (int)amount.X;
         e.wheel.integer_y = (int)amount.Y;
-        e.wheel.mouse_x = _mousePosition.X;
-        e.wheel.mouse_y = _mousePosition.Y;
+        e.wheel.mouse_x = MousePosition.X;
+        e.wheel.mouse_y = MousePosition.Y;
         Push(ref e);
     }
 
