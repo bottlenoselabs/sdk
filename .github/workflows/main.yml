@@ -116,6 +116,9 @@ jobs:
       - name: "Clone Git repository"
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: "Test how the release action finds the next version"
+        run: ./.github/actions/cs-release/version-test.sh
+
       - name: "Pack with the release action, without pushing"
         id: release
         uses: "./.github/actions/cs-release"

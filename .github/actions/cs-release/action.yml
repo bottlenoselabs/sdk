@@ -26,10 +26,10 @@ inputs:
     description: "global.json that pins the .NET SDK version"
     default: "global.json"
   pre-release:
-    description: "`true` for a pre-release. A generated version gets an `-rc` suffix; a custom version must include its own pre-release suffix, for example `1.0.0-rc.1`"
+    description: "`true` for a pre-release. A generated version gets an `-rc.1` suffix, or the next number; a custom version must include its own, for example `1.0.0-rc.1`"
     default: "true"
   version:
-    description: "Version; if blank, the current date is used, for example `2026.11.27`"
+    description: "Version; if blank, the next one of this month, for example `26.12.0`, then `26.12.1`"
     default: ""
   nuget-user:
     description: "NuGet.org user name that created the trusted publishing policy. Required unless `push` is `false`"
@@ -79,15 +79,12 @@ runs:
       env:
         VERSION_INPUT: ${{ inputs.version }}
         IS_PRERELEASE: ${{ inputs.pre-release }}
+        GH_TOKEN: ${{ inputs.github-token }}
       run: |
-        VERSION="$VERSION_INPUT"
-        if [[ -z "$VERSION" ]]; then
-          # Date without zero padding so the Git tag matches the version NuGet normalizes to
-          VERSION="$(date +'%Y.%-m.%-d')"
-          if [[ "$IS_PRERELEASE" = "true" ]]; then
-            VERSION="$VERSION-rc"
-          fi
-        fi
+        # Year and month without zero padding so the Git tag matches the version NuGet normalizes to. Tags from GitHub: the clone has none
+        MONTH="$(date -u +'%y.%-m')"
+        TAGS="$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$MONTH." --jq '.[].ref | ltrimstr("refs/tags/")')"
+        VERSION="$("$GITHUB_ACTION_PATH/version.sh" "$IS_PRERELEASE" "$VERSION_INPUT" "$MONTH" <<< "$TAGS")"
         echo "VERSION=$VERSION"
         echo "VERSION=$VERSION" >> "$GITHUB_OUTPUT"
 
