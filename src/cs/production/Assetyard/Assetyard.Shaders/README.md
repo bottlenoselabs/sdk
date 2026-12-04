@@ -77,9 +77,44 @@ commandBuffer.PushFragmentShaderUniformData(new GlowUniforms(color, time, center
 - **Math:** the functions of `Shader`, which are HLSL's, and the usual ones of `MathF` and the vectors. Use `color.XYZ` for some of a vector's values.
 - **Stages:** `VertexMain` takes `[VertexId]`, or a struct with the fields of a vertex in order. `FragmentMain` takes what `VertexMain` returns, and returns the color.
 
-Anything else, such as classes, strings and arrays, is an error with its file and line.
+Anything else, such as classes, strings and arrays, is an error.
 
 In uniforms, a vector can't go across a multiple of 16 bytes, because GPUs can't read that: put a `float` after each `Vector3`. Assetyard says so when one does.
+
+## Errors and warnings
+
+The package has an analyzer, so your editor shows these while you write. `assetyard cook` and `assetyard watch` print the same ones, with their file and line.
+
+| ID | What it says |
+| --- | --- |
+| `BLSHADER0001` | Error: the shader can't be cooked. There's no main function, a main function takes or returns something else than it should, the uniforms can't be read by GPUs, or the code has C# that a GPU can't run |
+| `BLSHADER0101` | Warning: a statement does more than 3 calculations. Give the steps names. Operators, calls and `new` with values that aren't constants count; `new Vector2(1, 2)` doesn't |
+| `BLSHADER0102` | Warning: there's a calculation in a result of `? :`. Use `if`, or give both results names first |
+| `BLSHADER0103` | Warning: a main function isn't `public`, so a test can't call it |
+
+A shader with warnings is still cooked. Change them in `.editorconfig`, or turn one off for some lines with `#pragma warning disable`. Errors can't be turned off:
+
+```ini
+[*.cs]
+assetyard_shader_max_calculations = 5
+dotnet_diagnostic.BLSHADER0102.severity = none
+# The shader isn't cooked then, also in CI
+dotnet_diagnostic.BLSHADER0103.severity = error
+```
+
+## Names for vectors
+
+A `Vector3` can be many things, and the compiler can't tell them apart. Say in the name which one it is:
+
+| What it is | Names |
+| --- | --- |
+| A position, from an origin. Say which origin, or put the space in the name | `blobPosition`, `worldPosition` |
+| From one point to another | `blobToPixel`, calculated as `pixelPosition - blobPosition` |
+| A direction, with length 1 | `lightDirection`, `surfaceNormal` |
+| A velocity. Its length is the speed | `velocity`, `angularVelocity` |
+| A size | `windowSize` |
+
+Use a vector when `X` and `Y` have the same calculation, instead of two variables.
 
 To see the HLSL that a shader becomes, run `assetyard extract Glow.shader.cs`.
 

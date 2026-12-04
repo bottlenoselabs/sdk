@@ -1,10 +1,13 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using bottlenoselabs.Assetyard.Shaders.Analyzers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
 
 namespace bottlenoselabs.Assetyard;
@@ -65,7 +68,40 @@ internal static partial class ShaderSource
     }
 
     /// <summary>
-    ///     Compiles a shader. Throws <see cref="InvalidDataException" /> with the compiler's errors.
+    ///     Translates a shader to HLSL, with the analyzer's warnings about it, each on a line. Throws <see cref="InvalidDataException" /> with
+    ///     the errors: those of the compiler, of the analyzer, and warnings that .editorconfig makes errors.
+    /// </summary>
+    public static (string Hlsl, string? Warnings) Translate(string path)
+    {
+        var compilation = Compile(path);
+        ThrowOnErrors(compilation.GetDiagnostics());
+
+        var diagnostics = Analyze(compilation);
+        ThrowOnErrors(diagnostics);
+
+        var shaderTree = compilation.SyntaxTrees.First(tree => tree.FilePath == path);
+        var shader = ShaderTranslator.FindShaders(compilation.GetSemanticModel(shaderTree), CancellationToken.None).Single();
+        var translation = ShaderTranslator.Translate(compilation, shader, Path.GetFileName(path));
+        var warnings = diagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Warning).ToList();
+        return (translation.Hlsl, warnings.Count == 0 ? null : Format(warnings));
+    }
+
+    /// <summary>
+    ///     Gets what the analyzer says about a shader, with the options in the .editorconfig files.
+    /// </summary>
+    public static IReadOnlyList<Diagnostic> Analyze(CSharpCompilation compilation)
+    {
+        var editorConfig = EditorConfig.Read(compilation.SyntaxTrees);
+        return compilation
+            .WithOptions(compilation.Options.WithSyntaxTreeOptionsProvider(new EditorConfigSeverities(editorConfig)))
+            .WithAnalyzers([new ShaderAnalyzer()], new AnalyzerOptions([], new EditorConfigOptions(editorConfig)))
+            .GetAnalyzerDiagnosticsAsync()
+            .GetAwaiter()
+            .GetResult();
+    }
+
+    /// <summary>
+    ///     Reads a shader with the files it includes, whether there are errors in them or not.
     /// </summary>
     public static CSharpCompilation Compile(string path)
     {
@@ -81,35 +117,36 @@ internal static partial class ShaderSource
         }
 
         trees.Add(CSharpSyntaxTree.ParseText(ImplicitUsings, ParseOptions));
-        var compilation = CSharpCompilation.Create(
+        return CSharpCompilation.Create(
             "Shader",
             trees,
             References.Value,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true, nullableContextOptions: NullableContextOptions.Enable));
-        var errors = compilation.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error).ToList();
-        if (errors.Count > 0)
-        {
-            throw new InvalidDataException(string.Join(
-                Environment.NewLine,
-                errors.Select(error => Format(error.Location, $"{error.Id}: {error.GetMessage(System.Globalization.CultureInfo.InvariantCulture)}"))));
-        }
-
-        return compilation;
     }
 
-    /// <summary>
-    ///     Creates the exception for something in the shader that's wrong.
-    /// </summary>
-    public static InvalidDataException CreateError(Location location, string message)
+    private static void ThrowOnErrors(IEnumerable<Diagnostic> diagnostics)
     {
-        return new InvalidDataException(Format(location, message));
+        var errors = diagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error).ToList();
+        if (errors.Count > 0)
+        {
+            throw new InvalidDataException(Format(errors));
+        }
     }
 
     // As the HLSL compiler writes its errors
-    private static string Format(Location location, string message)
+    private static string Format(IEnumerable<Diagnostic> diagnostics)
     {
-        var position = location.GetLineSpan();
-        return $"  {position.Path}:{position.StartLinePosition.Line + 1}:{position.StartLinePosition.Character + 1}: error: {message}";
+        var lines = diagnostics
+            .Select(diagnostic => (Position: diagnostic.Location.GetLineSpan(), Diagnostic: diagnostic))
+            .OrderBy(item => item.Position.Path, StringComparer.Ordinal)
+            .ThenBy(item => item.Position.StartLinePosition)
+            .Select(item =>
+            {
+                var start = item.Position.StartLinePosition;
+                var severity = item.Diagnostic.Severity == DiagnosticSeverity.Error ? "error" : "warning";
+                return $"  {item.Position.Path}:{start.Line + 1}:{start.Character + 1}: {severity}: {item.Diagnostic.Id}: {item.Diagnostic.GetMessage(CultureInfo.InvariantCulture)}";
+            });
+        return string.Join(Environment.NewLine, lines);
     }
 
     [GeneratedRegex(@"^#:include[ \t]+([^\r\n]+)", RegexOptions.Multiline)]

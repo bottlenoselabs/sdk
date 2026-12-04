@@ -62,6 +62,7 @@ src/cs/
       Assetyard.Tool/      bottlenoselabs.Assetyard: the .NET tool, which is the assetyard command
       Assetyard.Models3D.Blender/  bottlenoselabs.Assetyard.Models3D.Blender: the library C# model scripts use; Generated/ is written by bindgen
       Assetyard.Shaders/   bottlenoselabs.Assetyard.Shaders: the library shaders in C# use
+      Assetyard.Shaders.Analyzers/  The analyzer for those shaders, and their translation to HLSL. In the Assetyard.Shaders package
   games/                 Small games for trying out the GameApp SDK and SDL from source: Paddles, Lava for shader hot reload, and Diorama for 3D models
   tests/SDL.Tests/       Unit tests for SDL and its source generators, from source: `dotnet test` in src/cs
   tests/SDL.Models3D.Gltf.Tests/  Unit tests for SDL.Models3D.Gltf, from source
@@ -284,7 +285,7 @@ dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/p
 
 Cooked shaders are `.shader` files. `ShaderFile.cs` in `bottlenoselabs.SDL` has their format, and Assetyard compiles the same file, so one can't change without the other. When the format changes, change `Version` in it, and cook the committed shaders of `SDL.ImGui` and `Editor` again. `assetyard extract` writes what's in one to files.
 
-Shaders in C# are an experiment. `ShaderSource` compiles one with Roslyn, against the .NET that runs Assetyard and `Assetyard.Shaders`, so no project is built, and it's as fast to cook as HLSL. `ShaderTranslator` then writes HLSL from the compiler's operations, not its syntax, so conversions and overloads are already resolved. Anything that it doesn't know is an error, never a guess. To add a function, add it to `Shader.cs` with `[Hlsl("...")]`, and with C# that gives the same result, for running shaders in tests. To see the HLSL of a shader, use `assetyard extract Lava.shader.cs`.
+Shaders in C# are an experiment. `ShaderSource` compiles one with Roslyn, against the .NET that runs Assetyard and `Assetyard.Shaders`, so no project is built, and it's as fast to cook as HLSL. `ShaderTranslator` then writes HLSL from the compiler's operations, not its syntax, so conversions and overloads are already resolved. Anything that it doesn't know is an error, never a guess. It's in `Assetyard.Shaders.Analyzers`, because `ShaderAnalyzer` runs it too: editors show the errors of the translation itself, not of a copy of its checks. Assetyard runs the analyzer before it cooks, with the `.editorconfig` files that apply to the shader. Errors are for shaders that can't be cooked, and warnings for code that's hard to read (`ShaderReadability`). To add a function, add it to `Shader.cs` with `[Hlsl("...")]`, and with C# that gives the same result, for running shaders in tests. To see the HLSL of a shader, use `assetyard extract Lava.shader.cs`.
 
 Assetyard's README explains how games use it.
 

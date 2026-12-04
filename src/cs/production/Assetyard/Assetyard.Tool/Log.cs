@@ -36,9 +36,17 @@ internal static class Log
         Write(Console.Out, null, Create("cooking", project, rawPath));
     }
 
-    public static void Cooked(AssetProject project, string rawPath, string cooked)
+    /// <summary>
+    ///     An asset was cooked.
+    /// </summary>
+    /// <param name="project">The asset's project.</param>
+    /// <param name="rawPath">The asset's raw file.</param>
+    /// <param name="cooked">The cooked file, or files.</param>
+    /// <param name="warnings">What could be better about it, with each line indented by two spaces; or null.</param>
+    public static void Cooked(AssetProject project, string rawPath, string cooked, string? warnings = null)
     {
-        Write(Console.Out, $"{project.Relative(rawPath)} -> {cooked}", Create("cooked", project, rawPath));
+        var text = $"{project.Relative(rawPath)} -> {cooked}";
+        Write(Console.Out, warnings == null ? text : $"{text}\n{warnings}", Create("cooked", project, rawPath) with { Message = warnings });
     }
 
     /// <summary>

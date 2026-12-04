@@ -1,0 +1,210 @@
+// Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
+
+using System.Text;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Text;
+
+namespace bottlenoselabs.Assetyard.Tests;
+
+/// <summary>
+///     What Assetyard says about shaders in C#, with the analyzer that editors use too.
+/// </summary>
+public sealed class ShaderAnalyzerTests : IDisposable
+{
+    private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("assetyard-tests-");
+
+    public ShaderAnalyzerTests()
+    {
+        WriteEditorConfig(string.Empty);
+    }
+
+    public void Dispose()
+    {
+        _folder.Delete(recursive: true);
+    }
+
+    [Theory]
+    [InlineData("var a = x + 1; return a * 2;")]
+    // 3
+    [InlineData("return Sin((x * 2) + 1);")]
+    // Constants aren't calculations, also as vectors
+    [InlineData("var a = new Vector2(1, 2) + (x * new Vector2(3, -4)); return a.X;")]
+    [InlineData("return x < 1 ? x : -1;")]
+    // A step for each field
+    [InlineData("var p = new Pair { A = Sin((x * 2) + 1), B = Cos((x * 2) + 1) }; return p.A;")]
+    [InlineData("for (var i = 0; i < 3; i++) { x += i * 2; } return x;")]
+    public void ReadableCodeHasNoWarnings(string code)
+    {
+        Assert.Null(GetWarnings(code));
+    }
+
+    [Theory]
+    [InlineData("return 1 + (2 * Sin((x * 3) + x));", "BLSHADER0101: This does 5 calculations, and 3 is the most that's easy to read")]
+    [InlineData("x += 1 + (2 * Sin((x * 3) + x)); return x;", "BLSHADER0101: This does 5 calculations")]
+    [InlineData("if (x > 1 && x < 2 && x != 1.5f) { return 1; } return x;", "BLSHADER0101: This does 5 calculations")]
+    [InlineData("while (Sin((x * 3) + x) < 0) { x++; } return x;", "BLSHADER0101: This does 4 calculations")]
+    [InlineData("var p = new Pair { A = 1 + (2 * Sin((x * 3) + x)) }; return p.A;", "BLSHADER0101: This does 5 calculations")]
+    [InlineData("return x < 1 ? x * 2 : x;", "BLSHADER0102")]
+    [InlineData("return x < 1 ? x : Sin(x);", "BLSHADER0102")]
+    public void HardToReadCodeHasAWarning(string code, string expected)
+    {
+        var warnings = GetWarnings(code);
+        Assert.NotNull(warnings);
+        Assert.Contains(expected, warnings, StringComparison.Ordinal);
+        Assert.Matches(@"Test\.shader\.cs:8:\d+: warning: BLSHADER", warnings);
+        Assert.DoesNotContain('\n', warnings);
+    }
+
+    [Fact]
+    public void AMainFunctionThatIsNotPublicHasAWarning()
+    {
+        var warnings = Translate("public sealed class Test : Shader { private Vector4 FragmentMain() => default; }").Warnings;
+        Assert.Contains("warning: BLSHADER0103: FragmentMain isn't public", warnings, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void IncludedFunctionsAreCheckedWhenTheShaderUsesThem()
+    {
+        File.WriteAllText(
+            Path.Combine(_folder.FullName, "Other.cs"),
+            "public static class Other\n{\n    public static float Used(float x) => x * x * x * x * x;\n    public static float Unused(float x) => x * x * x * x * x;\n}");
+        var warnings = Translate(
+            "public sealed class Test : Shader { public Vector4 FragmentMain() => new(Other.Used(1)); }",
+            "#:include Other.cs").Warnings;
+        Assert.Contains("Other.cs:3:", warnings, StringComparison.Ordinal);
+        Assert.DoesNotContain("Other.cs:4:", warnings, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EditorConfigChangesTheWarnings()
+    {
+        const string code = "return 1 + (2 * Sin((x * 3) + x));";
+        WriteEditorConfig("assetyard_shader_max_calculations = 5");
+        Assert.Null(GetWarnings(code));
+
+        WriteEditorConfig("dotnet_diagnostic.BLSHADER0101.severity = none");
+        Assert.Null(GetWarnings(code));
+
+        WriteEditorConfig("dotnet_diagnostic.BLSHADER0101.severity = error");
+        var exception = Assert.Throws<InvalidDataException>(() => GetWarnings(code));
+        Assert.Contains("error: BLSHADER0101", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void APragmaTurnsAWarningOff()
+    {
+        Assert.Null(GetWarnings("\n#pragma warning disable BLSHADER0102\nreturn x < 1 ? x * 2 : x;\n"));
+    }
+
+    [Fact]
+    public void ErrorsCannotBeTurnedOff()
+    {
+        WriteEditorConfig("dotnet_diagnostic.BLSHADER0001.severity = none");
+        var exception = Assert.Throws<InvalidDataException>(
+            () => Translate("#pragma warning disable BLSHADER0001\npublic sealed class Test : Shader;"));
+        Assert.Contains("error: BLSHADER0001: Test has no VertexMain or FragmentMain", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("public sealed class Test;", "the file has 0 classes that inherit from Shader, and needs one")]
+    [InlineData("public sealed class A : Shader; public sealed class B : Shader;", "the file has 2 classes that inherit from Shader, and needs one")]
+    [InlineData("public sealed class Test : Shader { public float FragmentMain() => 1; }", "FragmentMain returns the color: a Vector4")]
+    public void AShaderNeedsItsMainFunctions(string code, string expected)
+    {
+        var exception = Assert.Throws<InvalidDataException>(() => Translate(code));
+        Assert.Contains(expected, exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EachFunctionHasItsOwnError()
+    {
+        var exception = Assert.Throws<InvalidDataException>(() => Translate(
+            """
+            public struct Wrong { public double Value; }
+            public sealed class Test : Shader
+            {
+                public Vector4 VertexMain() => new(A() + B());
+                public Vector4 FragmentMain() => new(C());
+                private static float A() => "text".Length;
+                private static float B() { var wrong = new Wrong(); return 1; }
+                private static float C() { var wrong = new Wrong(); return 1; }
+            }
+            """));
+        var errors = exception.Message.Split(Environment.NewLine);
+        Assert.Equal(2, errors.Length);
+        // The struct that two functions use is wrong once
+        Assert.Contains("a shader can't use double: use float", errors[0], StringComparison.Ordinal);
+        Assert.Contains("a shader can't use", errors[1], StringComparison.Ordinal);
+    }
+
+    // Editors run the analyzer while the code is being written: here each token is missing once
+    [Fact]
+    public void HalfWrittenCodeOnlyHasTheErrorsOfCSharp()
+    {
+        const string code =
+            """
+            public record struct Uniforms(float Time, Vector2 Size);
+            public sealed class Test([FragmentUniforms] Uniforms uniforms, [VertexUniforms] Vector4 offset) : Shader
+            {
+                private static readonly Vector3 Tint = new(1, 2, 3);
+                public struct Varyings { public Vector2 TexCoord; [Position] public Vector4 Position; }
+                public Varyings VertexMain([VertexId] uint id)
+                {
+                    var corner = Vector2.Zero;
+                    if (id == 1) { corner.X = 2; } else { corner[1] = -2; }
+                    return new Varyings { TexCoord = corner, Position = new Vector4(corner, 0, 1) + offset };
+                }
+                public Vector4 FragmentMain(Varyings input)
+                {
+                    var sum = 0f;
+                    for (var i = 0; i < 3; i++) { sum += Get(input.TexCoord, i) * uniforms.Time; }
+                    while (sum > 1) { sum /= uniforms.Size.Length(); }
+                    return new Vector4(sum > 0 ? Tint : Vector3.One, 1);
+                }
+                private static float Get(Vector2 position, int i) => Sin(position.X + i) * MathF.Sqrt(2);
+            }
+            """;
+        Translate(code);
+        var compilation = ShaderSource.Compile(Path.Combine(_folder.FullName, "Test.shader.cs"));
+        var tree = compilation.SyntaxTrees[0];
+        var text = tree.GetText(TestContext.Current.CancellationToken);
+        foreach (var token in tree.GetRoot(TestContext.Current.CancellationToken).DescendantTokens().Where(token => token.Span.Length > 0))
+        {
+            var changedTree = tree.WithChangedText(SourceText.From(text.Replace(token.Span, string.Empty).ToString(), Encoding.UTF8));
+            var changed = compilation.ReplaceSyntaxTree(tree, changedTree);
+            var hasErrors = changed.GetDiagnostics(TestContext.Current.CancellationToken).Any(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+            foreach (var diagnostic in ShaderSource.Analyze(changed))
+            {
+                // AD0001 is for an analyzer that crashed
+                Assert.True(
+                    diagnostic.Id != "AD0001" && (!hasErrors || diagnostic.Severity != DiagnosticSeverity.Error),
+                    $"Without '{token}' at {token.GetLocation().GetLineSpan()}: {diagnostic}");
+            }
+        }
+    }
+
+    private void WriteEditorConfig(string option)
+    {
+        File.WriteAllText(Path.Combine(_folder.FullName, ".editorconfig"), $"root = true\n\n[*.cs]\n{option}\n");
+    }
+
+    private string? GetWarnings(string code)
+    {
+        return Translate(
+            $$"""
+              public struct Pair { public float A; public float B; }
+              public sealed class Test : Shader { public Vector4 FragmentMain() => new(Get(1));
+
+                  private static float Get(float x) { {{code}} }
+              }
+              """).Warnings;
+    }
+
+    private (string Hlsl, string? Warnings) Translate(string code, string directive = "#:property OutputType=Library")
+    {
+        var path = Path.Combine(_folder.FullName, "Test.shader.cs");
+        File.WriteAllText(path, $"{directive}\nusing System.Numerics;\nusing bottlenoselabs.Assetyard.Shaders;\n\n{code}");
+        return ShaderSource.Translate(path);
+    }
+}

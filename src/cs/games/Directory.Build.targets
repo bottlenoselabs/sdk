@@ -6,6 +6,11 @@
     <NoWarn>$(NoWarn);CA2266</NoWarn>
   </PropertyGroup>
 
+  <!-- The analyzers that the bottlenoselabs.Assetyard.Shaders package brings to a shader in C#, from source -->
+  <ItemGroup Condition=" '$(FileBasedProgram)' == 'true' AND $(MSBuildProjectName.Contains('.shader')) ">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../production/Assetyard/Assetyard.Shaders.Analyzers/Assetyard.Shaders.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
   <!-- What the bottlenoselabs.GameEngine package brings, from source: its projects, SDL, SDL's source generators (which its package carries as
        analyzers), and the native libraries that ext/build-sdl.sh and ext/build-imgui.sh build into lib/<runtime identifier>/ -->
   <Import Project="$(MSBuildThisFileDirectory)../production/GameEngine/Engine/Engine.props" Condition=" '$(FileBasedProgram)' != 'true' " />

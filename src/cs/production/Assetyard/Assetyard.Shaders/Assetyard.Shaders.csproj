@@ -17,11 +17,20 @@
 
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="README.md" />
+    <None Include="build/bottlenoselabs.Assetyard.Shaders.props" Pack="true" PackagePath="build/" />
   </ItemGroup>
 
+  <!-- The analyzers, which compilers load from the package's analyzers/ folder: built first, but not referenced -->
   <ItemGroup>
-    <!-- It reads [Hlsl] -->
-    <InternalsVisibleTo Include="Assetyard" />
+    <ProjectReference Include="../Assetyard.Shaders.Analyzers/Assetyard.Shaders.Analyzers.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>
+  <Target Name="_PackShaderAnalyzers" BeforeTargets="_GetPackageFiles">
+    <MSBuild Projects="../Assetyard.Shaders.Analyzers/Assetyard.Shaders.Analyzers.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_ShaderAnalyzersAssembly" />
+    </MSBuild>
+    <ItemGroup>
+      <None Include="@(_ShaderAnalyzersAssembly)" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    </ItemGroup>
+  </Target>
 
 </Project>

@@ -11,7 +11,7 @@ namespace bottlenoselabs.Assetyard;
 /// <param name="Type">What happened: cooking, cooked, unchanged, failed, deleted, ready or message.</param>
 /// <param name="Path">The raw file's full path; null for ready and message.</param>
 /// <param name="Asset">The raw file's path relative to its Assets folder, with forward slashes; null for ready and message.</param>
-/// <param name="Message">Why it failed, or the message.</param>
+/// <param name="Message">Why it failed, the warnings of one that was cooked, or the message.</param>
 /// <param name="IsError">Whether it's something that went wrong.</param>
 internal sealed record LogEvent(string Type, string? Path = null, string? Asset = null, string? Message = null, bool IsError = false);
 

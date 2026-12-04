@@ -216,6 +216,6 @@ public sealed partial class ShaderTranslatorTests : IDisposable
     {
         var path = Path.Combine(_folder.FullName, "Test.shader.cs");
         File.WriteAllText(path, $"{directive}\nusing System.Numerics;\nusing bottlenoselabs.Assetyard.Shaders;\n\n{code}");
-        return LineDirectives().Replace(ShaderTranslator.Translate(path), string.Empty);
+        return LineDirectives().Replace(ShaderSource.Translate(path).Hlsl, string.Empty);
     }
 }

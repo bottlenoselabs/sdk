@@ -2,11 +2,10 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Globalization;
-using bottlenoselabs.Assetyard.Shaders;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Operations;
 
-namespace bottlenoselabs.Assetyard;
+namespace bottlenoselabs.Assetyard.Shaders.Analyzers;
 
 /// <summary>
 ///     The code in a shader's functions, from Roslyn's operations: the statements and expressions after the compiler worked out what they
@@ -93,12 +92,12 @@ internal sealed partial class ShaderTranslator
         return EscapeName(symbol.Name);
     }
 
-    private static InvalidDataException Error(IOperation operation, string message)
+    private static ShaderException Error(IOperation operation, string message)
     {
-        return ShaderSource.CreateError(operation.Syntax.GetLocation(), message);
+        return new ShaderException(operation.Syntax.GetLocation(), message);
     }
 
-    private static InvalidDataException Unsupported(IOperation operation)
+    private static ShaderException Unsupported(IOperation operation)
     {
         var code = operation.Syntax.ToString();
         var line = code.Split('\n')[0].Trim();
@@ -148,12 +147,12 @@ internal sealed partial class ShaderTranslator
             case uint number:
                 return number.ToString(CultureInfo.InvariantCulture) + "u";
 
-            case float number when !float.IsFinite(number):
-                return $"asfloat({BitConverter.SingleToUInt32Bits(number).ToString(CultureInfo.InvariantCulture)}u)";
+            case float number when float.IsNaN(number) || float.IsInfinity(number):
+                return $"asfloat({BitConverter.ToUInt32(BitConverter.GetBytes(number), 0).ToString(CultureInfo.InvariantCulture)}u)";
 
             case float number:
                 var text = number.ToString("R", CultureInfo.InvariantCulture);
-                text = text.AsSpan().ContainsAny('.', 'E') ? text + "f" : text + ".0f";
+                text = text.IndexOfAny(['.', 'E']) >= 0 ? text + "f" : text + ".0f";
                 return text[0] == '-' ? $"({text})" : text;
 
             default:
@@ -171,6 +170,7 @@ internal sealed partial class ShaderTranslator
             throw Error(method, $"{method.Name} has no code");
         }
 
+        _bodies.Add(operation);
         _functions.Append(signature).Append("\n{\n");
         _indentation = 1;
         AddStatements((operation.BlockBody ?? operation.ExpressionBody)!.Operations);
@@ -189,7 +189,7 @@ internal sealed partial class ShaderTranslator
     private void AddLine(IOperation operation, string line)
     {
         var position = operation.Syntax.GetLocation().GetLineSpan();
-        _functions.Append(CultureInfo.InvariantCulture, $"#line {position.StartLinePosition.Line + 1} \"{position.Path.Replace('\\', '/')}\"\n");
+        _functions.Append($"#line {position.StartLinePosition.Line + 1} \"{position.Path.Replace('\\', '/')}\"\n");
         AddLine(line);
     }
 
@@ -451,13 +451,13 @@ internal sealed partial class ShaderTranslator
                 (false, true, _) => $"{GetExpression(property.Instance!)}[{GetExpression(property.Arguments[0].Value)}]",
                 (true, _, "Zero") => $"(({type})0)",
                 (true, _, "One") => $"(({type})1)",
-                (true, _, "UnitX" or "UnitY" or "UnitZ" or "UnitW") => GetUnit(type, symbol.Name[^1]),
+                (true, _, "UnitX" or "UnitY" or "UnitZ" or "UnitW") => GetUnit(type, symbol.Name[symbol.Name.Length - 1]),
                 _ => throw Unsupported(property)
             };
         }
 
         // An extension's properties are in a type of their own, in the class
-        if (symbol.ContainingAssembly.Name == typeof(Swizzles).Assembly.GetName().Name && IsSwizzles(symbol.ContainingType))
+        if (symbol.ContainingAssembly.Name == "Assetyard.Shaders" && IsSwizzles(symbol.ContainingType))
         {
             return $"{GetExpression(property.Instance!)}.{GetSwizzle(symbol.Name)}";
         }
@@ -468,13 +468,13 @@ internal sealed partial class ShaderTranslator
 
         static bool IsSwizzles(INamedTypeSymbol? type)
         {
-            return type != null && (type.Name == nameof(Swizzles) || IsSwizzles(type.ContainingType));
+            return type != null && (type.Name == "Swizzles" || IsSwizzles(type.ContainingType));
         }
     }
 
     private static string GetUnit(string type, char axis)
     {
-        var values = "XYZW"[..(type[^1] - '0')].Select(item => item == axis ? "1.0f" : "0.0f");
+        var values = "XYZW".Take(type[type.Length - 1] - '0').Select(item => item == axis ? "1.0f" : "0.0f");
         return $"{type}({string.Join(", ", values)})";
     }
 
@@ -526,7 +526,7 @@ internal sealed partial class ShaderTranslator
         }
 
         name = GetGlobalName(field, field.Name);
-        _constants.Append(CultureInfo.InvariantCulture, $"static const {GetTypeName(field.Type, reference)} {name} = {expression};\n");
+        _constants.Append($"static const {GetTypeName(field.Type, reference)} {name} = {expression};\n");
         return name;
     }
 
@@ -535,9 +535,9 @@ internal sealed partial class ShaderTranslator
         var method = invocation.TargetMethod;
         // Named arguments can be in another order
         var arguments = invocation.Arguments.OrderBy(argument => argument.Parameter!.Ordinal).Select(argument => GetExpression(argument.Value)).ToList();
-        if (IsLibraryType(method.ContainingType, nameof(Shader)))
+        if (IsLibraryType(method.ContainingType, ShaderClass))
         {
-            var attribute = method.GetAttributes().FirstOrDefault(attribute => IsLibraryType(attribute.AttributeClass, nameof(HlslAttribute)));
+            var attribute = method.GetAttributes().FirstOrDefault(attribute => IsLibraryType(attribute.AttributeClass, "HlslAttribute"));
             return attribute == null ? throw Unsupported(invocation) : $"{attribute.ConstructorArguments[0].Value}({string.Join(", ", arguments)})";
         }
 
@@ -627,7 +627,7 @@ internal sealed partial class ShaderTranslator
             values[member.Name] = GetExpression(((ISimpleAssignmentOperation)initializer).Value);
         }
 
-        var fieldValues = fields.Select(field => values.GetValueOrDefault(field.Symbol.Name) ?? $"(({GetTypeName(field.Type, creation)})0)");
+        var fieldValues = fields.Select(field => values.TryGetValue(field.Symbol.Name, out var value) ? value : $"(({GetTypeName(field.Type, creation)})0)");
         return $"{GetCreatorName(type)}({string.Join(", ", fieldValues)})";
     }
 }

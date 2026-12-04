@@ -94,10 +94,12 @@ internal static partial class ShaderCooker
         try
         {
             var hlslPath = rawPath;
+            string? warnings = null;
             if (IsCSharp(rawPath))
             {
                 hlslPath = Path.Combine(temporaryFolder.FullName, "shader" + ShaderExtension);
-                File.WriteAllText(hlslPath, Translate(rawPath));
+                (var hlsl, warnings) = Translate(rawPath);
+                File.WriteAllText(hlslPath, hlsl);
             }
 
             var source = Comments().Replace(File.ReadAllText(hlslPath), " ");
@@ -126,7 +128,7 @@ internal static partial class ShaderCooker
             }
 
             File.Move(cookedPath + Cooker.TemporaryExtension, cookedPath, overwrite: true);
-            Log.Cooked(project, rawPath, project.Relative(cookedPath));
+            Log.Cooked(project, rawPath, project.Relative(cookedPath), warnings);
             return true;
         }
         catch (InvalidDataException exception)
@@ -202,7 +204,7 @@ internal static partial class ShaderCooker
         string hlsl;
         try
         {
-            hlsl = Translate(path);
+            (hlsl, _) = Translate(path);
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
         {
@@ -219,12 +221,12 @@ internal static partial class ShaderCooker
     }
 
     // Throws InvalidDataException with what's wrong in the C#
-    private static string Translate(string path)
+    private static (string Hlsl, string? Warnings) Translate(string path)
     {
         // Also when it fails, so fixing an include cooks it again
         var includes = ShaderSource.GetIncludes(path);
         CSharpIncludes[path] = includes.ToDictionary(include => include, File.GetLastWriteTimeUtc, StringComparer.OrdinalIgnoreCase);
-        return ShaderTranslator.Translate(path);
+        return ShaderSource.Translate(path);
     }
 
     // Throws InvalidDataException with the compiler's errors

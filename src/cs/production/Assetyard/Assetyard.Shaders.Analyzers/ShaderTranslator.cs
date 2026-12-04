@@ -1,14 +1,13 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Globalization;
 using System.Text;
-using bottlenoselabs.Assetyard.Shaders;
-using bottlenoselabs.SDL;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Operations;
 
-namespace bottlenoselabs.Assetyard;
+namespace bottlenoselabs.Assetyard.Shaders.Analyzers;
 
 /// <summary>
 ///     Translates a shader in C# to HLSL: its uniforms, the structs and functions that its stages use, and the stages. This part is for
@@ -17,6 +16,7 @@ namespace bottlenoselabs.Assetyard;
 internal sealed partial class ShaderTranslator
 {
     private const string LibraryNamespace = "bottlenoselabs.Assetyard.Shaders";
+    private const string ShaderClass = "Shader";
     private const int RegisterSize = 16;
 
     private readonly CSharpCompilation _compilation;
@@ -31,10 +31,13 @@ internal sealed partial class ShaderTranslator
 
     private readonly Dictionary<ISymbol, string> _globalNames = new(SymbolEqualityComparer.Default);
     private readonly HashSet<string> _usedGlobalNames = new(StringComparer.Ordinal);
-    private readonly Dictionary<ISymbol, ShaderFileStage> _uniformStages = new(SymbolEqualityComparer.Default);
+    private readonly Dictionary<ISymbol, ShaderStage> _uniformStages = new(SymbolEqualityComparer.Default);
     private readonly HashSet<ISymbol> _structsWithSemantics = new(SymbolEqualityComparer.Default);
     private readonly HashSet<ISymbol> _structsInProgress = new(SymbolEqualityComparer.Default);
     private readonly Queue<IMethodSymbol> _pendingMethods = new();
+
+    private readonly List<(Location Location, string Message)> _errors = [];
+    private readonly List<IMethodBodyOperation> _bodies = [];
 
     // What each function uses, with where
     private readonly Dictionary<IMethodSymbol, List<(ISymbol Symbol, Location Location)>> _uses = new(SymbolEqualityComparer.Default);
@@ -46,21 +49,25 @@ internal sealed partial class ShaderTranslator
     }
 
     /// <summary>
-    ///     Translates a shader, and returns the HLSL. Throws <see cref="InvalidDataException" /> with what's wrong in it.
+    ///     Gets the classes in a file that are shaders.
     /// </summary>
-    public static string Translate(string path)
+    public static IReadOnlyList<INamedTypeSymbol> FindShaders(SemanticModel model, CancellationToken cancellationToken)
     {
-        var compilation = ShaderSource.Compile(path);
-        var shaders = compilation.GetSymbolsWithName(_ => true, SymbolFilter.Type)
+        return model.SyntaxTree.GetRoot(cancellationToken)
+            .DescendantNodes()
+            .OfType<ClassDeclarationSyntax>()
+            .Select(declaration => model.GetDeclaredSymbol(declaration, cancellationToken))
             .OfType<INamedTypeSymbol>()
-            .Where(type => IsLibraryType(type.BaseType, nameof(Shader)) && type.Locations[0].SourceTree?.FilePath == path)
+            .Where(type => IsLibraryType(type.BaseType, ShaderClass))
             .ToList();
-        if (shaders.Count != 1)
-        {
-            throw new InvalidDataException($"  {path}: it has {shaders.Count} classes that inherit from {nameof(Shader)}, and needs one");
-        }
+    }
 
-        return new ShaderTranslator(compilation, shaders[0]).TranslateShader(Path.GetFileName(path));
+    /// <summary>
+    ///     Translates a shader, as far as that's possible: the result says what isn't.
+    /// </summary>
+    public static ShaderTranslation Translate(CSharpCompilation compilation, INamedTypeSymbol shader, string fileName)
+    {
+        return new ShaderTranslator(compilation, shader).TranslateShader(fileName);
     }
 
     private static bool IsLibraryType(ITypeSymbol? type, string name)
@@ -73,23 +80,41 @@ internal sealed partial class ShaderTranslator
         return symbol.GetAttributes().Any(attribute => IsLibraryType(attribute.AttributeClass, name));
     }
 
-    private static InvalidDataException Error(ISymbol symbol, string message)
+    private static ShaderException Error(ISymbol symbol, string message)
     {
-        return ShaderSource.CreateError(symbol.Locations.FirstOrDefault(location => location.IsInSource) ?? symbol.Locations[0], message);
+        return new ShaderException(symbol.Locations.FirstOrDefault(location => location.IsInSource) ?? symbol.Locations[0], message);
     }
 
-    private string TranslateShader(string fileName)
+    // Goes on after an error, to find those of other functions too
+    private void Try(Action action)
     {
-        var entryPoints = new List<(ShaderFileStage Stage, IMethodSymbol Method)>();
-        foreach (var stage in Enum.GetValues<ShaderFileStage>())
+        try
+        {
+            action();
+        }
+        catch (ShaderException exception)
+        {
+            // Two functions can use the same struct that has something wrong in it
+            var error = (exception.Location, exception.Message);
+            if (!_errors.Contains(error))
+            {
+                _errors.Add(error);
+            }
+        }
+    }
+
+    private ShaderTranslation TranslateShader(string fileName)
+    {
+        var entryPoints = new List<(ShaderStage Stage, IMethodSymbol Method)>();
+        foreach (var stage in new[] { ShaderStage.Vertex, ShaderStage.Fragment, ShaderStage.Compute })
         {
             var methods = _shader.GetMembers($"{stage}Main").OfType<IMethodSymbol>().ToList();
             if (methods.Count > 1)
             {
-                throw Error(methods[1], $"there's more than one {stage}Main");
+                Try(() => throw Error(methods[1], $"there's more than one {stage}Main"));
             }
 
-            if (methods.Count == 1)
+            if (methods.Count > 0)
             {
                 entryPoints.Add((stage, methods[0]));
                 _globalNames.Add(methods[0], methods[0].Name);
@@ -98,7 +123,7 @@ internal sealed partial class ShaderTranslator
 
         if (entryPoints.Count == 0)
         {
-            throw Error(_shader, $"{_shader.Name} has no VertexMain or FragmentMain");
+            Try(() => throw Error(_shader, $"{_shader.Name} has no VertexMain or FragmentMain"));
         }
 
         // They have their names in HLSL, whatever else there is
@@ -107,21 +132,22 @@ internal sealed partial class ShaderTranslator
             _usedGlobalNames.Add($"{stage}Main");
         }
 
-        AddUniforms();
-        var varyings = entryPoints.FirstOrDefault(entryPoint => entryPoint.Stage == ShaderFileStage.Vertex).Method?.ReturnType;
+        Try(AddUniforms);
+        var varyings = entryPoints.FirstOrDefault(entryPoint => entryPoint.Stage == ShaderStage.Vertex).Method?.ReturnType;
         foreach (var (stage, method) in entryPoints)
         {
-            AddEntryPoint(stage, method, varyings);
+            Try(() => AddEntryPoint(stage, method, varyings));
         }
 
-        while (_pendingMethods.TryDequeue(out var method))
+        while (_pendingMethods.Count > 0)
         {
-            AddFunction(method);
+            var method = _pendingMethods.Dequeue();
+            Try(() => AddFunction(method));
         }
 
         foreach (var (stage, method) in entryPoints)
         {
-            CheckUses(stage, method, []);
+            Try(() => CheckUses(stage, method, [], []));
         }
 
         var hlsl = new StringBuilder($"// From {fileName}, by Assetyard\n");
@@ -133,7 +159,7 @@ internal sealed partial class ShaderTranslator
             }
         }
 
-        return hlsl.ToString();
+        return new ShaderTranslation(hlsl.ToString(), _errors, [.. entryPoints.Select(entryPoint => entryPoint.Method)], _bodies);
     }
 
     // Each is a cbuffer with the same layout as the C# struct, whatever that is: packoffset says where each field is
@@ -144,21 +170,21 @@ internal sealed partial class ShaderTranslator
             throw Error(_shader, "a shader has one constructor");
         }
 
-        var slots = new Dictionary<ShaderFileStage, int>();
+        var slots = new Dictionary<ShaderStage, int>();
         foreach (var parameter in _shader.InstanceConstructors[0].Parameters)
         {
-            var isVertex = HasAttribute(parameter, nameof(VertexUniformsAttribute));
-            if (isVertex == HasAttribute(parameter, nameof(FragmentUniformsAttribute)))
+            var isVertex = HasAttribute(parameter, "VertexUniformsAttribute");
+            if (isVertex == HasAttribute(parameter, "FragmentUniformsAttribute"))
             {
                 throw Error(parameter, $"{parameter.Name} needs either [VertexUniforms] or [FragmentUniforms]");
             }
 
-            var stage = isVertex ? ShaderFileStage.Vertex : ShaderFileStage.Fragment;
-            var slot = slots.GetValueOrDefault(stage);
+            var stage = isVertex ? ShaderStage.Vertex : ShaderStage.Fragment;
+            slots.TryGetValue(stage, out var slot);
             slots[stage] = slot + 1;
             _uniformStages.Add(parameter, stage);
             var name = GetGlobalName(parameter, parameter.Name);
-            _uniforms.Append(CultureInfo.InvariantCulture, $"cbuffer {stage}Uniforms{slot} : register(b{slot}, space{(isVertex ? 1 : 3)})\n{{\n");
+            _uniforms.Append($"cbuffer {stage}Uniforms{slot} : register(b{slot}, space{(isVertex ? 1 : 3)})\n{{\n");
             if (GetBuiltInType(parameter.Type) is { } type)
             {
                 AddUniform(parameter, parameter.Type, type, name, 0);
@@ -193,19 +219,19 @@ internal sealed partial class ShaderTranslator
                 $"{symbol.Name} is at byte {offset} and goes across a multiple of {RegisterSize} bytes, which GPUs can't read: move it, or put a float before it");
         }
 
-        _uniforms.Append(CultureInfo.InvariantCulture, $"    {hlslType} {name} : packoffset(c{offset / RegisterSize}.{"xyzw"[start / 4]});\n");
+        _uniforms.Append($"    {hlslType} {name} : packoffset(c{offset / RegisterSize}.{"xyzw"[start / 4]});\n");
     }
 
-    private void AddEntryPoint(ShaderFileStage stage, IMethodSymbol method, ITypeSymbol? varyings)
+    private void AddEntryPoint(ShaderStage stage, IMethodSymbol method, ITypeSymbol? varyings)
     {
         var parameters = new List<string>();
         string returnSemantic;
-        if (stage == ShaderFileStage.Vertex)
+        if (stage == ShaderStage.Vertex)
         {
             foreach (var parameter in method.Parameters)
             {
                 var name = GetLocalName(parameter);
-                if (HasAttribute(parameter, nameof(VertexIdAttribute)))
+                if (HasAttribute(parameter, "VertexIdAttribute"))
                 {
                     if (parameter.Type.SpecialType != SpecialType.System_UInt32)
                     {
@@ -231,7 +257,7 @@ internal sealed partial class ShaderTranslator
 
             returnSemantic = GetVertexReturnSemantic(method);
         }
-        else if (stage == ShaderFileStage.Fragment)
+        else if (stage == ShaderStage.Fragment)
         {
             if (method.Parameters.Length > 1 ||
                 (method.Parameters.Length == 1 && (!IsStruct(method.Parameters[0].Type) ||
@@ -268,7 +294,7 @@ internal sealed partial class ShaderTranslator
         }
 
         if (!IsStruct(method.ReturnType) ||
-            GetFields(method.ReturnType, method).Count(field => HasAttribute(field.Symbol, nameof(PositionAttribute))) != 1)
+            GetFields(method.ReturnType, method).Count(field => HasAttribute(field.Symbol, "PositionAttribute")) != 1)
         {
             throw Error(method, "VertexMain returns a struct with one field that has [Position], or a Vector4 with only the position");
         }
@@ -296,24 +322,30 @@ internal sealed partial class ShaderTranslator
     }
 
     // Goes through everything a stage calls: for uniforms of the other stage, and for functions that call themselves
-    private void CheckUses(ShaderFileStage stage, IMethodSymbol method, HashSet<ISymbol> callers)
+    private void CheckUses(ShaderStage stage, IMethodSymbol method, HashSet<ISymbol> callers, HashSet<ISymbol> checkedMethods)
     {
+        // A function with an error may not have been read
+        if (!_uses.TryGetValue(method, out var uses) || !checkedMethods.Add(method))
+        {
+            return;
+        }
+
         callers.Add(method);
-        foreach (var (symbol, location) in _uses[method])
+        foreach (var (symbol, location) in uses)
         {
             if (_uniformStages.TryGetValue(symbol, out var uniformStage) && uniformStage != stage)
             {
-                throw ShaderSource.CreateError(location, $"{symbol.Name} has the uniforms of the {uniformStage} stage, and this is used in the {stage} stage");
+                throw new ShaderException(location, $"{symbol.Name} has the uniforms of the {uniformStage} stage, and this is used in the {stage} stage");
             }
 
             if (symbol is IMethodSymbol calledMethod)
             {
                 if (callers.Contains(calledMethod))
                 {
-                    throw ShaderSource.CreateError(location, $"{calledMethod.Name} calls itself, which GPUs can't do");
+                    throw new ShaderException(location, $"{calledMethod.Name} calls itself, which GPUs can't do");
                 }
 
-                CheckUses(stage, calledMethod, callers);
+                CheckUses(stage, calledMethod, callers, checkedMethods);
             }
         }
 
@@ -425,6 +457,18 @@ internal sealed partial class ShaderTranslator
             throw Error(type, $"{type.Name} has itself in it");
         }
 
+        try
+        {
+            return AddStruct(type);
+        }
+        finally
+        {
+            _structsInProgress.Remove(type);
+        }
+    }
+
+    private string AddStruct(ITypeSymbol type)
+    {
         var hasSemantics = _structsWithSemantics.Contains(type);
         var fields = GetFields(type, type);
         if (fields.Count == 0)
@@ -434,8 +478,8 @@ internal sealed partial class ShaderTranslator
 
         // First the structs in it, which HLSL needs before this one
         var fieldTypes = fields.Select(field => GetTypeName(field.Type, field.Symbol)).ToList();
-        name = GetGlobalName(type, type.Name);
-        _structs.Append(CultureInfo.InvariantCulture, $"struct {name}\n{{\n");
+        var name = GetGlobalName(type, type.Name);
+        _structs.Append($"struct {name}\n{{\n");
         var texCoord = 0;
         for (var i = 0; i < fields.Count; i++)
         {
@@ -444,27 +488,27 @@ internal sealed partial class ShaderTranslator
             var interpolation = string.Empty;
             if (hasSemantics)
             {
-                var isPosition = HasAttribute(field.Symbol, nameof(PositionAttribute));
+                var isPosition = HasAttribute(field.Symbol, "PositionAttribute");
                 if (GetBuiltInType(field.Type) is null or "bool" || (isPosition && fieldTypes[i] != "float4"))
                 {
                     throw Error(field.Symbol, isPosition ? "[Position] is a Vector4" : "what a stage takes or returns has numbers and vectors in it");
                 }
 
-                semantic = isPosition ? " : SV_Position" : string.Create(CultureInfo.InvariantCulture, $" : TEXCOORD{texCoord++}");
+                semantic = isPosition ? " : SV_Position" : $" : TEXCOORD{texCoord++}";
                 // Whole numbers can't be mixed between the corners of a triangle
                 interpolation = fieldTypes[i] is "int" or "uint" ? "nointerpolation " : string.Empty;
             }
 
-            _structs.Append(CultureInfo.InvariantCulture, $"    {interpolation}{fieldTypes[i]} {GetFieldName(field.Symbol)}{semantic};\n");
+            _structs.Append($"    {interpolation}{fieldTypes[i]} {GetFieldName(field.Symbol)}{semantic};\n");
         }
 
         _structs.Append("};\n\n");
         // HLSL has no expression that makes a struct, so there's a function that does
-        _structs.Append(CultureInfo.InvariantCulture, $"{name} {GetCreatorName(name)}({string.Join(", ", fields.Select((field, i) => $"{fieldTypes[i]} {GetFieldName(field.Symbol)}"))})\n{{\n");
-        _structs.Append(CultureInfo.InvariantCulture, $"    {name} result;\n");
+        _structs.Append($"{name} {GetCreatorName(name)}({string.Join(", ", fields.Select((field, i) => $"{fieldTypes[i]} {GetFieldName(field.Symbol)}"))})\n{{\n");
+        _structs.Append($"    {name} result;\n");
         foreach (var field in fields)
         {
-            _structs.Append(CultureInfo.InvariantCulture, $"    result.{GetFieldName(field.Symbol)} = {GetFieldName(field.Symbol)};\n");
+            _structs.Append($"    result.{GetFieldName(field.Symbol)} = {GetFieldName(field.Symbol)};\n");
         }
 
         _structs.Append("    return result;\n}\n\n");
@@ -487,7 +531,7 @@ internal sealed partial class ShaderTranslator
         globalName = EscapeName(name);
         for (var i = 2; !_usedGlobalNames.Add(globalName); i++)
         {
-            globalName = string.Create(CultureInfo.InvariantCulture, $"{name}_{i}");
+            globalName = $"{name}_{i}";
         }
 
         _globalNames.Add(symbol, globalName);

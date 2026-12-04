@@ -1,0 +1,34 @@
+<!--
+  Analyzers for shaders in C#, shipped inside bottlenoselabs.Assetyard.Shaders (analyzers/dotnet/cs), not as a package of their own.
+  ShaderTranslator: translates a shader to HLSL, and finds what can't be. Assetyard uses it too, so editors and `assetyard cook` agree.
+  Targets netstandard2.0, as compilers load analyzers from it; the Roslyn version is the oldest a .NET 11 SDK's compiler loads.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <RootNamespace>bottlenoselabs.Assetyard.Shaders.Analyzers</RootNamespace>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <IsPackable>false</IsPackable>
+    <!-- Compilers load analyzers into their own process: no NativeAOT, trimming or single file -->
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="4.14.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- The diagnostics' release notes, which Microsoft.CodeAnalysis.Analyzers checks -->
+  <ItemGroup>
+    <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
+    <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Assetyard" />
+    <InternalsVisibleTo Include="Assetyard.Tool.Tests" />
+  </ItemGroup>
+
+</Project>
