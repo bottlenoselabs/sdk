@@ -17,5 +17,10 @@ public enum TextureAccess
     /// <summary>
     ///     Often, such as in each frame: with <see cref="Texture.Lock" />.
     /// </summary>
-    Streaming = 1
+    Streaming = 1,
+
+    /// <summary>
+    ///     By drawing into it: with <see cref="Renderer2D.RenderTarget" />.
+    /// </summary>
+    Target = 2
 }

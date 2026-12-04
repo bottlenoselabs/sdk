@@ -359,12 +359,247 @@ public sealed class SdlExamplesTests
     }
 
     [Fact]
+    public void JoystickPolling()
+    {
+        using var game = Start("JoystickPolling");
+        var empty = game.TakeScreenshot();
+        AssertText(White, empty, 212, 236, 27);
+
+        var joystick = game.ConnectJoystick(3, 5, 2);
+        game.Step(2);
+        joystick.ButtonDown(1);
+        joystick.MoveAxis(0, -1);
+        joystick.MoveAxis(2, 0.5f);
+        joystick.MoveHat(1, JoystickHat.Down | JoystickHat.Left);
+        game.Step();
+        var screenshot = game.TakeScreenshot();
+
+        // The second of five buttons
+        AssertColor(Black, screenshot, 260, 15);
+        AssertNotColor(Black, screenshot, 290, 15);
+        AssertColor(Black, screenshot, 320, 15);
+
+        // The first axis goes to the left end, the second one is in the center, and the third one goes half to the right
+        AssertNotColor(Black, screenshot, 5, 210);
+        AssertColor(Black, screenshot, 325, 210);
+        AssertColor(Black, screenshot, 100, 240);
+        AssertNotColor(Black, screenshot, 475, 270);
+        AssertColor(Black, screenshot, 485, 270);
+        AssertColor(Black, screenshot, 315, 270);
+
+        // The second cross, in the order up, right, down and left
+        var gray = new Rgba8U(90, 90, 90, 255);
+        AssertColor(gray, screenshot, 350, 455);
+        AssertColor(gray, screenshot, 360, 465);
+        AssertNotColor(gray, screenshot, 350, 475);
+        AssertNotColor(gray, screenshot, 340, 465);
+
+        // It uses the window's own size, so in a larger one the crosses are still at the bottom, and as large as before
+        game.ResizeWindow(800, 600);
+        game.Step();
+        AssertColor(gray, game.TakeScreenshot(), 430, 575);
+        AssertNotColor(gray, game.TakeScreenshot(), 430, 595);
+        game.ResizeWindow(640, 480);
+
+        joystick.Disconnect();
+        game.Step();
+        Assert.Equal(0, empty.CountDifferentPixels(game.TakeScreenshot()));
+    }
+
+    [Fact]
+    public void JoystickEvents()
+    {
+        using var game = Start("JoystickEvents");
+        var joystick = game.ConnectJoystick(1, 3, 1);
+        AssertNewMessage(game);
+
+        joystick.ButtonDown(2);
+        AssertNewMessage(game);
+        joystick.ButtonUp(2);
+        AssertNewMessage(game);
+        joystick.MoveHat(0, JoystickHat.Up);
+        AssertNewMessage(game);
+
+        // Two at once. The second one waits until there's room for it, so it's still above where the first one is, 20 pixels from the top
+        joystick.ButtonDown(0);
+        joystick.ButtonDown(1);
+        game.Step(10);
+        var screenshot = game.TakeScreenshot();
+        Assert.NotEqual(0, CountNotBlack(screenshot.Crop(0, 0, 640, 19)));
+        Assert.NotEqual(0, CountNotBlack(screenshot.Crop(0, 20, 640, 8)));
+
+        joystick.Disconnect();
+        AssertNewMessage(game);
+
+        // All of them are gone after 3.5 seconds
+        game.Step(215);
+        Assert.Equal(640 * 480, Count(game.TakeScreenshot(), Black));
+    }
+
+    [Fact]
+    public void GamepadPolling()
+    {
+        using var game = Start("GamepadPolling");
+        var empty = game.TakeScreenshot();
+        Assert.InRange(Count(empty, White), 640 * 480 * 99 / 100, (640 * 480) - 1);
+
+        var gamepad = game.ConnectGamepad();
+        game.Step(2);
+        var released = game.TakeScreenshot();
+        Assert.Equal(0, Count(released, Green));
+
+        gamepad.ButtonDown(GamepadButton.South);
+        gamepad.ButtonDown(GamepadButton.DPadLeft);
+        gamepad.PullRightTrigger(1);
+        gamepad.PullLeftTrigger(0.5f);
+        gamepad.MoveLeftStick(-1, 0.5f);
+        game.Step();
+        var screenshot = game.TakeScreenshot();
+        AssertColor(Green, screenshot, 516, 285);
+        AssertColor(Green, screenshot, 189, 367);
+        Assert.Equal((38 * 38) + (32 * 32), Count(screenshot, Green));
+        AssertColor(Blue, screenshot, 500, 5);
+        AssertColor(Blue, screenshot, 145, 60);
+        AssertNotColor(Blue, screenshot, 145, 25);
+        AssertColor(Blue, screenshot, 92, 282);
+
+        // The stick's square stays for half a second
+        gamepad.ButtonUp(GamepadButton.South);
+        gamepad.ButtonUp(GamepadButton.DPadLeft);
+        gamepad.PullRightTrigger(0);
+        gamepad.PullLeftTrigger(0);
+        gamepad.MoveLeftStick(0, 0);
+        game.Step(20);
+        AssertColor(Blue, game.TakeScreenshot(), 122, 267);
+        game.Step(15);
+        Assert.Equal(0, released.CountDifferentPixels(game.TakeScreenshot()));
+
+        gamepad.Disconnect();
+        game.Step();
+        Assert.Equal(0, empty.CountDifferentPixels(game.TakeScreenshot()));
+    }
+
+    [Fact]
+    public void GamepadEvents()
+    {
+        // The gamepad was connected before the example was shown
+        using var game = Start("GamepadPolling");
+        var gamepad = game.ConnectGamepad();
+        game.Step(2);
+        game.Press(KeyboardKey.Number2);
+        Assert.Equal("(input 4) GamepadEvents", GetTitle(game));
+        AssertNewMessage(game);
+
+        // Its mapping is wider than the window
+        Assert.NotEqual(0, CountNotBlack(game.TakeScreenshot().Crop(0, 0, 16, 480)));
+
+        gamepad.ButtonDown(GamepadButton.East);
+        AssertNewMessage(game);
+        gamepad.ButtonUp(GamepadButton.East);
+        AssertNewMessage(game);
+        gamepad.Disconnect();
+        AssertNewMessage(game);
+        game.Step(215);
+        Assert.Equal(640 * 480, Count(game.TakeScreenshot(), Black));
+    }
+
+    [Fact]
+    public void DrawingLines()
+    {
+        var gray = new Rgba8U(100, 100, 100, 255);
+        using var game = Start("DrawingLines");
+        game.MovePen(50, 50);
+        game.SetPenAxis(PenAxis.Pressure, 1);
+        game.MovePen(100, 100);
+        game.MovePen(300, 100);
+        game.SetPenAxis(PenAxis.Pressure, 0.5f);
+        game.MovePen(300, 300);
+        game.SetPenAxis(PenAxis.Pressure, 0);
+        game.MovePen(200, 300);
+        game.Step();
+        var screenshot = game.TakeScreenshot();
+        AssertColor(Black, screenshot, 200, 100);
+        AssertColor(new Rgba8U(50, 50, 50, 255), screenshot, 300, 200);
+
+        // Nothing while it isn't pressed
+        AssertColor(gray, screenshot, 250, 300);
+        AssertColor(gray, screenshot, 75, 75);
+
+        // The lines stay, and the tilt is only in the text
+        game.SetPenAxis(PenAxis.TiltX, -30);
+        game.Step();
+        var next = game.TakeScreenshot();
+        Assert.NotEqual(0, screenshot.Crop(0, 8, 200, 8).CountDifferentPixels(next.Crop(0, 8, 200, 8)));
+        Assert.Equal(0, screenshot.Crop(0, 16, 640, 464).CountDifferentPixels(next.Crop(0, 16, 640, 464)));
+
+        // In a larger window, the lines are where the pen is too
+        game.ResizeWindow(1280, 960);
+        game.Step();
+        game.MovePen(800, 800);
+        game.SetPenAxis(PenAxis.Pressure, 1);
+        game.MovePen(800, 800);
+        game.MovePen(1000, 800);
+        game.Step();
+        var dark = game.TakeScreenshot().Crop(880, 796, 1, 8);
+        Assert.True(Enumerable.Range(0, 8).Any(y => dark.GetPixel(0, y).R < 60), "There's no line at the pen's position.");
+    }
+
+    [Fact]
+    public void Power()
+    {
+        // Which message it is depends on the computer
+        using var game = Start("Power");
+        var message = game.TakeScreenshot().Crop(100, 184, 440, 8);
+        Assert.InRange(Count(message, White), 50, 1000);
+    }
+
+    [Fact]
+    public void CopyAndPaste()
+    {
+        using var game = Start("CopyAndPaste");
+        var pasted = new Rgba8U(0, 219, 107, 255);
+        Assert.Equal(0, Count(game.TakeScreenshot(), pasted));
+
+        // Like "Friday, December 4, 2026   16:31:30"
+        game.Click(500, 20);
+        Assert.Matches(@"^\w+day, \w+ \d+, \d{4}   \d\d:\d\d:\d\d$", game.GetClipboardText());
+
+        // Red, or green while it's pressed. Nothing happens if it's released somewhere else
+        game.SetClipboardText("First\r\nSecond");
+        AssertColor(Red, game.TakeScreenshot(), 238, 455);
+        game.MoveMouse(320, 460);
+        game.MouseDown();
+        game.Step();
+        AssertColor(Green, game.TakeScreenshot(), 238, 455);
+        game.MoveMouse(320, 300);
+        game.MouseUp();
+        game.Step();
+        Assert.Equal(0, Count(game.TakeScreenshot(), pasted));
+
+        // Two lines, of 5 and 6 letters
+        game.Click(320, 460);
+        var screenshot = game.TakeScreenshot();
+        var first = Count(screenshot.Crop(15, 43, 5 * 8, 8), pasted);
+        var second = Count(screenshot.Crop(15, 53, 6 * 8, 8), pasted);
+        Assert.NotEqual(0, first);
+        Assert.NotEqual(0, second);
+        Assert.Equal(first + second, Count(screenshot, pasted));
+
+        // The buttons are at other places in a larger window
+        game.SetClipboardText(new string('x', 1000) + new string('\n', 1000));
+        game.ResizeWindow(1280, 960);
+        game.Step();
+        game.Click(640, 920);
+        Assert.True(Count(game.TakeScreenshot().Crop(1200, 80, 40, 30), pasted) > 0, "The long line isn't there.");
+    }
+
+    [Fact]
     public void KeysGoToTheOtherExamples()
     {
         using var game = Start("Clear");
         Assert.Equal("(renderer 1) Clear", GetTitle(game));
         game.Press(KeyboardKey.Number1);
-        Assert.Equal("(renderer 19) AffineTextures", GetTitle(game));
+        Assert.Equal("(misc 2) CopyAndPaste", GetTitle(game));
         game.Press(KeyboardKey.Number2);
         Assert.Equal("(renderer 1) Clear", GetTitle(game));
 
@@ -412,6 +647,16 @@ public sealed class SdlExamplesTests
         return game;
     }
 
+    // A new message is at the top, and moves down by 137 pixels in a second
+    private static void AssertNewMessage(GameDriver game)
+    {
+        game.Step(2);
+        var screenshot = game.TakeScreenshot();
+        Assert.NotEqual(0, CountNotBlack(screenshot.Crop(0, 0, 640, 12)));
+        game.Step(10);
+        Assert.Equal(0, CountNotBlack(game.TakeScreenshot().Crop(0, 0, 640, 5)));
+    }
+
     private static string GetTitle(GameDriver game)
     {
         return Assert.Single(game.GetWindows()).Title;
@@ -453,6 +698,20 @@ public sealed class SdlExamplesTests
         var color = screenshot.GetPixel(x, y);
         var difference = Math.Max(Math.Abs(color.R - expected.R), Math.Max(Math.Abs(color.G - expected.G), Math.Abs(color.B - expected.B)));
         Assert.True(difference <= tolerance, $"({x}, {y}) is {color}, not {expected}");
+    }
+
+    private static void AssertNotColor(
+        Rgba8U color,
+        GameImage screenshot,
+        int x,
+        int y)
+    {
+        Assert.NotEqual(color, screenshot.GetPixel(x, y));
+    }
+
+    private static int CountNotBlack(GameImage image)
+    {
+        return (image.Width * image.Height) - Count(image, Black);
     }
 
     private static int Count(GameImage image, Rgba8U color)

@@ -2,7 +2,6 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Numerics;
-using static bottlenoselabs.SDL.Interop;
 
 namespace bottlenoselabs.SDL.Testing.Tests;
 
@@ -131,28 +130,74 @@ public sealed class InputTests : IDisposable
     {
         var gamepad = _game.ConnectGamepad();
         _game.Step(2);
-        AssertEvents("gamepad added True");
+        AssertEvents("gamepad added Test gamepad 1 1");
 
         // SDL first says where all of them are
         gamepad.MoveLeftStick(0.1f, 0.1f);
         _game.Step();
         _game.SendCommand("events");
 
-        gamepad.Press(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_SOUTH);
+        gamepad.Press(GamepadButton.South);
         gamepad.MoveLeftStick(-1, 0.5f);
         gamepad.PullRightTrigger(1);
         _game.Step();
         AssertEvents(
-            "gamepad SDL_GAMEPAD_BUTTON_SOUTH down",
-            "gamepad SDL_GAMEPAD_BUTTON_SOUTH up",
-            "gamepad SDL_GAMEPAD_AXIS_LEFTX -32767",
-            "gamepad SDL_GAMEPAD_AXIS_LEFTY 16384",
-            "gamepad SDL_GAMEPAD_AXIS_RIGHT_TRIGGER 32767");
+            "gamepad a South down True",
+            "gamepad South up False",
+            "gamepad leftx LeftX -1 -32767 -1",
+            "gamepad lefty LeftY 0.5 16384 0.5",
+            "gamepad righttrigger RightTrigger 1 32767 1");
 
         gamepad.Disconnect();
         _game.Step();
-        Assert.Contains("gamepad removed", _game.SendCommand("events"), StringComparison.Ordinal);
-        Assert.Throws<InvalidOperationException>(() => gamepad.ButtonDown(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_SOUTH));
+        Assert.Contains("gamepad removed Test gamepad 0,0 False 0", _game.SendCommand("events"), StringComparison.Ordinal);
+        Assert.Throws<InvalidOperationException>(() => gamepad.ButtonDown(GamepadButton.South));
+    }
+
+    [Fact]
+    public void JoysticksAreLikeRealOnes()
+    {
+        var joystick = _game.ConnectJoystick(2, 3, 1);
+        _game.Step(2);
+        AssertEvents("joystick added Test joystick 2 3 1");
+
+        // SDL first says where an axis was
+        joystick.MoveAxis(1, 0.1f);
+        _game.Step();
+        _game.SendCommand("events");
+
+        joystick.ButtonDown(2);
+        _game.Step();
+        joystick.ButtonUp(2);
+        joystick.MoveAxis(1, -1);
+        joystick.MoveHat(0, JoystickHat.Up | JoystickHat.Right);
+        _game.Step();
+        var events = _game.SendCommand("events").Split('\n');
+        string[] expected = ["joystick 2 down True", "joystick 2 up False", "joystick axis 1 -1 -32767 -1", "joystick hat 0 Up, Right Up, Right"];
+        Assert.Equal(expected.Order(), events.Order());
+
+        // SDL's joysticks for tests don't have these, so the game sends them to itself
+        _game.SendCommand("ball and battery");
+        _game.Step();
+        AssertEvents("joystick ball 1 5,-7", "joystick battery Charging 80", "joystick battery Unknown unknown");
+
+        joystick.Disconnect();
+        _game.Step();
+        Assert.Contains("joystick removed Test joystick 0 False 0", _game.SendCommand("events"), StringComparison.Ordinal);
+        Assert.Throws<InvalidOperationException>(() => joystick.ButtonDown(0));
+    }
+
+    [Fact]
+    public void APenIsDownWhenItsPressed()
+    {
+        _game.MovePen(10, 20);
+        _game.SetPenAxis(PenAxis.Pressure, 0.5f);
+        _game.MovePen(30, 40);
+        _game.SetPenAxis(PenAxis.TiltX, -45);
+        _game.SetPenAxis(PenAxis.Pressure, 0);
+        _game.MovePen(50, 60);
+        _game.Step();
+        AssertEvents("pen move 10,20 False", "pen Pressure 0.5", "pen move 30,40 True", "pen TiltX -45", "pen Pressure 0", "pen move 50,60 False");
     }
 
     private void AssertEvents(params string[] expected)

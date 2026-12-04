@@ -34,13 +34,37 @@ Drawing in 2D, with `Renderer2D`.
 | 18 | [`DebugText`](Renderer/18_DebugText.cs) | Text with SDL's small font for debugging |
 | 19 | [`AffineTextures`](Renderer/19_AffineTextures.cs) | A cube that rotates, with an image on each side |
 
+## Input
+
+Joysticks and gamepads. They can be connected at any time, also after the start. A gamepad is a joystick whose buttons are known.
+
+| Number | Example | What it shows |
+| --- | --- | --- |
+| 1 | [`JoystickPolling`](Input/01_JoystickPolling.cs) | Asking for what's pressed on a joystick |
+| 2 | [`JoystickEvents`](Input/02_JoystickEvents.cs) | Being told what happens on joysticks |
+| 3 | [`GamepadPolling`](Input/03_GamepadPolling.cs) | Asking for what's pressed on a gamepad |
+| 4 | [`GamepadEvents`](Input/04_GamepadEvents.cs) | Being told what happens on gamepads |
+
+## Pen
+
+| Number | Example | What it shows |
+| --- | --- | --- |
+| 1 | [`DrawingLines`](Pen/01_DrawingLines.cs) | Drawing with a pen, whose pressure counts, into a texture |
+
+## Misc
+
+| Number | Example | What it shows |
+| --- | --- | --- |
+| 1 | [`Power`](Misc/01_Power.cs) | The battery |
+| 2 | [`CopyAndPaste`](Misc/02_CopyAndPaste.cs) | Text in the clipboard, and buttons for the mouse |
+
 The numbers are those of SDL's examples, which have gaps.
 
-`Game.cs` has the window and the list of examples.
+`Game.cs` has the window and the list of examples. `EventMessages.cs` is for `JoystickEvents` and `GamepadEvents`.
 
 ## Where they're from
 
-These are changed versions of [SDL's examples](https://github.com/libsdl-org/SDL/tree/main/examples), which are in C and in the public domain. `Images/sample.png` is from SDL's tests, unchanged. This is SDL's license:
+These are changed versions of [SDL's examples](https://github.com/libsdl-org/SDL/tree/main/examples), which are in C and in the public domain. The images are from SDL's tests, unchanged. This is SDL's license:
 
 ```text
 Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>

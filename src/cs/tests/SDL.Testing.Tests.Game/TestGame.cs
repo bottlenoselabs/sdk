@@ -80,6 +80,96 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
         Add($"mouse up {e.MouseButton} {Format(e.Position)}");
     }
 
+    protected override void OnJoystickConnected(Joystick joystick)
+    {
+        if (!joystick.IsGamepad)
+        {
+            Add($"joystick added {joystick.Name} {joystick.AxesCount} {joystick.ButtonsCount} {joystick.HatsCount}");
+        }
+    }
+
+    protected override void OnJoystickDisconnected(Joystick joystick)
+    {
+        if (!joystick.IsGamepad)
+        {
+            Add($"joystick removed {joystick.Name} {joystick.GetAxis(0)} {joystick.IsButtonDown(0)} {Joysticks.Count}");
+        }
+    }
+
+    protected override void OnJoystickButtonDown(in JoystickButtonEvent e)
+    {
+        if (!e.Joystick.IsGamepad)
+        {
+            Add($"joystick {e.Button} down {e.Joystick.IsButtonDown(e.Button)}");
+        }
+    }
+
+    protected override void OnJoystickButtonUp(in JoystickButtonEvent e)
+    {
+        if (!e.Joystick.IsGamepad)
+        {
+            Add($"joystick {e.Button} up {e.Joystick.IsButtonDown(e.Button)}");
+        }
+    }
+
+    protected override void OnJoystickAxisMove(in JoystickAxisEvent e)
+    {
+        if (!e.Joystick.IsGamepad)
+        {
+            Add(string.Create(CultureInfo.InvariantCulture, $"joystick axis {e.Axis} {e.Value:0.##} {e.RawValue} {e.Joystick.GetAxis(e.Axis):0.##}"));
+        }
+    }
+
+    protected override void OnJoystickHatMove(in JoystickHatEvent e)
+    {
+        Add($"joystick hat {e.Hat} {e.Value} {e.Joystick.GetHat(e.Hat)}");
+    }
+
+    protected override void OnJoystickBallMove(in JoystickBallEvent e)
+    {
+        Add($"joystick ball {e.Ball} {Format(e.PositionDelta)}");
+    }
+
+    protected override void OnJoystickBatteryChanged(in JoystickBatteryEvent e)
+    {
+        Add($"joystick battery {e.State} {e.Percent?.ToString(CultureInfo.InvariantCulture) ?? "unknown"}");
+    }
+
+    protected override void OnGamepadConnected(Gamepad gamepad)
+    {
+        Add($"gamepad added {gamepad.Name} {Gamepads.Count} {Joysticks.Count}");
+    }
+
+    protected override void OnGamepadDisconnected(Gamepad gamepad)
+    {
+        Add($"gamepad removed {gamepad.Name} {Format(gamepad.LeftStick)} {gamepad.IsButtonDown(GamepadButton.South)} {Gamepads.Count}");
+    }
+
+    protected override void OnGamepadButtonDown(in GamepadButtonEvent e)
+    {
+        Add($"gamepad {Gamepad.GetMappingName(e.Button)} {e.Button} down {e.Gamepad.IsButtonDown(e.Button)}");
+    }
+
+    protected override void OnGamepadButtonUp(in GamepadButtonEvent e)
+    {
+        Add($"gamepad {e.Button} up {e.Gamepad.IsButtonDown(e.Button)}");
+    }
+
+    protected override void OnGamepadAxisMove(in GamepadAxisEvent e)
+    {
+        Add(string.Create(CultureInfo.InvariantCulture, $"gamepad {Gamepad.GetMappingName(e.Axis)} {e.Axis} {e.Value:0.##} {e.RawValue} {e.Gamepad.GetAxis(e.Axis):0.##}"));
+    }
+
+    protected override void OnPenMove(in PenMoveEvent e)
+    {
+        Add($"pen move {Format(e.Position)} {e.IsDown}");
+    }
+
+    protected override void OnPenAxisChanged(in PenAxisEvent e)
+    {
+        Add(string.Create(CultureInfo.InvariantCulture, $"pen {e.Axis} {e.Value}"));
+    }
+
     protected override void OnEvent(in SDL_Event e)
     {
         switch ((SDL_EventType)e.type)
@@ -106,19 +196,6 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
                     _ => "up"
                 };
                 Add($"finger {e.tfinger.fingerID.Data} {kind} {Format(new Vector2(e.tfinger.x, e.tfinger.y))}");
-                break;
-            case SDL_EventType.SDL_EVENT_GAMEPAD_ADDED:
-                Add($"gamepad added {SDL_OpenGamepad(e.gdevice.which) != null}");
-                break;
-            case SDL_EventType.SDL_EVENT_GAMEPAD_REMOVED:
-                Add("gamepad removed");
-                break;
-            case SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_DOWN:
-            case SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_UP:
-                Add($"gamepad {(SDL_GamepadButton)e.gbutton.button} {(e.gbutton.down ? "down" : "up")}");
-                break;
-            case SDL_EventType.SDL_EVENT_GAMEPAD_AXIS_MOTION:
-                Add($"gamepad {(SDL_GamepadAxis)e.gaxis.axis} {e.gaxis.value}");
                 break;
             case SDL_EventType.SDL_EVENT_WINDOW_RESIZED:
                 Add($"resized {_window.Size.Width} {_window.Size.Height}");
@@ -172,6 +249,9 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
             case "start text":
                 SDL_StartTextInput(_window.HandleTyped);
                 return string.Empty;
+            case "ball and battery":
+                SendBallAndBattery(Joysticks[0]);
+                return string.Empty;
             case "open and close window":
                 OpenAndCloseWindow();
 
@@ -204,6 +284,28 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
 
     // Not inlined, so that nothing keeps the window from the garbage collector
     [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void SendBallAndBattery(Joystick joystick)
+    {
+        var e = default(SDL_Event);
+        e.jball.type = SDL_EventType.SDL_EVENT_JOYSTICK_BALL_MOTION;
+        e.jball.which.Data = (uint)joystick.Id;
+        e.jball.ball = 1;
+        e.jball.xrel = 5;
+        e.jball.yrel = -7;
+        SDL_PushEvent(&e);
+
+        e = default;
+        e.jbattery.type = SDL_EventType.SDL_EVENT_JOYSTICK_BATTERY_UPDATED;
+        e.jbattery.which.Data = (uint)joystick.Id;
+        e.jbattery.state = SDL_PowerState.SDL_POWERSTATE_CHARGING;
+        e.jbattery.percent = 80;
+        SDL_PushEvent(&e);
+
+        e.jbattery.state = SDL_PowerState.SDL_POWERSTATE_ERROR;
+        e.jbattery.percent = -1;
+        SDL_PushEvent(&e);
+    }
+
     private void OpenAndCloseWindow()
     {
         using var options = new WindowOptions { Title = "Other window", Width = 160, Height = 100, IsStartingHidden = true };

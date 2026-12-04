@@ -5,6 +5,9 @@ using System.Collections.Immutable;
 using System.Numerics;
 using bottlenoselabs.SDL;
 using Microsoft.Extensions.Logging;
+using SdlExamples.Input;
+using SdlExamples.Misc;
+using SdlExamples.Pen;
 using SdlExamples.Renderer;
 using static bottlenoselabs.SDL.Interop;
 
@@ -33,7 +36,14 @@ internal sealed partial class Game(ApplicationOptions options, int firstExample)
         ("renderer", 15, nameof(ClipRectangle), game => new ClipRectangle(game)),
         ("renderer", 17, nameof(ReadPixels), game => new ReadPixels(game)),
         ("renderer", 18, nameof(DebugText), game => new DebugText(game)),
-        ("renderer", 19, nameof(AffineTextures), game => new AffineTextures(game))
+        ("renderer", 19, nameof(AffineTextures), game => new AffineTextures(game)),
+        ("input", 1, nameof(JoystickPolling), game => new JoystickPolling(game)),
+        ("input", 2, nameof(JoystickEvents), game => new JoystickEvents(game)),
+        ("input", 3, nameof(GamepadPolling), game => new GamepadPolling(game)),
+        ("input", 4, nameof(GamepadEvents), game => new GamepadEvents(game)),
+        ("pen", 1, nameof(DrawingLines), game => new DrawingLines(game)),
+        ("misc", 1, nameof(Power), game => new Power(game)),
+        ("misc", 2, nameof(CopyAndPaste), game => new CopyAndPaste(game))
     ];
 
     private int _index = firstExample;
@@ -83,9 +93,6 @@ internal sealed partial class Game(ApplicationOptions options, int firstExample)
 
         // Waits for the screen, instead of drawing frames that nobody sees
         _ = Window.Renderer!.TrySetVSyncMode(VSyncMode.EnabledEveryRefresh);
-
-        // When the window has another size, the renderer scales everything, with empty bars if it has another shape
-        Window.Renderer.SetLogicalSize(Example.Width, Example.Height);
         StartExample();
     }
 
@@ -101,6 +108,91 @@ internal sealed partial class Game(ApplicationOptions options, int firstExample)
             _index = (_index + step + AllExamples.Length) % AllExamples.Length;
             StartExample();
         }
+    }
+
+    protected override void OnMouseDown(in MouseButtonEvent e)
+    {
+        _example!.OnMouseDown(e);
+    }
+
+    protected override void OnMouseUp(in MouseButtonEvent e)
+    {
+        _example!.OnMouseUp(e);
+    }
+
+    protected override void OnJoystickConnected(Joystick joystick)
+    {
+        _example!.OnJoystickConnected(joystick);
+    }
+
+    protected override void OnJoystickDisconnected(Joystick joystick)
+    {
+        _example!.OnJoystickDisconnected(joystick);
+    }
+
+    protected override void OnJoystickButtonDown(in JoystickButtonEvent e)
+    {
+        _example!.OnJoystickButtonDown(e);
+    }
+
+    protected override void OnJoystickButtonUp(in JoystickButtonEvent e)
+    {
+        _example!.OnJoystickButtonUp(e);
+    }
+
+    protected override void OnJoystickAxisMove(in JoystickAxisEvent e)
+    {
+        _example!.OnJoystickAxisMove(e);
+    }
+
+    protected override void OnJoystickHatMove(in JoystickHatEvent e)
+    {
+        _example!.OnJoystickHatMove(e);
+    }
+
+    protected override void OnJoystickBallMove(in JoystickBallEvent e)
+    {
+        _example!.OnJoystickBallMove(e);
+    }
+
+    protected override void OnJoystickBatteryChanged(in JoystickBatteryEvent e)
+    {
+        _example!.OnJoystickBatteryChanged(e);
+    }
+
+    protected override void OnGamepadConnected(Gamepad gamepad)
+    {
+        _example!.OnGamepadConnected(gamepad);
+    }
+
+    protected override void OnGamepadDisconnected(Gamepad gamepad)
+    {
+        _example!.OnGamepadDisconnected(gamepad);
+    }
+
+    protected override void OnGamepadButtonDown(in GamepadButtonEvent e)
+    {
+        _example!.OnGamepadButtonDown(e);
+    }
+
+    protected override void OnGamepadButtonUp(in GamepadButtonEvent e)
+    {
+        _example!.OnGamepadButtonUp(e);
+    }
+
+    protected override void OnGamepadAxisMove(in GamepadAxisEvent e)
+    {
+        _example!.OnGamepadAxisMove(e);
+    }
+
+    protected override void OnPenMove(in PenMoveEvent e)
+    {
+        _example!.OnPenMove(e);
+    }
+
+    protected override void OnPenAxisChanged(in PenAxisEvent e)
+    {
+        _example!.OnPenAxisChanged(e);
     }
 
     protected override void OnUpdate(TimeSpan deltaTime)
@@ -129,6 +221,10 @@ internal sealed partial class Game(ApplicationOptions options, int firstExample)
         renderer.ResetViewport();
         renderer.ClipRectangle = null;
         renderer.Scale = Vector2.One;
+        renderer.DrawBlendMode = BlendMode.None;
+
+        // When the window has another size, the renderer scales everything, with empty bars if it has another shape
+        renderer.SetLogicalSize(Example.Width, Example.Height);
 
         // The same random numbers each time. With 0 they'd be others
         SDL_srand(1);

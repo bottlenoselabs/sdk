@@ -37,6 +37,32 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
     }
 
     /// <summary>
+    ///     Gets or sets how see-through colors are mixed with what's already there, for everything but textures, which have their own. At first
+    ///     it's <see cref="BlendMode.None" />.
+    /// </summary>
+    public BlendMode DrawBlendMode
+    {
+        get => GetDrawBlendMode();
+        set => SetDrawBlendMode(value);
+    }
+
+    /// <summary>
+    ///     Gets or sets the texture that everything is drawn into, or <c>null</c> for the window. It needs <see cref="TextureAccess.Target" />.
+    ///     Set it to <c>null</c> before <see cref="Present" />.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         A texture has its own <see cref="Viewport" />, <see cref="ClipRectangle" />, <see cref="Scale" /> and logical size.
+    ///     </para>
+    /// </remarks>
+    public Texture? RenderTarget
+    {
+        // SDL draws into the window again when the texture is disposed
+        get => _renderTarget is { IsDisposed: true } ? null : _renderTarget;
+        set => SetRenderTarget(value);
+    }
+
+    /// <summary>
     ///     Gets or sets the part of the render target that everything is drawn into, and where the position (0, 0) is. It doesn't scale anything.
     ///     To draw into the entire render target again, use <see cref="ResetViewport" />.
     /// </summary>
@@ -72,6 +98,8 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
 
     // Whether a test can take a screenshot
     internal bool HasTestFrame { get; private set; }
+
+    private Texture? _renderTarget;
 
     internal Renderer2D(SDL_Renderer* handle)
         : base(handle)
@@ -137,7 +165,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
     /// <param name="height">The height.</param>
     /// <param name="presentation">How it fits into the window.</param>
     /// <remarks>
-    ///     <para>The positions of mouse events are still in the window's own size.</para>
+    ///     <para>The positions of mouse events are still in the window's own size. Change them with <see cref="GetPositionFromWindow" />.</para>
     /// </remarks>
     public void SetLogicalSize(
         int width,
@@ -148,6 +176,23 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
         {
             Error.NativeFunctionFailed(nameof(SDL_SetRenderLogicalPresentation), isExceptionThrown: true);
         }
+    }
+
+    /// <summary>
+    ///     Gets where a position in the window, such as the mouse's, is for the renderer. It's another one with a logical size, a
+    ///     <see cref="Viewport" /> or a <see cref="Scale" />.
+    /// </summary>
+    /// <param name="windowPosition">The position in the window.</param>
+    /// <returns>The position to draw at.</returns>
+    public Vector2 GetPositionFromWindow(Vector2 windowPosition)
+    {
+        Vector2 position;
+        if (!SDL_RenderCoordinatesFromWindow(HandleTyped, windowPosition.X, windowPosition.Y, &position.X, &position.Y))
+        {
+            Error.NativeFunctionFailed(nameof(SDL_RenderCoordinatesFromWindow), isExceptionThrown: true);
+        }
+
+        return position;
     }
 
     /// <summary>
@@ -704,6 +749,35 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
         {
             Error.NativeFunctionFailed(nameof(SDL_SetRenderScale), isExceptionThrown: true);
         }
+    }
+
+    private BlendMode GetDrawBlendMode()
+    {
+        BlendMode blendMode;
+        if (!SDL_GetRenderDrawBlendMode(HandleTyped, (SDL_BlendMode*)&blendMode))
+        {
+            Error.NativeFunctionFailed(nameof(SDL_GetRenderDrawBlendMode), isExceptionThrown: true);
+        }
+
+        return blendMode;
+    }
+
+    private void SetDrawBlendMode(BlendMode blendMode)
+    {
+        if (!SDL_SetRenderDrawBlendMode(HandleTyped, (uint)blendMode))
+        {
+            Error.NativeFunctionFailed(nameof(SDL_SetRenderDrawBlendMode), isExceptionThrown: true);
+        }
+    }
+
+    private void SetRenderTarget(Texture? texture)
+    {
+        if (!SDL_SetRenderTarget(HandleTyped, texture == null ? null : texture.HandleTyped))
+        {
+            Error.NativeFunctionFailed(nameof(SDL_SetRenderTarget), isExceptionThrown: true);
+        }
+
+        _renderTarget = texture;
     }
 
     private Rectangle GetViewport()

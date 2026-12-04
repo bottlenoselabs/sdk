@@ -45,14 +45,32 @@ internal enum TestCommand : byte
     /// <summary>Answer: the gamepad's ID (uint).</summary>
     ConnectGamepad,
 
-    /// <summary>Gamepad (int).</summary>
-    DisconnectGamepad,
+    /// <summary>Counts of axes, buttons and hats (3 ints). Answer: the joystick's ID (uint).</summary>
+    ConnectJoystick,
 
-    /// <summary>Gamepad (int), button (int), whether it's down (bool).</summary>
-    GamepadButton,
+    /// <summary>Joystick or gamepad (int).</summary>
+    DisconnectJoystick,
 
-    /// <summary>Gamepad (int), axis (int), value (short).</summary>
-    GamepadAxis,
+    /// <summary>Joystick or gamepad (int), button (int), whether it's down (bool).</summary>
+    JoystickButton,
+
+    /// <summary>Joystick or gamepad (int), axis (int), value (short).</summary>
+    JoystickAxis,
+
+    /// <summary>Joystick (int), hat (int), <see cref="SDL.JoystickHat" /> (byte).</summary>
+    JoystickHat,
+
+    /// <summary>Window (int), position (2 floats).</summary>
+    PenMove,
+
+    /// <summary>Window (int), <see cref="SDL.PenAxis" /> (byte), value (float).</summary>
+    PenAxis,
+
+    /// <summary>Answer: the text of the test's clipboard (string).</summary>
+    GetClipboard,
+
+    /// <summary>Text (string).</summary>
+    SetClipboard,
 
     /// <summary>The command's name and argument (2 strings). Answer: the game's own (string).</summary>
     Custom

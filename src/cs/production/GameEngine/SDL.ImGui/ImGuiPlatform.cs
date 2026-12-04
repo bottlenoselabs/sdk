@@ -18,24 +18,24 @@ internal static unsafe class ImGuiPlatform
     {
         var platform = ImGui_GetPlatformIO();
         StopTextInput(platform);
-        SDL_free(platform->Platform_ClipboardUserData);
+        Marshal.FreeCoTaskMem((IntPtr)platform->Platform_ClipboardUserData);
         platform->Platform_ClipboardUserData = null;
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static bottlenoselabs.ImGui.Runtime.CString GetClipboardText(ImGuiContext* context)
     {
-        // SDL's copy of the text is ours to free, but ImGui still reads it after this returns: free it the next time
+        // ImGui still reads the text after this returns: free it the next time
         var platform = ImGui_GetPlatformIO();
-        SDL_free(platform->Platform_ClipboardUserData);
-        platform->Platform_ClipboardUserData = (void*)(IntPtr)SDL_GetClipboardText();
+        Marshal.FreeCoTaskMem((IntPtr)platform->Platform_ClipboardUserData);
+        platform->Platform_ClipboardUserData = (void*)Marshal.StringToCoTaskMemUTF8(Clipboard.GetText());
         return (byte*)platform->Platform_ClipboardUserData;
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void SetClipboardText(ImGuiContext* context, bottlenoselabs.ImGui.Runtime.CString text)
     {
-        _ = SDL_SetClipboardText((byte*)(IntPtr)text);
+        _ = Clipboard.TrySetText(Marshal.PtrToStringUTF8((IntPtr)text) ?? string.Empty);
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]

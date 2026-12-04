@@ -489,6 +489,83 @@ public sealed class GameDriver : IDisposable
     }
 
     /// <summary>
+    ///     Connects a joystick that isn't a gamepad. It can't have balls. The game is told at the start of the next frame.
+    /// </summary>
+    /// <param name="axesCount">The number of axes.</param>
+    /// <param name="buttonsCount">The number of buttons.</param>
+    /// <param name="hatsCount">The number of hats.</param>
+    /// <returns>The joystick.</returns>
+    public GameJoystick ConnectJoystick(
+        int axesCount,
+        int buttonsCount,
+        int hatsCount = 0)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(axesCount);
+        ArgumentOutOfRangeException.ThrowIfNegative(buttonsCount);
+        ArgumentOutOfRangeException.ThrowIfNegative(hatsCount);
+        var id = 0;
+        Send(
+            TestCommand.ConnectJoystick,
+            writer =>
+            {
+                writer.Write(axesCount);
+                writer.Write(buttonsCount);
+                writer.Write(hatsCount);
+            },
+            reader => id = reader.ReadInt32());
+        return new GameJoystick(this, id);
+    }
+
+    /// <summary>
+    ///     Moves a pen, in the next frame. It touches the window while its <see cref="PenAxis.Pressure" /> is above 0. It isn't a mouse too, as a
+    ///     real one is.
+    /// </summary>
+    /// <param name="x">The distance from the left of the window, in the units of <see cref="GameWindow.Size" />.</param>
+    /// <param name="y">The distance from its top.</param>
+    public void MovePen(float x, float y)
+    {
+        SendInput(TestCommand.PenMove, WindowId, writer => Write(writer, new Vector2(x, y)));
+    }
+
+    /// <summary>
+    ///     Changes what a pen measures, such as how hard it's pressed, from the next frame. It stays so.
+    /// </summary>
+    /// <param name="axis">What changes.</param>
+    /// <param name="value">The value. See <see cref="PenAxis" />.</param>
+    public void SetPenAxis(PenAxis axis, float value)
+    {
+        SendInput(
+            TestCommand.PenAxis,
+            WindowId,
+            writer =>
+            {
+                writer.Write((byte)axis);
+                writer.Write(value);
+            });
+    }
+
+    /// <summary>
+    ///     Gets what the game copied, or what <see cref="SetClipboardText" /> set. The game has its own clipboard, not the computer's.
+    /// </summary>
+    /// <returns>The text, or an empty string if there's none.</returns>
+    public string GetClipboardText()
+    {
+        var text = string.Empty;
+        Send(TestCommand.GetClipboard, static _ => { }, reader => text = reader.ReadString());
+        return text;
+    }
+
+    /// <summary>
+    ///     Copies a text, for the game to paste.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    public void SetClipboardText(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        Send(TestCommand.SetClipboard, writer => writer.Write(text), static _ => { });
+    }
+
+    /// <summary>
     ///     Gets the game's windows, the first one first. Windows that weren't made with <see cref="Application.CreateWindow" /> aren't there.
     /// </summary>
     /// <returns>The windows.</returns>

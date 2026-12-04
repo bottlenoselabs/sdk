@@ -80,7 +80,8 @@ It goes the same way each time, so to find out where to click, take a screenshot
 ## What it does
 
 - **Time:** the game stands still until it's stepped. 1/60 of a second passes in the game with each frame, however long the frame takes, so it's much faster than playing.
-- **Input:** keys, text, the mouse and its wheel, touch, and gamepads. `Press`, `Click`, `Drag` and `Tap` step the frames they need. `KeyDown`, `MoveMouse` and others like them only arrive with the next frame. They're events, so SDL's functions that ask what's down now, such as `SDL_GetKeyboardState`, don't see them, except for gamepads.
+- **Input:** keys, text, the mouse and its wheel, touch, pens, joysticks and gamepads. `Press`, `Click`, `Drag` and `Tap` step the frames they need. `KeyDown`, `MoveMouse` and others like them only arrive with the next frame. They're events, so SDL's functions that ask what's down now, such as `SDL_GetKeyboardState`, don't see them, except for joysticks and gamepads.
+- **The clipboard:** the game has one of its own, so the computer's stays as it is. `GetClipboardText` has what the game copied, and `SetClipboardText` is for what it pastes.
 - **The game's state:** override `OnTestCommand` in the game to answer commands of its own, or to start at a certain level.
 - **When it goes wrong:** the exception has the game's exit code and the last it wrote to the console.
 

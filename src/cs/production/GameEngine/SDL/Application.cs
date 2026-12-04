@@ -145,6 +145,7 @@ public abstract unsafe partial class Application : Disposable
         OnStart();
         Loop();
         OnExit();
+        DisconnectAll();
     }
 
     /// <summary>
@@ -187,6 +188,23 @@ public abstract unsafe partial class Application : Disposable
         // Tracked for hot reload: shaders loaded from assets are reloaded on each device
         _gpuDevices.Add(device);
         return device;
+    }
+
+    /// <summary>
+    ///     Gets the power of the computer or phone that the application runs on. It changes rarely, so there's no need to get it in each frame.
+    /// </summary>
+    /// <returns>The power.</returns>
+    public static PowerInfo GetPowerInfo()
+    {
+        int seconds;
+        int percent;
+        var state = SDL_GetPowerInfo(&seconds, &percent);
+        if (state == SDL_PowerState.SDL_POWERSTATE_ERROR)
+        {
+            Error.NativeFunctionFailed(nameof(SDL_GetPowerInfo));
+        }
+
+        return new PowerInfo(ToPowerState(state), ToPercent(percent), seconds < 0 ? null : TimeSpan.FromSeconds(seconds));
     }
 
     /// <inheritdoc />
@@ -343,6 +361,7 @@ public abstract unsafe partial class Application : Disposable
         OnStart();
         session.Run();
         OnExit();
+        DisconnectAll();
         TestSession = null;
     }
 
@@ -481,6 +500,41 @@ public abstract unsafe partial class Application : Disposable
             case SDL_EventType.SDL_EVENT_KEY_UP:
                 {
                     HandleKeyboardEvent(e.key);
+                    break;
+                }
+
+            case SDL_EventType.SDL_EVENT_JOYSTICK_ADDED:
+            case SDL_EventType.SDL_EVENT_JOYSTICK_REMOVED:
+            case SDL_EventType.SDL_EVENT_JOYSTICK_BUTTON_DOWN:
+            case SDL_EventType.SDL_EVENT_JOYSTICK_BUTTON_UP:
+            case SDL_EventType.SDL_EVENT_JOYSTICK_AXIS_MOTION:
+            case SDL_EventType.SDL_EVENT_JOYSTICK_HAT_MOTION:
+            case SDL_EventType.SDL_EVENT_JOYSTICK_BALL_MOTION:
+            case SDL_EventType.SDL_EVENT_JOYSTICK_BATTERY_UPDATED:
+                {
+                    HandleJoystickEvent(e);
+                    break;
+                }
+
+            case SDL_EventType.SDL_EVENT_GAMEPAD_ADDED:
+            case SDL_EventType.SDL_EVENT_GAMEPAD_REMOVED:
+            case SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+            case SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_UP:
+            case SDL_EventType.SDL_EVENT_GAMEPAD_AXIS_MOTION:
+                {
+                    HandleGamepadEvent(e);
+                    break;
+                }
+
+            case SDL_EventType.SDL_EVENT_PEN_MOTION:
+                {
+                    HandlePenMotionEvent(e.pmotion);
+                    break;
+                }
+
+            case SDL_EventType.SDL_EVENT_PEN_AXIS:
+                {
+                    HandlePenAxisEvent(e.paxis);
                     break;
                 }
         }

@@ -23,6 +23,11 @@ internal sealed class TestSession : IDisposable
     /// </summary>
     public Vector2 MousePosition => _input.MousePosition;
 
+    /// <summary>
+    ///     Gets or sets the text of the test's clipboard, so that the computer's own stays as it is.
+    /// </summary>
+    public string ClipboardText { get; set; } = string.Empty;
+
     public TestSession(Application application, string pipeName)
     {
         _application = application;
@@ -122,6 +127,20 @@ internal sealed class TestSession : IDisposable
                     _writer.Write(true);
                     _writer.Write(gamepad);
                     break;
+                case TestCommand.ConnectJoystick:
+                    var (axesCount, buttonsCount, hatsCount) = (_reader.ReadInt32(), _reader.ReadInt32(), _reader.ReadInt32());
+                    var joystick = _input.ConnectJoystick(axesCount, buttonsCount, hatsCount);
+                    _writer.Write(true);
+                    _writer.Write(joystick);
+                    break;
+                case TestCommand.GetClipboard:
+                    _writer.Write(true);
+                    _writer.Write(ClipboardText);
+                    break;
+                case TestCommand.SetClipboard:
+                    ClipboardText = _reader.ReadString();
+                    _writer.Write(true);
+                    break;
                 case TestCommand.Custom:
                     DoCustom();
                     break;
@@ -140,7 +159,7 @@ internal sealed class TestSession : IDisposable
 
     private void DoInput(TestCommand command)
     {
-        // A window, or a gamepad
+        // A window, a joystick or a gamepad
         var id = _reader.ReadInt32();
         switch (command)
         {
@@ -175,16 +194,28 @@ internal sealed class TestSession : IDisposable
                 var (finger, phase, fingerPosition) = (_reader.ReadInt32(), (TestTouchPhase)_reader.ReadByte(), ReadVector2());
                 _input.Touch(GetWindow(id), finger, phase, fingerPosition);
                 break;
-            case TestCommand.DisconnectGamepad:
-                _input.DisconnectGamepad((uint)id);
+            case TestCommand.DisconnectJoystick:
+                _input.DisconnectJoystick((uint)id);
                 break;
-            case TestCommand.GamepadButton:
-                var (gamepadButton, isGamepadButtonDown) = (_reader.ReadInt32(), _reader.ReadBoolean());
-                _input.SetGamepadButton((uint)id, gamepadButton, isGamepadButtonDown);
+            case TestCommand.JoystickButton:
+                var (joystickButton, isJoystickButtonDown) = (_reader.ReadInt32(), _reader.ReadBoolean());
+                _input.SetJoystickButton((uint)id, joystickButton, isJoystickButtonDown);
                 break;
-            case TestCommand.GamepadAxis:
+            case TestCommand.JoystickAxis:
                 var (axis, value) = (_reader.ReadInt32(), _reader.ReadInt16());
-                _input.SetGamepadAxis((uint)id, axis, value);
+                _input.SetJoystickAxis((uint)id, axis, value);
+                break;
+            case TestCommand.JoystickHat:
+                var (hat, directions) = (_reader.ReadInt32(), (JoystickHat)_reader.ReadByte());
+                _input.SetJoystickHat((uint)id, hat, directions);
+                break;
+            case TestCommand.PenMove:
+                var penPosition = ReadVector2();
+                _input.MovePen(GetWindow(id), penPosition);
+                break;
+            case TestCommand.PenAxis:
+                var (penAxis, penValue) = ((PenAxis)_reader.ReadByte(), _reader.ReadSingle());
+                _input.SetPenAxis(GetWindow(id), penAxis, penValue);
                 break;
             default:
                 // Both have the same version, so this is a mistake in one of them
