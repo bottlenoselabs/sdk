@@ -53,6 +53,10 @@ jobs:
           echo "Main workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID"
           echo "RUN_ID=$RUN_ID" >> "$GITHUB_OUTPUT"
 
+      - name: "Clone SDL"
+        # For its license and version, which are in the bottlenoselabs.SDL.Native package
+        run: git submodule update --init --depth 1 ext/SDL
+
       - name: "Download SDL native libraries"
         # The ones the Main workflow tested
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

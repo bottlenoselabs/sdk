@@ -17,8 +17,11 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <DebugType>none</DebugType>
     <NoWarn>$(NoWarn);NU5128</NoWarn> <!-- No lib/ folder, on purpose: native libraries only -->
-    <!-- SDL_shadercross: zlib. SPIRV-Cross: Apache 2.0. DirectXShaderCompiler: LLVM's University of Illinois/NCSA license -->
-    <PackageLicenseExpression>Zlib AND Apache-2.0 AND NCSA</PackageLicenseExpression>
+    <!-- SDL_shadercross: zlib. SPIRV-Cross: Apache 2.0. DirectXShaderCompiler: LLVM's University of Illinois/NCSA license, with SPIRV-Tools
+         (Apache 2.0), SPIRV-Headers and DirectX-Headers (MIT) in it. All by others, so without this repository's license and copyright -->
+    <PackageLicenseExpression>Zlib AND Apache-2.0 AND NCSA AND MIT</PackageLicenseExpression>
+    <_UseRepositoryPackageLicense>false</_UseRepositoryPackageLicense>
+    <Copyright />
     <PackageTags>SDL;SDL3;shaders;HLSL;SPIR-V;MSL;DXIL;shadercross;native</PackageTags>
     <!-- This package's own readme, not the repository's -->
     <_UseRepositoryPackageReadme>false</_UseRepositoryPackageReadme>
@@ -66,7 +69,8 @@
       <_ShaderCrossNativeFile Remove="@(_ShaderCrossNativeFile)" Condition=" '%(Filename)%(Extension)' == 'shadercross' OR '%(Filename)%(Extension)' == 'shadercross.exe' OR '%(Filename)%(Extension)' == 'SDL3.dll' OR '%(Filename)%(Extension)' == 'libSDL3.dylib' OR '%(Filename)%(Extension)' == 'libSDL3.so' " />
       <None Include="@(_ShaderCrossNativeFile)" Pack="true" PackagePath="runtimes/%(_ShaderCrossNativeFile.RuntimeIdentifier)/native/" />
     </ItemGroup>
-    <!-- The licenses, once: the same in every platform's folder -->
+    <!-- The licenses, once, from the last platform that's built: Linux in releases, which has the most, because DirectXShaderCompiler is
+         built from source there -->
     <PropertyGroup>
       <_ShaderCrossLicensesDirectory Condition=" '@(_ShaderCrossNativeLibraryFound)' != '' ">$(_ShaderCrossDirectory)/%(_ShaderCrossNativeLibraryFound.Platform)/licenses</_ShaderCrossLicensesDirectory>
     </PropertyGroup>

@@ -95,6 +95,6 @@ To load a cooked model in a game that uses SDL, use [`bottlenoselabs.SDL.Models3
 
 Windows, macOS and Linux, x64 and Arm64. `dotnet tool install` downloads only your platform's package, which carries [SDL_shadercross](https://github.com/libsdl-org/SDL_shadercross) to compile shaders.
 
-Licenses: Assetyard is MIT. SDL_shadercross and SDL are zlib, SPIRV-Cross is Apache 2.0, and DirectXShaderCompiler is LLVM's University of Illinois/NCSA license. Each is included in the tool's `shadercross/licenses/` folder.
+Licenses: Assetyard is MIT. SDL_shadercross and SDL are zlib, SPIRV-Cross is Apache 2.0, and DirectXShaderCompiler is LLVM's University of Illinois/NCSA license. Their texts are in the tool's `shadercross/licenses/` folder. The shaders and models you cook are yours: none of these licenses apply to them.
 
 Built by [bottlenoselabs/sdk](https://github.com/bottlenoselabs/sdk).

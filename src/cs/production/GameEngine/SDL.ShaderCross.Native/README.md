@@ -14,6 +14,6 @@ SDL itself comes from the `bottlenoselabs.SDL.Native` package, which this one de
 
 To compile shaders before an app runs instead, for example as part of a game's assets, use the `bottlenoselabs.Assetyard` tool.
 
-Licenses, in `licenses/`: SDL_shadercross is under the zlib license, SPIRV-Cross under Apache 2.0, and DirectXShaderCompiler under LLVM's University of Illinois/NCSA license.
+Licenses, in `licenses/`: SDL_shadercross is under the zlib license, SPIRV-Cross under Apache 2.0, and DirectXShaderCompiler under LLVM's University of Illinois/NCSA license. DirectXShaderCompiler contains SPIRV-Tools (Apache 2.0), SPIRV-Headers and DirectX-Headers (MIT).
 
 Built by [bottlenoselabs/sdk](https://github.com/bottlenoselabs/sdk).

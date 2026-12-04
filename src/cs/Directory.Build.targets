@@ -2,10 +2,12 @@
 
   <Import Project="$(MSBuildThisFileDirectory)production/Sdks/Content/Sdk.targets" />
 
-  <!-- Package icon and readme of this repository's packages -->
+  <!-- Icon, readme and license text of this repository's packages. The MIT license has to come with every copy. Packages with only other
+       people's code set _UseRepositoryPackageLicense to false, and have those licenses -->
   <ItemGroup Condition=" '$(IsPackable)' == 'true' ">
     <None Include="$(MSBuildThisFileDirectory)icon.png" Pack="true" PackagePath="" Visible="false" />
     <None Include="$(MSBuildThisFileDirectory)PACKAGE-README.md" Pack="true" PackagePath="README.md" Visible="false" Condition=" '$(_UseRepositoryPackageReadme)' != 'false' " />
+    <None Include="$(MSBuildThisFileDirectory)../../LICENSE" Pack="true" PackagePath="" Visible="false" Condition=" '$(_UseRepositoryPackageLicense)' != 'false' " />
   </ItemGroup>
 
 </Project>

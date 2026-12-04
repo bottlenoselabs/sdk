@@ -46,5 +46,6 @@ dotnet new bl-game --name MyGame
 - [Web apps](https://github.com/bottlenoselabs/sdk/blob/main/docs/web-apps.md)
 - [Workflows](https://github.com/bottlenoselabs/sdk/blob/main/docs/workflows.md)
 - [Reference](https://github.com/bottlenoselabs/sdk/blob/main/docs/reference.md)
+- [Licenses](https://github.com/bottlenoselabs/sdk/blob/main/docs/licenses.md)
 
 Source, issues and releases: [github.com/bottlenoselabs/sdk](https://github.com/bottlenoselabs/sdk). MIT license.

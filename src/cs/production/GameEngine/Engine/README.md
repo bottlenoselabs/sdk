@@ -11,4 +11,6 @@ What games are made of, on top of [bottlenoselabs.SDL](https://www.nuget.org/pac
 
 A published game only has the C# it uses, because NativeAOT leaves out the rest. ImGui's native library, for Windows, macOS and Linux (x64 and Arm64), is left out of Release builds, unless the project sets `IsEnabledImGui` to `true`.
 
+MIT license, in `LICENSE`. Dear ImGui is MIT too, in `ImGui-LICENSE.txt`. See [what to include when you ship a game](https://github.com/bottlenoselabs/sdk/blob/main/docs/licenses.md#shipping-a-game).
+
 Part of [bottlenoselabs/sdk](https://github.com/bottlenoselabs/sdk).
