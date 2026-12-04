@@ -41,6 +41,9 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
 #pragma warning disable CA2213
     private readonly GpuCopyPass _copyPass;
 #pragma warning restore CA2213
+    // What was pushed to each slot, in bytes; SDL has four for each stage
+    private readonly int[] _vertexUniformSizes = new int[4];
+    private readonly int[] _fragmentUniformSizes = new int[4];
     private bool _isSubmitted;
 
     /// <summary>
@@ -58,6 +61,10 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
     ///     </para>
     /// </remarks>
     public SDL_GPUCommandBuffer* HandleTyped { get; private set; }
+
+    internal ReadOnlySpan<int> VertexUniformSizes => _vertexUniformSizes;
+
+    internal ReadOnlySpan<int> FragmentUniformSizes => _fragmentUniformSizes;
 
     internal GpuCommandBuffer(GpuDevice device)
     {
@@ -294,6 +301,8 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
         {
             SDL_PushGPUVertexUniformData(HandleTyped, (uint)slotIndex, pointer, (uint)sizeof(Matrix4x4));
         }
+
+        _vertexUniformSizes[slotIndex] = sizeof(Matrix4x4);
     }
 
     /// <summary>
@@ -308,6 +317,8 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
         {
             SDL_PushGPUFragmentUniformData(HandleTyped, (uint)slotIndex, pointer, (uint)sizeof(Rgba32F));
         }
+
+        _fragmentUniformSizes[slotIndex] = sizeof(Rgba32F);
     }
 
     /// <summary>
@@ -315,7 +326,8 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
     ///     Subsequent draw calls will use this uniform data.
     /// </summary>
     /// <param name="data">The data to push. Its layout must match the shader's <c>cbuffer</c>: <see cref="Vector4" /> and
-    ///     <see cref="Matrix4x4" /> fields are the simplest way to match it on every backend.</param>
+    ///     <see cref="Matrix4x4" /> fields are the simplest way to match it on every backend.
+    ///     For cooked shaders, an error is logged when it has another size.</param>
     /// <param name="slotIndex">The vertex shader uniform slot to push data to.</param>
     /// <typeparam name="T">The type of the data.</typeparam>
     public void PushVertexShaderUniformData<T>(in T data, int slotIndex = 0)
@@ -325,6 +337,8 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
         {
             SDL_PushGPUVertexUniformData(HandleTyped, (uint)slotIndex, pointer, (uint)sizeof(T));
         }
+
+        _vertexUniformSizes[slotIndex] = sizeof(T);
     }
 
     /// <summary>
@@ -332,7 +346,8 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
     ///     Subsequent draw calls will use this uniform data.
     /// </summary>
     /// <param name="data">The data to push. Its layout must match the shader's <c>cbuffer</c>: <see cref="Vector4" /> and
-    ///     <see cref="Matrix4x4" /> fields are the simplest way to match it on every backend.</param>
+    ///     <see cref="Matrix4x4" /> fields are the simplest way to match it on every backend.
+    ///     For cooked shaders, an error is logged when it has another size.</param>
     /// <param name="slotIndex">The fragment shader uniform slot to push data to.</param>
     /// <typeparam name="T">The type of the data.</typeparam>
     public void PushFragmentShaderUniformData<T>(in T data, int slotIndex = 0)
@@ -342,6 +357,8 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
         {
             SDL_PushGPUFragmentUniformData(HandleTyped, (uint)slotIndex, pointer, (uint)sizeof(T));
         }
+
+        _fragmentUniformSizes[slotIndex] = sizeof(T);
     }
 
     /// <summary>
@@ -434,6 +451,8 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
     {
         HandleTyped = handle;
         _isSubmitted = false;
+        Array.Clear(_vertexUniformSizes);
+        Array.Clear(_fragmentUniformSizes);
     }
 
     [Conditional("DEBUG")]

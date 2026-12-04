@@ -70,7 +70,7 @@ float4 FragmentMain(Varyings input) : SV_Target0
 - Shaders can share code in `.hlsli` files, with `#include` and a path relative to the shader. Changing one while watching cooks every shader in its `Assets/Raw` again.
 - A shader that doesn't compile prints the compiler's error with its file and line, and keeps its previous cooked file.
 
-A `.shader` file has the code of each stage for Vulkan (SPIR-V), Metal (MSL) and Direct3D 12 (DXIL), and the resource counts SDL needs. Games load it with [`bottlenoselabs.SDL`](https://www.nuget.org/packages/bottlenoselabs.SDL): use Assetyard and the game engine in the same version. To look at the code, write it to files:
+A `.shader` file has the code of each stage for Vulkan (SPIR-V), Metal (MSL) and Direct3D 12 (DXIL), the resource counts SDL needs, and the sizes of the uniform buffers. Games load it with [`bottlenoselabs.SDL`](https://www.nuget.org/packages/bottlenoselabs.SDL): use Assetyard and the game engine in the same version. To look at the code, write it to files:
 
 ```bash
 assetyard extract Assets/Cooked/Shaders/Sprite.shader extracted     # Sprite.vert.msl, Sprite.frag.msl, Sprite.vert.spv, ...

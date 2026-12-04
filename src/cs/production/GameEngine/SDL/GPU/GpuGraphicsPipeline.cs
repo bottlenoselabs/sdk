@@ -26,6 +26,11 @@ public sealed unsafe class GpuGraphicsPipeline : GpuResource<SDL_GPUGraphicsPipe
     /// </summary>
     public GpuGraphicsShader FragmentShader { get; }
 
+    /// <summary>
+    ///     Gets or sets a value indicating whether <see cref="GpuDevice" /> logged that the uniform data has the wrong size.
+    /// </summary>
+    internal bool IsUniformSizeErrorLogged { get; set; }
+
     internal GpuGraphicsPipeline(
         GpuDevice device,
         SDL_GPUGraphicsPipeline* handle,
@@ -55,6 +60,7 @@ public sealed unsafe class GpuGraphicsPipeline : GpuResource<SDL_GPUGraphicsPipe
         SDL_ReleaseGPUGraphicsPipeline(Device.HandleTyped, HandleTyped);
         HandleTyped = handle;
         Handle = (IntPtr)handle;
+        IsUniformSizeErrorLogged = false;
         return true;
     }
 

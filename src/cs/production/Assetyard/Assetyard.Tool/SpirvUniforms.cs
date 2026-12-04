@@ -1,0 +1,170 @@
+// Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
+
+using System.Runtime.InteropServices;
+
+namespace bottlenoselabs.Assetyard;
+
+/// <summary>
+///     Reads from SPIR-V how large a shader's uniform buffers are, which SDL_shadercross doesn't say. The numbers are from the SPIR-V
+///     specification: https://registry.khronos.org/SPIR-V/specs/unified1/SPIRV.html.
+/// </summary>
+internal sealed class SpirvUniforms
+{
+    private const int HeaderLength = 5;
+    private const uint UniformStorageClass = 2;
+
+    // Each instruction that says what a type, constant or variable is, by the identifier it gives it
+    private readonly Dictionary<uint, uint[]> _instructions = [];
+    private readonly List<uint> _uniformVariables = [];
+    private readonly Dictionary<(uint Target, Decoration Decoration), uint> _decorations = [];
+    private readonly Dictionary<(uint Struct, uint Member, Decoration Decoration), uint> _memberDecorations = [];
+
+    private SpirvUniforms(ReadOnlySpan<uint> words)
+    {
+        for (var i = HeaderLength; i < words.Length;)
+        {
+            var length = (int)(words[i] >> 16);
+            if (length == 0)
+            {
+                throw new InvalidDataException("The SPIR-V is damaged.");
+            }
+
+            Add((Operation)(words[i] & 0xFFFF), words.Slice(i, length));
+            i += length;
+        }
+    }
+
+    private enum Operation
+    {
+        TypeInt = 21,
+        TypeFloat = 22,
+        TypeVector = 23,
+        TypeMatrix = 24,
+        TypeArray = 28,
+        TypeStruct = 30,
+        TypePointer = 32,
+        Constant = 43,
+        Variable = 59,
+        Decorate = 71,
+        MemberDecorate = 72
+    }
+
+    private enum Decoration
+    {
+        Block = 2,
+        RowMajor = 4,
+        ArrayStride = 6,
+        MatrixStride = 7,
+        Binding = 33,
+        DescriptorSet = 34,
+        Offset = 35
+    }
+
+    /// <summary>
+    ///     Gets the size in bytes of what's in each uniform buffer, by its slot: up to the end of its last field, without padding after it.
+    ///     It's 0 for a slot that the shader doesn't have.
+    /// </summary>
+    /// <param name="spirv">The shader's code.</param>
+    /// <param name="space">The HLSL space of the stage's uniform buffers. The SPIR-V can also have those of the shader's other stages.</param>
+    public static int[] GetSizes(byte[] spirv, uint space)
+    {
+        var module = new SpirvUniforms(MemoryMarshal.Cast<byte, uint>(spirv));
+        var sizes = new List<int>();
+        foreach (var variable in module._uniformVariables)
+        {
+            // [opcode, pointer type, identifier, storage class], then the pointer's [opcode, identifier, storage class, type]
+            var type = module._instructions[module._instructions[variable][1]][3];
+            // Storage buffers can have the same storage class, but aren't a Block then
+            if (!module._decorations.ContainsKey((type, Decoration.Block)) ||
+                module._decorations[(variable, Decoration.DescriptorSet)] != space)
+            {
+                continue;
+            }
+
+            var slot = (int)module._decorations[(variable, Decoration.Binding)];
+            while (sizes.Count <= slot)
+            {
+                sizes.Add(0);
+            }
+
+            sizes[slot] = (int)module.GetStructSize(type);
+        }
+
+        return [.. sizes];
+    }
+
+    private void Add(Operation operation, ReadOnlySpan<uint> words)
+    {
+        switch (operation)
+        {
+            case Operation.TypeInt or Operation.TypeFloat or Operation.TypeVector or Operation.TypeMatrix or Operation.TypeArray or
+                Operation.TypeStruct or Operation.TypePointer:
+                _instructions[words[1]] = words.ToArray();
+                break;
+
+            // Their type comes before their identifier
+            case Operation.Constant:
+                _instructions[words[2]] = words.ToArray();
+                break;
+
+            case Operation.Variable when words[3] == UniformStorageClass:
+                _instructions[words[2]] = words.ToArray();
+                _uniformVariables.Add(words[2]);
+                break;
+
+            case Operation.Decorate:
+                _decorations[(words[1], (Decoration)words[2])] = words.Length > 3 ? words[3] : 0;
+                break;
+
+            case Operation.MemberDecorate:
+                _memberDecorations[(words[1], words[2], (Decoration)words[3])] = words.Length > 4 ? words[4] : 0;
+                break;
+        }
+    }
+
+    private uint GetStructSize(uint type)
+    {
+        var members = _instructions[type].AsSpan(2);
+        var size = 0u;
+        for (var i = 0u; i < members.Length; i++)
+        {
+            size = Math.Max(size, _memberDecorations[(type, i, Decoration.Offset)] + GetSize(members[(int)i], type, i));
+        }
+
+        return size;
+    }
+
+    // Matrices are laid out by the struct they're in, also when they're in an array
+    private uint GetSize(uint type, uint parent, uint member)
+    {
+        var words = _instructions[type];
+        switch ((Operation)(words[0] & 0xFFFF))
+        {
+            case Operation.TypeInt or Operation.TypeFloat:
+                return words[2] / 8;
+
+            case Operation.TypeVector:
+                return GetSize(words[2], parent, member) * words[3];
+
+            case Operation.TypeMatrix:
+                var columnCount = words[3];
+                var column = _instructions[words[2]];
+                var rowCount = column[3];
+                var isRowMajor = _memberDecorations.ContainsKey((parent, member, Decoration.RowMajor));
+                var (lineCount, lineLength) = isRowMajor ? (rowCount, columnCount) : (columnCount, rowCount);
+                var stride = _memberDecorations[(parent, member, Decoration.MatrixStride)];
+                return ((lineCount - 1) * stride) + (lineLength * GetSize(column[2], parent, member));
+
+            case Operation.TypeArray:
+                var count = _instructions[words[3]][3];
+                return ((count - 1) * _decorations[(type, Decoration.ArrayStride)]) + GetSize(words[2], parent, member);
+
+            case Operation.TypeStruct:
+                return GetStructSize(type);
+
+            default:
+                throw new InvalidDataException("A uniform buffer has a field of an unknown type.");
+        }
+    }
+}

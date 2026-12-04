@@ -26,6 +26,8 @@ device.TryLoadGraphicsShader("Shaders/Sprite", GpuGraphicsShaderStage.Fragment, 
 
 The file has the code for Vulkan, Metal and Direct3D 12, and the resource counts SDL needs. `TryLoadComputeShader` does the same for compute shaders. Use Assetyard in the same version as this package.
 
+When the uniform data that the game pushes doesn't have the size of the shader's `cbuffer`, an error says which one, at the first draw. It only compares sizes: two fields in the wrong order aren't found.
+
 A library that has its `.shader` files in its assembly can give their contents to `TryCreateGraphicsShader`.
 
 The cooked assets are in `Application.Assets.Directory`: the `Assets` folder next to the game, or `ApplicationOptions.AssetsDirectory`. With hot reload on (`ApplicationOptions.IsEnabledAssetHotReload`, or by default when a Debug build of a game reads the project's `Assets/Cooked` folder), a shader cooked again while the game runs, for example by `assetyard watch`, is reloaded at the start of the next frame, all its stages together, and the pipelines created with it are created again. Code that holds a `GpuGraphicsPipeline` keeps the same object and draws with the new shader. If the new shader or pipeline fails, the old one stays in use and the error is logged. Override `Application.OnAssetChanged` to reload other kinds of assets, or handle `Assets.Changed` in a library that loads them.

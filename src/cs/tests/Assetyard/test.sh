@@ -55,7 +55,7 @@ for shader in Sprite.vert Sprite.frag Particles.comp; do
 done
 [[ "$(ls extracted | wc -l | tr -d ' ')" == "9" ]] || { echo "Unexpected files:" >&2; ls extracted >&2; exit 1; }
 # Each stage only has the resources it uses itself
-for counts in "Sprite.vert: .* Samplers = 0, .* UniformBuffers = 1," "Sprite.frag: .* Samplers = 1, .* UniformBuffers = 0," \
+for counts in "Sprite.vert: .* Samplers = 0, .* UniformBuffers = 2,.* uniform buffers of 64, 168 bytes" "Sprite.frag: .* Samplers = 1, .* UniformBuffers = 0,.* uniform buffers of 0 bytes" \
     "Particles.comp: .* WritableStorageBuffers = 1, .* ThreadsX = 64, ThreadsY = 1,"; do
     grep -q "$counts" extract.log || { echo "Missing: $counts. The output:" >&2; cat extract.log >&2; exit 1; }
 done
