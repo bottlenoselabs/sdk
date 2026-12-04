@@ -51,6 +51,15 @@ jobs:
           [[ -z "$changes" ]] || { echo "Run bindgen/Blender/bindgen.sh generate and commit the result:" >&2; echo "$changes" >&2; exit 1; }
         fi
 
+        # The engine's cooked shaders, which are committed, match their source. Windows has another build of the shader compiler, so only on Linux
+        if [[ "$RUNNER_OS" == Linux ]]; then
+          for project in SDL.ImGui Editor; do
+            dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook "./src/cs/production/GameEngine/$project"
+          done
+          changes="$(git status --porcelain -- src/cs/production/GameEngine)"
+          [[ -z "$changes" ]] || { echo "Cook the engine's shaders again and commit the result, as CONTRIBUTING.md says:" >&2; echo "$changes" >&2; exit 1; }
+        fi
+
         # Assetyard as users install it, with this operating system's SDL_shadercross
         ./src/cs/tests/Assetyard/test.sh
 

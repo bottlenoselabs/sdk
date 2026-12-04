@@ -317,6 +317,8 @@ Its shader is in C#. Assetyard cooks it, and the cooked file is committed, so it
 dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/production/GameEngine/SDL.ImGui
 ```
 
+CI cooks it again on Linux, and fails when the result isn't what's committed. macOS and Linux write the same bytes. Windows has another build of the shader compiler, so if CI fails after cooking there, cook on one of the others. Also cook again after upgrading SDL_shadercross.
+
 To upgrade ImGui, check out a newer `-docking` tag in the submodule, copy `dcimgui.h` and `dcimgui.cpp` from the dear_bindings release for that version, and update the versions in `ext/dcimgui/README.md` and `ImGui.Tests`. Commit it all together with the regenerated bindings.
 
 ## Editor
@@ -325,7 +327,7 @@ To upgrade ImGui, check out a newer `-docking` tag in the submodule, copy `dcimg
 
 In Debug, it runs `assetyard watch --json` for the game's project, in a process of its own, and reads a line of JSON for each thing that happens. Those lines are `LogEvent` in Assetyard and `AssetyardEvent` in the editor: change them together. Assetyard stops when its input is closed, so it doesn't outlive a game that crashes.
 
-The model viewer's shader is in C#. It's a copy of Diorama's, so that changing the light in Diorama doesn't change the editor: fix a bug in both. It's cooked and committed like `SDL.ImGui`'s. After changing it in `Assets/Raw`, or `ModelUniforms.cs`, which it includes, cook it again:
+The model viewer's shader is in C#. It's a copy of Diorama's, so that changing the light in Diorama doesn't change the editor: fix a bug in both. It's cooked, committed and checked by CI like `SDL.ImGui`'s. After changing it in `Assets/Raw`, or `ModelUniforms.cs`, which it includes, cook it again:
 
 ```bash
 dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/production/GameEngine/Editor
