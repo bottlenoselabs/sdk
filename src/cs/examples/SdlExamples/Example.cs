@@ -56,6 +56,74 @@ internal abstract class Example(Game game)
     {
     }
 
+    public virtual void OnMouseDown(in MouseButtonEvent e)
+    {
+    }
+
+    public virtual void OnMouseUp(in MouseButtonEvent e)
+    {
+    }
+
+    public virtual void OnJoystickConnected(Joystick joystick)
+    {
+    }
+
+    public virtual void OnJoystickDisconnected(Joystick joystick)
+    {
+    }
+
+    public virtual void OnJoystickButtonDown(in JoystickButtonEvent e)
+    {
+    }
+
+    public virtual void OnJoystickButtonUp(in JoystickButtonEvent e)
+    {
+    }
+
+    public virtual void OnJoystickAxisMove(in JoystickAxisEvent e)
+    {
+    }
+
+    public virtual void OnJoystickHatMove(in JoystickHatEvent e)
+    {
+    }
+
+    public virtual void OnJoystickBallMove(in JoystickBallEvent e)
+    {
+    }
+
+    public virtual void OnJoystickBatteryChanged(in JoystickBatteryEvent e)
+    {
+    }
+
+    public virtual void OnGamepadConnected(Gamepad gamepad)
+    {
+    }
+
+    public virtual void OnGamepadDisconnected(Gamepad gamepad)
+    {
+    }
+
+    public virtual void OnGamepadButtonDown(in GamepadButtonEvent e)
+    {
+    }
+
+    public virtual void OnGamepadButtonUp(in GamepadButtonEvent e)
+    {
+    }
+
+    public virtual void OnGamepadAxisMove(in GamepadAxisEvent e)
+    {
+    }
+
+    public virtual void OnPenMove(in PenMoveEvent e)
+    {
+    }
+
+    public virtual void OnPenAxisChanged(in PenAxisEvent e)
+    {
+    }
+
     public virtual void OnUpdate(TimeSpan deltaTime)
     {
     }
@@ -64,6 +132,18 @@ internal abstract class Example(Game game)
     ///     Draws one frame.
     /// </summary>
     public abstract void OnDraw();
+
+    /// <summary>
+    ///     Writes a text with its center at a position from the left.
+    /// </summary>
+    protected void DrawCenteredText(
+        string text,
+        float centerX,
+        float y)
+    {
+        var width = text.Length * Renderer2D.DebugTextCharacterSize;
+        Renderer.RenderDebugText(text, centerX - (width / 2f), y);
+    }
 
     /// <summary>
     ///     Loads an image to draw. A <see cref="Surface" /> has its pixels for the CPU, and a <see cref="Texture" /> for the GPU.

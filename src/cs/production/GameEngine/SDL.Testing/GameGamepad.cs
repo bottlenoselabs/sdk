@@ -1,8 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using static bottlenoselabs.SDL.Interop;
-
 namespace bottlenoselabs.SDL.Testing;
 
 /// <summary>
@@ -24,7 +22,7 @@ public sealed class GameGamepad
     ///     Presses a button, and releases it a frame later. Steps 2 frames.
     /// </summary>
     /// <param name="button">The button.</param>
-    public void Press(SDL_GamepadButton button)
+    public void Press(GamepadButton button)
     {
         ButtonDown(button);
         _driver.Step();
@@ -36,7 +34,7 @@ public sealed class GameGamepad
     ///     Holds a button down, from the next frame.
     /// </summary>
     /// <param name="button">The button.</param>
-    public void ButtonDown(SDL_GamepadButton button)
+    public void ButtonDown(GamepadButton button)
     {
         SetButton(button, isDown: true);
     }
@@ -45,7 +43,7 @@ public sealed class GameGamepad
     ///     Releases a button, from the next frame.
     /// </summary>
     /// <param name="button">The button.</param>
-    public void ButtonUp(SDL_GamepadButton button)
+    public void ButtonUp(GamepadButton button)
     {
         SetButton(button, isDown: false);
     }
@@ -57,8 +55,8 @@ public sealed class GameGamepad
     /// <param name="y">From -1, up, to 1, down.</param>
     public void MoveLeftStick(float x, float y)
     {
-        SetAxis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX, ToAxisValue(x));
-        SetAxis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTY, ToAxisValue(y));
+        SetAxis(GamepadAxis.LeftX, ToAxisValue(x));
+        SetAxis(GamepadAxis.LeftY, ToAxisValue(y));
     }
 
     /// <summary>
@@ -68,8 +66,8 @@ public sealed class GameGamepad
     /// <param name="y">From -1, up, to 1, down.</param>
     public void MoveRightStick(float x, float y)
     {
-        SetAxis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTX, ToAxisValue(x));
-        SetAxis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTY, ToAxisValue(y));
+        SetAxis(GamepadAxis.RightX, ToAxisValue(x));
+        SetAxis(GamepadAxis.RightY, ToAxisValue(y));
     }
 
     /// <summary>
@@ -78,7 +76,7 @@ public sealed class GameGamepad
     /// <param name="amount">From 0, released, to 1.</param>
     public void PullLeftTrigger(float amount)
     {
-        SetAxis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFT_TRIGGER, ToTriggerValue(amount));
+        SetAxis(GamepadAxis.LeftTrigger, ToTriggerValue(amount));
     }
 
     /// <summary>
@@ -87,7 +85,7 @@ public sealed class GameGamepad
     /// <param name="amount">From 0, released, to 1.</param>
     public void PullRightTrigger(float amount)
     {
-        SetAxis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, ToTriggerValue(amount));
+        SetAxis(GamepadAxis.RightTrigger, ToTriggerValue(amount));
     }
 
     /// <summary>
@@ -95,7 +93,7 @@ public sealed class GameGamepad
     /// </summary>
     public void Disconnect()
     {
-        _driver.SendInput(TestCommand.DisconnectGamepad, _id, static _ => { });
+        _driver.SendInput(TestCommand.DisconnectJoystick, _id, static _ => { });
     }
 
     internal static short ToAxisValue(float value)
@@ -109,10 +107,10 @@ public sealed class GameGamepad
         return (short)MathF.Round(short.MinValue + (Math.Clamp(amount, 0, 1) * ushort.MaxValue));
     }
 
-    private void SetButton(SDL_GamepadButton button, bool isDown)
+    private void SetButton(GamepadButton button, bool isDown)
     {
         _driver.SendInput(
-            TestCommand.GamepadButton,
+            TestCommand.JoystickButton,
             _id,
             writer =>
             {
@@ -121,10 +119,10 @@ public sealed class GameGamepad
             });
     }
 
-    private void SetAxis(SDL_GamepadAxis axis, short value)
+    private void SetAxis(GamepadAxis axis, short value)
     {
         _driver.SendInput(
-            TestCommand.GamepadAxis,
+            TestCommand.JoystickAxis,
             _id,
             writer =>
             {

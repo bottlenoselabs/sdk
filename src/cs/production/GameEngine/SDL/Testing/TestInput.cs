@@ -5,25 +5,28 @@ namespace bottlenoselabs.SDL;
 
 /// <summary>
 ///     Puts a test's input in SDL's queue as the events that a real keyboard, mouse or touch screen would cause. It doesn't move the
-///     computer's own mouse. Gamepads are SDL's virtual ones, which a game uses like any other.
+///     computer's own mouse. Joysticks and gamepads are SDL's virtual ones, which a game uses like any other.
 /// </summary>
 internal sealed unsafe class TestInput : IDisposable
 {
     private const ulong TouchDeviceId = 1;
+    private const uint PenId = 1;
 
-    private readonly Dictionary<uint, IntPtr> _gamepads = [];
+    private readonly Dictionary<uint, IntPtr> _joysticks = [];
     private readonly Dictionary<int, Vector2> _fingers = [];
     private readonly List<IntPtr> _texts = [];
     private uint _mouseButtons;
     private int? _mouseFinger;
+    private Vector2 _penPosition;
+    private uint _penState = SDL_PEN_INPUT_IN_PROXIMITY;
 
     public Vector2 MousePosition { get; private set; }
 
     public void Dispose()
     {
-        foreach (var gamepad in _gamepads.Keys.ToArray())
+        foreach (var joystick in _joysticks.Keys.ToArray())
         {
-            DisconnectGamepad(gamepad);
+            DisconnectJoystick(joystick);
         }
 
         FreeTexts();
@@ -218,50 +221,114 @@ internal sealed unsafe class TestInput : IDisposable
     public uint ConnectGamepad()
     {
         var description = default(SDL_VirtualJoystickDesc);
-        description.version = (uint)sizeof(SDL_VirtualJoystickDesc);
         description.type = (ushort)SDL_JoystickType.SDL_JOYSTICK_TYPE_GAMEPAD;
         description.naxes = (ushort)SDL_GamepadAxis.SDL_GAMEPAD_AXIS_COUNT;
         description.nbuttons = (ushort)SDL_GamepadButton.SDL_GAMEPAD_BUTTON_COUNT;
         description.name = (CString)"Test gamepad"u8;
+        return Connect(description);
+    }
 
+    public uint ConnectJoystick(
+        int axesCount,
+        int buttonsCount,
+        int hatsCount)
+    {
+        var description = default(SDL_VirtualJoystickDesc);
+        description.type = (ushort)SDL_JoystickType.SDL_JOYSTICK_TYPE_FLIGHT_STICK;
+        description.naxes = (ushort)axesCount;
+        description.nbuttons = (ushort)buttonsCount;
+        description.nhats = (ushort)hatsCount;
+        description.name = (CString)"Test joystick"u8;
+        return Connect(description);
+    }
+
+    public void DisconnectJoystick(uint joystick)
+    {
+        SDL_CloseJoystick(GetJoystick(joystick));
+        _joysticks.Remove(joystick);
+        _ = SDL_DetachVirtualJoystick(new SDL_JoystickID { Data = joystick });
+    }
+
+    public void SetJoystickButton(
+        uint joystick,
+        int button,
+        bool isDown)
+    {
+        Check(SDL_SetJoystickVirtualButton(GetJoystick(joystick), button, isDown), "button");
+    }
+
+    public void SetJoystickAxis(
+        uint joystick,
+        int axis,
+        short value)
+    {
+        Check(SDL_SetJoystickVirtualAxis(GetJoystick(joystick), axis, value), "axis");
+    }
+
+    public void SetJoystickHat(
+        uint joystick,
+        int hat,
+        JoystickHat value)
+    {
+        Check(SDL_SetJoystickVirtualHat(GetJoystick(joystick), hat, (byte)value), "hat");
+    }
+
+    public void MovePen(Window window, Vector2 position)
+    {
+        _penPosition = position;
+        var e = default(SDL_Event);
+        e.pmotion.type = SDL_EventType.SDL_EVENT_PEN_MOTION;
+        e.pmotion.windowID = SDL_GetWindowID(window.HandleTyped);
+        e.pmotion.which.Data = PenId;
+        e.pmotion.pen_state.Data = _penState;
+        e.pmotion.x = position.X;
+        e.pmotion.y = position.Y;
+        Push(ref e);
+    }
+
+    public void SetPenAxis(
+        Window window,
+        PenAxis axis,
+        float value)
+    {
+        // A pen touches the surface when it's pressed
+        if (axis == PenAxis.Pressure)
+        {
+            _penState = SDL_PEN_INPUT_IN_PROXIMITY | (value > 0 ? SDL_PEN_INPUT_DOWN : 0);
+        }
+
+        var e = default(SDL_Event);
+        e.paxis.type = SDL_EventType.SDL_EVENT_PEN_AXIS;
+        e.paxis.windowID = SDL_GetWindowID(window.HandleTyped);
+        e.paxis.which.Data = PenId;
+        e.paxis.pen_state.Data = _penState;
+        e.paxis.x = _penPosition.X;
+        e.paxis.y = _penPosition.Y;
+        e.paxis.axis = (SDL_PenAxis)axis;
+        e.paxis.value = value;
+        Push(ref e);
+    }
+
+    private uint Connect(SDL_VirtualJoystickDesc description)
+    {
+        description.version = (uint)sizeof(SDL_VirtualJoystickDesc);
         var id = SDL_AttachVirtualJoystick(&description);
         // Setting its buttons needs it open, also when the game doesn't open it
         var joystick = id.Data == 0 ? null : SDL_OpenJoystick(id);
         if (joystick == null)
         {
-            throw new InvalidOperationException($"The gamepad can't be connected: {Error.GetMessage()}");
+            throw new InvalidOperationException($"The {CString.ToString(description.name)} can't be connected: {Error.GetMessage()}");
         }
 
-        _gamepads.Add(id.Data, (IntPtr)joystick);
+        _joysticks.Add(id.Data, (IntPtr)joystick);
         return id.Data;
     }
 
-    public void DisconnectGamepad(uint gamepad)
+    private static void Check(bool isSuccess, string part)
     {
-        SDL_CloseJoystick(GetJoystick(gamepad));
-        _gamepads.Remove(gamepad);
-        _ = SDL_DetachVirtualJoystick(new SDL_JoystickID { Data = gamepad });
-    }
-
-    public void SetGamepadButton(
-        uint gamepad,
-        int button,
-        bool isDown)
-    {
-        if (!SDL_SetJoystickVirtualButton(GetJoystick(gamepad), button, isDown))
+        if (!isSuccess)
         {
-            throw new InvalidOperationException($"The gamepad's button can't be set: {Error.GetMessage()}");
-        }
-    }
-
-    public void SetGamepadAxis(
-        uint gamepad,
-        int axis,
-        short value)
-    {
-        if (!SDL_SetJoystickVirtualAxis(GetJoystick(gamepad), axis, value))
-        {
-            throw new InvalidOperationException($"The gamepad's axis can't be set: {Error.GetMessage()}");
+            throw new InvalidOperationException($"The {part} can't be set: {Error.GetMessage()}");
         }
     }
 
@@ -289,11 +356,11 @@ internal sealed unsafe class TestInput : IDisposable
         }
     }
 
-    private SDL_Joystick* GetJoystick(uint gamepad)
+    private SDL_Joystick* GetJoystick(uint id)
     {
-        return _gamepads.TryGetValue(gamepad, out var joystick)
+        return _joysticks.TryGetValue(id, out var joystick)
             ? (SDL_Joystick*)joystick
-            : throw new InvalidOperationException("The gamepad isn't connected.");
+            : throw new InvalidOperationException("It isn't connected.");
     }
 
     private static uint GetModifier(uint key)
