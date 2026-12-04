@@ -13,11 +13,13 @@
     <PackageTags>assets;game;shaders;HLSL;SPIR-V;MSL;DXIL;SDL</PackageTags>
     <!-- This package's own readme, not the repository's -->
     <_UseRepositoryPackageReadme>false</_UseRepositoryPackageReadme>
+    <!-- The analyzers in build/CodeStyle/, which aren't for projects to reference -->
+    <NoWarn>$(NoWarn);NU5100</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="README.md" />
-    <None Include="build/bottlenoselabs.Assetyard.Shaders.props" Pack="true" PackagePath="build/" />
+    <None Include="build/bottlenoselabs.Assetyard.Shaders.props;build/bottlenoselabs.Assetyard.Shaders.targets" Pack="true" PackagePath="build/" />
   </ItemGroup>
 
   <!-- The analyzers, which compilers load from the package's analyzers/ folder: built first, but not referenced -->
@@ -30,6 +32,17 @@
     </MSBuild>
     <ItemGroup>
       <None Include="@(_ShaderAnalyzersAssembly)" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    </ItemGroup>
+  </Target>
+
+  <!-- The SDKs' code style rules and their fixes, which build/bottlenoselabs.Assetyard.Shaders.targets adds to shaders only. Built first, because
+       src/cs/Directory.Build.targets references them -->
+  <Target Name="_PackCodeStyleAnalyzers" BeforeTargets="_GetPackageFiles">
+    <MSBuild Projects="../../Sdks/Sdk.Analyzers/Sdk.Analyzers.csproj;../../Sdks/Sdk.Analyzers.CodeFixes/Sdk.Analyzers.CodeFixes.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_CodeStyleAssembly" />
+    </MSBuild>
+    <ItemGroup>
+      <None Include="@(_CodeStyleAssembly)" Pack="true" PackagePath="build/CodeStyle/" Visible="false" />
     </ItemGroup>
   </Target>
 

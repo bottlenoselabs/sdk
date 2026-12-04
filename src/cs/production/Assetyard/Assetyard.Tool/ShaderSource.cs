@@ -1,10 +1,12 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using bottlenoselabs.Assetyard.Shaders.Analyzers;
+using bottlenoselabs.Sdk.Analyzers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
@@ -32,6 +34,9 @@ internal static partial class ShaderSource
     // The feature is for the lines that start with #:, which are for the .NET SDK and editors
     private static readonly CSharpParseOptions ParseOptions =
         new CSharpParseOptions(LanguageVersion.Latest).WithFeatures([new KeyValuePair<string, string>("FileBasedProgram", "true")]);
+
+    // The ones that the bottlenoselabs.Assetyard.Shaders package has for editors
+    private static readonly ImmutableArray<DiagnosticAnalyzer> Analyzers = [new ShaderAnalyzer(), new ParameterLinesAnalyzer(), new DocumentationAnalyzer()];
 
     private static readonly Lazy<MetadataReference[]> References = new(() =>
         ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
@@ -68,8 +73,8 @@ internal static partial class ShaderSource
     }
 
     /// <summary>
-    ///     Translates a shader to HLSL, with the analyzer's warnings about it, each on a line. Throws <see cref="InvalidDataException" /> with
-    ///     the errors: those of the compiler, of the analyzer, and warnings that .editorconfig makes errors.
+    ///     Translates a shader to HLSL, with the analyzers' warnings about it, each on a line. Throws <see cref="InvalidDataException" /> with
+    ///     the errors: those of the compiler, of the analyzers, and warnings that .editorconfig makes errors.
     /// </summary>
     public static (string Hlsl, string? Warnings) Translate(string path)
     {
@@ -87,14 +92,14 @@ internal static partial class ShaderSource
     }
 
     /// <summary>
-    ///     Gets what the analyzer says about a shader, with the options in the .editorconfig files.
+    ///     Gets what the analyzers say about a shader, with the options in the .editorconfig files.
     /// </summary>
     public static IReadOnlyList<Diagnostic> Analyze(CSharpCompilation compilation)
     {
         var editorConfig = EditorConfig.Read(compilation.SyntaxTrees);
         return compilation
             .WithOptions(compilation.Options.WithSyntaxTreeOptionsProvider(new EditorConfigSeverities(editorConfig)))
-            .WithAnalyzers([new ShaderAnalyzer()], new AnalyzerOptions([], new EditorConfigOptions(editorConfig)))
+            .WithAnalyzers(Analyzers, new AnalyzerOptions([], new EditorConfigOptions(editorConfig)))
             .GetAnalyzerDiagnosticsAsync()
             .GetAwaiter()
             .GetResult();
