@@ -33,10 +33,18 @@ internal static class Games
 
     public static string GetPath(string name)
     {
-        var path = typeof(Games).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(attribute => attribute.Key == name).Value!;
+        var path = GetAssemblyPath(name);
         // CI runs the tests once without the library, with the others, and then with it and the dummy driver: then it has to be there
         Assert.SkipUnless(HasNativeLibrary(path, "SDL3") || HasDummyDriver, "Needs the native SDL library: run ext/build-sdl.sh");
         return path;
+    }
+
+    /// <summary>
+    ///     Gets the path of something else that's built with the tests.
+    /// </summary>
+    public static string GetAssemblyPath(string name)
+    {
+        return typeof(Games).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(attribute => attribute.Key == name).Value!;
     }
 
     public static bool HasNativeLibrary(string gamePath, string name)

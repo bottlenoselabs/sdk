@@ -34,6 +34,20 @@ public sealed partial class ShaderTranslatorTests : IDisposable
     [InlineData("return Saturate(MathF.Sqrt(2) + Vector3.Dot(Vector3.One, Vector3.One));", "return saturate((sqrt(2.0f) + dot(((float3)1), ((float3)1))));")]
     [InlineData("var v = Vector3.One; return v.Length() + v.LengthSquared();", "return (length(v) + dot(v, v));")]
     [InlineData("return Lerp(amount: 0.5f, a: 1, b: 2);", "return lerp(1.0f, 2.0f, 0.5f);")]
+    // Matrices: .NET's vectors are rows, on the left, and * isn't HLSL's
+    [InlineData("var m = Matrix4x4.Identity; var n = m * m; return n.M11;", "float4x4 n = mul(m, m);")]
+    [InlineData("var m = Matrix4x4.Identity; m *= m; return m.M11;", "m = mul(m, m);")]
+    [InlineData("var m = Matrix4x4.Identity; m *= 2; return m.M11;", "m *= 2.0f;")]
+    [InlineData("var m = Matrix4x4.Identity * 2; return m.M34;", "return m._34;")]
+    [InlineData("var m = Matrix4x4.Identity; return m == -m ? 1 : 0;", "all(m == (-m))")]
+    [InlineData("var m = Matrix4x4.Identity; var v = Vector4.Transform(Vector4.One, m); return v.X;", "mul(((float4)1), m);")]
+    [InlineData("var m = Matrix4x4.Identity; var v = Vector4.Transform(Vector3.One, m); return v.X;", "mul(float4(((float3)1), 1.0f), m);")]
+    [InlineData("var m = Matrix4x4.Identity; var v = Vector4.Transform(Vector2.One, m); return v.X;", "mul(float4(((float2)1), 0.0f, 1.0f), m);")]
+    [InlineData("var m = Matrix4x4.Identity; var v = Vector3.Transform(Vector3.One, m); return v.X;", "mul(float4(((float3)1), 1.0f), m).xyz;")]
+    [InlineData("var m = Matrix4x4.Identity; var v = Vector3.TransformNormal(Vector3.One, m); return v.X;", "mul(float4(((float3)1), 0.0f), m).xyz;")]
+    [InlineData("var m = Matrix4x4.Identity; var v = Vector2.TransformNormal(Vector2.One, m); return v.X;", "mul(float4(((float2)1), 0.0f, 0.0f), m).xy;")]
+    [InlineData("var m = Matrix4x4.Identity; m.Translation = Vector3.One; return m[3, 1] + m[2].X + m.W.Y;", "return ((m[3][1] + m[2].x) + m[3].y);")]
+    [InlineData("var m = Matrix4x4.Transpose(Matrix4x4.Identity); return m.GetDeterminant();", "return determinant(m);")]
     // Statements
     [InlineData("var a = 0f; while (a < 2) { a++; if (a == 1) { continue; } break; } return a;", "while ((a < 2.0f))")]
     [InlineData("var a = 0f; do { a += 1; } while (a < 2); return a;", "while ((a < 2.0f));")]
@@ -55,6 +69,9 @@ public sealed partial class ShaderTranslatorTests : IDisposable
     [InlineData("float F() { return 1; } return F();", "a shader can't use this C#: float F()")]
     [InlineData("float a; var b = a = 1; return b;", "a shader can't use this C#: a = 1")]
     [InlineData("return MathF.Cbrt(1);", "a shader can't use this C#: MathF.Cbrt(1)")]
+    [InlineData("return Matrix4x4.Invert(Matrix4x4.Identity, out var m) ? m.M11 : 0;", "a shader can't use this C#: Matrix4x4.Invert(Matrix4x4.Identity, out var m)")]
+    [InlineData("return Matrix4x4.CreateRotationX(1).M11;", "a shader can't use this C#: Matrix4x4.CreateRotationX(1)")]
+    [InlineData("return Vector3.Transform(Vector3.One, Quaternion.Identity).X;", "a shader can't use System.Numerics.Quaternion")]
     [InlineData("return undefined;", "CS0103")]
     public void SaysWhichCodeAShaderCannotHave(string code, string expected)
     {
@@ -89,9 +106,27 @@ public sealed partial class ShaderTranslatorTests : IDisposable
         Assert.Contains("return float4((first_Color * first_Time), third.x);", hlsl, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void MatricesInUniformsHaveTheirRowsAsInMemory()
+    {
+        var hlsl = Translate(
+            """
+            public record struct Uniforms(Matrix4x4 World, Matrix4x4 ViewProjection, float Time);
+            public sealed class Test([VertexUniforms] Uniforms uniforms, [VertexUniforms] Matrix4x4 other) : Shader
+            {
+                public Vector4 VertexMain() => Vector4.Transform(Vector3.One, uniforms.World * uniforms.ViewProjection * other);
+            }
+            """);
+        Assert.Contains("row_major float4x4 uniforms_World : packoffset(c0);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("row_major float4x4 uniforms_ViewProjection : packoffset(c4);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("float uniforms_Time : packoffset(c8.x);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("mul(float4(((float3)1), 1.0f), mul(mul(uniforms_World, uniforms_ViewProjection), other))", hlsl, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("Vector3 A, Vector2 B", "B is at byte 12 and goes across a multiple of 16 bytes")]
     [InlineData("bool A", "a bool can't be in uniforms: use a uint")]
+    [InlineData("float A, Matrix4x4 B", "B is a matrix at byte 4, and GPUs need those at a multiple of 16 bytes: put matrices first")]
     [InlineData("double A", "a struct in a struct can't be in uniforms yet")]
     public void SaysWhichUniformsGpusCannotRead(string fields, string expected)
     {

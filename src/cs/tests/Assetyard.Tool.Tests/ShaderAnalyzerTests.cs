@@ -118,6 +118,7 @@ public sealed class ShaderAnalyzerTests : IDisposable
     [InlineData("BLSHADER0005", "public sealed class Test : Shader { public float FragmentMain() => 1; }")]
     [InlineData("BLSHADER0005", "public struct V { public Vector4 A; } public sealed class Test : Shader { public V VertexMain() => default; }")]
     [InlineData("BLSHADER0006", "public struct V { [Position] public Vector3 A; } public sealed class Test : Shader { public V VertexMain() => default; }")]
+    [InlineData("BLSHADER0006", "public struct V { [Position] public Vector4 A; public Matrix4x4 B; } public sealed class Test : Shader { public V VertexMain() => default; }")]
     [InlineData("BLSHADER0007", "public sealed class Test : Shader { public void ComputeMain() { } }")]
     [InlineData("BLSHADER0011", "public sealed class Test(float x) : Shader { public Vector4 FragmentMain() => new(x); }")]
     [InlineData("BLSHADER0012", "public sealed class Test([FragmentUniforms] bool x) : Shader { public Vector4 FragmentMain() => default; }")]

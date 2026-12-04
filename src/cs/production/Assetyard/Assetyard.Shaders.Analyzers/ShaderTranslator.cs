@@ -211,6 +211,21 @@ internal sealed partial class ShaderTranslator
         }
 
         var start = offset % RegisterSize;
+        if (IsMatrix(type))
+        {
+            if (start != 0)
+            {
+                throw Error(
+                    Diagnostics.UniformLayout,
+                    symbol,
+                    $"{symbol.Name} is a matrix at byte {offset}, and GPUs need those at a multiple of {RegisterSize} bytes: put matrices first");
+            }
+
+            // .NET has a matrix's rows one after the other in memory
+            _uniforms.Append($"    row_major {hlslType} {name} : packoffset(c{offset / RegisterSize});\n");
+            return;
+        }
+
         if (start + GetSize(type) > RegisterSize)
         {
             throw Error(
@@ -390,6 +405,7 @@ internal sealed partial class ShaderTranslator
             "Vector2" => 8,
             "Vector3" => 12,
             "Vector4" => 16,
+            "Matrix4x4" => 64,
             _ => 4
         };
     }
@@ -408,10 +424,16 @@ internal sealed partial class ShaderTranslator
                     "Vector2" => "float2",
                     "Vector3" => "float3",
                     "Vector4" => "float4",
+                    "Matrix4x4" => "float4x4",
                     _ => null
                 }
                 : null
         };
+    }
+
+    private static bool IsMatrix(ITypeSymbol? type)
+    {
+        return IsNumericsType(type) && type!.Name == "Matrix4x4";
     }
 
     private static bool IsNumericsType(ITypeSymbol? type)
@@ -494,7 +516,7 @@ internal sealed partial class ShaderTranslator
             if (hasSemantics)
             {
                 var isPosition = HasAttribute(field.Symbol, "PositionAttribute");
-                if (GetBuiltInType(field.Type) is null or "bool" || (isPosition && fieldTypes[i] != "float4"))
+                if (GetBuiltInType(field.Type) is null or "bool" or "float4x4" || (isPosition && fieldTypes[i] != "float4"))
                 {
                     throw Error(Diagnostics.StageField, field.Symbol, isPosition ? "[Position] is a Vector4" : "what a stage takes or returns has numbers and vectors in it");
                 }

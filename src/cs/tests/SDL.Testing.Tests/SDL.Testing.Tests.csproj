@@ -5,7 +5,7 @@
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>bottlenoselabs.SDL.Testing.Tests</RootNamespace>
-    <!-- For the lines that start with #: in Lava's shader -->
+    <!-- For the lines that start with #: in shaders -->
     <Features>$(Features);FileBasedProgram</Features>
   </PropertyGroup>
 
@@ -13,15 +13,17 @@
     <ProjectReference Include="../../production/GameEngine/SDL.Testing/SDL.Testing.csproj" />
   </ItemGroup>
 
-  <!-- Lava's shader, to run it on the CPU -->
+  <!-- The shaders of Lava and the test game, to run them on the CPU -->
   <ItemGroup>
     <ProjectReference Include="../../production/Assetyard/Assetyard.Shaders/Assetyard.Shaders.csproj" />
     <ProjectReference Include="../../production/Assetyard/Assetyard.Shaders.Analyzers/Assetyard.Shaders.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <Compile Include="../../games/Lava/LavaUniforms.cs;../../games/Lava/Assets/Raw/Shaders/*.cs" LinkBase="Lava" />
+    <Compile Include="../SDL.Testing.Tests.Game/MatrixUniforms.cs;../SDL.Testing.Tests.Game/Assets/Raw/Shaders/*.cs" LinkBase="Matrices" />
   </ItemGroup>
 
-  <!-- The games: built with the tests, but not part of them. GameFiles finds them by these names -->
+  <!-- The games, and Assetyard to cook a shader: built with the tests, but not part of them. Games finds them by these names -->
   <ItemGroup>
+    <ProjectReference Include="../../production/Assetyard/Assetyard.Tool/Assetyard.Tool.csproj" ReferenceOutputAssembly="false" OutputItemType="_GameAssembly" />
     <ProjectReference Include="../SDL.Testing.Tests.Game/SDL.Testing.Tests.Game.csproj" ReferenceOutputAssembly="false" OutputItemType="_GameAssembly" />
     <ProjectReference Include="../../games/Paddles/Paddles.csproj" ReferenceOutputAssembly="false" OutputItemType="_GameAssembly" />
     <ProjectReference Include="../../games/Lava/Lava.csproj" ReferenceOutputAssembly="false" OutputItemType="_GameAssembly" />
