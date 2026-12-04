@@ -124,6 +124,14 @@ internal abstract class Example(Game game)
     {
     }
 
+    public virtual void OnCameraApproved(Camera camera)
+    {
+    }
+
+    public virtual void OnCameraDenied(Camera camera)
+    {
+    }
+
     public virtual void OnUpdate(TimeSpan deltaTime)
     {
     }

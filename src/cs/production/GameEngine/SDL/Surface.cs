@@ -38,7 +38,8 @@ public sealed unsafe class Surface : NativeHandleTyped<SDL_Surface>
 
     /// <summary>
     ///     Gets the bytes of the pixels, row by row, with <see cref="Pitch" /> bytes for each row. Don't use them after the surface is
-    ///     disposed.
+    ///     disposed. In formats that store the brightness and the color apart, such as <see cref="bottlenoselabs.SDL.PixelFormat.Nv12" />, it's
+    ///     only the brightness.
     /// </summary>
     public Span<byte> Pixels => HandleTyped == null ? default : new Span<byte>(HandleTyped->pixels, HandleTyped->pitch * HandleTyped->h);
 

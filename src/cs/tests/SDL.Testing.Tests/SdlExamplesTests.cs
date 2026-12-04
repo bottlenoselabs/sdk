@@ -1,6 +1,9 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+
 namespace bottlenoselabs.SDL.Testing.Tests;
 
 /// <summary>
@@ -503,6 +506,196 @@ public sealed class SdlExamplesTests
         Assert.Equal(640 * 480, Count(game.TakeScreenshot(), Black));
     }
 
+    [Theory]
+    [InlineData("SimplePlayback")]
+    [InlineData("SimplePlaybackCallback")]
+    public void ToneIsPlayed(string name)
+    {
+        var samples = MemoryMarshal.Cast<byte, float>(Record(name));
+
+        // It goes up through 0 at the start of each wave. Two channels are the same, at 44100 Hz
+        var start = samples.IndexOfAnyExcept(0f);
+        const int Frames = 44100 / 5;
+        var waveCount = 0;
+        var peak = 0f;
+        for (var i = 1; i < Frames; i++)
+        {
+            var (previous, sample) = (samples[start + ((i - 1) * 2)], samples[start + (i * 2)]);
+            Assert.Equal(sample, samples[start + (i * 2) + 1]);
+            waveCount += previous <= 0 && sample > 0 ? 1 : 0;
+            peak = Math.Max(peak, sample);
+        }
+
+        Assert.InRange(waveCount, (440 / 5) - 1, (440 / 5) + 1);
+        Assert.InRange(peak, 0.99f, 1.01f);
+    }
+
+    [Fact]
+    public void SoundsAreLoadedAndMixed()
+    {
+        var one = MemoryMarshal.Cast<byte, short>(Record("LoadWav"));
+        var both = MemoryMarshal.Cast<byte, short>(Record("MultipleStreams"));
+        one = one[one.IndexOfAnyExcept((short)0)..];
+        both = both[both.IndexOfAnyExcept((short)0)..];
+
+        // A fifth of a second
+        const int Count = 44100 * 2 / 5;
+        Assert.InRange(one[..Count].IndexOfAnyExceptInRange((short)-5000, (short)5000), 0, Count);
+        Assert.InRange(both[..Count].IndexOfAnyExceptInRange((short)-5000, (short)5000), 0, Count);
+        Assert.False(one[..Count].SequenceEqual(both[..Count]));
+    }
+
+    [Fact]
+    public void PlanarData()
+    {
+        using var game = Start("PlanarData");
+        var screenshot = game.TakeScreenshot();
+        AssertColor(Blue, screenshot, 105, 175);
+        AssertColor(Blue, screenshot, 535, 265);
+        AssertColor(Black, screenshot, 320, 220);
+        Assert.NotEqual(0, Count(screenshot.Crop(134, 216, 32, 8), White));
+        Assert.NotEqual(0, Count(screenshot.Crop(470, 216, 40, 8), White));
+
+        // One at a time, also if the other is clicked at once
+        game.Click(150, 220);
+        game.Click(490, 220);
+        screenshot = game.TakeScreenshot();
+        AssertColor(Green, screenshot, 105, 175);
+        AssertColor(Blue, screenshot, 535, 265);
+
+        // The sound is over after half a second
+        game.WaitUntil(() => game.TakeScreenshot().GetPixel(105, 175) == Blue, TimeSpan.FromSeconds(20));
+        game.Click(490, 220, MouseButton.Right);
+        screenshot = game.TakeScreenshot();
+        AssertColor(Blue, screenshot, 105, 175);
+        AssertColor(Green, screenshot, 535, 265);
+    }
+
+    [Theory]
+    [InlineData(150, 0)]
+    [InlineData(490, 1)]
+    public void PlanarDataIsForOneSpeaker(int x, int channel)
+    {
+        var samples = MemoryMarshal.Cast<byte, short>(Record("PlanarData", game => game.Click(x, 220)));
+        var isPlayed = false;
+        for (var i = 0; i < samples.Length; i += 2)
+        {
+            isPlayed |= Math.Abs((int)samples[i + channel]) > 5000;
+            Assert.Equal(0, samples[i + 1 - channel]);
+        }
+
+        Assert.True(isPlayed);
+    }
+
+    [Fact]
+    public void ReadAndDraw()
+    {
+        var gray = new Rgba8U(0x99, 0x99, 0x99, 255);
+        using var game = Start("PlanarData");
+        var camera = game.ConnectCamera();
+        game.Press(KeyboardKey.Number2);
+        Assert.Equal("(camera 1) ReadAndDraw", GetTitle(game));
+
+        // Nothing to see without an answer
+        camera.AddFrame(320, 200, CreatePixels(320, 200, Red, Green));
+        game.Step(2);
+        var screenshot = game.TakeScreenshot();
+        Assert.Equal((640, 480), (screenshot.Width, screenshot.Height));
+        Assert.Equal(640 * 480, Count(screenshot, gray));
+
+        // The window gets the camera's size, and shows the last image until there's another one
+        camera.Approve();
+        game.Step(3);
+        screenshot = game.TakeScreenshot();
+        Assert.Contains(game.Output, line => line.Contains("Camera use approved by user!", StringComparison.Ordinal));
+        Assert.Equal((320, 200), (screenshot.Width, screenshot.Height));
+        Assert.Equal(160 * 200, Count(screenshot.Crop(0, 0, 160, 200), Red));
+        Assert.Equal(160 * 200, Count(screenshot.Crop(160, 0, 160, 200), Green));
+
+        camera.AddFrame(320, 200, CreatePixels(320, 200, Blue, White));
+        game.Step();
+        screenshot = game.TakeScreenshot();
+        Assert.Equal(160 * 200, Count(screenshot.Crop(0, 0, 160, 200), Blue));
+        Assert.Equal(160 * 200, Count(screenshot.Crop(160, 0, 160, 200), White));
+
+        // The other examples have the window as it was
+        game.Press(KeyboardKey.Number1);
+        screenshot = game.TakeScreenshot();
+        Assert.Equal((640, 480), (screenshot.Width, screenshot.Height));
+        AssertColor(Blue, screenshot, 105, 175);
+
+        // The answer is the same the next time
+        game.Press(KeyboardKey.Number2);
+        Assert.Equal("(camera 1) ReadAndDraw", GetTitle(game));
+        camera.AddFrame(320, 200, CreatePixels(320, 200, Green, Green));
+        game.Step();
+        Assert.Equal(320 * 200, Count(game.TakeScreenshot(), Green));
+        Assert.Equal(2, game.Output.Count(line => line.Contains("Camera use approved by user!", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void WithoutACameraTheOtherExamplesGoOn()
+    {
+        // If it's the first one, the program ends at once
+        var exception = Assert.Throws<InvalidOperationException>(() => Start("ReadAndDraw"));
+        Assert.Contains("exit code 1", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("Couldn't find any camera devices!", exception.Message, StringComparison.Ordinal);
+
+        using var game = Start("PlanarData");
+        game.Press(KeyboardKey.Number2);
+        AssertFailed(game);
+
+        // Someone can say no
+        game.Press(KeyboardKey.Number1);
+        var camera = game.ConnectCamera();
+        game.Press(KeyboardKey.Number2);
+        Assert.Equal(640 * 480, Count(game.TakeScreenshot(), new Rgba8U(0x99, 0x99, 0x99, 255)));
+        camera.Deny();
+        game.Step();
+        AssertFailed(game);
+        Assert.Contains(game.Output, line => line.Contains("Camera use denied by user!", StringComparison.Ordinal));
+
+        game.Press(KeyboardKey.Number2);
+        Assert.Equal("(pen 1) DrawingLines", GetTitle(game));
+        game.KeyDown(KeyboardKey.Escape);
+        game.Step();
+        Assert.Equal(0, game.WaitForExit());
+
+        static void AssertFailed(GameDriver game)
+        {
+            Assert.Equal("(camera 1) ReadAndDraw", GetTitle(game));
+            AssertText(White, game.TakeScreenshot(), (640 - (48 * 8)) / 2, 240, 48);
+        }
+    }
+
+    [Fact]
+    public void LoadBitmaps()
+    {
+        using var game = Start("LoadBitmaps");
+        var (gamepad, speaker, icon) = ((20, 200, 96, 60), (525, 180, 96, 96), (288, 375, 64, 64));
+        game.WaitUntil(
+            () =>
+            {
+                var screenshot = game.TakeScreenshot();
+                return IsThere(screenshot, gamepad) && IsThere(screenshot, speaker) && IsThere(screenshot, icon) &&
+                       IsThere(screenshot, (116, 156, 408, 167));
+            },
+            TimeSpan.FromSeconds(20));
+        var screenshot = game.TakeScreenshot();
+        AssertSpot(OliveSpot, screenshot, 116, 156);
+        AssertSpot(PurpleSpot, screenshot, 116, 156);
+
+        // Nothing is elsewhere
+        Assert.Equal(0, CountNotBlack(screenshot.Crop(0, 0, 640, 156)));
+        Assert.Equal(0, CountNotBlack(screenshot.Crop(0, 323, 640, 52)));
+        Assert.Equal(0, CountNotBlack(screenshot.Crop(0, 439, 640, 41)));
+
+        static bool IsThere(GameImage screenshot, (int X, int Y, int Width, int Height) area)
+        {
+            return CountNotBlack(screenshot.Crop(area.X, area.Y, area.Width, area.Height)) != 0;
+        }
+    }
+
     [Fact]
     public void DrawingLines()
     {
@@ -643,8 +836,67 @@ public sealed class SdlExamplesTests
     private static GameDriver Start(string name)
     {
         var game = GameDriver.Start(Games.GetPath("SdlExamples"), new GameDriverOptions { Arguments = [name] });
-        game.Step();
-        return game;
+        try
+        {
+            game.Step();
+            return game;
+        }
+        catch
+        {
+            game.Dispose();
+            throw;
+        }
+    }
+
+    // What an example plays, with SDL's driver that writes it to a file. It takes as long as it does to hear it
+    private static byte[] Record(string name, Action<GameDriver>? start = null)
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            var options = new GameDriverOptions
+            {
+                Arguments = [name],
+                Environment = { ["SDL_AUDIO_DRIVER"] = "disk", ["SDL_AUDIO_DISK_OUTPUT_FILE"] = path }
+            };
+            using (var game = GameDriver.Start(Games.GetPath("SdlExamples"), options))
+            {
+                game.Step();
+                start?.Invoke(game);
+                var time = Stopwatch.StartNew();
+                while (time.Elapsed < TimeSpan.FromSeconds(1))
+                {
+                    game.Step();
+                    Thread.Sleep(5);
+                }
+
+                game.KeyDown(KeyboardKey.Escape);
+                game.Step();
+                Assert.Equal(0, game.WaitForExit());
+            }
+
+            return File.ReadAllBytes(path);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    // The left half has one color, and the right half the other
+    private static byte[] CreatePixels(
+        int width,
+        int height,
+        Rgba8U left,
+        Rgba8U right)
+    {
+        var pixels = new Rgba8U[width * height];
+        for (var i = 0; i < pixels.Length; i++)
+        {
+            pixels[i] = i % width < width / 2 ? left : right;
+        }
+
+        return MemoryMarshal.AsBytes(pixels.AsSpan()).ToArray();
     }
 
     // A new message is at the top, and moves down by 137 pixels in a second

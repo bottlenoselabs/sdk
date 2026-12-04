@@ -2,7 +2,7 @@
 # Turns a published game folder into the platform's app format, in place. Run by bottlenoselabs.Sdk.GameApp after `dotnet publish`.
 #   macOS: <name>.app bundle with Info.plist, an .icns icon, and an ad-hoc code signature
 #   Linux: <name>.AppDir (launcher, .desktop file, icon) that appimagetool turns into one AppImage file
-# Usage: Package.sh <osx|linux> <publish folder> <executable name> <display name> <bundle identifier> <version> <minimum macOS version> <icon PNG>
+# Usage: Package.sh <osx|linux> <publish folder> <executable name> <display name> <bundle identifier> <version> <minimum macOS version> <icon PNG> [camera usage]
 set -euo pipefail
 
 os="$1"
@@ -13,6 +13,8 @@ bundle_identifier="$5"
 version="$6"
 minimum_macos_version="$7"
 icon="$8"
+# Empty for a game without a camera
+camera_usage="${9:-}"
 
 cd "$publish_dir"
 
@@ -61,6 +63,14 @@ case "$os" in
         iconutil --convert icns --output "$app/Contents/Resources/$executable.icns" "$iconset"
         rm -rf "$(dirname "$iconset")"
 
+        # macOS shows this text when it asks whether the game can use the camera, and ends a game that doesn't have it
+        camera_entry=""
+        if [[ -n "$camera_usage" ]]; then
+            camera_entry="
+  <key>NSCameraUsageDescription</key>
+  <string>$(xml_escape "$camera_usage")</string>"
+        fi
+
         cat > "$app/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -89,7 +99,7 @@ case "$os" in
   <key>LSApplicationCategoryType</key>
   <string>public.app-category.games</string>
   <key>LSMinimumSystemVersion</key>
-  <string>$(xml_escape "$minimum_macos_version")</string>
+  <string>$(xml_escape "$minimum_macos_version")</string>$camera_entry
   <key>NSHighResolutionCapable</key>
   <true/>
 </dict>

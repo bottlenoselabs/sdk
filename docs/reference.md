@@ -262,6 +262,7 @@ Wraps `Microsoft.NET.Sdk`. See [Games](games.md).
 | `GameAppDisplayName` | `$(Product)` |
 | `GameAppBundleIdentifier` | `com.<company>.<assembly name>` in lowercase, or `com.<assembly name>` when `Company` is not set |
 | `GameAppMinimumMacOSVersion` | `15.0` |
+| `GameAppCameraUsageDescription` | Not set. A game that uses a camera needs it on macOS: what for, as macOS shows when it asks |
 | `IsEnabledPublishDebugSymbols` | Not set: debug symbols are left out of the published game. Set to `true` to publish them |
 | `IsEnabledRuntimeMarshalling` | Not set: the assembly has `[DisableRuntimeMarshalling]`. Set to `true` to turn runtime marshalling back on |
 | `PublishDocumentationFile`, `PublishReferencesDocumentationFiles` | `false` |

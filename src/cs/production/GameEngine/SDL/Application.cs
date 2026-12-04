@@ -526,6 +526,13 @@ public abstract unsafe partial class Application : Disposable
                     break;
                 }
 
+            case SDL_EventType.SDL_EVENT_CAMERA_DEVICE_APPROVED:
+            case SDL_EventType.SDL_EVENT_CAMERA_DEVICE_DENIED:
+                {
+                    HandleCameraEvent(e.cdevice);
+                    break;
+                }
+
             case SDL_EventType.SDL_EVENT_PEN_MOTION:
                 {
                     HandlePenMotionEvent(e.pmotion);

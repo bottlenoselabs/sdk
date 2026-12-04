@@ -57,16 +57,58 @@ public sealed unsafe class NativeFileSystem : Disposable
             return false;
         }
 
-        var file2 = _poolFile.GetOrCreate();
-        if (file2 == null)
+        var createdFile = CreateFile(fullFilePath, (IntPtr)filePointer, (int)dataSize);
+        file = createdFile!;
+        return createdFile != null;
+    }
+
+    /// <summary>
+    ///     Creates a queue that loads files in the background.
+    /// </summary>
+    /// <returns>The queue.</returns>
+    /// <exception cref="NativeFunctionFailedException">Native function failed.</exception>
+    public NativeFileQueue CreateQueue()
+    {
+        var handle = SDL_CreateAsyncIOQueue();
+        if (handle == null)
         {
-            SDL_free(filePointer);
-            file = null!;
+            Error.NativeFunctionFailed(nameof(SDL_CreateAsyncIOQueue), isExceptionThrown: true);
+        }
+
+        return new NativeFileQueue(this, handle);
+    }
+
+    /// <summary>
+    ///     Attempts to load the sound of a WAV file.
+    /// </summary>
+    /// <param name="filePath">
+    ///     The path to the file. If the path is relative, it is assumed to be relative to
+    ///     <see cref="AppContext.BaseDirectory" />.
+    /// </param>
+    /// <param name="audio">The sound if successfully loaded; otherwise, <c>null</c>.</param>
+    /// <returns><c>true</c> if the sound was successfully loaded; otherwise, <c>false</c>.</returns>
+    /// <remarks>
+    ///     <para>
+    ///         <see cref="TryLoadAudio" /> is not thread safe.
+    ///     </para>
+    /// </remarks>
+    public bool TryLoadAudio(string filePath, [NotNullWhen(true)] out AudioData? audio)
+    {
+        SDL_AudioSpec spec;
+        byte* data;
+        uint size;
+        _filePathAllocator.Reset();
+        var filePathC = _filePathAllocator.AllocateCString(GetFullFilePath(filePath));
+        bool isSuccess = SDL_LoadWAV(filePathC, &spec, &data, &size);
+        _filePathAllocator.Reset();
+        if (!isSuccess)
+        {
+            Error.NativeFunctionFailed(nameof(SDL_LoadWAV));
+            audio = null;
             return false;
         }
 
-        file = file2;
-        file.Set(fullFilePath, (IntPtr)filePointer, (int)dataSize);
+        audio = new AudioData(new AudioSpec(spec), data, (int)size);
         return true;
     }
 
@@ -91,7 +133,7 @@ public sealed unsafe class NativeFileSystem : Disposable
     ///         Loads BMP and PNG files.
     ///     </para>
     ///     <para>
-    ///         <see cref="TryLoadImage" /> is not thread safe.
+    ///         <see cref="TryLoadImage(string, out Surface?, PixelFormat?)" /> is not thread safe.
     ///     </para>
     /// </remarks>
     public bool TryLoadImage(
@@ -99,42 +141,48 @@ public sealed unsafe class NativeFileSystem : Disposable
         [NotNullWhen(true)] out Surface? surface,
         PixelFormat? desiredPixelFormat = null)
     {
-        if (desiredPixelFormat != null &&
-            (desiredPixelFormat.Value == PixelFormat.Unknown || !Enum.IsDefined(desiredPixelFormat.Value)))
-        {
-            throw new ArgumentException("Invalid desired pixel format.");
-        }
-
+        ThrowIfInvalid(desiredPixelFormat);
         var fullFilePath = GetFullFilePath(filePath);
 
         _filePathAllocator.Reset();
         var fullFilePathC = _filePathAllocator.AllocateCString(fullFilePath);
         var surfacePointer = SDL_LoadSurface(fullFilePathC);
         _filePathAllocator.Reset();
-        if (surfacePointer == null)
+        return TryCreateSurface(surfacePointer, nameof(SDL_LoadSurface), desiredPixelFormat, out surface);
+    }
+
+    /// <summary>
+    ///     Attempts to create a new <see cref="Surface" /> instance from an image file that's loaded already, such as with a
+    ///     <see cref="NativeFileQueue" />.
+    /// </summary>
+    /// <param name="file">The file. It isn't needed for the surface anymore after this.</param>
+    /// <param name="surface">The resulting surface if the file is an image; otherwise, <c>null</c>.</param>
+    /// <param name="desiredPixelFormat">
+    ///     The desired pixel format of the image. Use <c>null</c> to have the image in the same pixel format as the file format.
+    /// </param>
+    /// <returns><c>true</c> if the file is an image; otherwise, <c>false</c>.</returns>
+    /// <exception cref="ArgumentException">Invalid <paramref name="desiredPixelFormat" />.</exception>
+    /// <remarks>
+    ///     <para>
+    ///         Reads BMP and PNG files.
+    ///     </para>
+    /// </remarks>
+    public bool TryLoadImage(
+        NativeFile file,
+        [NotNullWhen(true)] out Surface? surface,
+        PixelFormat? desiredPixelFormat = null)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        ThrowIfInvalid(desiredPixelFormat);
+        var stream = SDL_IOFromMem((void*)file.Data, (ulong)file.Size);
+        if (stream == null)
         {
-            Error.NativeFunctionFailed(nameof(SDL_LoadSurface));
+            Error.NativeFunctionFailed(nameof(SDL_IOFromMem));
             surface = null;
             return false;
         }
 
-        var desiredPixelFormat2 = (SDL_PixelFormat)(desiredPixelFormat ?? PixelFormat.Unknown);
-        if (desiredPixelFormat != null && surfacePointer->format != desiredPixelFormat2)
-        {
-            var convertedSurfacePointer = SDL_ConvertSurface(surfacePointer, desiredPixelFormat2);
-            if (convertedSurfacePointer == null)
-            {
-                Error.NativeFunctionFailed(nameof(SDL_ConvertSurface));
-                surface = null;
-                return false;
-            }
-
-            SDL_DestroySurface(surfacePointer);
-            surfacePointer = convertedSurfacePointer;
-        }
-
-        surface = new Surface(surfacePointer);
-        return true;
+        return TryCreateSurface(SDL_LoadSurface_IO(stream, true), nameof(SDL_LoadSurface_IO), desiredPixelFormat, out surface);
     }
 
     /// <summary>
@@ -226,6 +274,79 @@ public sealed unsafe class NativeFileSystem : Disposable
     {
         _poolFile.Dispose();
         _filePathAllocator.Dispose();
+    }
+
+    internal bool TryLoadFileAsync(
+        string filePath,
+        SDL_AsyncIOQueue* queue,
+        IntPtr id)
+    {
+        _filePathAllocator.Reset();
+        var filePathC = _filePathAllocator.AllocateCString(GetFullFilePath(filePath));
+        bool isSuccess = SDL_LoadFileAsync(filePathC, queue, (void*)id);
+        _filePathAllocator.Reset();
+        if (!isSuccess)
+        {
+            Error.NativeFunctionFailed(nameof(SDL_LoadFileAsync));
+        }
+
+        return isSuccess;
+    }
+
+    // Takes over the data. It's null if the file system is disposed
+    internal NativeFile? CreateFile(
+        string filePath,
+        IntPtr data,
+        int size)
+    {
+        var file = _poolFile.GetOrCreate();
+        if (file == null)
+        {
+            SDL_free((void*)data);
+            return null;
+        }
+
+        file.Set(GetFullFilePath(filePath), data, size);
+        return file;
+    }
+
+    private static void ThrowIfInvalid(PixelFormat? desiredPixelFormat)
+    {
+        if (desiredPixelFormat != null &&
+            (desiredPixelFormat.Value == PixelFormat.Unknown || !Enum.IsDefined(desiredPixelFormat.Value)))
+        {
+            throw new ArgumentException("Invalid desired pixel format.");
+        }
+    }
+
+    private static bool TryCreateSurface(
+        SDL_Surface* surfacePointer,
+        string functionName,
+        PixelFormat? desiredPixelFormat,
+        [NotNullWhen(true)] out Surface? surface)
+    {
+        surface = null;
+        if (surfacePointer == null)
+        {
+            Error.NativeFunctionFailed(functionName);
+            return false;
+        }
+
+        if (desiredPixelFormat is { } pixelFormat && surfacePointer->format != (SDL_PixelFormat)pixelFormat)
+        {
+            var convertedSurfacePointer = SDL_ConvertSurface(surfacePointer, (SDL_PixelFormat)pixelFormat);
+            SDL_DestroySurface(surfacePointer);
+            if (convertedSurfacePointer == null)
+            {
+                Error.NativeFunctionFailed(nameof(SDL_ConvertSurface));
+                return false;
+            }
+
+            surfacePointer = convertedSurfacePointer;
+        }
+
+        surface = new Surface(surfacePointer);
+        return true;
     }
 
     private static string GetFullFilePath(string filePath)

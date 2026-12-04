@@ -72,6 +72,15 @@ internal enum TestCommand : byte
     /// <summary>Text (string).</summary>
     SetClipboard,
 
+    /// <summary>Answer: the camera's ID (int).</summary>
+    ConnectCamera,
+
+    /// <summary>Camera (int), whether the person says yes (bool).</summary>
+    CameraPermission,
+
+    /// <summary>Camera (int), width and height (2 ints), and the pixels as RGBA, 4 bytes each.</summary>
+    CameraFrame,
+
     /// <summary>The command's name and argument (2 strings). Answer: the game's own (string).</summary>
     Custom
 }

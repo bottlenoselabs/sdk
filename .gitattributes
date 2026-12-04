@@ -28,6 +28,7 @@
 *.flac binary
 *.mp3 binary
 *.ogg binary
+*.raw binary
 *.wav binary
 
 # Fonts

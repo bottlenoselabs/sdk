@@ -545,6 +545,17 @@ public sealed class GameDriver : IDisposable
     }
 
     /// <summary>
+    ///     Connects a camera to the game, which has none without this. It's there at once, but the game may only look for cameras at its start.
+    /// </summary>
+    /// <returns>The camera.</returns>
+    public GameCamera ConnectCamera()
+    {
+        var id = 0;
+        Send(TestCommand.ConnectCamera, static _ => { }, reader => id = reader.ReadInt32());
+        return new GameCamera(this, id);
+    }
+
+    /// <summary>
     ///     Gets what the game copied, or what <see cref="SetClipboardText" /> set. The game has its own clipboard, not the computer's.
     /// </summary>
     /// <returns>The text, or an empty string if there's none.</returns>
