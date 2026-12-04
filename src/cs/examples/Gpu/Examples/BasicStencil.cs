@@ -8,7 +8,7 @@ using bottlenoselabs.SDL;
 namespace Gpu.Examples;
 
 /// <summary>
-///     Draws a triangle only where a smaller one was drawn before, with the stencil values of a depth-stencil texture.
+///     Draws a triangle with a hole, where a smaller one was drawn before, with the stencil values of a depth-stencil texture.
 /// </summary>
 internal sealed class BasicStencil(Game game) : Example(game)
 {
@@ -125,7 +125,9 @@ internal sealed class BasicStencil(Game game) : Example(game)
         renderPass.SetStencilReference(1);
         renderPass.DrawPrimitives(3, 1, 0, 0);
 
+        // The texture was cleared to 0, so that's the value outside of the mask. With 1, only what's inside of it would be drawn
         renderPass.BindPipeline(_maskedPipeline);
+        renderPass.SetStencilReference(0);
         renderPass.DrawPrimitives(3, 1, 3, 0);
         renderPass.End();
         commandBuffer.Submit();

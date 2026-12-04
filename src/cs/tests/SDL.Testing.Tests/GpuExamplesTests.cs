@@ -90,10 +90,11 @@ public sealed class GpuExamplesTests
         using var game = Start("BasicStencil");
         var screenshot = game.TakeScreenshot();
 
-        // The large triangle's colors, where the small one is
-        AssertColor(new Rgba8U(64, 64, 128, 255), screenshot, Center);
-        AssertColor(Black, screenshot, (320, 60));
-        AssertColor(Black, screenshot, (320, 420));
+        // The large triangle's colors, but not where the small one is
+        AssertColor(Black, screenshot, Center);
+        AssertColor(new Rgba8U(16, 16, 223, 255), screenshot, (320, 60));
+        AssertColor(new Rgba8U(112, 112, 32, 255), screenshot, (320, 420));
+        AssertColor(Black, screenshot, (40, 60));
     }
 
     [Fact]

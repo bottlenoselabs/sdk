@@ -20,7 +20,7 @@ Keys 1 and 2 go to the previous and the next example, and Escape quits. To start
 | `BasicTriangle` | A triangle that the shader makes, a viewport and a scissor rectangle | Left, Down, Right |
 | `BasicVertexBuffer` | Vertices in a buffer |  |
 | `CullMode` | Front and back faces | Left, Right |
-| `BasicStencil` | Drawing only where something else was drawn |  |
+| `BasicStencil` | A triangle with a hole, where another one was drawn |  |
 | `InstancedIndexed` | Indices, and many instances with one draw call | Left, Right, Up |
 | `TexturedQuad` | A texture, with each kind of sampler | Left, Right |
 | `TexturedAnimatedQuad` | Matrices and colors as uniforms, and see-through pixels |  |
