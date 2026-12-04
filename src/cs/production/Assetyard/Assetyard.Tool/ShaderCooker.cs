@@ -1,6 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -10,12 +11,17 @@ namespace bottlenoselabs.Assetyard;
 
 /// <summary>
 ///     Cooks HLSL shaders: <c>&lt;name&gt;.hlsl</c>, with a function for each of its stages, to <c>&lt;name&gt;.shader</c>, a
-///     <see cref="ShaderFile" /> with the code for Vulkan, Metal and Direct3D 12.
+///     <see cref="ShaderFile" /> with the code for Vulkan, Metal and Direct3D 12. <c>&lt;name&gt;.shader.cs</c>, a shader in C#, is
+///     translated to HLSL first.
 /// </summary>
 internal static partial class ShaderCooker
 {
     private const string ShaderExtension = ".hlsl";
     private const string IncludeExtension = ".hlsli";
+    private const string CSharpExtension = ".shader.cs";
+
+    // The files each shader in C# included when it was last cooked, with when they were last written: they can be outside of Assets/Raw
+    private static readonly ConcurrentDictionary<string, Dictionary<string, DateTime>> CSharpIncludes = new(StringComparer.OrdinalIgnoreCase);
 
     // SDL_shadercross's name for each stage, the extension of its extracted code, and the space that SDL has its uniform buffers in
     private static readonly (ShaderFileStage Stage, string Name, string Extension, uint UniformSpace)[] Stages =
@@ -33,11 +39,31 @@ internal static partial class ShaderCooker
     ];
 
     /// <summary>
-    ///     Gets whether <paramref name="path" /> is a shader: an .hlsl file.
+    ///     Gets whether <paramref name="path" /> is a shader: an .hlsl or .shader.cs file.
     /// </summary>
     public static bool IsShader(string path)
     {
-        return !AssetProject.IsHidden(path) && path.EndsWith(ShaderExtension, StringComparison.OrdinalIgnoreCase);
+        return !AssetProject.IsHidden(path) &&
+               (path.EndsWith(ShaderExtension, StringComparison.OrdinalIgnoreCase) || IsCSharp(path));
+    }
+
+    /// <summary>
+    ///     Gets whether <paramref name="path" /> is a .shader.cs file.
+    /// </summary>
+    public static bool IsCSharp(string path)
+    {
+        return path.EndsWith(CSharpExtension, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    ///     Gets the shaders in C# that include a file that changed since they were cooked.
+    /// </summary>
+    public static List<string> GetShadersWithChangedIncludes()
+    {
+        return CSharpIncludes
+            .Where(shader => File.Exists(shader.Key) && shader.Value.Any(include => File.GetLastWriteTimeUtc(include.Key) != include.Value))
+            .Select(shader => shader.Key)
+            .ToList();
     }
 
     /// <summary>
@@ -54,10 +80,27 @@ internal static partial class ShaderCooker
     public static bool Cook(AssetProject project, string rawPath, ShaderCross shaderCross)
     {
         Log.Cooking(project, rawPath);
+        var rawBase = RemoveExtension(rawPath);
+        var other = new[] { ShaderExtension, CSharpExtension, ShaderFile.Extension }
+            .Select(extension => rawBase + extension)
+            .FirstOrDefault(path => !path.Equals(rawPath, StringComparison.OrdinalIgnoreCase) && File.Exists(path));
+        if (other != null)
+        {
+            Log.Failed(project, rawPath, $"  {project.Relative(other)} cooks to the same file; rename one of them");
+            return false;
+        }
+
         var temporaryFolder = Directory.CreateTempSubdirectory("assetyard-");
         try
         {
-            var source = Comments().Replace(File.ReadAllText(rawPath), " ");
+            var hlslPath = rawPath;
+            if (IsCSharp(rawPath))
+            {
+                hlslPath = Path.Combine(temporaryFolder.FullName, "shader" + ShaderExtension);
+                File.WriteAllText(hlslPath, Translate(rawPath));
+            }
+
+            var source = Comments().Replace(File.ReadAllText(hlslPath), " ");
             var entryPoints = EntryPoints().Matches(source).Select(match => match.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
             var stages = new List<ShaderFile.Stage>();
             foreach (var (stage, name, _, uniformSpace) in Stages)
@@ -65,7 +108,7 @@ internal static partial class ShaderCooker
                 var entryPoint = GetEntryPoint(stage);
                 if (entryPoints.Contains(entryPoint))
                 {
-                    stages.Add(Compile(rawPath, stage, name, uniformSpace, entryPoint, shaderCross, temporaryFolder.FullName));
+                    stages.Add(Compile(rawPath, hlslPath, stage, name, uniformSpace, entryPoint, shaderCross, temporaryFolder.FullName));
                 }
             }
 
@@ -117,10 +160,16 @@ internal static partial class ShaderCooker
     }
 
     /// <summary>
-    ///     Writes the code in a cooked shader to a file for each stage and format, to look at it or give it to another tool.
+    ///     Writes the code in a cooked shader to a file for each stage and format, to look at it or give it to another tool. For a shader in
+    ///     C#, writes the HLSL that it becomes.
     /// </summary>
     public static bool Extract(string cookedPath, string folder)
     {
+        if (IsCSharp(cookedPath))
+        {
+            return ExtractHlsl(Path.GetFullPath(cookedPath), folder);
+        }
+
         ShaderFile file;
         try
         {
@@ -148,9 +197,40 @@ internal static partial class ShaderCooker
         return true;
     }
 
+    private static bool ExtractHlsl(string path, string folder)
+    {
+        string hlsl;
+        try
+        {
+            hlsl = Translate(path);
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            Log.Error(exception.Message);
+            return false;
+        }
+
+        Directory.CreateDirectory(folder);
+        var hlslPath = Path.Combine(folder, Path.GetFileName(RemoveExtension(path)) + ShaderExtension);
+        // The lines that say which line of C# the next one is from are only for the compiler
+        File.WriteAllText(hlslPath, LineDirectives().Replace(hlsl, string.Empty));
+        Log.Info(hlslPath);
+        return true;
+    }
+
+    // Throws InvalidDataException with what's wrong in the C#
+    private static string Translate(string path)
+    {
+        // Also when it fails, so fixing an include cooks it again
+        var includes = ShaderSource.GetIncludes(path);
+        CSharpIncludes[path] = includes.ToDictionary(include => include, File.GetLastWriteTimeUtc, StringComparer.OrdinalIgnoreCase);
+        return ShaderTranslator.Translate(path);
+    }
+
     // Throws InvalidDataException with the compiler's errors
     private static ShaderFile.Stage Compile(
         string rawPath,
+        string hlslPath,
         ShaderFileStage stage,
         string stageName,
         uint uniformSpace,
@@ -170,7 +250,7 @@ internal static partial class ShaderCooker
             var output = Path.Combine(temporaryFolder, $"{stageName}.{format}");
             var (isSuccess, errors) = shaderCross.Run(
             [
-                rawPath,
+                hlslPath,
                 "--source", "HLSL",
                 "--dest", format,
                 "--stage", stageName,
@@ -215,13 +295,24 @@ internal static partial class ShaderCooker
     // Assets/Cooked/Shaders/Sprite.shader for Assets/Raw/Shaders/Sprite.hlsl
     private static string CookedPath(AssetProject project, string rawPath)
     {
-        return Path.ChangeExtension(project.GetCookedPath(rawPath), ShaderFile.Extension);
+        return RemoveExtension(project.GetCookedPath(rawPath)) + ShaderFile.Extension;
+    }
+
+    private static string RemoveExtension(string path)
+    {
+        return path[..^(IsCSharp(path) ? CSharpExtension : ShaderExtension).Length];
     }
 
     // SDL_shadercross logs through SDL: on macOS each line starts with a date, time and process, and the compiler calls the
     // source "hlsl.hlsl". Keep the compiler's message, with the real path, so editors and terminals link to the file and line
     private static string CleanErrors(string errors, string rawPath)
     {
+        // In a shader in C#, #line has the paths with forward slashes
+        if (Path.DirectorySeparatorChar != '/' && IsCSharp(rawPath))
+        {
+            errors = errors.Replace(rawPath.Replace('\\', '/'), rawPath, StringComparison.OrdinalIgnoreCase);
+        }
+
         var builder = new StringBuilder();
         foreach (var rawLine in errors.Split('\n'))
         {
@@ -250,4 +341,7 @@ internal static partial class ShaderCooker
 
     [GeneratedRegex(@"\b((?:Vertex|Fragment|Compute)Main)\s*\(")]
     private static partial Regex EntryPoints();
+
+    [GeneratedRegex("^#line .*\n", RegexOptions.Multiline)]
+    private static partial Regex LineDirectives();
 }

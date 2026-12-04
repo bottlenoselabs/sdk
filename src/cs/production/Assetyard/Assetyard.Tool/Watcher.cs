@@ -126,6 +126,12 @@ internal static class Watcher
                 {
                     Cook(batch, shaderCross);
                 }
+
+                // Also those outside of Assets/Raw, which nothing else watches, such as a struct that the game has too
+                foreach (var shader in ShaderCooker.GetShadersWithChangedIncludes())
+                {
+                    Cooker.Cook(projects.First(project => shader.StartsWith(project.RawPath, StringComparison.Ordinal)), shader, shaderCross);
+                }
             }
         }
         finally

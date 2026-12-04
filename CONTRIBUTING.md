@@ -61,6 +61,7 @@ src/cs/
     Assetyard/           Cooks a game's assets, such as shaders and models
       Assetyard.Tool/      bottlenoselabs.Assetyard: the .NET tool, which is the assetyard command
       Assetyard.Models3D.Blender/  bottlenoselabs.Assetyard.Models3D.Blender: the library C# model scripts use; Generated/ is written by bindgen
+      Assetyard.Shaders/   bottlenoselabs.Assetyard.Shaders: the library shaders in C# use
   games/                 Small games for trying out the GameApp SDK and SDL from source: Paddles, Lava for shader hot reload, and Diorama for 3D models
   tests/SDL.Tests/       Unit tests for SDL and its source generators, from source: `dotnet test` in src/cs
   tests/SDL.Models3D.Gltf.Tests/  Unit tests for SDL.Models3D.Gltf, from source
@@ -70,6 +71,7 @@ src/cs/
   tests/Editor.Tests/  Unit tests for the editor, from source
   tests/ImGui.Tests/     Unit tests for ImGui and its bindings; skipped without the native library in lib/
   tests/Assetyard.Models3D.Blender.Tests/  Unit tests for Assetyard.Models3D.Blender; some need Blender, and are skipped without it
+  tests/Assetyard.Tool.Tests/  Unit tests for Assetyard's translation of C# shaders, and for Assetyard.Shaders
   tests/Consumers/       Test projects that use the packed SDKs, and test.sh
   tests/Assetyard/       Raw assets for Assetyard to cook, and test.sh, which installs the packed tool and runs it
   tests/ShaderCrossNative/  An app that compiles a shader with the packed SDL.ShaderCross.Native, and test.sh
@@ -149,7 +151,7 @@ The left paddle is W and S; the right is the arrow keys, or the computer until s
 
 Its project file imports `production/Sdks/Sdk.GameApp/Sdk/` by path instead of `<Project Sdk="...">`. `games/Directory.Build.props` and `Directory.Build.targets` swap the GameEngine package for project references to what it has and copy the native libraries from `lib/`.
 
-`src/cs/games/Lava` draws one shader over its window with SDL's GPU API, for trying Assetyard and hot reload. It needs a GPU, so CI only builds it and cooks its shaders:
+`src/cs/games/Lava` draws one shader over its window with SDL's GPU API, for trying Assetyard and hot reload. The shader is in C#. It needs a GPU, so CI only builds it and cooks its shaders:
 
 ```bash
 ext/build-shadercross.sh                                                # Once: SDL_shadercross, in lib/shadercross/
@@ -282,6 +284,8 @@ dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/p
 
 Cooked shaders are `.shader` files. `ShaderFile.cs` in `bottlenoselabs.SDL` has their format, and Assetyard compiles the same file, so one can't change without the other. When the format changes, change `Version` in it, and cook the committed shaders of `SDL.ImGui` and `Editor` again. `assetyard extract` writes what's in one to files.
 
+Shaders in C# are an experiment. `ShaderSource` compiles one with Roslyn, against the .NET that runs Assetyard and `Assetyard.Shaders`, so no project is built, and it's as fast to cook as HLSL. `ShaderTranslator` then writes HLSL from the compiler's operations, not its syntax, so conversions and overloads are already resolved. Anything that it doesn't know is an error, never a guess. To add a function, add it to `Shader.cs` with `[Hlsl("...")]`, and with C# that gives the same result, for running shaders in tests. To see the HLSL of a shader, use `assetyard extract Lava.shader.cs`.
+
 Assetyard's README explains how games use it.
 
 It's packed as one package per platform, plus a small one that points to them, so `dotnet tool install` downloads only the user's platform. Each platform package carries that platform's SDL_shadercross from `lib/shadercross/`, in `shadercross/` next to the tool. The packages are framework-dependent, so all six pack on any computer: a local pack only has SDL_shadercross for the platforms in `lib/shadercross/`, and releases set `RequireShaderCrossTools` to fail unless every package has its own.
@@ -292,6 +296,7 @@ To try it from source, build it and run `dotnet artifacts/bin/Assetyard.Tool/deb
 ext/build-shadercross.sh                          # Once: SDL_shadercross for this computer, in lib/shadercross/
 dotnet pack src/cs/production/Assetyard/Assetyard.Tool
 dotnet pack src/cs/production/Assetyard/Assetyard.Models3D.Blender
+dotnet pack src/cs/production/Assetyard/Assetyard.Shaders
 src/cs/tests/Assetyard/test.sh
 ```
 

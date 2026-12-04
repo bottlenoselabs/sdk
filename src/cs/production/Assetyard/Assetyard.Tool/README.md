@@ -76,6 +76,10 @@ A `.shader` file has the code of each stage for Vulkan (SPIR-V), Metal (MSL) and
 assetyard extract Assets/Cooked/Shaders/Sprite.shader extracted     # Sprite.vert.msl, Sprite.frag.msl, Sprite.vert.spv, ...
 ```
 
+### Shaders in C# (experimental)
+
+A shader can also be a C# file, so `Glow.shader.cs` becomes `Glow.shader`. It uses .NET's own vectors, and can share the struct of its uniform data with the game. It has what simple shaders need: textures, matrices, storage buffers and compute shaders aren't there yet. [`bottlenoselabs.Assetyard.Shaders`](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/Assetyard/Assetyard.Shaders/README.md) explains how to write one.
+
 ## Models
 
 Make 3D models with [Blender](https://www.blender.org), in either of two ways. Both are cooked to a `.glb` file (binary glTF), with the meshes, materials, textures, skeletons and animations:
@@ -125,6 +129,6 @@ To load a cooked model in a game that uses SDL, use [`bottlenoselabs.SDL.Models3
 
 Windows, macOS and Linux, x64 and Arm64. `dotnet tool install` downloads only your platform's package, which carries [SDL_shadercross](https://github.com/libsdl-org/SDL_shadercross) to compile shaders.
 
-Licenses: Assetyard is MIT. SDL_shadercross and SDL are zlib, SPIRV-Cross is Apache 2.0, and DirectXShaderCompiler is LLVM's University of Illinois/NCSA license. Their texts are in the tool's `shadercross/licenses/` folder. The shaders and models you cook are yours: none of these licenses apply to them.
+Licenses: Assetyard is MIT, and so is [Roslyn](https://github.com/dotnet/roslyn), which reads shaders in C#. SDL_shadercross and SDL are zlib, SPIRV-Cross is Apache 2.0, and DirectXShaderCompiler is LLVM's University of Illinois/NCSA license. Their texts are in the tool's `Licenses/` and `shadercross/licenses/` folders. The shaders and models you cook are yours: none of these licenses apply to them.
 
 Built by [bottlenoselabs/sdk](https://github.com/bottlenoselabs/sdk).

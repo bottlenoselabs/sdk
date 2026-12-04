@@ -97,7 +97,7 @@ dotnet assetyard watch      # cook each asset again when you save it, while the 
 
 When you build or publish, `Assets/Cooked`'s contents are copied next to the executable, into `Assets/`: the game loads `Assets/Shaders/Sprite.shader`, not `Assets/Cooked/...`. `Assets/Raw` is never copied. Other files directly in `Assets/` are copied as they are, so games that don't use Assetyard work too. The reusable CI workflows cook assets before building when the repository's tool manifest has Assetyard.
 
-Load assets by their path in the cooked assets. Shaders have [one HLSL file](../src/cs/production/Assetyard/Assetyard.Tool/README.md#shaders) with all their stages:
+Load assets by their path in the cooked assets. Shaders have [one HLSL file](../src/cs/production/Assetyard/Assetyard.Tool/README.md#shaders) with all their stages, or [a C# file](../src/cs/production/Assetyard/Assetyard.Shaders/README.md), which is an experiment:
 
 ```csharp
 device.TryLoadGraphicsShader("Shaders/Sprite", GpuGraphicsShaderStage.Vertex, out var vertexShader);

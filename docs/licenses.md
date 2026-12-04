@@ -16,8 +16,9 @@ Every package on NuGet.org has the license texts of what's in it.
 | `bottlenoselabs.GameEngine` | MIT | This repository's work, and [Dear ImGui](https://github.com/ocornut/imgui) with [dear_bindings](https://github.com/dearimgui/dear_bindings) (MIT) |
 | `bottlenoselabs.SDL.Native` | zlib | [SDL](https://github.com/libsdl-org/SDL) |
 | `bottlenoselabs.SDL.ShaderCross.Native` | zlib, Apache 2.0, NCSA and MIT | [SDL_shadercross](https://github.com/libsdl-org/SDL_shadercross) (zlib), [SPIRV-Cross](https://github.com/KhronosGroup/SPIRV-Cross) (Apache 2.0), and [DirectXShaderCompiler](https://github.com/microsoft/DirectXShaderCompiler) (NCSA) with the libraries in it (Apache 2.0 and MIT) |
-| `bottlenoselabs.Assetyard` | MIT, zlib, Apache 2.0 and NCSA | Assetyard (MIT), and the same as `SDL.ShaderCross.Native` with SDL |
+| `bottlenoselabs.Assetyard` | MIT, zlib, Apache 2.0 and NCSA | Assetyard (MIT), [Roslyn](https://github.com/dotnet/roslyn) (MIT), and the same as `SDL.ShaderCross.Native` with SDL |
 | `bottlenoselabs.Assetyard.Models3D.Blender` | MIT | Only this repository's work |
+| `bottlenoselabs.Assetyard.Shaders` | MIT | Only this repository's work |
 
 ## Shipping a game
 

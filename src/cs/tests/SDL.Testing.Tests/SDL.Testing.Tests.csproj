@@ -5,16 +5,25 @@
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>bottlenoselabs.SDL.Testing.Tests</RootNamespace>
+    <!-- For the lines that start with #: in Lava's shader -->
+    <Features>$(Features);FileBasedProgram</Features>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="../../production/GameEngine/SDL.Testing/SDL.Testing.csproj" />
   </ItemGroup>
 
+  <!-- Lava's shader, to run it on the CPU -->
+  <ItemGroup>
+    <ProjectReference Include="../../production/Assetyard/Assetyard.Shaders/Assetyard.Shaders.csproj" />
+    <Compile Include="../../games/Lava/LavaUniforms.cs;../../games/Lava/Assets/Raw/Shaders/*.cs" LinkBase="Lava" />
+  </ItemGroup>
+
   <!-- The games: built with the tests, but not part of them. GameFiles finds them by these names -->
   <ItemGroup>
     <ProjectReference Include="../SDL.Testing.Tests.Game/SDL.Testing.Tests.Game.csproj" ReferenceOutputAssembly="false" OutputItemType="_GameAssembly" />
     <ProjectReference Include="../../games/Paddles/Paddles.csproj" ReferenceOutputAssembly="false" OutputItemType="_GameAssembly" />
+    <ProjectReference Include="../../games/Lava/Lava.csproj" ReferenceOutputAssembly="false" OutputItemType="_GameAssembly" />
     <ProjectReference Include="../../games/Diorama/Diorama.csproj" ReferenceOutputAssembly="false" OutputItemType="_GameAssembly" />
   </ItemGroup>
 

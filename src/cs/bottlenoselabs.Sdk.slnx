@@ -7,6 +7,7 @@
   <Folder Name="/production/" />
   <Folder Name="/production/Assetyard/">
     <Project Path="production/Assetyard/Assetyard.Models3D.Blender/Assetyard.Models3D.Blender.csproj" />
+    <Project Path="production/Assetyard/Assetyard.Shaders/Assetyard.Shaders.csproj" />
     <Project Path="production/Assetyard/Assetyard.Tool/Assetyard.Tool.csproj" />
   </Folder>
   <Folder Name="/production/GameEngine/">
@@ -32,6 +33,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Assetyard.Models3D.Blender.Tests/Assetyard.Models3D.Blender.Tests.csproj" />
+    <Project Path="tests/Assetyard.Tool.Tests/Assetyard.Tool.Tests.csproj" />
     <Project Path="tests/Editor.Tests/Editor.Tests.csproj" />
     <Project Path="tests/ImGui.Tests/ImGui.Tests.csproj" />
     <Project Path="tests/SDL.ImGui.Tests/SDL.ImGui.Tests.csproj" />

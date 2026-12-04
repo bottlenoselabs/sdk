@@ -1,0 +1,15 @@
+<!-- Unit tests for Assetyard, and for bottlenoselabs.Assetyard.Shaders, from source. `dotnet test` runs them, from src/cs.
+     ../Assetyard/test.sh tests it as users install it, with the shader compiler and Blender -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>bottlenoselabs.Assetyard.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../production/Assetyard/Assetyard.Shaders/Assetyard.Shaders.csproj" />
+    <ProjectReference Include="../../production/Assetyard/Assetyard.Tool/Assetyard.Tool.csproj" />
+  </ItemGroup>
+
+</Project>

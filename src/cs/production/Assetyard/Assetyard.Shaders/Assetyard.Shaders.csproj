@@ -1,0 +1,27 @@
+<!--
+  bottlenoselabs.Assetyard.Shaders: the library that shaders in C# use. Assetyard translates them to HLSL (Assetyard.Tool/ShaderTranslator.cs),
+  so nothing here runs on the GPU: [Hlsl] says what each function is in HLSL, and its body is for running a shader on the CPU, in tests.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>bottlenoselabs.Assetyard.Shaders</RootNamespace>
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsPackable>true</IsPackable>
+    <PackageDescription>Write shaders for SDL's GPU API in C#, with the vectors of System.Numerics. Assetyard (bottlenoselabs.Assetyard) translates them to HLSL and cooks them for Vulkan, Metal and Direct3D 12.</PackageDescription>
+    <PackageTags>assets;game;shaders;HLSL;SPIR-V;MSL;DXIL;SDL</PackageTags>
+    <!-- This package's own readme, not the repository's -->
+    <_UseRepositoryPackageReadme>false</_UseRepositoryPackageReadme>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="README.md" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- It reads [Hlsl] -->
+    <InternalsVisibleTo Include="Assetyard" />
+  </ItemGroup>
+
+</Project>
