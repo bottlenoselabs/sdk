@@ -86,13 +86,13 @@ grep -q "Broken.hlsl:3:12: error: use of undeclared identifier 'undefinedThing'"
 [[ ! -e "$cooked/Shaders/Broken.shader" ]] || { echo "A broken shader was cooked" >&2; exit 1; }
 # The same for one in C#, also for C# that a GPU can't run
 printf 'using System.Numerics;\nusing bottlenoselabs.Assetyard.Shaders;\npublic sealed class Broken : Shader\n{\n    public Vector4 FragmentMain() => new("text".Length);\n}\n' > Assets/Raw/Shaders/BrokenToo.shader.cs
-if dotnet assetyard cook > cook.log 2>&1 || ! grep -q "BrokenToo.shader.cs:5:[0-9]*: error: BLSHADER0001: a shader can't use" cook.log; then
+if dotnet assetyard cook > cook.log 2>&1 || ! grep -q "BrokenToo.shader.cs:5:[0-9]*: error: BLSHADER0022: a shader can't use" cook.log; then
     echo "Unexpected output for a broken shader in C#:" >&2; cat cook.log >&2
     exit 1
 fi
 # Editors show it too, with the analyzer in the packed library
 { printf '#:package bottlenoselabs.Assetyard.Shaders@*-*\n#:property OutputType=Library\n'; cat Assets/Raw/Shaders/BrokenToo.shader.cs; } > BrokenToo.shader.cs
-if dotnet build BrokenToo.shader.cs --nologo --property:PublishAot=false > build.log 2>&1 || ! grep -q "error BLSHADER0001: a shader can't use" build.log; then
+if dotnet build BrokenToo.shader.cs --nologo --property:PublishAot=false > build.log 2>&1 || ! grep -q "error BLSHADER0022: a shader can't use" build.log; then
     echo "The packed analyzer didn't find what's wrong in a shader:" >&2; cat build.log >&2
     exit 1
 fi

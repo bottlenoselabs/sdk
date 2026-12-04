@@ -45,14 +45,14 @@ public sealed class ShaderAnalyzer : DiagnosticAnalyzer
         if (shaders.Count != 1)
         {
             var location = shaders.Count == 0 ? Location.Create(model.SyntaxTree, new TextSpan(0, 0)) : shaders[1].Locations[0];
-            ReportError(context, location, $"the file has {shaders.Count} classes that inherit from Shader, and needs one");
+            ReportError(context, Diagnostics.ShaderClass, location, $"the file has {shaders.Count} classes that inherit from Shader, and needs one");
             return;
         }
 
         var translation = ShaderTranslator.Translate((CSharpCompilation)model.Compilation, shaders[0], Path.GetFileName(path));
-        foreach (var (location, message) in translation.Errors)
+        foreach (var (descriptor, location, message) in translation.Errors)
         {
-            ReportError(context, location, message);
+            ReportError(context, descriptor, location, message);
         }
 
         foreach (var method in translation.MainFunctions.Where(method => method.DeclaredAccessibility != Accessibility.Public))
@@ -79,7 +79,7 @@ public sealed class ShaderAnalyzer : DiagnosticAnalyzer
     }
 
     // Not when the file has errors of C# itself: those come first, and the same code would have two
-    private static void ReportError(SemanticModelAnalysisContext context, Location location, string message)
+    private static void ReportError(SemanticModelAnalysisContext context, DiagnosticDescriptor descriptor, Location location, string message)
     {
         var model = location.SourceTree == context.SemanticModel.SyntaxTree || location.SourceTree == null
             ? context.SemanticModel
@@ -88,7 +88,7 @@ public sealed class ShaderAnalyzer : DiagnosticAnalyzer
 #pragma warning restore RS1030
         if (model.GetDiagnostics(cancellationToken: context.CancellationToken).All(diagnostic => diagnostic.Severity != DiagnosticSeverity.Error))
         {
-            context.ReportDiagnostic(Diagnostic.Create(Diagnostics.CannotTranslate, location, message));
+            context.ReportDiagnostic(Diagnostic.Create(descriptor, location, message));
         }
     }
 }

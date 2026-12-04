@@ -15,6 +15,6 @@ namespace bottlenoselabs.Assetyard.Shaders.Analyzers;
 /// <param name="Bodies">The code of each function that the shader uses, in its own file and in others.</param>
 internal sealed record ShaderTranslation(
     string Hlsl,
-    IReadOnlyList<(Location Location, string Message)> Errors,
+    IReadOnlyList<(DiagnosticDescriptor Descriptor, Location Location, string Message)> Errors,
     IReadOnlyList<IMethodSymbol> MainFunctions,
     IReadOnlyList<IMethodBodyOperation> Bodies);

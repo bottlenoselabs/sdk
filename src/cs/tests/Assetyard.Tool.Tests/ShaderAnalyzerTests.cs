@@ -1,7 +1,9 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Runtime.CompilerServices;
 using System.Text;
+using bottlenoselabs.Assetyard.Shaders.Analyzers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
 
@@ -100,20 +102,49 @@ public sealed class ShaderAnalyzerTests : IDisposable
     [Fact]
     public void ErrorsCannotBeTurnedOff()
     {
-        WriteEditorConfig("dotnet_diagnostic.BLSHADER0001.severity = none");
+        WriteEditorConfig("dotnet_diagnostic.BLSHADER0002.severity = none");
         var exception = Assert.Throws<InvalidDataException>(
-            () => Translate("#pragma warning disable BLSHADER0001\npublic sealed class Test : Shader;"));
-        Assert.Contains("error: BLSHADER0001: Test has no VertexMain or FragmentMain", exception.Message, StringComparison.Ordinal);
+            () => Translate("#pragma warning disable BLSHADER0002\npublic sealed class Test : Shader;"));
+        Assert.Contains("error: BLSHADER0002: Test has no VertexMain or FragmentMain", exception.Message, StringComparison.Ordinal);
     }
 
     [Theory]
-    [InlineData("public sealed class Test;", "the file has 0 classes that inherit from Shader, and needs one")]
-    [InlineData("public sealed class A : Shader; public sealed class B : Shader;", "the file has 2 classes that inherit from Shader, and needs one")]
-    [InlineData("public sealed class Test : Shader { public float FragmentMain() => 1; }", "FragmentMain returns the color: a Vector4")]
-    public void AShaderNeedsItsMainFunctions(string code, string expected)
+    [InlineData("BLSHADER0001", "public sealed class Test;")]
+    [InlineData("BLSHADER0001", "public sealed class A : Shader; public sealed class B : Shader;")]
+    [InlineData("BLSHADER0002", "public sealed class Test : Shader;")]
+    [InlineData("BLSHADER0003", "public sealed class Test : Shader { public Vector4 FragmentMain() => default; public Vector4 FragmentMain(float x) => default; }")]
+    [InlineData("BLSHADER0004", "public sealed class Test : Shader { public Vector4 VertexMain([VertexId] int id) => default; }")]
+    [InlineData("BLSHADER0004", "public sealed class Test : Shader { public Vector4 FragmentMain(float x) => default; }")]
+    [InlineData("BLSHADER0005", "public sealed class Test : Shader { public float FragmentMain() => 1; }")]
+    [InlineData("BLSHADER0005", "public struct V { public Vector4 A; } public sealed class Test : Shader { public V VertexMain() => default; }")]
+    [InlineData("BLSHADER0006", "public struct V { [Position] public Vector3 A; } public sealed class Test : Shader { public V VertexMain() => default; }")]
+    [InlineData("BLSHADER0007", "public sealed class Test : Shader { public void ComputeMain() { } }")]
+    [InlineData("BLSHADER0011", "public sealed class Test(float x) : Shader { public Vector4 FragmentMain() => new(x); }")]
+    [InlineData("BLSHADER0012", "public sealed class Test([FragmentUniforms] bool x) : Shader { public Vector4 FragmentMain() => default; }")]
+    [InlineData("BLSHADER0013", "public struct U { public Vector3 A; public Vector2 B; } public sealed class Test([FragmentUniforms] U u) : Shader { public Vector4 FragmentMain() => default; }")]
+    [InlineData("BLSHADER0014", "public sealed class Test([VertexUniforms] float x) : Shader { public Vector4 FragmentMain() => new(x); }")]
+    [InlineData("BLSHADER0015", "public struct U { public float A; } public sealed class Test([FragmentUniforms] U u) : Shader { public Vector4 FragmentMain() { var all = u; return new(all.A); } }")]
+    [InlineData("BLSHADER0021", "public sealed class Test : Shader { public Vector4 FragmentMain() { double x = 1; return default; } }")]
+    [InlineData("BLSHADER0022", "public sealed class Test : Shader { public Vector4 FragmentMain() { try { return default; } finally { } } }")]
+    [InlineData("BLSHADER0023", "public sealed class Test : Shader { public Vector4 FragmentMain() => new(A(1)); private static float A(float x) => A(x); }")]
+    [InlineData("BLSHADER0024", "public sealed class Test : Shader { private float _x; public Vector4 FragmentMain() => new(_x); }")]
+    [InlineData("BLSHADER0025", "public struct Empty; public sealed class Test : Shader { public Vector4 FragmentMain() { var x = new Empty(); return default; } }")]
+    public void EachKindOfErrorHasItsOwnId(string id, string code)
     {
         var exception = Assert.Throws<InvalidDataException>(() => Translate(code));
-        Assert.Contains(expected, exception.Message, StringComparison.Ordinal);
+        Assert.Contains($": error: {id}: ", exception.Message, StringComparison.Ordinal);
+        // Only that one
+        Assert.DoesNotContain('\n', exception.Message);
+    }
+
+    [Fact]
+    public void TheReadmeHasEveryId()
+    {
+        var readme = File.ReadAllText(Path.Combine(GetRepositoryPath(), "src/cs/production/Assetyard/Assetyard.Shaders/README.md"));
+        foreach (var descriptor in new ShaderAnalyzer().SupportedDiagnostics)
+        {
+            Assert.Contains($"| `{descriptor.Id}` |", readme, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -182,6 +213,11 @@ public sealed class ShaderAnalyzerTests : IDisposable
                     $"Without '{token}' at {token.GetLocation().GetLineSpan()}: {diagnostic}");
             }
         }
+    }
+
+    private static string GetRepositoryPath([CallerFilePath] string path = "")
+    {
+        return Path.GetFullPath("../../../..", Path.GetDirectoryName(path)!);
     }
 
     private void WriteEditorConfig(string option)

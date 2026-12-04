@@ -36,7 +36,7 @@ internal sealed partial class ShaderTranslator
     private readonly HashSet<ISymbol> _structsInProgress = new(SymbolEqualityComparer.Default);
     private readonly Queue<IMethodSymbol> _pendingMethods = new();
 
-    private readonly List<(Location Location, string Message)> _errors = [];
+    private readonly List<(DiagnosticDescriptor Descriptor, Location Location, string Message)> _errors = [];
     private readonly List<IMethodBodyOperation> _bodies = [];
 
     // What each function uses, with where
@@ -80,9 +80,9 @@ internal sealed partial class ShaderTranslator
         return symbol.GetAttributes().Any(attribute => IsLibraryType(attribute.AttributeClass, name));
     }
 
-    private static ShaderException Error(ISymbol symbol, string message)
+    private static ShaderException Error(DiagnosticDescriptor descriptor, ISymbol symbol, string message)
     {
-        return new ShaderException(symbol.Locations.FirstOrDefault(location => location.IsInSource) ?? symbol.Locations[0], message);
+        return new ShaderException(descriptor, symbol.Locations.FirstOrDefault(location => location.IsInSource) ?? symbol.Locations[0], message);
     }
 
     // Goes on after an error, to find those of other functions too
@@ -95,7 +95,7 @@ internal sealed partial class ShaderTranslator
         catch (ShaderException exception)
         {
             // Two functions can use the same struct that has something wrong in it
-            var error = (exception.Location, exception.Message);
+            var error = (exception.Descriptor, exception.Location, exception.Message);
             if (!_errors.Contains(error))
             {
                 _errors.Add(error);
@@ -111,7 +111,7 @@ internal sealed partial class ShaderTranslator
             var methods = _shader.GetMembers($"{stage}Main").OfType<IMethodSymbol>().ToList();
             if (methods.Count > 1)
             {
-                Try(() => throw Error(methods[1], $"there's more than one {stage}Main"));
+                Try(() => throw Error(Diagnostics.DuplicateMainFunction, methods[1], $"there's more than one {stage}Main"));
             }
 
             if (methods.Count > 0)
@@ -123,7 +123,7 @@ internal sealed partial class ShaderTranslator
 
         if (entryPoints.Count == 0)
         {
-            Try(() => throw Error(_shader, $"{_shader.Name} has no VertexMain or FragmentMain"));
+            Try(() => throw Error(Diagnostics.NoMainFunction, _shader, $"{_shader.Name} has no VertexMain or FragmentMain"));
         }
 
         // They have their names in HLSL, whatever else there is
@@ -167,7 +167,7 @@ internal sealed partial class ShaderTranslator
     {
         if (_shader.InstanceConstructors.Length != 1)
         {
-            throw Error(_shader, "a shader has one constructor");
+            throw Error(Diagnostics.UniformParameter, _shader, "a shader has one constructor");
         }
 
         var slots = new Dictionary<ShaderStage, int>();
@@ -176,7 +176,7 @@ internal sealed partial class ShaderTranslator
             var isVertex = HasAttribute(parameter, "VertexUniformsAttribute");
             if (isVertex == HasAttribute(parameter, "FragmentUniformsAttribute"))
             {
-                throw Error(parameter, $"{parameter.Name} needs either [VertexUniforms] or [FragmentUniforms]");
+                throw Error(Diagnostics.UniformParameter, parameter, $"{parameter.Name} needs either [VertexUniforms] or [FragmentUniforms]");
             }
 
             var stage = isVertex ? ShaderStage.Vertex : ShaderStage.Fragment;
@@ -194,7 +194,7 @@ internal sealed partial class ShaderTranslator
                 var offset = 0;
                 foreach (var field in GetFields(parameter.Type, parameter))
                 {
-                    var fieldType = GetBuiltInType(field.Type) ?? throw Error(field.Symbol, "a struct in a struct can't be in uniforms yet");
+                    var fieldType = GetBuiltInType(field.Type) ?? throw Error(Diagnostics.UniformType, field.Symbol, "a struct in a struct can't be in uniforms yet");
                     AddUniform(field.Symbol, field.Type, fieldType, $"{name}_{field.Symbol.Name}", offset);
                     offset += GetSize(field.Type);
                 }
@@ -208,13 +208,14 @@ internal sealed partial class ShaderTranslator
     {
         if (type.SpecialType == SpecialType.System_Boolean)
         {
-            throw Error(symbol, "a bool can't be in uniforms: use a uint");
+            throw Error(Diagnostics.UniformType, symbol, "a bool can't be in uniforms: use a uint");
         }
 
         var start = offset % RegisterSize;
         if (start + GetSize(type) > RegisterSize)
         {
             throw Error(
+                Diagnostics.UniformLayout,
                 symbol,
                 $"{symbol.Name} is at byte {offset} and goes across a multiple of {RegisterSize} bytes, which GPUs can't read: move it, or put a float before it");
         }
@@ -235,7 +236,7 @@ internal sealed partial class ShaderTranslator
                 {
                     if (parameter.Type.SpecialType != SpecialType.System_UInt32)
                     {
-                        throw Error(parameter, "[VertexId] is a uint");
+                        throw Error(Diagnostics.MainFunctionParameters, parameter, "[VertexId] is a uint");
                     }
 
                     parameters.Add($"uint {name} : SV_VertexID");
@@ -246,13 +247,13 @@ internal sealed partial class ShaderTranslator
                 }
                 else
                 {
-                    throw Error(parameter, "VertexMain takes [VertexId], or a struct with the fields of a vertex");
+                    throw Error(Diagnostics.MainFunctionParameters, parameter, "VertexMain takes [VertexId], or a struct with the fields of a vertex");
                 }
             }
 
             if (parameters.Count(parameter => !parameter.EndsWith("SV_VertexID", StringComparison.Ordinal)) > 1)
             {
-                throw Error(method, "VertexMain takes one struct with the fields of a vertex");
+                throw Error(Diagnostics.MainFunctionParameters, method, "VertexMain takes one struct with the fields of a vertex");
             }
 
             returnSemantic = GetVertexReturnSemantic(method);
@@ -263,7 +264,7 @@ internal sealed partial class ShaderTranslator
                 (method.Parameters.Length == 1 && (!IsStruct(method.Parameters[0].Type) ||
                                                    (varyings != null && !SymbolEqualityComparer.Default.Equals(method.Parameters[0].Type, varyings)))))
             {
-                throw Error(method, "FragmentMain takes the struct that VertexMain returns, or nothing");
+                throw Error(Diagnostics.MainFunctionParameters, method, "FragmentMain takes the struct that VertexMain returns, or nothing");
             }
 
             foreach (var parameter in method.Parameters)
@@ -273,14 +274,14 @@ internal sealed partial class ShaderTranslator
 
             if (GetBuiltInType(method.ReturnType) != "float4")
             {
-                throw Error(method, "FragmentMain returns the color: a Vector4");
+                throw Error(Diagnostics.MainFunctionReturnType, method, "FragmentMain returns the color: a Vector4");
             }
 
             returnSemantic = " : SV_Target0";
         }
         else
         {
-            throw Error(method, "compute shaders can't be in C# yet: write this one in HLSL");
+            throw Error(Diagnostics.ComputeShader, method, "compute shaders can't be in C# yet: write this one in HLSL");
         }
 
         AddFunctionBody(method, $"{GetTypeName(method.ReturnType, method)} {method.Name}({string.Join(", ", parameters)}){returnSemantic}");
@@ -296,7 +297,7 @@ internal sealed partial class ShaderTranslator
         if (!IsStruct(method.ReturnType) ||
             GetFields(method.ReturnType, method).Count(field => HasAttribute(field.Symbol, "PositionAttribute")) != 1)
         {
-            throw Error(method, "VertexMain returns a struct with one field that has [Position], or a Vector4 with only the position");
+            throw Error(Diagnostics.MainFunctionReturnType, method, "VertexMain returns a struct with one field that has [Position], or a Vector4 with only the position");
         }
 
         GetStructWithSemantics(method.ReturnType, method);
@@ -335,14 +336,14 @@ internal sealed partial class ShaderTranslator
         {
             if (_uniformStages.TryGetValue(symbol, out var uniformStage) && uniformStage != stage)
             {
-                throw new ShaderException(location, $"{symbol.Name} has the uniforms of the {uniformStage} stage, and this is used in the {stage} stage");
+                throw new ShaderException(Diagnostics.UniformOfOtherStage, location, $"{symbol.Name} has the uniforms of the {uniformStage} stage, and this is used in the {stage} stage");
             }
 
             if (symbol is IMethodSymbol calledMethod)
             {
                 if (callers.Contains(calledMethod))
                 {
-                    throw new ShaderException(location, $"{calledMethod.Name} calls itself, which GPUs can't do");
+                    throw new ShaderException(Diagnostics.Recursion, location, $"{calledMethod.Name} calls itself, which GPUs can't do");
                 }
 
                 CheckUses(stage, calledMethod, callers, checkedMethods);
@@ -357,13 +358,13 @@ internal sealed partial class ShaderTranslator
     {
         if (!IsStruct(type))
         {
-            throw Error(usedBy, $"a shader can't use {type.ToDisplayString()}");
+            throw Error(Diagnostics.UnsupportedType, usedBy, $"a shader can't use {type.ToDisplayString()}");
         }
 
         if (type.GetAttributes().Any(attribute => attribute.AttributeClass?.Name == "StructLayoutAttribute" &&
                                                   (attribute.ConstructorArguments.FirstOrDefault().Value is not 0 || attribute.NamedArguments.Length > 0)))
         {
-            throw Error(type, "a struct in a shader can't have a layout of its own");
+            throw Error(Diagnostics.UnsupportedStruct, type, "a struct in a shader can't have a layout of its own");
         }
 
         return type.GetMembers()
@@ -416,7 +417,7 @@ internal sealed partial class ShaderTranslator
 
     private string GetTypeName(ITypeSymbol type, ISymbol usedBy)
     {
-        return TryGetTypeName(type) ?? throw Error(usedBy, GetTypeError(type));
+        return TryGetTypeName(type) ?? throw Error(Diagnostics.UnsupportedType, usedBy, GetTypeError(type));
     }
 
     private static string GetTypeError(ITypeSymbol type)
@@ -439,7 +440,7 @@ internal sealed partial class ShaderTranslator
         // Stages come before functions, so a struct isn't written yet when it's the first time that it needs them
         if (_structsWithSemantics.Add(type) && _globalNames.ContainsKey(type))
         {
-            throw Error(usedBy, $"{type.Name} is also in another struct of a stage");
+            throw Error(Diagnostics.StageField, usedBy, $"{type.Name} is also in another struct of a stage");
         }
 
         return GetStruct(type);
@@ -454,7 +455,7 @@ internal sealed partial class ShaderTranslator
 
         if (!_structsInProgress.Add(type))
         {
-            throw Error(type, $"{type.Name} has itself in it");
+            throw Error(Diagnostics.UnsupportedStruct, type, $"{type.Name} has itself in it");
         }
 
         try
@@ -473,7 +474,7 @@ internal sealed partial class ShaderTranslator
         var fields = GetFields(type, type);
         if (fields.Count == 0)
         {
-            throw Error(type, "a struct in a shader needs fields");
+            throw Error(Diagnostics.UnsupportedStruct, type, "a struct in a shader needs fields");
         }
 
         // First the structs in it, which HLSL needs before this one
@@ -491,7 +492,7 @@ internal sealed partial class ShaderTranslator
                 var isPosition = HasAttribute(field.Symbol, "PositionAttribute");
                 if (GetBuiltInType(field.Type) is null or "bool" || (isPosition && fieldTypes[i] != "float4"))
                 {
-                    throw Error(field.Symbol, isPosition ? "[Position] is a Vector4" : "what a stage takes or returns has numbers and vectors in it");
+                    throw Error(Diagnostics.StageField, field.Symbol, isPosition ? "[Position] is a Vector4" : "what a stage takes or returns has numbers and vectors in it");
                 }
 
                 semantic = isPosition ? " : SV_Position" : $" : TEXCOORD{texCoord++}";

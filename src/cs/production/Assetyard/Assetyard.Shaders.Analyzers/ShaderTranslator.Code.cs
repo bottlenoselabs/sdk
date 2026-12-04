@@ -92,16 +92,16 @@ internal sealed partial class ShaderTranslator
         return EscapeName(symbol.Name);
     }
 
-    private static ShaderException Error(IOperation operation, string message)
+    private static ShaderException Error(DiagnosticDescriptor descriptor, IOperation operation, string message)
     {
-        return new ShaderException(operation.Syntax.GetLocation(), message);
+        return new ShaderException(descriptor, operation.Syntax.GetLocation(), message);
     }
 
     private static ShaderException Unsupported(IOperation operation)
     {
         var code = operation.Syntax.ToString();
         var line = code.Split('\n')[0].Trim();
-        return Error(operation, $"a shader can't use this C#: {line}");
+        return Error(Diagnostics.UnsupportedCode, operation, $"a shader can't use this C#: {line}");
     }
 
     private static string GetOperator(BinaryOperatorKind kind, IOperation operation)
@@ -156,7 +156,7 @@ internal sealed partial class ShaderTranslator
                 return text[0] == '-' ? $"({text})" : text;
 
             default:
-                throw Error(operation, operation.Type == null ? "a shader can't use this value" : GetTypeError(operation.Type));
+                throw Error(Diagnostics.UnsupportedType, operation, operation.Type == null ? "a shader can't use this value" : GetTypeError(operation.Type));
         }
     }
 
@@ -167,7 +167,7 @@ internal sealed partial class ShaderTranslator
         var syntax = method.DeclaringSyntaxReferences[0].GetSyntax();
         if (_compilation.GetSemanticModel(syntax.SyntaxTree).GetOperation(syntax) is not IMethodBodyOperation operation)
         {
-            throw Error(method, $"{method.Name} has no code");
+            throw Error(Diagnostics.UnsupportedCode, method, $"{method.Name} has no code");
         }
 
         _bodies.Add(operation);
@@ -326,7 +326,7 @@ internal sealed partial class ShaderTranslator
     {
         return type == null
             ? throw Unsupported(operation)
-            : TryGetTypeName(type) ?? throw Error(operation, GetTypeError(type));
+            : TryGetTypeName(type) ?? throw Error(Diagnostics.UnsupportedType, operation, GetTypeError(type));
     }
 
     // In parentheses when it has operators, so the order is always that of C#
@@ -355,7 +355,7 @@ internal sealed partial class ShaderTranslator
                 _uses[_method].Add((parameter.Parameter, parameter.Syntax.GetLocation()));
                 return GetBuiltInType(parameter.Parameter.Type) != null
                     ? _globalNames[parameter.Parameter]
-                    : throw Error(operation, $"uniforms can't be used as a whole yet: use the fields of {parameter.Parameter.Name}");
+                    : throw Error(Diagnostics.UniformsAsWhole, operation, $"uniforms can't be used as a whole yet: use the fields of {parameter.Parameter.Name}");
 
             case IParameterReferenceOperation parameter:
                 return GetLocalName(parameter.Parameter);
@@ -493,7 +493,7 @@ internal sealed partial class ShaderTranslator
 
         if (instance is null or IInstanceReferenceOperation)
         {
-            throw Error(operation, $"a shader has no fields of its own: make {member.Name} a constant, or a parameter of its constructor for uniforms");
+            throw Error(Diagnostics.ChangingField, operation, $"a shader has no fields of its own: make {member.Name} a constant, or a parameter of its constructor for uniforms");
         }
 
         // A vector's X, Y, Z and W
@@ -514,7 +514,7 @@ internal sealed partial class ShaderTranslator
         if (!field.IsReadOnly || field.DeclaringSyntaxReferences.Length == 0 ||
             field.DeclaringSyntaxReferences[0].GetSyntax() is not Microsoft.CodeAnalysis.CSharp.Syntax.VariableDeclaratorSyntax { Initializer: { } initializer })
         {
-            throw Error(reference, $"a shader can only use static fields that are readonly and have their value where they're declared: {field.Name}");
+            throw Error(Diagnostics.ChangingField, reference, $"a shader can only use static fields that are readonly and have their value where they're declared: {field.Name}");
         }
 
         var value = _compilation.GetSemanticModel(initializer.SyntaxTree).GetOperation(initializer.Value) ?? throw Unsupported(reference);
@@ -609,7 +609,7 @@ internal sealed partial class ShaderTranslator
             if (creation.Constructor!.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() is not Microsoft.CodeAnalysis.CSharp.Syntax.RecordDeclarationSyntax ||
                 fields.All(field => field.Symbol.Name != argument.Parameter!.Name))
             {
-                throw Error(creation, "a shader can only use the constructor of a record struct: set the fields of others in braces");
+                throw Error(Diagnostics.UnsupportedStruct, creation, "a shader can only use the constructor of a record struct: set the fields of others in braces");
             }
 
             values[argument.Parameter!.Name] = GetExpression(argument.Value);
