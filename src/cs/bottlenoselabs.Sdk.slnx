@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/examples/">
     <Project Path="examples/Gpu/Gpu.csproj" />
+    <Project Path="examples/SdlExamples/SdlExamples.csproj" />
   </Folder>
   <Folder Name="/games/">
     <Project Path="games/Diorama/Diorama.csproj" />

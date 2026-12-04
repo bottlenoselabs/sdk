@@ -9,6 +9,8 @@ namespace bottlenoselabs.SDL;
 [PublicAPI]
 public sealed unsafe class Surface : NativeHandleTyped<SDL_Surface>
 {
+    private readonly bool _isOwned;
+
     /// <summary>
     ///     Gets the width of the surface.
     /// </summary>
@@ -28,6 +30,17 @@ public sealed unsafe class Surface : NativeHandleTyped<SDL_Surface>
     ///     Gets the pointer to the surface's raw pixel data.
     /// </summary>
     public IntPtr DataPointer => HandleTyped == null ? IntPtr.Zero : (IntPtr)HandleTyped->pixels;
+
+    /// <summary>
+    ///     Gets the number of bytes from one row of pixels to the next one. It can be more than the pixels of a row need.
+    /// </summary>
+    public int Pitch => HandleTyped == null ? 0 : HandleTyped->pitch;
+
+    /// <summary>
+    ///     Gets the bytes of the pixels, row by row, with <see cref="Pitch" /> bytes for each row. Don't use them after the surface is
+    ///     disposed.
+    /// </summary>
+    public Span<byte> Pixels => HandleTyped == null ? default : new Span<byte>(HandleTyped->pixels, HandleTyped->pitch * HandleTyped->h);
 
     /// <summary>
     ///     Gets or sets the transparent color of the surface.
@@ -51,9 +64,27 @@ public sealed unsafe class Surface : NativeHandleTyped<SDL_Surface>
         set => SetClipRectangle(value);
     }
 
-    internal Surface(SDL_Surface* handle)
+    internal Surface(SDL_Surface* handle, bool isOwned = true)
         : base(handle)
     {
+        _isOwned = isOwned;
+    }
+
+    /// <summary>
+    ///     Creates a copy of the surface with another pixel format.
+    /// </summary>
+    /// <param name="pixelFormat">The pixel format of the copy.</param>
+    /// <returns>A new <see cref="Surface" /> instance.</returns>
+    /// <exception cref="NativeFunctionFailedException">Native function failed.</exception>
+    public Surface ConvertTo(PixelFormat pixelFormat)
+    {
+        var surface = SDL_ConvertSurface(HandleTyped, (SDL_PixelFormat)pixelFormat);
+        if (surface == null)
+        {
+            Error.NativeFunctionFailed(nameof(SDL_ConvertSurface), isExceptionThrown: true);
+        }
+
+        return new Surface(surface);
     }
 
     /// <summary>
@@ -139,7 +170,7 @@ public sealed unsafe class Surface : NativeHandleTyped<SDL_Surface>
         if (scaleMode == null)
         {
             isSuccess = SDL_BlitSurface(src, srcRect, dst, dstRect);
-            if (isSuccess)
+            if (!isSuccess)
             {
                 Error.NativeFunctionFailed(nameof(SDL_BlitSurface));
             }
@@ -148,7 +179,7 @@ public sealed unsafe class Surface : NativeHandleTyped<SDL_Surface>
         {
             isSuccess = SDL_BlitSurfaceScaled(
                 src, srcRect, dst, dstRect, (SDL_ScaleMode)scaleMode.Value);
-            if (isSuccess)
+            if (!isSuccess)
             {
                 Error.NativeFunctionFailed(nameof(SDL_BlitSurfaceScaled));
             }
@@ -170,7 +201,7 @@ public sealed unsafe class Surface : NativeHandleTyped<SDL_Surface>
     /// <remarks>
     ///     <para>
     ///         If there is a clip rectangle set via <see cref="SetClipRectangle" />, then
-    ///         <see cref="Fill" /> will fill based on that clip rectangle.
+    ///         <see cref="Fill(uint)" /> will fill based on that clip rectangle.
     ///     </para>
     /// </remarks>
     public void Fill(uint pixelColor)
@@ -183,6 +214,31 @@ public sealed unsafe class Surface : NativeHandleTyped<SDL_Surface>
     }
 
     /// <summary>
+    ///     Color fills the entire surface.
+    /// </summary>
+    /// <param name="color">The color.</param>
+    /// <remarks>
+    ///     <para>It only fills <see cref="ClipRectangle" />, if there is one.</para>
+    /// </remarks>
+    public void Fill(Rgba8U color)
+    {
+        Fill(SDL_MapSurfaceRGBA(HandleTyped, color.R, color.G, color.B, color.A));
+    }
+
+    /// <summary>
+    ///     Color fills a rectangle area of the surface.
+    /// </summary>
+    /// <param name="rectangle">The rectangle area to fill.</param>
+    /// <param name="color">The color.</param>
+    /// <remarks>
+    ///     <para>It only fills the part that's in <see cref="ClipRectangle" />, if there is one.</para>
+    /// </remarks>
+    public void FillRectangle(in Rectangle rectangle, Rgba8U color)
+    {
+        FillRectangle(rectangle, SDL_MapSurfaceRGBA(HandleTyped, color.R, color.G, color.B, color.A));
+    }
+
+    /// <summary>
     ///     Color fills a rectangle area of the surface.
     /// </summary>
     /// <param name="rectangle">The rectangle area to fill.</param>
@@ -190,7 +246,7 @@ public sealed unsafe class Surface : NativeHandleTyped<SDL_Surface>
     /// <remarks>
     ///     <para>
     ///         If there is a clip rectangle set via <see cref="ClipRectangle" />, then
-    ///         <see cref="FillRectangle" /> will fill based on the intersection of the clip rectangle and
+    ///         <see cref="FillRectangle(in Rectangle, uint)" /> will fill based on the intersection of the clip rectangle and
     ///         <paramref name="rectangle" />.
     ///     </para>
     /// </remarks>
@@ -210,7 +266,11 @@ public sealed unsafe class Surface : NativeHandleTyped<SDL_Surface>
     /// <inheritdoc />
     protected override void Dispose(bool isDisposing)
     {
-        SDL_DestroySurface(HandleTyped);
+        if (_isOwned)
+        {
+            SDL_DestroySurface(HandleTyped);
+        }
+
         base.Dispose(isDisposing);
     }
 

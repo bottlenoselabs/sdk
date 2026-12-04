@@ -66,6 +66,7 @@ src/cs/
       Assetyard.Shaders/   bottlenoselabs.Assetyard.Shaders: the library shaders in C# use
       Assetyard.Shaders.Analyzers/  The analyzer for those shaders, and their translation to HLSL. In the Assetyard.Shaders package
   examples/Gpu/          Small examples of SDL's GPU API, with their shaders in C#. Its README has what each shows
+  examples/SdlExamples/  SDL's official examples in C#. Its README has what each shows
   games/                 Small games for trying out the GameApp SDK and SDL from source: Paddles, Lava for shader hot reload, and Diorama for 3D models
   tests/SDL.Tests/       Unit tests for SDL and its source generators, from source: `dotnet test` in src/cs
   tests/SDL.Models3D.Gltf.Tests/  Unit tests for SDL.Models3D.Gltf, from source
@@ -233,6 +234,8 @@ The **Performance** window has how long frames take, how much memory the game us
 Add `--screenshot <file.bmp>` to save one frame and quit, or `--no-hot-reload` to keep the assets it started with.
 
 [`src/cs/examples/Gpu`](src/cs/examples/Gpu/README.md) has small examples of SDL's GPU API, such as a triangle, textures and compute shaders. `GpuExamplesTests` in `SDL.Testing.Tests` checks what each of them draws. It needs a GPU, so CI only builds them and cooks their shaders. To add an example, put it in `Examples/` and in the list in `Game.cs`, with its number in SDL_gpu_examples, and add a test and a line in the README. Each has to be easy to read from top to bottom, because people copy from them.
+
+[`src/cs/examples/SdlExamples`](src/cs/examples/SdlExamples/README.md) has SDL's official examples in C#, such as drawing in 2D. They use the engine's types instead of SDL's functions; if one is missing, add it to the engine. `SdlExamplesTests` checks what each of them draws, also in CI. To add an example, put it in the folder of its category and in the list in `Game.cs`, with its number in SDL's `examples/`, and add a test and a line in the README.
 
 ## SDL
 
