@@ -13,6 +13,11 @@
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
 
+  <!-- Assetyard cooks it, and SDL.Testing.Tests runs it on the CPU -->
+  <ItemGroup>
+    <Compile Remove="Assets/Raw/**/*" />
+  </ItemGroup>
+
   <!-- SDL from source, with its native library, as the games have it -->
   <Import Project="../../games/Directory.Build.targets" />
 

@@ -2,7 +2,7 @@
 
 Write shaders for [SDL](https://github.com/libsdl-org/SDL)'s GPU API in C#. [Assetyard](https://www.nuget.org/packages/bottlenoselabs.Assetyard) translates them to HLSL, and cooks them for Vulkan, Metal and Direct3D 12.
 
-**This is an experiment.** It has what simple shaders need, and textures, matrices, storage buffers and compute shaders aren't there yet. Write those in [HLSL](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/Assetyard/Assetyard.Tool/README.md#shaders), which is cooked to the same `.shader` files.
+**This is an experiment.** It has what simple shaders need, and textures, storage buffers and compute shaders aren't there yet. Write those in [HLSL](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/Assetyard/Assetyard.Tool/README.md#shaders), which is cooked to the same `.shader` files.
 
 `Assets/Raw/Shaders/Glow.shader.cs` is cooked to `Assets/Cooked/Shaders/Glow.shader`:
 
@@ -70,17 +70,18 @@ commandBuffer.PushFragmentShaderUniformData(new GlowUniforms(color, time, center
 
 ## What shaders can use
 
-- **Types:** `float`, `int`, `uint`, `bool`, `Vector2`, `Vector3`, `Vector4`, and structs of them.
+- **Types:** `float`, `int`, `uint`, `bool`, `Vector2`, `Vector3`, `Vector4`, `Matrix4x4`, and structs of them.
 - **Code:** `if`, loops and math.
 - **Methods:** your own, in the shader or as static methods of other classes, also in other files with `#:include`. Methods of the shader can read its uniforms. `ref` and `out` parameters aren't there yet.
 - **Methods of structs:** `ray.At(2)`, and properties with code, such as `public float Area => Size.X * Size.Y;`. Also of the uniforms' struct, so the game can use them too. They can't change the struct, but can return a changed copy.
 - **Fields:** `const`, and `static readonly` with a value. Structs can have any fields of the types above. A shader has no fields that change: GPUs run it for many pixels at once, so use local variables and parameters.
 - **Math:** the functions of `Shader`, which are HLSL's, and the usual ones of `MathF` and the vectors. Use `color.XYZ` for some of a vector's values.
+- **Matrices:** the same code gives the same result as in the game, so there's nothing to transpose. `world * view * projection` is in that order, and `Vector4.Transform(position, matrix)` moves a position with it. For a direction, use `Vector3.TransformNormal`. Make matrices in the game, with functions like `Matrix4x4.CreateRotationY`, and give them to the shader as uniforms: these functions and `Matrix4x4.Invert` aren't there in shaders.
 - **Stages:** `VertexMain` takes `[VertexId]`, or a struct with the fields of a vertex in order. `FragmentMain` takes what `VertexMain` returns, and returns the color.
 
 Anything else, such as classes, strings and arrays, is an error.
 
-In uniforms, a vector can't go across a multiple of 16 bytes, because GPUs can't read that: put a `float` after each `Vector3`. Assetyard says so when one does.
+In uniforms, a vector can't go across a multiple of 16 bytes, because GPUs can't read that: put a `float` after each `Vector3`. Matrices start at a multiple of 16 bytes: put them first. Assetyard says so when one does.
 
 ## Errors and warnings
 
@@ -99,7 +100,7 @@ The package has an analyzer, so your editor shows these while you write. `assety
 | `BLSHADER0007` | Compute shaders can't be in C# yet | Write this one in HLSL |
 | `BLSHADER0011` | A parameter doesn't say whose uniforms it has | A shader has one constructor, and its parameters have `[VertexUniforms]` or `[FragmentUniforms]` |
 | `BLSHADER0012` | A type can't be in uniforms | Use numbers and vectors: a `uint` instead of a `bool`, and no structs in structs yet |
-| `BLSHADER0013` | A uniform goes across 16 bytes | GPUs can't read a vector that goes across a multiple of 16 bytes: move it, or put a `float` before it |
+| `BLSHADER0013` | A uniform goes across 16 bytes | GPUs can't read a vector that goes across a multiple of 16 bytes: move it, or put a `float` before it. Matrices start at a multiple of 16 bytes |
 | `BLSHADER0014` | A stage uses the uniforms of the other one | Give this stage uniforms of its own |
 | `BLSHADER0021` | A shader can't use this type | Such as `double`, `string`, arrays and classes |
 | `BLSHADER0022` | A shader can't use this C# | GPUs can't run it, or Assetyard can't translate it yet |

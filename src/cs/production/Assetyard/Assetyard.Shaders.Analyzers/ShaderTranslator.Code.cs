@@ -71,6 +71,9 @@ internal sealed partial class ShaderTranslator
     // What a method of a struct calls the struct. It's in ReservedNames, so nothing else has this name
     private const string Self = "self";
 
+    private const string IdentityMatrix =
+        "float4x4(1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f)";
+
     private IMethodSymbol _method = null!;
     private int _indentation;
 
@@ -406,6 +409,12 @@ internal sealed partial class ShaderTranslator
             case ISimpleAssignmentOperation { IsRef: false, Parent: IExpressionStatementOperation or IForLoopOperation } assignment:
                 return $"{GetTarget(assignment.Target)} = {GetExpression(assignment.Value)}";
 
+            // In HLSL, * multiplies each of the values on its own
+            case ICompoundAssignmentOperation { OperatorKind: BinaryOperatorKind.Multiply, Parent: IExpressionStatementOperation or IForLoopOperation } assignment
+                when IsMatrix(assignment.Target.Type) && IsMatrix(assignment.Value.Type):
+                var matrix = GetTarget(assignment.Target);
+                return $"{matrix} = mul({matrix}, {GetExpression(assignment.Value)})";
+
             case ICompoundAssignmentOperation { IsLifted: false, Parent: IExpressionStatementOperation or IForLoopOperation } assignment
                 when IsOperatorSupported(assignment.OperatorMethod):
                 return $"{GetTarget(assignment.Target)} {GetOperator(assignment.OperatorKind, assignment)}= {GetExpression(assignment.Value)}";
@@ -475,7 +484,10 @@ internal sealed partial class ShaderTranslator
             return binary.OperatorKind == BinaryOperatorKind.Equals ? $"all({left} == {right})" : $"any({left} != {right})";
         }
 
-        return $"({left} {GetOperator(binary.OperatorKind, binary)} {right})";
+        // In HLSL, * multiplies each of the values on its own
+        return binary.OperatorKind == BinaryOperatorKind.Multiply && IsMatrix(binary.LeftOperand.Type) && IsMatrix(binary.RightOperand.Type)
+            ? $"mul({left}, {right})"
+            : $"({left} {GetOperator(binary.OperatorKind, binary)} {right})";
     }
 
     private string GetField(IFieldReferenceOperation field)
@@ -491,6 +503,11 @@ internal sealed partial class ShaderTranslator
     private string GetProperty(IPropertyReferenceOperation property)
     {
         var symbol = property.Property;
+        if (IsMatrix(symbol.ContainingType))
+        {
+            return GetMatrixProperty(property);
+        }
+
         if (IsNumericsType(symbol.ContainingType))
         {
             var type = GetTypeName(property.Type, property);
@@ -518,6 +535,25 @@ internal sealed partial class ShaderTranslator
         return GetBackingField(symbol) == null && !symbol.IsIndexer && symbol.GetMethod is { } getter
             ? GetCall(getter, property.Instance, [], property)
             : throw Unsupported(property);
+    }
+
+    // Rows are the same in HLSL: matrix[0] is the first one
+    private string GetMatrixProperty(IPropertyReferenceOperation property)
+    {
+        var symbol = property.Property;
+        if (symbol.Name == "Identity")
+        {
+            return IdentityMatrix;
+        }
+
+        var matrix = GetExpression(property.Instance!);
+        return symbol.Name switch
+        {
+            _ when symbol.IsIndexer => matrix + string.Concat(property.Arguments.Select(argument => $"[{GetExpression(argument.Value)}]")),
+            "X" or "Y" or "Z" or "W" => $"{matrix}[{"XYZW".IndexOf(symbol.Name, StringComparison.Ordinal)}]",
+            "Translation" => $"{matrix}[3].xyz",
+            _ => throw Unsupported(property)
+        };
     }
 
     // An extension's properties are in a type of their own, in the class
@@ -565,6 +601,12 @@ internal sealed partial class ShaderTranslator
             throw Error(Diagnostics.ChangingField, operation, $"a shader has no fields of its own: make {member.Name} a constant, or a parameter of its constructor for uniforms");
         }
 
+        // M11 is in the first row and column, as _11 in HLSL
+        if (IsMatrix(member.ContainingType))
+        {
+            return $"{GetExpression(instance)}._{member.Name.Substring(1)}";
+        }
+
         // A vector's X, Y, Z and W
         return IsNumericsType(member.ContainingType)
             ? $"{GetExpression(instance)}.{GetSwizzle(member.Name)}"
@@ -603,6 +645,11 @@ internal sealed partial class ShaderTranslator
     {
         var method = invocation.TargetMethod;
         // Named arguments can be in another order
+        if (invocation.Arguments.Any(argument => argument.Value is IDeclarationExpressionOperation))
+        {
+            throw Unsupported(invocation);
+        }
+
         var arguments = invocation.Arguments
             .OrderBy(argument => argument.Parameter!.Ordinal)
             .Select(argument => argument.Parameter!.RefKind is RefKind.Ref or RefKind.Out ? GetTarget(argument.Value) : GetExpression(argument.Value))
@@ -627,8 +674,14 @@ internal sealed partial class ShaderTranslator
                 arguments.Insert(0, GetExpression(invocation.Instance!));
             }
 
+            if (IsMatrix(method.ContainingType))
+            {
+                return GetMatrixFunction(method, arguments) ?? throw Unsupported(invocation);
+            }
+
             return (method.Name, arguments.Count) switch
             {
+                ("Transform" or "TransformNormal", 2) when IsMatrix(method.Parameters[1].Type) => GetTransform(method, arguments[0], arguments[1]),
                 ("LengthSquared", 1) => $"dot({arguments[0]}, {arguments[0]})",
                 // Vector2's, which HLSL doesn't have
                 ("Cross", 2) when method.ContainingType.Name != "Vector3" => throw Unsupported(invocation),
@@ -638,6 +691,40 @@ internal sealed partial class ShaderTranslator
         }
 
         return GetCall(method, invocation.Instance, arguments, invocation);
+    }
+
+    // .NET's vectors are rows: they're on the left of the matrix
+    private static string GetTransform(IMethodSymbol method, string vector, string matrix)
+    {
+        // A position is moved by the matrix, and a direction isn't
+        var w = method.Name == "Transform" ? "1.0f" : "0.0f";
+        var row = method.Parameters[0].Type.Name switch
+        {
+            "Vector2" => $"float4({vector}, 0.0f, {w})",
+            "Vector3" => $"float4({vector}, {w})",
+            _ => vector
+        };
+        var result = $"mul({row}, {matrix})";
+        return method.ReturnType.Name switch
+        {
+            "Vector2" => result + ".xy",
+            "Vector3" => result + ".xyz",
+            _ => result
+        };
+    }
+
+    private static string? GetMatrixFunction(IMethodSymbol method, List<string> arguments)
+    {
+        return method.Name switch
+        {
+            "Multiply" when IsMatrix(method.Parameters[1].Type) => $"mul({arguments[0]}, {arguments[1]})",
+            "Multiply" => $"({arguments[0]} * {arguments[1]})",
+            "Transpose" => $"transpose({arguments[0]})",
+            "GetDeterminant" => $"determinant({arguments[0]})",
+            "GetRow" => $"{arguments[0]}[{arguments[1]}]",
+            "GetElement" => $"{arguments[0]}[{arguments[1]}][{arguments[2]}]",
+            _ => null
+        };
     }
 
     // Of a function in the shader's own code
