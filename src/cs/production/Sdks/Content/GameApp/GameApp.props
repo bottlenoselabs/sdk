@@ -27,6 +27,11 @@
     <ApplicationManifest>$(_BottlenoseLabsSdkContentDirectoryPath)/GameApp/Packaging/app.manifest</ApplicationManifest>
   </PropertyGroup>
 
+  <!-- The license texts of what's in the game, in its Licenses folder on publish (see Licenses.targets) -->
+  <PropertyGroup>
+    <IsEnabledPublishLicenses>true</IsEnabledPublishLicenses>
+  </PropertyGroup>
+
   <!-- Every game references the bottlenoselabs.GameEngine package: 3D models, development tools and tests. It brings bottlenoselabs.SDL, with
        SDL (https://github.com/libsdl-org/SDL) for windows, input, audio, 2D rendering and the GPU, and its native library for every
        platform. Its version is the SDK's own, since they're released together; set `GameEnginePackageVersion` to use another -->
