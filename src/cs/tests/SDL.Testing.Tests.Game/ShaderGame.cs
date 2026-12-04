@@ -1,6 +1,8 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Runtime.InteropServices;
+
 namespace bottlenoselabs.SDL.Testing.Tests.Game;
 
 /// <summary>
@@ -37,6 +39,7 @@ internal abstract class ShaderGame(string shaderPath) : Application
             PrimitiveType = GpuGraphicsPipelineVertexPrimitiveType.TriangleList
         };
         pipelineOptions.SetRenderTargetColor(_window.Swapchain!);
+        OnCreatePipeline(pipelineOptions);
         if (!Device.TryCreateGraphicsPipeline(pipelineOptions, out _pipeline))
         {
             throw new InvalidOperationException("Creating the pipeline failed.");
@@ -65,9 +68,43 @@ internal abstract class ShaderGame(string shaderPath) : Application
     }
 
     /// <summary>
+    ///     Says what the vertices are, if there are any.
+    /// </summary>
+    protected virtual void OnCreatePipeline(GpuGraphicsPipelineOptions options)
+    {
+    }
+
+    /// <summary>
     ///     Gives the shader what it needs, before it's drawn.
     /// </summary>
     protected abstract void OnDraw(GpuCommandBuffer commandBuffer, GpuRenderPass renderPass);
+
+    protected GpuDataBuffer CreateBuffer<T>(T[] items, GpuDataBufferUsages usages)
+        where T : unmanaged
+    {
+        var bytes = MemoryMarshal.AsBytes<T>(items);
+        if (!Device.TryCreateDataBuffer<T>(items.Length, out var buffer, usages: usages) ||
+            !Device.TryCreateUploadTransferBuffer(bytes.Length, out var transferBuffer))
+        {
+            throw new InvalidOperationException("Creating a buffer failed.");
+        }
+
+        using (transferBuffer)
+        {
+            bytes.CopyTo(transferBuffer.MapAsSpan());
+            transferBuffer.Unmap();
+            var commandBuffer = Device.GetCommandBuffer();
+            using (var copyPass = commandBuffer.BeginCopyPass())
+            {
+                copyPass.UploadToDataBuffer(transferBuffer, 0, buffer, 0, bytes.Length);
+                copyPass.End();
+            }
+
+            commandBuffer.Submit();
+        }
+
+        return buffer;
+    }
 
     protected override void OnExit()
     {

@@ -132,6 +132,8 @@ public sealed class ShaderAnalyzerTests : IDisposable
     [InlineData("BLSHADER0026", "public struct S { public float A; public void Change() { this = default; } } public sealed class Test : Shader { public Vector4 FragmentMain() { var s = new S(); s.Change(); return new(s.A); } }")]
     [InlineData("BLSHADER0026", "public struct S { public float A; public void Change() { A++; } } public sealed class Test : Shader { public Vector4 FragmentMain() { var s = new S(); s.Change(); return new(s.A); } }")]
     [InlineData("BLSHADER0026", "public struct S { public float A; public void Change() { Set(ref A); } private static void Set(ref float a) { a = 1; } } public sealed class Test : Shader { public Vector4 FragmentMain() { var s = new S(); s.Change(); return new(s.A); } }")]
+    [InlineData("BLSHADER0027", "public sealed class Test : Shader { public Vector4 VertexMain() { Discard(); return default; } }")]
+    [InlineData("BLSHADER0027", "public sealed class Test : Shader { public Vector4 VertexMain([VertexId] uint id) => Get(id); private static Vector4 Get(float x) => new(Ddx(x)); }")]
     [InlineData("BLSHADER0011", "public sealed class Test([FragmentUniforms] Texture2D t) : Shader { public Vector4 FragmentMain() => t.Sample(Vector2.Zero); }")]
     [InlineData("BLSHADER0031", "public sealed class Test(Texture2D t) : Shader { public Vector4 VertexMain() => t.Sample(Vector2.Zero); }")]
     [InlineData("BLSHADER0031", "public sealed class Test(Texture2D t) : Shader { public Vector4 VertexMain() => Get(t); private static Vector4 Get(Texture2D t) => t.Sample(Vector2.Zero); }")]

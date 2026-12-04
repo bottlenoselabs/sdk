@@ -1,8 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Runtime.InteropServices;
-
 namespace bottlenoselabs.SDL.Testing.Tests.Game;
 
 /// <summary>
@@ -18,10 +16,10 @@ internal sealed class StorageGame(string shaderPath) : ShaderGame(shaderPath)
     protected override void OnStart()
     {
         base.OnStart();
-        AddBuffer(StorageItems.CreateItems());
+        _buffers.Add(CreateBuffer(StorageItems.CreateItems(), GpuDataBufferUsages.GraphicsStorageRead));
         // The one that the shader doesn't use
-        AddBuffer(StorageItems.CreateItems());
-        AddBuffer(StorageItems.CreateColors());
+        _buffers.Add(CreateBuffer(StorageItems.CreateItems(), GpuDataBufferUsages.GraphicsStorageRead));
+        _buffers.Add(CreateBuffer(StorageItems.CreateColors(), GpuDataBufferUsages.GraphicsStorageRead));
     }
 
     protected override void OnDraw(GpuCommandBuffer commandBuffer, GpuRenderPass renderPass)
@@ -40,31 +38,5 @@ internal sealed class StorageGame(string shaderPath) : ShaderGame(shaderPath)
         }
 
         base.OnExit();
-    }
-
-    private void AddBuffer<T>(T[] items)
-        where T : unmanaged
-    {
-        var bytes = MemoryMarshal.AsBytes<T>(items);
-        if (!Device.TryCreateDataBuffer<T>(items.Length, out var buffer, usages: GpuDataBufferUsages.GraphicsStorageRead) ||
-            !Device.TryCreateUploadTransferBuffer(bytes.Length, out var transferBuffer))
-        {
-            throw new InvalidOperationException("Creating a buffer failed.");
-        }
-
-        _buffers.Add(buffer);
-        using (transferBuffer)
-        {
-            bytes.CopyTo(transferBuffer.MapAsSpan());
-            transferBuffer.Unmap();
-            var commandBuffer = Device.GetCommandBuffer();
-            using (var copyPass = commandBuffer.BeginCopyPass())
-            {
-                copyPass.UploadToDataBuffer(transferBuffer, 0, buffer, 0, bytes.Length);
-                copyPass.End();
-            }
-
-            commandBuffer.Submit();
-        }
     }
 }

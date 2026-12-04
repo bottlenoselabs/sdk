@@ -134,9 +134,26 @@ renderPass.BindVertexStorageBuffer(buffer, slotIndex: 0);
 
 In a test, give the shader a list: `new StorageBuffer<Person>([new Person(...), new Person(...)])`.
 
+## Vertices
+
+`VertexMain` takes a struct with the fields of a vertex, in order. The game's own vertex can have smaller types than the shader's:
+
+| In the shader | In the game |
+| --- | --- |
+| `float`, `Vector2`, `Vector3`, `Vector4` | The same, or smaller numbers that become 0 to 1 or -1 to 1, such as the bytes of a color |
+| `uint`, `int` | The same |
+| `UInt4` | 4 `uint`s, `ushort`s or bytes, such as the joints that move a vertex |
+
+Whole numbers that go on to `FragmentMain` aren't mixed: all pixels of a triangle get those of one of its corners.
+
+## Only in the fragment stage
+
+- `Discard()` draws nothing for this pixel, such as in the holes of a fence. In a test, it throws a `PixelDiscardedException`.
+- `Ddx(value)` and `Ddy(value)` say how much a value changes to the next pixel, to the right and down. GPUs calculate pixels in groups of 4 for this. In a test there's only one, so they throw a `NotSupportedException`: test the functions that don't use them.
+
 ## What shaders can use
 
-- **Types:** `float`, `int`, `uint`, `bool`, `Vector2`, `Vector3`, `Vector4`, `Matrix4x4`, and structs of them. `Texture2D` for [textures](#textures), and `StorageBuffer<T>` for [storage buffers](#storage-buffers).
+- **Types:** `float`, `int`, `uint`, `bool`, `Vector2`, `Vector3`, `Vector4`, `Matrix4x4`, `UInt4` (4 whole numbers), and structs of them. `Texture2D` for [textures](#textures), and `StorageBuffer<T>` for [storage buffers](#storage-buffers).
 - **Code:** `if`, loops and math.
 - **Methods:** your own, in the shader or as static methods of other classes, also in other files with `#:include`. Methods of the shader can read its uniforms. `ref` and `out` parameters aren't there yet.
 - **Methods of structs:** `ray.At(2)`, and properties with code, such as `public float Area => Size.X * Size.Y;`. Also of the uniforms' struct, so the game can use them too. They can't change the struct, but can return a changed copy.
@@ -174,6 +191,7 @@ The package has an analyzer, so your editor shows these while you write. `assety
 | `BLSHADER0024` | A shader uses a field that can change | Use a local variable, a `const`, or a `static readonly` with its value |
 | `BLSHADER0025` | A shader can't use this struct | Structs need fields and no `[StructLayout]`, and only those of a `record struct` are made with a constructor |
 | `BLSHADER0026` | A method of a struct changes it | Change a copy and return that: `var moved = this; moved.Position += offset; return moved;` |
+| `BLSHADER0027` | The vertex stage uses a function that only the fragment stage has | `Discard`, `Ddx` and `Ddy` are for pixels |
 | `BLSHADER0031` | A stage uses a texture or storage buffer that it can't have | For now, only the fragment stage can use textures, and only the vertex stage storage buffers |
 | `BLSHADER0032` | A texture or storage buffer is used as a value | A shader can only read it, or give it to a function. It can't be in a variable or a struct |
 | `BLSHADER0033` | A type can't be in a storage buffer | Use a `uint` instead of a `bool` |

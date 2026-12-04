@@ -1,6 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Runtime.Intrinsics;
 
@@ -524,6 +525,85 @@ public abstract class Shader
     public static Vector3 Reflect(Vector3 direction, Vector3 normal)
     {
         return Vector3.Reflect(direction, normal);
+    }
+
+    /// <summary>How much a value changes from this pixel to the pixel to the right. Only in the fragment stage, and not on the CPU.</summary>
+    /// <exception cref="NotSupportedException">It runs on the CPU, where there are no other pixels.</exception>
+    [Hlsl("ddx")]
+    public static float Ddx(float value)
+    {
+        throw CreateNoPixelsException();
+    }
+
+    /// <summary>How much a value changes from this pixel to the pixel to the right. Only in the fragment stage, and not on the CPU.</summary>
+    /// <exception cref="NotSupportedException">It runs on the CPU, where there are no other pixels.</exception>
+    [Hlsl("ddx")]
+    public static Vector2 Ddx(Vector2 value)
+    {
+        throw CreateNoPixelsException();
+    }
+
+    /// <summary>How much a value changes from this pixel to the pixel to the right. Only in the fragment stage, and not on the CPU.</summary>
+    /// <exception cref="NotSupportedException">It runs on the CPU, where there are no other pixels.</exception>
+    [Hlsl("ddx")]
+    public static Vector3 Ddx(Vector3 value)
+    {
+        throw CreateNoPixelsException();
+    }
+
+    /// <summary>How much a value changes from this pixel to the pixel to the right. Only in the fragment stage, and not on the CPU.</summary>
+    /// <exception cref="NotSupportedException">It runs on the CPU, where there are no other pixels.</exception>
+    [Hlsl("ddx")]
+    public static Vector4 Ddx(Vector4 value)
+    {
+        throw CreateNoPixelsException();
+    }
+
+    /// <summary>How much a value changes from this pixel to the pixel below. Only in the fragment stage, and not on the CPU.</summary>
+    /// <exception cref="NotSupportedException">It runs on the CPU, where there are no other pixels.</exception>
+    [Hlsl("ddy")]
+    public static float Ddy(float value)
+    {
+        throw CreateNoPixelsException();
+    }
+
+    /// <summary>How much a value changes from this pixel to the pixel below. Only in the fragment stage, and not on the CPU.</summary>
+    /// <exception cref="NotSupportedException">It runs on the CPU, where there are no other pixels.</exception>
+    [Hlsl("ddy")]
+    public static Vector2 Ddy(Vector2 value)
+    {
+        throw CreateNoPixelsException();
+    }
+
+    /// <summary>How much a value changes from this pixel to the pixel below. Only in the fragment stage, and not on the CPU.</summary>
+    /// <exception cref="NotSupportedException">It runs on the CPU, where there are no other pixels.</exception>
+    [Hlsl("ddy")]
+    public static Vector3 Ddy(Vector3 value)
+    {
+        throw CreateNoPixelsException();
+    }
+
+    /// <summary>How much a value changes from this pixel to the pixel below. Only in the fragment stage, and not on the CPU.</summary>
+    /// <exception cref="NotSupportedException">It runs on the CPU, where there are no other pixels.</exception>
+    [Hlsl("ddy")]
+    public static Vector4 Ddy(Vector4 value)
+    {
+        throw CreateNoPixelsException();
+    }
+
+    /// <summary>
+    ///     Draws nothing for this pixel, and leaves what's behind it. Only in the fragment stage.
+    /// </summary>
+    /// <exception cref="PixelDiscardedException">It runs on the CPU.</exception>
+    [DoesNotReturn]
+    public static void Discard()
+    {
+        throw new PixelDiscardedException();
+    }
+
+    private static NotSupportedException CreateNoPixelsException()
+    {
+        return new NotSupportedException("Ddx and Ddy compare pixels that are next to each other, and on the CPU a shader runs for one. Test the functions that don't use them.");
     }
 
     private static float SmoothStepCore(float amount)

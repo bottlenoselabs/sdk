@@ -70,7 +70,7 @@ src/cs/
   tests/SDL.Models3D.Gltf.Tests/  Unit tests for SDL.Models3D.Gltf, from source
   tests/SDL.ImGui.Tests/ Unit tests for SDL.ImGui, from source
   tests/SDL.Testing.Tests/  Tests for SDL.Testing, and with it for the games, which they play; skipped without the native library in lib/
-  tests/SDL.Testing.Tests.Game/  A game for them that writes down the events it gets, or draws a shader that tests matrices, textures or storage buffers
+  tests/SDL.Testing.Tests.Game/  A game for them that writes down the events it gets, or draws a shader that tests matrices, textures, storage buffers or the fragment stage
   tests/Editor.Tests/  Unit tests for the editor, from source
   tests/ImGui.Tests/     Unit tests for ImGui and its bindings; skipped without the native library in lib/
   tests/Assetyard.Models3D.Blender.Tests/  Unit tests for Assetyard.Models3D.Blender; some need Blender, and are skipped without it
