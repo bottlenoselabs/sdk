@@ -379,7 +379,7 @@ internal sealed unsafe class TestInput : IDisposable
         };
     }
 
-    private static void Push(ref SDL_Event e)
+    public static void Push(ref SDL_Event e)
     {
         // Copied into the queue. SDL sets the time
         fixed (SDL_Event* pointer = &e)

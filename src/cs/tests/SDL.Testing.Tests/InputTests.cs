@@ -34,6 +34,30 @@ public sealed class InputTests : IDisposable
     }
 
     [Fact]
+    public void CamerasAreOnlyTheTests()
+    {
+        Assert.Equal("no camera", _game.SendCommand("open camera"));
+        var camera = _game.ConnectCamera();
+        const string Info = "CameraInfo { Id = 1, Name = Test camera, Position = Front }";
+        Assert.Equal(Info, _game.SendCommand("open camera"));
+        _game.Step();
+        AssertEvents();
+        camera.Approve();
+        _game.Step();
+        AssertEvents("camera approved Approved True");
+
+        // Open it again: the event is for the new one
+        Assert.Equal(Info, _game.SendCommand("open camera"));
+        _game.Step();
+        AssertEvents("camera approved Approved True");
+        camera.Deny();
+        _game.Step();
+        AssertEvents("camera denied Denied True");
+
+        Assert.Throws<ArgumentException>(() => camera.AddFrame(2, 2, new byte[15]));
+    }
+
+    [Fact]
     public void PressedKeysHaveModifiers()
     {
         _game.Press(KeyboardKey.LeftControl, KeyboardKey.S);

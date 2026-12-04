@@ -10,7 +10,7 @@ namespace bottlenoselabs.SDL;
 public enum TextureAccess
 {
     /// <summary>
-    ///     Rarely: with <see cref="Texture.Update" />.
+    ///     Rarely: with <see cref="Texture.Update(ReadOnlySpan{byte}, int, Rectangle?)" />.
     /// </summary>
     Static = 0,
 

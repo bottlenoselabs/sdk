@@ -20,6 +20,7 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
     private TimeSpan _time;
     private int _updateCount;
     private bool _isDown;
+    private Camera? _camera;
 
     public int ExitCode { get; private set; }
 
@@ -160,6 +161,16 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
         Add(string.Create(CultureInfo.InvariantCulture, $"gamepad {Gamepad.GetMappingName(e.Axis)} {e.Axis} {e.Value:0.##} {e.RawValue} {e.Gamepad.GetAxis(e.Axis):0.##}"));
     }
 
+    protected override void OnCameraApproved(Camera camera)
+    {
+        Add($"camera approved {camera.Permission} {camera == _camera}");
+    }
+
+    protected override void OnCameraDenied(Camera camera)
+    {
+        Add($"camera denied {camera.Permission} {camera == _camera}");
+    }
+
     protected override void OnPenMove(in PenMoveEvent e)
     {
         Add($"pen move {Format(e.Position)} {e.IsDown}");
@@ -252,6 +263,13 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
             case "ball and battery":
                 SendBallAndBattery(Joysticks[0]);
                 return string.Empty;
+            case "sound":
+                return TestSound();
+            case "open camera":
+                _camera?.Dispose();
+                return TryOpenCamera(GetCameras().FirstOrDefault(), out _camera) ? _camera.Info.ToString() : "no camera";
+            case "files":
+                return TestFiles();
             case "open and close window":
                 OpenAndCloseWindow();
 
@@ -277,6 +295,7 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
 
     protected override void OnExit()
     {
+        _camera?.Dispose();
         _device?.ReleaseWindow(_window);
         _device?.Dispose();
         _window.Dispose();
@@ -304,6 +323,76 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
         e.jbattery.state = SDL_PowerState.SDL_POWERSTATE_ERROR;
         e.jbattery.percent = -1;
         SDL_PushEvent(&e);
+    }
+
+    private string TestSound()
+    {
+        var spec = new AudioSpec(AudioFormat.Signed16, 2, 48000);
+        if (!TryOpenAudioStream(spec, out var stream))
+        {
+            return "no sound";
+        }
+
+        using (stream)
+        {
+            // It's paused, so nothing is played
+            var lines = new List<string> { CString.ToString(SDL_GetCurrentAudioDriver()), $"frame {spec.FrameSize}" };
+            stream.Put<short>([1, 2, 3, 4]);
+            lines.Add($"put {stream.QueuedSize}");
+            stream.PutChannels(new byte[6], default);
+            lines.Add($"put channels {stream.QueuedSize}");
+            stream.Clear();
+            lines.Add($"clear {stream.QueuedSize}");
+            stream.Gain = 0.5f;
+            lines.Add(string.Create(CultureInfo.InvariantCulture, $"gain {stream.Gain}"));
+            lines.Add(GetError(() => stream.PutChannels(new byte[6])));
+            lines.Add(GetError(() => stream.PutChannels(new byte[6], new byte[4])));
+            lines.Add(GetError(() => stream.PutChannels(new byte[5], default)));
+            lines.Add(GetError(() => stream.PutChannels(default, default)));
+            lines.Add(GetError(() => stream.Put<short>([1, 2, 3])));
+            return string.Join('\n', lines);
+        }
+    }
+
+    private string TestFiles()
+    {
+        using var queue = FileSystem.CreateQueue();
+        var lines = new List<string> { $"missing {queue.TryLoad("Missing.txt")} {queue.Count}" };
+        const string name = "SDL.Testing.Tests.Game.dll";
+        lines.Add($"loading {queue.TryLoad(name)} {queue.TryLoad(name)} {queue.Count}");
+        for (var i = 0; i < 2; i++)
+        {
+            var path = string.Empty;
+            NativeFile? file = null;
+            SpinWait.SpinUntil(() => queue.TryTake(out path, out file), TimeSpan.FromSeconds(20));
+            if (file == null)
+            {
+                return "not loaded";
+            }
+
+            using (file)
+            {
+                var isSame = file.Bytes.SequenceEqual(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, name)));
+                lines.Add($"loaded {path == name} {isSame} {queue.Count} {FileSystem.TryLoadImage(file, out _)}");
+            }
+        }
+
+        // It waits for this one
+        queue.TryLoad(name);
+        return string.Join('\n', lines);
+    }
+
+    private static string GetError(Action action)
+    {
+        try
+        {
+            action();
+            return "no error";
+        }
+        catch (Exception e) when (e is ArgumentException or NativeFunctionFailedException)
+        {
+            return e.GetType().Name;
+        }
     }
 
     private void OpenAndCloseWindow()

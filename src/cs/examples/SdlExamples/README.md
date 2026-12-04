@@ -45,11 +45,37 @@ Joysticks and gamepads. They can be connected at any time, also after the start.
 | 3 | [`GamepadPolling`](Input/03_GamepadPolling.cs) | Asking for what's pressed on a gamepad |
 | 4 | [`GamepadEvents`](Input/04_GamepadEvents.cs) | Being told what happens on gamepads |
 
+## Audio
+
+Playing sound. The first four have nothing to see.
+
+| Number | Example | What it shows |
+| --- | --- | --- |
+| 1 | [`SimplePlayback`](Audio/01_SimplePlayback.cs) | Making a tone, a bit more of it in each frame |
+| 2 | [`SimplePlaybackCallback`](Audio/02_SimplePlaybackCallback.cs) | Making the same tone at the moment that it's needed |
+| 3 | [`LoadWav`](Audio/03_LoadWav.cs) | Playing a WAV file |
+| 4 | [`MultipleStreams`](Audio/04_MultipleStreams.cs) | Playing two sounds at once |
+| 5 | [`PlanarData`](Audio/05_PlanarData.cs) | Sound for only the left or the right speaker, and buttons for the mouse |
+
+`LoadWav` and `MultipleStreams` need SDL's source, in `ext/SDL`, for their sounds. If you've built the native library, you have it.
+
+## Camera
+
+| Number | Example | What it shows |
+| --- | --- | --- |
+| 1 | [`ReadAndDraw`](Cameras/01_ReadAndDraw.cs) | Showing what the first camera sees. The system can ask first whether that's fine |
+
 ## Pen
 
 | Number | Example | What it shows |
 | --- | --- | --- |
 | 1 | [`DrawingLines`](Pen/01_DrawingLines.cs) | Drawing with a pen, whose pressure counts, into a texture |
+
+## Asyncio
+
+| Number | Example | What it shows |
+| --- | --- | --- |
+| 1 | [`LoadBitmaps`](AsyncIO/01_LoadBitmaps.cs) | Loading images in the background |
 
 ## Misc
 
@@ -60,11 +86,18 @@ Joysticks and gamepads. They can be connected at any time, also after the start.
 
 The numbers are those of SDL's examples, which have gaps.
 
-`Game.cs` has the window and the list of examples. `EventMessages.cs` is for `JoystickEvents` and `GamepadEvents`.
+`Game.cs` has the window and the list of examples. `EventMessages.cs` is for `JoystickEvents` and `GamepadEvents`. An example that doesn't work on a computer, such as `ReadAndDraw` without a camera, says so in the window, or ends the program if you started with it.
 
 ## Where they're from
 
-These are changed versions of [SDL's examples](https://github.com/libsdl-org/SDL/tree/main/examples), which are in C and in the public domain. The images are from SDL's tests, unchanged. This is SDL's license:
+These are changed versions of [SDL's examples](https://github.com/libsdl-org/SDL/tree/main/examples), which are in C and in the public domain. The images are from SDL's tests, unchanged. So are the WAV files, which aren't in this repository, but copied from SDL's when it builds:
+
+- `sample.wav` is from the song [The Living Proof](https://itunes.apple.com/us/album/the-living-proof/id4153978), copyright 1996 Will Provost, who lets SDL distribute it.
+- `sword.wav` is [sword04.wav](https://freesound.org/s/27858/) by Erdie, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+`left.raw` and `right.raw` are in the code of SDL's example.
+
+This is SDL's license:
 
 ```text
 Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>

@@ -66,6 +66,8 @@ jobs:
         # The tests of ImGui's bindings, and those that play games: they were skipped with the other tests, which run before the native libraries are there. Those for
         # games that need a GPU still are
         dotnet test --project ./src/cs/tests/ImGui.Tests --configuration Release
+        # SDL's source has sounds for its examples (src/cs/examples/SdlExamples)
+        git submodule update --init --depth 1 ext/SDL
         SDL_VIDEODRIVER=dummy dotnet test --project ./src/cs/tests/SDL.Testing.Tests --configuration Release
 
         # Paddles (src/cs/games) for 600 frames with SDL from source, without a display, and the games' shaders cooked with Assetyard

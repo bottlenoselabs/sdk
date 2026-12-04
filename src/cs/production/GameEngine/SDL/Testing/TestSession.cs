@@ -17,6 +17,7 @@ internal sealed class TestSession : IDisposable
     private readonly BinaryReader _reader;
     private readonly BinaryWriter _writer;
     private readonly TestInput _input = new();
+    private readonly List<TestCamera> _cameras = [];
 
     /// <summary>
     ///     Gets where the test's mouse is, as the computer's own isn't the game's.
@@ -27,6 +28,11 @@ internal sealed class TestSession : IDisposable
     ///     Gets or sets the text of the test's clipboard, so that the computer's own stays as it is.
     /// </summary>
     public string ClipboardText { get; set; } = string.Empty;
+
+    /// <summary>
+    ///     Gets the cameras that the test connected, so that the computer's own stay off.
+    /// </summary>
+    public IReadOnlyList<TestCamera> Cameras => _cameras;
 
     public TestSession(Application application, string pipeName)
     {
@@ -41,6 +47,11 @@ internal sealed class TestSession : IDisposable
     public void Dispose()
     {
         _input.Dispose();
+        foreach (var camera in _cameras)
+        {
+            camera.Dispose();
+        }
+
         try
         {
             // Closes the pipe too
@@ -133,6 +144,12 @@ internal sealed class TestSession : IDisposable
                     _writer.Write(true);
                     _writer.Write(joystick);
                     break;
+                case TestCommand.ConnectCamera:
+                    var camera = new TestCamera(_cameras.Count + 1);
+                    _cameras.Add(camera);
+                    _writer.Write(true);
+                    _writer.Write(camera.Info.Id);
+                    break;
                 case TestCommand.GetClipboard:
                     _writer.Write(true);
                     _writer.Write(ClipboardText);
@@ -159,7 +176,7 @@ internal sealed class TestSession : IDisposable
 
     private void DoInput(TestCommand command)
     {
-        // A window, a joystick or a gamepad
+        // A window, a joystick, a gamepad or a camera
         var id = _reader.ReadInt32();
         switch (command)
         {
@@ -217,10 +234,25 @@ internal sealed class TestSession : IDisposable
                 var (penAxis, penValue) = ((PenAxis)_reader.ReadByte(), _reader.ReadSingle());
                 _input.SetPenAxis(GetWindow(id), penAxis, penValue);
                 break;
+            case TestCommand.CameraPermission:
+                var isApproved = _reader.ReadBoolean();
+                GetCamera(id).SetPermission(isApproved);
+                break;
+            case TestCommand.CameraFrame:
+                var (frameWidth, frameHeight) = (_reader.ReadInt32(), _reader.ReadInt32());
+                var pixels = new byte[frameWidth * frameHeight * 4];
+                _reader.BaseStream.ReadExactly(pixels);
+                GetCamera(id).AddFrame(frameWidth, frameHeight, pixels);
+                break;
             default:
                 // Both have the same version, so this is a mistake in one of them
                 throw new NotSupportedException($"The test sent an unknown command: {command}.");
         }
+    }
+
+    private TestCamera GetCamera(int id)
+    {
+        return _cameras.Single(camera => camera.Info.Id == id);
     }
 
     private void GetWindows()

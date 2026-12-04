@@ -10,7 +10,6 @@
   },
   "ignoredIncludeFiles": [
     "../../ext/SDL/include/SDL3/SDL_atomic.h",
-    "../../ext/SDL/include/SDL3/SDL_audio.h",
     "../../ext/SDL/include/SDL3/SDL_begin_code.h",
     "../../ext/SDL/include/SDL3/SDL_bits.h",
     "../../ext/SDL/include/SDL3/SDL_endian.h",

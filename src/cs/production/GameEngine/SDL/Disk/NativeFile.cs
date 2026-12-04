@@ -40,6 +40,11 @@ public unsafe class NativeFile : Poolable<NativeFile>
     /// </summary>
     public int Size => _dataSize;
 
+    /// <summary>
+    ///     Gets the bytes of the file's loaded data. Don't use them after the file is disposed.
+    /// </summary>
+    public ReadOnlySpan<byte> Bytes => new((void*)_dataPointer, _dataSize);
+
     internal NativeFile(NativeFileSystem fileSystem)
     {
         FileSystem = fileSystem;

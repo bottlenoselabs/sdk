@@ -111,6 +111,26 @@ public sealed unsafe class Texture : NativeHandleTyped<SDL_Texture>
     }
 
     /// <summary>
+    ///     Replaces all pixels of the texture with those of a surface.
+    /// </summary>
+    /// <param name="surface">The surface, with the size and pixel format of the texture. It can be any format, such as a camera's.</param>
+    /// <exception cref="ArgumentException">The surface has another size or pixel format.</exception>
+    /// <exception cref="NativeFunctionFailedException">Native function failed.</exception>
+    public void Update(Surface surface)
+    {
+        ArgumentNullException.ThrowIfNull(surface);
+        if (surface.Width != (int)Width || surface.Height != (int)Height || (SDL_PixelFormat)surface.PixelFormat != HandleTyped->format)
+        {
+            throw new ArgumentException("The surface has another size or pixel format than the texture.", nameof(surface));
+        }
+
+        if (!SDL_UpdateTexture(HandleTyped, null, (void*)surface.DataPointer, surface.Pitch))
+        {
+            Error.NativeFunctionFailed(nameof(SDL_UpdateTexture), isExceptionThrown: true);
+        }
+    }
+
+    /// <summary>
     ///     Gets pixels of the texture to write, in memory that's fast to give to the GPU. Dispose the result to do that:
     ///     <code>
     ///         using (var pixels = texture.Lock())

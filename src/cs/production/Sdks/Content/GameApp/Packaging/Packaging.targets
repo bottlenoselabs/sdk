@@ -49,7 +49,7 @@
       <_GameAppPackageOS Condition=" $(_GameAppRuntimeIdentifier.StartsWith('linux')) ">linux</_GameAppPackageOS>
     </PropertyGroup>
     <Exec Condition=" '$(_GameAppPackageOS)' != '' "
-          Command="bash &quot;$(_GameAppPackagingDirectory)/Package.sh&quot; $(_GameAppPackageOS) &quot;$(PublishDir)&quot; &quot;$(AssemblyName)&quot; &quot;$(GameAppDisplayName)&quot; &quot;$(GameAppBundleIdentifier)&quot; &quot;$(_GameAppBundleVersion)&quot; &quot;$(GameAppMinimumMacOSVersion)&quot; &quot;$(GameAppIcon)&quot;" />
+          Command="bash &quot;$(_GameAppPackagingDirectory)/Package.sh&quot; $(_GameAppPackageOS) &quot;$(PublishDir)&quot; &quot;$(AssemblyName)&quot; &quot;$(GameAppDisplayName)&quot; &quot;$(GameAppBundleIdentifier)&quot; &quot;$(_GameAppBundleVersion)&quot; &quot;$(GameAppMinimumMacOSVersion)&quot; &quot;$(GameAppIcon)&quot; &quot;$(GameAppCameraUsageDescription)&quot;" />
     <Message Condition=" '$(_GameAppPackageOS)' == 'osx' " Importance="high" Text="$(MSBuildProjectName) -> $(PublishDir)$(AssemblyName).app" />
     <Message Condition=" '$(_GameAppPackageOS)' == 'linux' " Importance="high" Text="$(MSBuildProjectName) -> $(PublishDir)$(AssemblyName).AppDir" />
   </Target>

@@ -67,6 +67,21 @@ Nothing is logged unless you give `ApplicationOptions` a `LoggerFactory`. The [`
 
 SDL's own messages go to the same loggers, named after SDL's log categories: `SDL.Video`, `SDL.Render`, `SDL.Input`, and so on. By default only its warnings and errors are logged. To see more, such as which video and render backends SDL chose, set `SdlLogLevel` on `ApplicationOptions` (for example to `LogLevel.Debug`) and let your logger show that level too. SDL's `SDL_LOGGING` environment variable, for example `SDL_LOGGING='*=info'`, wins over `SdlLogLevel` when set.
 
+Sound is played through an `AudioStream`: `TryOpenAudioStream` opens one, and `TryOpenAudioDevice` is for several at once. Put in samples that the game makes, or those of a WAV file from `FileSystem.TryLoadAudio`:
+
+```csharp
+// Once, such as in OnStart
+if (TryOpenAudioDevice(out _speakers) && FileSystem.TryLoadAudio("Assets/Jump.wav", out _jump))
+{
+    _jumpStream = _speakers.CreateStream(_jump.Spec);
+}
+
+// When the player jumps
+_jumpStream?.Put(_jump!.Bytes);
+```
+
+The [SDL examples](https://github.com/bottlenoselabs/sdk/tree/main/src/cs/examples/SdlExamples) have more, also for cameras, and for loading files while the game goes on.
+
 To run a game without a display, for example in CI, set the environment variable `SDL_VIDEODRIVER` to `dummy`: windows and rendering work, but draw to memory.
 
 On macOS, a game run from a terminal (`dotnet run`) is brought to the front when it starts, so its window has the keyboard instead of the terminal. Published `.app` bundles don't need this: macOS brings them to the front itself. To turn it off, set the environment variable `SDL_MAC_BACKGROUND_APP` to `1`.
@@ -215,6 +230,7 @@ You can change these values:
 | `GameAppDisplayName` | The project's `Product`, which is the assembly name unless you set it |
 | `GameAppBundleIdentifier` | `com.<company>.<assembly name>` in lowercase, or `com.<assembly name>` when `Company` is not set |
 | `GameAppMinimumMacOSVersion` | `15.0`, the oldest macOS that .NET 11 supports |
+| `GameAppCameraUsageDescription` | Not set. A game that uses a camera needs it: what for, as macOS shows when it asks |
 | `Version` | The version shown in Finder, without any pre-release suffix |
 
 The bundle has an ad-hoc code signature, which lets it run on your own Macs, Apple Silicon included. To give the game to other people, macOS also needs a Developer ID signature and Apple notarization, or Gatekeeper refuses to open it. That needs a paid Apple Developer account, and the SDK doesn't do it for you yet.

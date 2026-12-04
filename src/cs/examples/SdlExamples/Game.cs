@@ -5,6 +5,9 @@ using System.Collections.Immutable;
 using System.Numerics;
 using bottlenoselabs.SDL;
 using Microsoft.Extensions.Logging;
+using SdlExamples.AsyncIO;
+using SdlExamples.Audio;
+using SdlExamples.Cameras;
 using SdlExamples.Input;
 using SdlExamples.Misc;
 using SdlExamples.Pen;
@@ -41,12 +44,20 @@ internal sealed partial class Game(ApplicationOptions options, int firstExample)
         ("input", 2, nameof(JoystickEvents), game => new JoystickEvents(game)),
         ("input", 3, nameof(GamepadPolling), game => new GamepadPolling(game)),
         ("input", 4, nameof(GamepadEvents), game => new GamepadEvents(game)),
+        ("audio", 1, nameof(SimplePlayback), game => new SimplePlayback(game)),
+        ("audio", 2, nameof(SimplePlaybackCallback), game => new SimplePlaybackCallback(game)),
+        ("audio", 3, nameof(LoadWav), game => new LoadWav(game)),
+        ("audio", 4, nameof(MultipleStreams), game => new MultipleStreams(game)),
+        ("audio", 5, nameof(PlanarData), game => new PlanarData(game)),
+        ("camera", 1, nameof(ReadAndDraw), game => new ReadAndDraw(game)),
         ("pen", 1, nameof(DrawingLines), game => new DrawingLines(game)),
+        ("asyncio", 1, nameof(LoadBitmaps), game => new LoadBitmaps(game)),
         ("misc", 1, nameof(Power), game => new Power(game)),
         ("misc", 2, nameof(CopyAndPaste), game => new CopyAndPaste(game))
     ];
 
     private int _index = firstExample;
+    private bool _hasChanged;
     private Example? _example;
 
     /// <summary>
@@ -60,7 +71,7 @@ internal sealed partial class Game(ApplicationOptions options, int firstExample)
     public Window Window { get; private set; } = null!;
 
     /// <summary>
-    ///     Gets the process's exit code: 1 if an example couldn't start.
+    ///     Gets the process's exit code: 1 if the first example doesn't work here.
     /// </summary>
     public int ExitCode { get; private set; }
 
@@ -78,6 +89,25 @@ internal sealed partial class Game(ApplicationOptions options, int firstExample)
         }
 
         return -1;
+    }
+
+    /// <summary>
+    ///     Stops the example, because it doesn't work here. If it's the first one, the program ends, as SDL's do. Someone who goes through all of
+    ///     them can go on with the next.
+    /// </summary>
+    public void FailExample()
+    {
+        var name = AllExamples[_index].Name;
+        LogFailed(Logger, name);
+        if (!_hasChanged)
+        {
+            ExitCode = 1;
+            Exit();
+            return;
+        }
+
+        _example!.OnStop();
+        _example = new FailedExample(this, name);
     }
 
     protected override void OnStart()
@@ -106,6 +136,7 @@ internal sealed partial class Game(ApplicationOptions options, int firstExample)
         {
             var step = e.Key == KeyboardKey.Number1 ? -1 : 1;
             _index = (_index + step + AllExamples.Length) % AllExamples.Length;
+            _hasChanged = true;
             StartExample();
         }
     }
@@ -195,6 +226,16 @@ internal sealed partial class Game(ApplicationOptions options, int firstExample)
         _example!.OnPenAxisChanged(e);
     }
 
+    protected override void OnCameraApproved(Camera camera)
+    {
+        _example!.OnCameraApproved(camera);
+    }
+
+    protected override void OnCameraDenied(Camera camera)
+    {
+        _example!.OnCameraDenied(camera);
+    }
+
     protected override void OnUpdate(TimeSpan deltaTime)
     {
         _example!.Time += deltaTime;
@@ -222,6 +263,7 @@ internal sealed partial class Game(ApplicationOptions options, int firstExample)
         renderer.ClipRectangle = null;
         renderer.Scale = Vector2.One;
         renderer.DrawBlendMode = BlendMode.None;
+        renderer.DrawColor = Rgba8U.Black;
 
         // When the window has another size, the renderer scales everything, with empty bars if it has another shape
         renderer.SetLogicalSize(Example.Width, Example.Height);
@@ -234,12 +276,10 @@ internal sealed partial class Game(ApplicationOptions options, int firstExample)
         _example = create(this);
         if (!_example.TryStart())
         {
-            LogCouldNotStart(Logger, name);
-            ExitCode = 1;
-            Exit();
+            FailExample();
         }
     }
 
-    [LoggerMessage(LogLevel.Error, "{Name} couldn't start.")]
-    private static partial void LogCouldNotStart(ILogger logger, string name);
+    [LoggerMessage(LogLevel.Error, "{Name} doesn't work here.")]
+    private static partial void LogFailed(ILogger logger, string name);
 }
