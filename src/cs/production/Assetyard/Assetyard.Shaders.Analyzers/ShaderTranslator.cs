@@ -19,11 +19,13 @@ internal sealed partial class ShaderTranslator
     private const string TextureClass = "Texture2D";
     private const string TextureArrayClass = "Texture2DArray";
     private const string TextureCubeClass = "TextureCube";
+    private const string StorageTextureClass = "StorageTexture2D";
     private const string WritableTextureClass = "WritableTexture2D";
     private const string StorageBufferClass = "StorageBuffer";
     private const string WritableStorageBufferClass = "WritableStorageBuffer";
     private const string UInt2Struct = "UInt2";
     private const string UInt4Struct = "UInt4";
+    private const string StorageTextureType = "Texture2D<float4>";
     private const string WritableTextureType = "RWTexture2D<float4>";
 
     // Without it, Vulkan would only take textures with 4 floats for each pixel. Textures that are only written can have any format then
@@ -252,14 +254,16 @@ internal sealed partial class ShaderTranslator
             return ShaderStage.Compute;
         }
 
-        return IsTexture(type) ? ShaderStage.Fragment : ShaderStage.Vertex;
+        return IsTexture(type) || IsStorageTexture(type) ? ShaderStage.Fragment : ShaderStage.Vertex;
     }
 
     // SDL has the fragment stage's textures in space2, each with the sampler that has the same number. What the vertex or compute stage reads
-    // is in space0, and what the compute stage changes in space1. The game has slots from 0 for each kind
+    // is in space0, and what the compute stage changes in space1. The game has slots from 0 for each kind. SDL_shadercross takes the first
+    // textures for those with a sampler, so they're before the others
     private void AddResourceDeclarations()
     {
-        foreach (var parameter in _shader.InstanceConstructors.SelectMany(constructor => constructor.Parameters).Where(_resourceStages.ContainsKey))
+        var parameters = _shader.InstanceConstructors.SelectMany(constructor => constructor.Parameters).Where(_resourceStages.ContainsKey);
+        foreach (var parameter in parameters.OrderBy(parameter => IsStorageTexture(parameter.Type)))
         {
             // Its register can be that of a storage buffer
             if (_resourceStages[parameter] == ShaderStage.Compute && !_usedResources.Contains(parameter))
@@ -270,39 +274,50 @@ internal sealed partial class ShaderTranslator
             var type = parameter.Type;
             var name = _globalNames[parameter];
             var slot = GetResources(type).IndexOf(parameter);
+            var space = _resourceStages[parameter] == ShaderStage.Fragment ? 2 : 0;
             if (IsWritableTexture(type))
             {
                 _resources.Append($"{WritableTextureAttribute} {WritableTextureType} {name} : register(u{slot}, space1);\n");
             }
             else if (IsTexture(type))
             {
-                var space = _resourceStages[parameter] == ShaderStage.Compute ? 0 : 2;
                 _resources.Append($"{GetTextureType(type)} {name} : register(t{slot}, space{space});\n");
                 _resources.Append($"SamplerState {GetSamplerName(name)} : register(s{slot}, space{space});\n");
             }
+            else if (IsStorageTexture(type))
+            {
+                _resources.Append($"{StorageTextureType} {name} : register(t{GetFirstRegister(parameter) + slot}, space{space});\n");
+            }
             else
             {
-                var register = GetTextureRegisterCount(parameter) + slot;
+                var register = GetFirstRegister(parameter) + slot;
                 _resources.Append($"{GetBufferType(type)} {name} : register({(IsWritable(type) ? $"u{register}, space1" : $"t{register}, space0")});\n");
             }
         }
     }
 
-    // In a compute shader, storage buffers share their registers with textures, and come after them. SDL only knows of those up to the last
-    // one that the shader uses
-    private int GetTextureRegisterCount(IParameterSymbol buffer)
+    // Textures with a sampler, those without one, and storage buffers share their registers in this order. In a compute shader, SDL only knows
+    // of those of each kind up to the last one that the shader uses
+    private int GetFirstRegister(IParameterSymbol resource)
     {
-        if (_resourceStages[buffer] != ShaderStage.Compute)
-        {
-            return 0;
-        }
-
+        var stage = _resourceStages[resource];
         return _resourceStages.Keys
             .OfType<IParameterSymbol>()
-            .Where(parameter => (IsTexture(parameter.Type) || IsWritableTexture(parameter.Type)) && IsWritable(parameter.Type) == IsWritable(buffer.Type) && _usedResources.Contains(parameter))
-            .Select(parameter => GetResources(parameter.Type).IndexOf(parameter) + 1)
-            .DefaultIfEmpty()
-            .Max();
+            .Where(parameter => _resourceStages[parameter] == stage && IsWritable(parameter.Type) == IsWritable(resource.Type))
+            .Where(parameter => GetRegisterOrder(parameter.Type) < GetRegisterOrder(resource.Type))
+            .Where(parameter => stage != ShaderStage.Compute || _usedResources.Contains(parameter))
+            .GroupBy(parameter => GetRegisterOrder(parameter.Type))
+            .Sum(kind => kind.Max(parameter => GetResources(parameter.Type).IndexOf(parameter) + 1));
+    }
+
+    private static int GetRegisterOrder(ITypeSymbol type)
+    {
+        if (IsStorageBuffer(type))
+        {
+            return 2;
+        }
+
+        return IsStorageTexture(type) ? 1 : 0;
     }
 
     // Those of the same kind, by their slot. All textures with a sampler are one kind
@@ -553,6 +568,11 @@ internal sealed partial class ShaderTranslator
                 return $"{GetTextureType(parameter.Type)} {name}, SamplerState {GetSamplerName(name)}";
             }
 
+            if (IsStorageTexture(parameter.Type))
+            {
+                return $"{StorageTextureType} {GetLocalName(parameter)}";
+            }
+
             if (IsWritableTexture(parameter.Type))
             {
                 return $"{WritableTextureType} {GetLocalName(parameter)}";
@@ -701,7 +721,7 @@ internal sealed partial class ShaderTranslator
 
     private static bool IsResource(ITypeSymbol? type)
     {
-        return IsTexture(type) || IsWritableTexture(type) || IsStorageBuffer(type);
+        return IsTexture(type) || IsStorageTexture(type) || IsWritableTexture(type) || IsStorageBuffer(type);
     }
 
     private static string GetResourceKind(ITypeSymbol type)
@@ -745,6 +765,12 @@ internal sealed partial class ShaderTranslator
     private static string GetTextureType(ITypeSymbol type)
     {
         return $"{type.Name}<float4>";
+    }
+
+    // One without a sampler, that can only be read
+    private static bool IsStorageTexture(ITypeSymbol? type)
+    {
+        return IsLibraryType(type, StorageTextureClass);
     }
 
     private static bool IsWritableTexture(ITypeSymbol? type)

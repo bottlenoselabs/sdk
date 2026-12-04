@@ -155,6 +155,8 @@ public sealed class ShaderAnalyzerTests : IDisposable
     [InlineData("BLSHADER0008", "public sealed class Test : Shader { [ThreadsPerGroup(64, 32)] public void ComputeMain() { } }")]
     [InlineData("BLSHADER0027", "public sealed class Test(Texture2D t, WritableStorageBuffer<Vector4> b) : Shader { [ThreadsPerGroup(64)] public void ComputeMain() { b[0] = t.Sample(Vector2.Zero); } }")]
     [InlineData("BLSHADER0027", "public sealed class Test(Texture2D t, WritableTexture2D w) : Shader { [ThreadsPerGroup(64)] public void ComputeMain() => w.Write(default, Get(t)); private static Vector4 Get(Texture2D t) => t.Sample(Vector2.Zero); }")]
+    [InlineData("BLSHADER0031", "public sealed class Test(StorageTexture2D t) : Shader { public Vector4 VertexMain() => t.Read(default); }")]
+    [InlineData("BLSHADER0032", "public sealed class Test(StorageTexture2D t) : Shader { public Vector4 FragmentMain() { var x = t; return x.Read(default); } }")]
     [InlineData("BLSHADER0031", "public sealed class Test(WritableTexture2D w) : Shader { public Vector4 FragmentMain() { w.Write(default, default); return default; } }")]
     [InlineData("BLSHADER0032", "public sealed class Test(WritableTexture2D w) : Shader { [ThreadsPerGroup(64)] public void ComputeMain() => w.Write(default, w.GetPixel(default)); }")]
     [InlineData("BLSHADER0032", "public sealed class Test(WritableTexture2D w) : Shader { [ThreadsPerGroup(64)] public void ComputeMain() { var x = w; x.Write(default, default); } }")]
@@ -301,15 +303,16 @@ public sealed class ShaderAnalyzerTests : IDisposable
     [InlineData(
         """
         public struct Output { public Vector4 Color; [Depth] public float Depth; }
-        public sealed class Test(Texture2DArray images, TextureCube sky) : Shader
+        public sealed class Test(Texture2DArray images, TextureCube sky, StorageTexture2D pixels) : Shader
         {
             public Output FragmentMain()
             {
                 Output output;
                 output.Color = images.Sample(Vector2.One, 1u) + Get(sky, images);
-                output.Depth = sky.Sample(Vector3.One).X;
+                output.Depth = sky.Sample(Vector3.One).X + GetPixel(pixels).X;
                 return output;
             }
+            private static Vector4 GetPixel(StorageTexture2D texture) => texture.Read(new UInt2(1, 2));
             private static Vector4 Get(TextureCube cube, Texture2DArray layers) => cube.SampleLevel(Vector3.One, 0) * layers.SampleLevel(Vector2.Zero, 2, 0);
         }
         """)]

@@ -139,6 +139,17 @@ public sealed class ShaderFunctionTests
     }
 
     [Fact]
+    public void AStorageTextureGivesItsPixels()
+    {
+        var texture = new StorageTexture2D(2, 2, [new(0), new(1), new(2), new(3)]);
+        Assert.Equal(new Vector4(1), texture.Read(new UInt2(1, 0)));
+        Assert.Equal(new Vector4(2), texture.Read(new UInt2(0, 1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => texture.Read(new UInt2(2, 0)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => texture.Read(new UInt2(0, 2)));
+        Assert.Throws<ArgumentException>(() => new StorageTexture2D(2, 2, [Vector4.Zero]));
+    }
+
+    [Fact]
     public void AWritableTextureKeepsItsPixels()
     {
         var texture = new WritableTexture2D(3, 2);

@@ -27,6 +27,7 @@ Keys 1 and 2 go to the previous and the next example, and Escape quits. To start
 | 10 | [`Clear3DSlice`](Examples/10_Clear3DSlice.cs) | The slices of a 3D texture |  |
 | 11 | [`BasicCompute`](Examples/11_BasicCompute.cs) | A compute shader that fills a texture |  |
 | 12 | [`ComputeUniforms`](Examples/12_ComputeUniforms.cs) | A compute shader with uniforms, in each frame |  |
+| 14 | [`CustomSampling`](Examples/14_CustomSampling.cs) | A shader that reads pixels without a sampler | Left, Right |
 | 15 | [`DrawIndirect`](Examples/15_DrawIndirect.cs) | Draw calls that are in a buffer on the GPU |  |
 | 16 | [`ComputeSampler`](Examples/16_ComputeSampler.cs) | A compute shader that reads a texture | Left, Right |
 | 17 | [`CopyAndReadback`](Examples/17_CopyAndReadback.cs) | Copying a texture and a buffer, and getting them back from the GPU |  |
@@ -43,12 +44,14 @@ Keys 1 and 2 go to the previous and the next example, and Escape quits. To start
 | 29 | [`DepthArray`](Examples/29_DepthArray.cs) | Drawing only depth, into the two layers of a texture |  |
 | 30 | [`ComputeSpriteBatch`](Examples/30_ComputeSpriteBatch.cs) | 8192 sprites, whose vertices a compute shader makes |  |
 | 31 | [`PullSpriteBatch`](Examples/31_PullSpriteBatch.cs) | 8192 sprites, whose vertices the vertex shader makes. It's faster |  |
+| 32 | [`TextureTypeTest`](Examples/32_TextureTypeTest.cs) | Copying between all types of textures. It's a test of SDL | Left, Right |
+| 33 | [`CompressedTextures`](Examples/33_CompressedTextures.cs) | Images in the compressed formats of GPUs | Left, Right |
 | 34 | [`Bloom`](Examples/34_Bloom.cs) | A glow around what's brighter than white, in several render passes | Left, Right, Up, Down |
 | 35 | [`UploadStride`](Examples/35_UploadStride.cs) | Uploading an image that has unused bytes between its rows |  |
 
 The numbers are the places in SDL_gpu_examples, so there are gaps: not all of those are here yet.
 
-`Game.cs` has the window and the list of examples. `Uploads.cs`, `Samplers.cs`, `Sprite.cs`, `Sprites.cs`, `Cube.cs` and the vertices are for more than one example. `HdrImage.cs` reads the photo for Bloom.
+`Game.cs` has the window and the list of examples. `Uploads.cs`, `Samplers.cs`, `Sprite.cs`, `Sprites.cs`, `Cube.cs` and the vertices are for more than one example. `HdrImage.cs` reads the photo for Bloom, and `CompressedImage.cs` the images for CompressedTextures.
 
 ## Where they're from
 

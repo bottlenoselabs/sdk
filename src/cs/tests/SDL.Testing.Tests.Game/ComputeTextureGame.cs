@@ -23,6 +23,7 @@ internal sealed class ComputeTextureGame(string computeShaderPath) : TextureGame
         var linear = CreateSampler(GpuSamplerFilterMode.Linear, GpuSamplerAddressMode.Repeat);
         var clamped = CreateSampler(GpuSamplerFilterMode.Linear, GpuSamplerAddressMode.ClampToEdge);
         var (first, second, tints) = (CreateTexture(0), CreateTexture(1), AddBuffer(ComputeTextureUniforms.CreateTints()));
+        var pixels = CreateTexture(6, GpuTextureUsages.ComputeStorageRead);
         for (var i = 0; i < 2; i++)
         {
             // In two formats, as Vulkan's shaders can be for only one
@@ -40,6 +41,7 @@ internal sealed class ComputeTextureGame(string computeShaderPath) : TextureGame
             computePass.BindShader(shader);
             computePass.BindSampler(first, nearest);
             computePass.BindSampler(second, linear, 1);
+            computePass.BindStorageTexture(pixels);
             computePass.BindStorageBuffer(tints);
             computePass.Dispatch(
                 (ComputeTextureUniforms.Width + ComputeTextureUniforms.ThreadsX - 1) / ComputeTextureUniforms.ThreadsX,

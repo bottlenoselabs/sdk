@@ -45,6 +45,28 @@ internal static class Uploads
     }
 
     /// <summary>
+    ///     Gets the pixels of an image in the game's assets: red, green, blue and alpha of each.
+    /// </summary>
+    public static bool TryLoadPixels(
+        this Game game,
+        string path,
+        [NotNullWhen(true)] out byte[]? pixels)
+    {
+        pixels = null;
+        if (!game.FileSystem.TryLoadImage(game.Assets.GetFullPath(path), out var image, PixelFormat.Abgr8888))
+        {
+            return false;
+        }
+
+        using (image)
+        {
+            pixels = new byte[image.Width * image.Height * 4];
+            Marshal.Copy(image.DataPointer, pixels, 0, pixels.Length);
+            return true;
+        }
+    }
+
+    /// <summary>
     ///     Creates a texture from an image in the game's assets, for shaders to sample. With more than one mip map level, the GPU makes the
     ///     others, which are smaller, from the image.
     /// </summary>
@@ -52,7 +74,8 @@ internal static class Uploads
         this Game game,
         string path,
         [NotNullWhen(true)] out GpuTexture? texture,
-        int mipmapLevelsCount = 1)
+        int mipmapLevelsCount = 1,
+        GpuTextureUsages usages = GpuTextureUsages.Sampler)
     {
         texture = null;
 
@@ -68,7 +91,7 @@ internal static class Uploads
             {
                 Type = GpuTextureType.TwoDimensional,
                 Format = GpuTextureFormat.R8G8B8A8_UNORM,
-                Usage = mipmapLevelsCount == 1 ? GpuTextureUsages.Sampler : GpuTextureUsages.Sampler | GpuTextureUsages.ColorRenderTarget,
+                Usage = mipmapLevelsCount == 1 ? usages : usages | GpuTextureUsages.ColorRenderTarget,
                 Width = image.Width,
                 Height = image.Height,
                 LayersCountOrDepth = 1,
@@ -150,7 +173,12 @@ internal static class Uploads
 
                 var commandBuffer = game.Device.GetCommandBuffer();
                 var copyPass = commandBuffer.BeginCopyPass();
-                copyPass.UploadToTexture(transferBuffer, 0, texture, image.Width, image.Height, textureLayer: layer);
+                copyPass.UploadToTexture(
+                    transferBuffer,
+                    0,
+                    new GpuTextureLocation { Texture = texture, Layer = layer },
+                    image.Width,
+                    image.Height);
                 copyPass.End();
                 commandBuffer.Submit();
                 transferBuffer.Dispose();

@@ -19,10 +19,12 @@ public sealed class TextureTests
             "textures",
             "Textures",
             new TexturesShader(
+                CreateStorageTexture(4),
                 CreateTexture(0),
                 CreateTexture(1),
                 CreateTexture(2, isLinear: true),
-                CreateTexture(3, isLinear: true, isClamped: true)));
+                CreateTexture(3, isLinear: true, isClamped: true),
+                CreateStorageTexture(5)));
     }
 
     [Fact]
@@ -40,13 +42,15 @@ public sealed class TextureTests
             var shader = new ComputeTexturesShader(
                 ComputeTextureUniforms.Create(),
                 newTints,
+                CreateStorageTexture(6),
                 new StorageBuffer<Vector4>(tints),
                 first,
                 newFirst,
                 second,
                 newSecond,
                 first,
-                newFirst);
+                newFirst,
+                CreateStorageTexture(6));
             // Also the threads that have nothing to do
             for (var y = 0u; y < ComputeTextureUniforms.Height + 1; y++)
             {
@@ -63,7 +67,13 @@ public sealed class TextureTests
         }
 
         var clamped = new Texture2D(ComputeTextureUniforms.Width, ComputeTextureUniforms.Height, secondPixels) { IsLinear = true, IsClamped = true };
-        Compare("compute-textures", "ComputeTextures", new TexturesShader(first, first, second, clamped));
+        Compare("compute-textures", "ComputeTextures", new TexturesShader(
+            CreateStorageTexture(4),
+            first,
+            first,
+            second,
+            clamped,
+            CreateStorageTexture(5)));
     }
 
     // Both games draw with Textures.shader.cs
@@ -108,6 +118,11 @@ public sealed class TextureTests
         }
 
         return pixels;
+    }
+
+    private static StorageTexture2D CreateStorageTexture(int slot)
+    {
+        return new StorageTexture2D(TexturePixels.Width, TexturePixels.Height, TexturePixels.GetColors(slot));
     }
 
     private static Texture2D CreateTexture(

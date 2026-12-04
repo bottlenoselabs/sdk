@@ -260,11 +260,12 @@ internal static partial class ShaderCooker
         var counts = ReadCounts(json.RootElement, stage);
         // SDL_shadercross only counts what the shader uses, and SDL needs the slots before the last one too
         var samplerCount = Math.Max(counts.Samplers, resources.GetSamplerSlotCount(textureSpace));
-        var textureCount = samplerCount + counts.StorageTextures;
+        var textureCount = Math.Max(samplerCount + counts.StorageTextures, resources.GetTextureRegisterCount(textureSpace));
         var registerCount = resources.GetStorageBufferRegisterCount(textureSpace);
         var slotCounts = counts with
         {
             Samplers = samplerCount,
+            StorageTextures = textureCount - samplerCount,
             StorageBuffers = registerCount > textureCount ? Math.Max(counts.StorageBuffers, registerCount - textureCount) : counts.StorageBuffers,
             UniformBuffers = Math.Max(counts.UniformBuffers, (uint)uniformSizes.Length)
         };

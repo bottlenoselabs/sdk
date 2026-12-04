@@ -306,6 +306,42 @@ public sealed partial class ShaderTranslatorTests : IDisposable
     }
 
     [Fact]
+    public void ShadersReadTexturesWithoutASampler()
+    {
+        var hlsl = Translate(
+            """
+            public sealed class Test(StorageTexture2D unused, StorageTexture2D pixels, Texture2D image, Texture2D unusedImage) : Shader
+            {
+                public Vector4 FragmentMain() => Get(pixels) + pixels.Read(new UInt2(3, 4)) + image.Sample(Vector2.One);
+                private static Vector4 Get(StorageTexture2D texture) => texture.Read(new UInt2(1, 2));
+            }
+            """);
+
+        // After those with a sampler, also when the shader has them first
+        Assert.Contains(
+            "SamplerState unusedImage_Sampler : register(s1, space2);\nTexture2D<float4> unused : register(t2, space2);\nTexture2D<float4> pixels : register(t3, space2);",
+            hlsl,
+            StringComparison.Ordinal);
+        Assert.Contains("Get(Texture2D<float4> texture_)", hlsl, StringComparison.Ordinal);
+        Assert.Contains("return texture_[", hlsl, StringComparison.Ordinal);
+
+        hlsl = Translate(
+            """
+            public sealed class Test(StorageBuffer<float> values, StorageTexture2D pixels, StorageTexture2D unused, Texture2D image, Texture2D unusedImage, WritableStorageBuffer<float> results) : Shader
+            {
+                [ThreadsPerGroup(64)]
+                public void ComputeMain([ThreadId] uint id) => results[id] = values[id] + pixels.Read(new UInt2(id, 0)).X + image.SampleLevel(Vector2.Zero, 0).X;
+            }
+            """);
+
+        // Then the storage buffers. SDL only counts those of each kind up to the last one that's used
+        Assert.Contains("image : register(t0, space0);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("\nTexture2D<float4> pixels : register(t1, space0);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("values : register(t2, space0);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("results : register(u0, space1);", hlsl, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void FragmentMainCanReturnADepthOrNothing()
     {
         var hlsl = Translate(
