@@ -17,12 +17,12 @@ internal static partial class ShaderCooker
     private const string ShaderExtension = ".hlsl";
     private const string IncludeExtension = ".hlsli";
 
-    // SDL_shadercross's name for each stage, and the extension of its extracted code
-    private static readonly (ShaderFileStage Stage, string Name, string Extension)[] Stages =
+    // SDL_shadercross's name for each stage, the extension of its extracted code, and the space that SDL has its uniform buffers in
+    private static readonly (ShaderFileStage Stage, string Name, string Extension, uint UniformSpace)[] Stages =
     [
-        (ShaderFileStage.Vertex, "vertex", ".vert"),
-        (ShaderFileStage.Fragment, "fragment", ".frag"),
-        (ShaderFileStage.Compute, "compute", ".comp")
+        (ShaderFileStage.Vertex, "vertex", ".vert", 1),
+        (ShaderFileStage.Fragment, "fragment", ".frag", 3),
+        (ShaderFileStage.Compute, "compute", ".comp", 2)
     ];
 
     private static readonly (ShaderFileFormat Format, string Name, string Extension)[] Formats =
@@ -60,12 +60,12 @@ internal static partial class ShaderCooker
             var source = Comments().Replace(File.ReadAllText(rawPath), " ");
             var entryPoints = EntryPoints().Matches(source).Select(match => match.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
             var stages = new List<ShaderFile.Stage>();
-            foreach (var (stage, name, _) in Stages)
+            foreach (var (stage, name, _, uniformSpace) in Stages)
             {
                 var entryPoint = GetEntryPoint(stage);
                 if (entryPoints.Contains(entryPoint))
                 {
-                    stages.Add(Compile(rawPath, stage, name, entryPoint, shaderCross, temporaryFolder.FullName));
+                    stages.Add(Compile(rawPath, stage, name, uniformSpace, entryPoint, shaderCross, temporaryFolder.FullName));
                 }
             }
 
@@ -136,7 +136,7 @@ internal static partial class ShaderCooker
         foreach (var stage in file.Stages)
         {
             var name = Path.GetFileNameWithoutExtension(cookedPath) + Stages.First(item => item.Stage == stage.Kind).Extension;
-            Log.Info($"{name}: {stage.Counts}");
+            Log.Info($"{name}: {stage.Counts}, uniform buffers of {string.Join(", ", stage.UniformSizes.DefaultIfEmpty())} bytes");
             foreach (var code in stage.Codes)
             {
                 var path = Path.Combine(folder, name + Formats.First(item => item.Format == code.Format).Extension);
@@ -153,6 +153,7 @@ internal static partial class ShaderCooker
         string rawPath,
         ShaderFileStage stage,
         string stageName,
+        uint uniformSpace,
         string entryPoint,
         ShaderCross shaderCross,
         string temporaryFolder)
@@ -160,8 +161,9 @@ internal static partial class ShaderCooker
         var codes = Formats
             .Select(format => new ShaderFile.Code(format.Format, Run(format.Name)))
             .ToList();
+        var uniformSizes = SpirvUniforms.GetSizes(codes.First(code => code.Format == ShaderFileFormat.Spirv).Data.ToArray(), uniformSpace);
         using var json = JsonDocument.Parse(Run("JSON"));
-        return new ShaderFile.Stage(stage, entryPoint, ReadCounts(json.RootElement, stage), codes);
+        return new ShaderFile.Stage(stage, entryPoint, ReadCounts(json.RootElement, stage), uniformSizes, codes);
 
         byte[] Run(string format)
         {

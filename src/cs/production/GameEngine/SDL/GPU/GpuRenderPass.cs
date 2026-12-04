@@ -21,7 +21,7 @@ public sealed unsafe class GpuRenderPass : Poolable<GpuRenderPass>
     internal SDL_GPURenderPass* Handle;
 #pragma warning restore SA1401
 
-    private bool _isPipelineBound;
+    private GpuGraphicsPipeline? _pipeline;
 
     /// <summary>
     ///     Gets the <see cref="GpuDevice" /> instance associated with the render pass.
@@ -49,7 +49,7 @@ public sealed unsafe class GpuRenderPass : Poolable<GpuRenderPass>
     {
         ArgumentNullException.ThrowIfNull(pipeline);
         SDL_BindGPUGraphicsPipeline(Handle, (SDL_GPUGraphicsPipeline*)pipeline.Handle);
-        _isPipelineBound = true;
+        _pipeline = pipeline;
     }
 
     /// <summary>
@@ -187,10 +187,12 @@ public sealed unsafe class GpuRenderPass : Poolable<GpuRenderPass>
     public void DrawPrimitives(
         int vertexCount, int instanceCount, int firstVertexIndex, int firstInstanceId)
     {
-        if (!_isPipelineBound)
+        if (_pipeline == null)
         {
             throw new InvalidOperationException("A graphics pipeline must be bound before drawing primitives.");
         }
+
+        Device.CheckUniformSizes(_pipeline, CommandBuffer.VertexUniformSizes, CommandBuffer.FragmentUniformSizes);
 
         SDL_DrawGPUPrimitives(
             Handle,
@@ -212,10 +214,12 @@ public sealed unsafe class GpuRenderPass : Poolable<GpuRenderPass>
     public void DrawPrimitivesIndexed(
         int indexCount, int instanceCount, int firstIndex, int vertexOffset, int firstInstanceId)
     {
-        if (!_isPipelineBound)
+        if (_pipeline == null)
         {
             throw new InvalidOperationException("A graphics pipeline must be bound before drawing primitives.");
         }
+
+        Device.CheckUniformSizes(_pipeline, CommandBuffer.VertexUniformSizes, CommandBuffer.FragmentUniformSizes);
 
         SDL_DrawGPUIndexedPrimitives(
             Handle,
@@ -240,6 +244,6 @@ public sealed unsafe class GpuRenderPass : Poolable<GpuRenderPass>
     protected override void Reset()
     {
         Device.EndRenderPassTryInternal(this);
-        _isPipelineBound = false;
+        _pipeline = null;
     }
 }

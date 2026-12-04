@@ -11,7 +11,7 @@ namespace bottlenoselabs.SDL;
 /// </summary>
 /// <remarks>
 ///     Little-endian: "SHDR", <see cref="Version" />, and the number of stages. Each stage has its <see cref="ShaderFileStage" />, entry
-///     point, the fields of <see cref="ShaderFileCounts" />, and the number of codes. Each code has its <see cref="ShaderFileFormat" />,
+///     point, the fields of <see cref="ShaderFileCounts" />, the number of uniform sizes, the sizes, and the number of codes. Each code has its <see cref="ShaderFileFormat" />,
 ///     its length, and its bytes. Numbers have 4 bytes; the entry point is as <see cref="BinaryWriter" /> writes text.
 /// </remarks>
 internal sealed record ShaderFile(IReadOnlyList<ShaderFile.Stage> Stages)
@@ -24,10 +24,11 @@ internal sealed record ShaderFile(IReadOnlyList<ShaderFile.Stage> Stages)
     /// <summary>
     ///     Change it when what's in the file changes, so a game says that its shaders must be cooked again instead of misreading them.
     /// </summary>
-    public const int Version = 1;
+    public const int Version = 2;
 
     private const int MaximumStageCount = 3;
     private const int MaximumCodeCount = 32;
+    private const int MaximumUniformBufferCount = 16;
 
     private static ReadOnlySpan<byte> Magic => "SHDR"u8;
 
@@ -89,6 +90,12 @@ internal sealed record ShaderFile(IReadOnlyList<ShaderFile.Stage> Stages)
             writer.Write(counts.ThreadsX);
             writer.Write(counts.ThreadsY);
             writer.Write(counts.ThreadsZ);
+            writer.Write(stage.UniformSizes.Count);
+            foreach (var size in stage.UniformSizes)
+            {
+                writer.Write(size);
+            }
+
             writer.Write(stage.Codes.Count);
             foreach (var code in stage.Codes)
             {
@@ -116,6 +123,12 @@ internal sealed record ShaderFile(IReadOnlyList<ShaderFile.Stage> Stages)
             ThreadsY = reader.ReadUInt32(),
             ThreadsZ = reader.ReadUInt32()
         };
+        var uniformSizes = new int[ReadCount(reader, MaximumUniformBufferCount)];
+        for (var i = 0; i < uniformSizes.Length; i++)
+        {
+            uniformSizes[i] = reader.ReadInt32();
+        }
+
         var codes = new Code[ReadCount(reader, MaximumCodeCount)];
         for (var i = 0; i < codes.Length; i++)
         {
@@ -131,7 +144,7 @@ internal sealed record ShaderFile(IReadOnlyList<ShaderFile.Stage> Stages)
             reader.BaseStream.Position = start + length;
         }
 
-        return new Stage(kind, entryPoint, counts, codes);
+        return new Stage(kind, entryPoint, counts, uniformSizes, codes);
     }
 
     private static int ReadCount(BinaryReader reader, int maximum)
@@ -143,7 +156,17 @@ internal sealed record ShaderFile(IReadOnlyList<ShaderFile.Stage> Stages)
     /// <summary>
     ///     One stage of the shader.
     /// </summary>
-    internal sealed record Stage(ShaderFileStage Kind, string EntryPoint, ShaderFileCounts Counts, IReadOnlyList<Code> Codes);
+    /// <param name="Kind">What it runs for.</param>
+    /// <param name="EntryPoint">The name of its function.</param>
+    /// <param name="Counts">How many of each resource it uses.</param>
+    /// <param name="UniformSizes">The size in bytes of what's in each uniform buffer, by its slot; 0 for a slot it doesn't use.</param>
+    /// <param name="Codes">Its code in each format.</param>
+    internal sealed record Stage(
+        ShaderFileStage Kind,
+        string EntryPoint,
+        ShaderFileCounts Counts,
+        IReadOnlyList<int> UniformSizes,
+        IReadOnlyList<Code> Codes);
 
     /// <summary>
     ///     A stage's code in one format.

@@ -26,6 +26,8 @@ public sealed class ShaderFileTests
         Assert.Equal([ShaderFileStage.Vertex, ShaderFileStage.Compute], file.Stages.Select(stage => stage.Kind));
         Assert.Equal(["VertexMain", "ComputeMain"], file.Stages.Select(stage => stage.EntryPoint));
         Assert.Equal([default, Counts], file.Stages.Select(stage => stage.Counts));
+        Assert.Equal([64, 0, 12], file.Stages[0].UniformSizes);
+        Assert.Empty(file.Stages[1].UniformSizes);
         Assert.Equal([ShaderFileFormat.Spirv, ShaderFileFormat.Msl], file.Stages[0].Codes.Select(code => code.Format));
         Assert.Equal([1, 2, 3], file.Stages[0].Codes[0].Data.ToArray());
         Assert.Equal([4], file.Stages[0].Codes[1].Data.ToArray());
@@ -70,6 +72,19 @@ public sealed class ShaderFileTests
         Assert.Equal((int)GpuShaderFormats.MSL, (int)ShaderFileFormat.Msl);
     }
 
+    [Theory]
+    [InlineData(68, 68, true)]
+    [InlineData(80, 68, true)]
+    [InlineData(72, 68, false)]
+    [InlineData(64, 68, false)]
+    [InlineData(96, 68, false)]
+    [InlineData(64, 64, true)]
+    [InlineData(80, 64, false)]
+    public void UniformDataIsAsLargeAsTheShadersOrPadded(int pushedSize, int size, bool isRight)
+    {
+        Assert.Equal(isRight, GpuDevice.IsUniformSizeRight(pushedSize, size));
+    }
+
     private static byte[] Write()
     {
         var file = new ShaderFile(
@@ -78,11 +93,13 @@ public sealed class ShaderFileTests
                 ShaderFileStage.Vertex,
                 "VertexMain",
                 default,
+                [64, 0, 12],
                 [new ShaderFile.Code(ShaderFileFormat.Spirv, new byte[] { 1, 2, 3 }), new ShaderFile.Code(ShaderFileFormat.Msl, new byte[] { 4 })]),
             new ShaderFile.Stage(
                 ShaderFileStage.Compute,
                 "ComputeMain",
                 Counts,
+                [],
                 [new ShaderFile.Code(ShaderFileFormat.Dxil, new byte[] { 5, 6 })])
         ]);
         using var stream = new MemoryStream();
