@@ -59,8 +59,8 @@ internal sealed partial class Game(ApplicationOptions options, string modelPath,
         }
 
         // Cooked by Assetyard from Assets/Raw. In Debug they're reloaded when they're cooked again: this code doesn't change
-        if (!_device.TryLoadGraphicsShader("Shaders/Model.vert", out _vertexShader) ||
-            !_device.TryLoadGraphicsShader("Shaders/Model.frag", out _fragmentShader))
+        if (!_device.TryLoadGraphicsShader("Shaders/Model", GpuGraphicsShaderStage.Vertex, out _vertexShader) ||
+            !_device.TryLoadGraphicsShader("Shaders/Model", GpuGraphicsShaderStage.Fragment, out _fragmentShader))
         {
             ExitWithError("The assets aren't cooked. Cook them with: dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/games/Diorama");
             return;

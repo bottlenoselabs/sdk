@@ -12,7 +12,7 @@ namespace bottlenoselabs.SDL;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         Assets are loaded by their path relative to <see cref="Directory" />, such as <c>Shaders/Sprite.frag</c> for a
+///         Assets are loaded by their path relative to <see cref="Directory" />, such as <c>Shaders/Sprite</c> for a
 ///         shader. By default <see cref="Directory" /> is the <c>Assets</c> folder next to the application.
 ///     </para>
 ///     <para>
@@ -33,7 +33,7 @@ public sealed partial class Assets : Disposable
     // Assetyard writes each cooked file through a file with this extension, then renames it
     private const string TemporaryExtension = ".assetyard-tmp";
 
-    // Assetyard writes the files of one asset one after another; take changes once they've been quiet for this long
+    // Several assets are often cooked one after another; take changes once they've been quiet for this long
     private static readonly TimeSpan QuietTime = TimeSpan.FromMilliseconds(100);
 
     // This is asked for in every frame, so not a new list each time
@@ -88,7 +88,7 @@ public sealed partial class Assets : Disposable
     /// <summary>
     ///     Gets the full path of an asset file.
     /// </summary>
-    /// <param name="path">The file's path relative to <see cref="Directory" />, such as <c>Shaders/Sprite.frag.json</c>.</param>
+    /// <param name="path">The file's path relative to <see cref="Directory" />, such as <c>Shaders/Sprite.shader</c>.</param>
     /// <returns>The full path.</returns>
     public string GetFullPath(string path)
     {

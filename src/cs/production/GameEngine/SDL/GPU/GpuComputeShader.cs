@@ -11,7 +11,7 @@ public sealed unsafe class GpuComputeShader : GpuResource<SDL_GPUComputePipeline
 {
     /// <summary>
     ///     Gets the asset the shader was loaded from with <see cref="GpuDevice.TryLoadComputeShader(string, out GpuComputeShader?)" />,
-    ///     such as <c>Shaders/Particles.comp</c>; otherwise, <c>null</c>. With hot reload, such a shader is reloaded when its asset
+    ///     such as <c>Shaders/Particles</c>; otherwise, <c>null</c>. With hot reload, such a shader is reloaded when its asset
     ///     is cooked again.
     /// </summary>
     public string? AssetName { get; }

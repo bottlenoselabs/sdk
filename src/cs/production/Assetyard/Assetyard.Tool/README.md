@@ -29,22 +29,52 @@ assetyard watch    # cook every asset, then each one again when you save it, unt
 
 Only one `assetyard watch` can run for a project at a time. A program can run `assetyard watch --json`, which writes a line of JSON for each thing that happens; `assetyard --help` has the details.
 
-Put the files you edit in `Assets/Raw/`, next to your game's `.csproj`. They're cooked into `Assets/Cooked/`, with the same folders and file names. Commit `Assets/Raw`, and add `**/Assets/Cooked/` to `.gitignore` (with `**/`, so it matches in a project's folder, not only at the repository's root). Run it from the repository's root or the project's folder: it cooks every `Assets/Raw` it finds.
+Put the files you edit in `Assets/Raw/`, next to your game's `.csproj`. They're cooked into `Assets/Cooked/`, with the same folders and names. Commit `Assets/Raw`, and add `**/Assets/Cooked/` to `.gitignore` (with `**/`, so it matches in a project's folder, not only at the repository's root). Run it from the repository's root or the project's folder: it cooks every `Assets/Raw` it finds.
 
 ## Shaders
 
-Name HLSL shaders after their stage: `Sprite.vert.hlsl`, `Sprite.frag.hlsl` or `Particles.comp.hlsl`. Each is cooked to the formats [SDL](https://github.com/libsdl-org/SDL)'s GPU API needs, next to each other in `Assets/Cooked`:
+Write a shader as one HLSL file, with a function for each of its stages. It's cooked to one file, so `Sprite.hlsl` becomes `Sprite.shader`:
 
-| File | For |
-| --- | --- |
-| `Sprite.frag.spv` | Vulkan (SPIR-V) |
-| `Sprite.frag.msl` | Metal |
-| `Sprite.frag.dxil` | Direct3D 12 |
-| `Sprite.frag.json` | The resource counts SDL needs to create the shader |
+```hlsl
+cbuffer VertexUniforms : register(b0, space1)
+{
+    float4x4 ViewProjection;
+};
 
-Other `.hlsl` and `.hlsli` files can be shared with `#include`, by a path relative to the shader. They aren't cooked themselves, and changing one cooks every shader in its `Assets/Raw` again.
+Texture2D Texture : register(t0, space2);
+SamplerState Sampler : register(s0, space2);
 
-A shader that doesn't compile prints the compiler's error with its file and line, and keeps its previous cooked files.
+// From the vertex shader to the fragment shader
+struct Varyings
+{
+    float2 TexCoord : TEXCOORD0;
+    float4 Position : SV_Position;
+};
+
+Varyings VertexMain(float3 position : TEXCOORD0, float2 texCoord : TEXCOORD1)
+{
+    Varyings output;
+    output.TexCoord = texCoord;
+    output.Position = mul(ViewProjection, float4(position, 1.0f));
+    return output;
+}
+
+float4 FragmentMain(Varyings input) : SV_Target0
+{
+    return Texture.Sample(Sampler, input.TexCoord);
+}
+```
+
+- The functions are `VertexMain`, `FragmentMain` and `ComputeMain`. A shader needs at least one, in the file itself and not in an include.
+- [SDL](https://github.com/libsdl-org/SDL)'s GPU API decides [which `space` each resource is in](https://wiki.libsdl.org/SDL3/SDL_CreateGPUShader). Each stage only gets the resources it uses.
+- Shaders can share code in `.hlsli` files, with `#include` and a path relative to the shader. Changing one while watching cooks every shader in its `Assets/Raw` again.
+- A shader that doesn't compile prints the compiler's error with its file and line, and keeps its previous cooked file.
+
+A `.shader` file has the code of each stage for Vulkan (SPIR-V), Metal (MSL) and Direct3D 12 (DXIL), and the resource counts SDL needs. Games load it with [`bottlenoselabs.SDL`](https://www.nuget.org/packages/bottlenoselabs.SDL): use Assetyard and the game engine in the same version. To look at the code, write it to files:
+
+```bash
+assetyard extract Assets/Cooked/Shaders/Sprite.shader extracted     # Sprite.vert.msl, Sprite.frag.msl, Sprite.vert.spv, ...
+```
 
 ## Models
 

@@ -4,7 +4,7 @@
 namespace bottlenoselabs.Assetyard;
 
 /// <summary>
-///     Reads the command line and runs the command: <c>cook</c> or <c>watch</c>.
+///     Reads the command line and runs the command: <c>cook</c>, <c>watch</c> or <c>extract</c>.
 /// </summary>
 internal static class CommandLine
 {
@@ -22,15 +22,18 @@ internal static class CommandLine
                                       The same for a program, such as bottlenoselabs.GameEngine.Editor: writes a line of JSON for each
                                       thing that happens, cooks {"path": "<raw file>"} again for each line it reads, and stops
                                       when its input is closed
+          assetyard extract <name>.shader [folder]
+                                      Write the code in a cooked shader to [folder], as a file for each stage and format, to look
+                                      at it. It defaults to the current folder
 
         Assets/Raw is next to a game's .csproj; Assets/Cooked gets the same folders and file names. [folder] is the project's
         folder, or any folder above it: every Assets/Raw inside is cooked. It defaults to the current folder.
 
         Assets:
-          Shaders     HLSL files named <name>.vert.hlsl, <name>.frag.hlsl or <name>.comp.hlsl, cooked to <name>.<stage>.spv
-                      (Vulkan), .msl (Metal), .dxil (Direct3D 12) and .json (the resource counts SDL needs). Other .hlsl and
-                      .hlsli files can be included with #include, by a path relative to the shader; changing one cooks every
-                      shader in its Assets/Raw again.
+          Shaders     HLSL files named <name>.hlsl, with a function for each stage: VertexMain, FragmentMain or ComputeMain. Cooked
+                      to <name>.shader, with the code for Vulkan (SPIR-V), Metal (MSL) and Direct3D 12 (DXIL). .hlsli files can be
+                      included with #include, by a path relative to the shader; changing one cooks every shader in its
+                      Assets/Raw again.
           Models      Blender files named <name>.blend, or C# scripts named <name>.model.cs that describe a model with the package
                       bottlenoselabs.Assetyard.Models3D.Blender, cooked to <name>.glb (binary glTF). Needs Blender, from PATH, its
                       usual folder, or the ASSETYARD_BLENDER environment variable. Other .cs files can be included with
@@ -44,6 +47,12 @@ internal static class CommandLine
         {
             Log.IsJson = true;
             args = ["watch", .. args[2..]];
+        }
+
+        if (args is ["extract", _] or ["extract", _, _])
+        {
+            var outputFolder = args.Length == 3 ? args[2] : Directory.GetCurrentDirectory();
+            return ShaderCooker.Extract(args[1], outputFolder) ? ExitSuccess : ExitAssetsFailed;
         }
 
         if (args.Length is < 1 or > 2 || args[0] is "-h" or "--help" or "help")

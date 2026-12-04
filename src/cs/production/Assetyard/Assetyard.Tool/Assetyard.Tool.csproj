@@ -33,6 +33,11 @@
     <_ShaderCrossDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../../lib/shadercross'))</_ShaderCrossDirectory>
   </PropertyGroup>
 
+  <!-- The format of cooked shaders, which bottlenoselabs.SDL reads with the same file -->
+  <ItemGroup>
+    <Compile Include="../../GameEngine/SDL/GPU/ShaderFile.cs" Link="ShaderFile.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="README.md" />
     <!-- Run inside Blender, to cook models -->

@@ -10,15 +10,15 @@ public sealed class AssetListTests
     [Fact]
     public void AnAssetGoesFromCookingToFailedToCooked()
     {
-        Apply("cooking", "Raw/A.frag.hlsl");
+        Apply("cooking", "Raw/A.hlsl");
         Assert.Equal(1, _assets.CookingCount);
 
-        _assets.Apply(new AssetyardEvent("failed", "/game/Assets/Raw/A.frag.hlsl", "Raw/A.frag.hlsl", "  /game/Assets/Raw/A.frag.hlsl:3:12: error", true));
+        _assets.Apply(new AssetyardEvent("failed", "/game/Assets/Raw/A.hlsl", "Raw/A.hlsl", "  /game/Assets/Raw/A.hlsl:3:12: error", true));
         var failed = Assert.Single(_assets.Assets);
-        Assert.Equal((AssetStatus.Failed, "  A.frag.hlsl:3:12: error"), (failed.Status, failed.Error));
+        Assert.Equal((AssetStatus.Failed, "  A.hlsl:3:12: error"), (failed.Status, failed.Error));
         Assert.Equal((0, 1), (_assets.CookingCount, _assets.FailedCount));
 
-        Apply("cooked", "Raw/A.frag.hlsl");
+        Apply("cooked", "Raw/A.hlsl");
         var cooked = Assert.Single(_assets.Assets);
         Assert.Equal((AssetStatus.Cooked, null), (cooked.Status, cooked.Error));
         Assert.Equal(0, _assets.FailedCount);

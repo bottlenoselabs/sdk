@@ -20,8 +20,8 @@ public sealed unsafe class GpuGraphicsShader : GpuResource<SDL_GPUShader>
     public GpuGraphicsShaderStage Stage { get; private set; }
 
     /// <summary>
-    ///     Gets the asset the shader was loaded from with <see cref="GpuDevice.TryLoadGraphicsShader(string, out GpuGraphicsShader?)" />,
-    ///     such as <c>Shaders/Sprite.frag</c>; otherwise, <c>null</c>. With hot reload, such a shader is reloaded when its asset is
+    ///     Gets the asset the shader was loaded from with <see cref="GpuDevice.TryLoadGraphicsShader(string, GpuGraphicsShaderStage, out GpuGraphicsShader?)" />,
+    ///     such as <c>Shaders/Sprite</c>; otherwise, <c>null</c>. With hot reload, such a shader is reloaded when its asset is
     ///     cooked again, and the pipelines created with it are created again.
     /// </summary>
     public string? AssetName { get; }

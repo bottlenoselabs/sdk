@@ -42,16 +42,29 @@ echo "Installed: $(ls "$packages" | tr '\n' ' ')"
 
 dotnet assetyard cook
 cooked=Assets/Cooked
+# One file for each shader, and the include itself isn't cooked
+[[ "$(cd "$cooked/Shaders" && echo *)" == "Particles.shader Sprite.shader" ]] || { echo "Unexpected files:" >&2; ls "$cooked/Shaders" >&2; exit 1; }
+# What's in them
+for shader in Particles Sprite; do
+    dotnet assetyard extract "$cooked/Shaders/$shader.shader" extracted >> extract.log
+done
 for shader in Sprite.vert Sprite.frag Particles.comp; do
-    for extension in spv msl dxil json; do
-        [[ -s "$cooked/Shaders/$shader.$extension" ]] || { echo "Missing or empty: $cooked/Shaders/$shader.$extension" >&2; exit 1; }
+    for extension in spv msl dxil; do
+        [[ -s "extracted/$shader.$extension" ]] || { echo "Missing or empty: $shader.$extension" >&2; exit 1; }
     done
 done
-grep -q '"samplers": 1' "$cooked/Shaders/Sprite.frag.json" || { echo "Sprite.frag.json should have one sampler" >&2; exit 1; }
-grep -q '"threadcount_x": 64' "$cooked/Shaders/Particles.comp.json" || { echo "Particles.comp.json should have 64 threads" >&2; exit 1; }
-# The include's tint is in the Metal shader, and the include itself isn't cooked
-grep -q "0.5" "$cooked/Shaders/Sprite.frag.msl" || { echo "Sprite.frag.msl doesn't use Colors.hlsli" >&2; exit 1; }
-[[ ! -e "$cooked/Shaders/Colors.hlsli" ]] || { echo "The include was cooked" >&2; exit 1; }
+[[ "$(ls extracted | wc -l | tr -d ' ')" == "9" ]] || { echo "Unexpected files:" >&2; ls extracted >&2; exit 1; }
+# Each stage only has the resources it uses itself
+for counts in "Sprite.vert: .* Samplers = 0, .* UniformBuffers = 1," "Sprite.frag: .* Samplers = 1, .* UniformBuffers = 0," \
+    "Particles.comp: .* WritableStorageBuffers = 1, .* ThreadsX = 64, ThreadsY = 1,"; do
+    grep -q "$counts" extract.log || { echo "Missing: $counts. The output:" >&2; cat extract.log >&2; exit 1; }
+done
+# The include's tint is in the Metal shader
+grep -q "0.5" extracted/Sprite.frag.msl || { echo "Sprite.frag.msl doesn't use Colors.hlsli" >&2; exit 1; }
+if dotnet assetyard extract Assets/Raw/Data/Level1.json extracted > extract.log 2>&1 || ! grep -q "It isn't a cooked shader" extract.log; then
+    echo "Extracting a file that isn't a shader should fail:" >&2; cat extract.log >&2
+    exit 1
+fi
 # A file with no cooker is copied as it is
 cmp -s Assets/Raw/Data/Level1.json "$cooked/Data/Level1.json" || { echo "Data/Level1.json wasn't copied as it is" >&2; exit 1; }
 if find Assets -name "*.assetyard-tmp" | grep -q .; then
@@ -60,25 +73,32 @@ if find Assets -name "*.assetyard-tmp" | grep -q .; then
 fi
 
 # A broken shader: exit code 1, an error with its path and line, and no cooked files for it
-printf 'float4 main() : SV_Target0\n{\n    return undefinedThing;\n}\n' > Assets/Raw/Shaders/Broken.frag.hlsl
+printf 'float4 FragmentMain() : SV_Target0\n{\n    return undefinedThing;\n}\n' > Assets/Raw/Shaders/Broken.hlsl
 if dotnet assetyard cook > cook.log 2>&1; then
     echo "A broken shader cooked without an error" >&2
     exit 1
 fi
 # The path in Windows' form on Windows (Assets\Raw\...), so only the file name, line and column are checked
-grep -q "Broken.frag.hlsl:3:12: error: use of undeclared identifier 'undefinedThing'" cook.log ||
+grep -q "Broken.hlsl:3:12: error: use of undeclared identifier 'undefinedThing'" cook.log ||
     { echo "Unexpected error output:" >&2; cat cook.log >&2; exit 1; }
-[[ ! -e "$cooked/Shaders/Broken.frag.spv" ]] || { echo "A broken shader was cooked" >&2; exit 1; }
+[[ ! -e "$cooked/Shaders/Broken.shader" ]] || { echo "A broken shader was cooked" >&2; exit 1; }
+# A shader without a stage: the one in the comment doesn't count
+printf '// FragmentMain() is missing\nfloat4 main() : SV_Target0\n{\n    return 1;\n}\n' > Assets/Raw/Shaders/NoStage.hlsl
+if dotnet assetyard cook > cook.log 2>&1 || ! grep -q "NoStage.hlsl: it has no VertexMain, FragmentMain or ComputeMain function" cook.log; then
+    echo "Unexpected output for a shader without a stage:" >&2; cat cook.log >&2
+    exit 1
+fi
+rm Assets/Raw/Shaders/NoStage.hlsl
 
 # Watching for a program: lines of JSON, until its input is closed, which it is from the start here
 dotnet assetyard watch --json < /dev/null > watch.log
-for event in '"type":"cooked".*"asset":"Raw/Shaders/Sprite.frag.hlsl"' '"type":"unchanged".*"asset":"Raw/Data/Level1.json"' \
-    '"type":"failed".*"asset":"Raw/Shaders/Broken.frag.hlsl".*undefinedThing' '"type":"ready"'; do
+for event in '"type":"cooked".*"asset":"Raw/Shaders/Sprite.hlsl"' '"type":"unchanged".*"asset":"Raw/Data/Level1.json"' \
+    '"type":"failed".*"asset":"Raw/Shaders/Broken.hlsl".*undefinedThing' '"type":"ready"'; do
     grep -q "$event" watch.log || { echo "Missing event: $event. The output:" >&2; cat watch.log >&2; exit 1; }
 done
 if grep -qv '^{' watch.log; then echo "Not only JSON:" >&2; cat watch.log >&2; exit 1; fi
 
-rm Assets/Raw/Shaders/Broken.frag.hlsl
+rm Assets/Raw/Shaders/Broken.hlsl
 
 # Models need Blender: without it, they fail with an error that says so, and everything else still cooks
 mkdir Assets/Raw/Models

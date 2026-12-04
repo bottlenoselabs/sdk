@@ -2,7 +2,6 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Diagnostics.CodeAnalysis;
-using System.Text.Json;
 
 namespace bottlenoselabs.SDL;
 
@@ -11,42 +10,25 @@ namespace bottlenoselabs.SDL;
 /// </summary>
 public sealed unsafe partial class GpuDevice
 {
-    private const string ShaderInfoExtension = ".json";
-
     private readonly List<GpuGraphicsShader> _assetGraphicsShaders = [];
     private readonly List<GpuComputeShader> _assetComputeShaders = [];
     private readonly List<GpuGraphicsPipeline> _pipelines = [];
 
     /// <summary>
-    ///     Attempts to load a vertex or fragment shader from the cooked assets, as Assetyard cooks it: the code for this
-    ///     device's driver (<c>.msl</c> for Metal, <c>.dxil</c> for Direct3D 12, <c>.spv</c> for Vulkan), and the resource counts
-    ///     from its <c>.json</c>. With hot reload, the shader is reloaded when its asset is cooked again.
+    ///     Attempts to load a vertex or fragment shader from the cooked assets, as Assetyard cooks it: a <c>.shader</c> file, with the
+    ///     code for each GPU driver. With hot reload, the shader is reloaded when its asset is cooked again.
     /// </summary>
     /// <param name="name">
-    ///     The shader's path relative to <see cref="Assets.Directory" />, without an extension, ending with its stage:
-    ///     <c>Shaders/Sprite.vert</c> or <c>Shaders/Sprite.frag</c>.
+    ///     The shader's path relative to <see cref="Assets.Directory" />, without its extension: <c>Shaders/Sprite</c>.
     /// </param>
+    /// <param name="stage">Which of the shader's stages to load.</param>
     /// <param name="shader">If successful, the shader; otherwise, <c>null</c>.</param>
     /// <returns><c>true</c> if the shader was loaded; otherwise, <c>false</c>, and the reason is logged.</returns>
-    public bool TryLoadGraphicsShader(string name, [NotNullWhen(true)] out GpuGraphicsShader? shader)
+    public bool TryLoadGraphicsShader(string name, GpuGraphicsShaderStage stage, [NotNullWhen(true)] out GpuGraphicsShader? shader)
     {
         shader = null;
-        GpuGraphicsShaderStage stage;
-        if (name.EndsWith(".vert", StringComparison.Ordinal))
-        {
-            stage = GpuGraphicsShaderStage.Vertex;
-        }
-        else if (name.EndsWith(".frag", StringComparison.Ordinal))
-        {
-            stage = GpuGraphicsShaderStage.Fragment;
-        }
-        else
-        {
-            LogShaderLoadFailed(name, "a graphics shader's name ends with its stage, .vert or .frag");
-            return false;
-        }
-
-        if (!TryCreateGraphicsShaderHandle(name, stage, out var handle, out var format))
+        if (!TryReadShaderAsset(name, out var file) ||
+            !TryCreateGraphicsShaderHandle(name, file, stage, out var handle, out var format))
         {
             return false;
         }
@@ -57,26 +39,18 @@ public sealed unsafe partial class GpuDevice
     }
 
     /// <summary>
-    ///     Attempts to load a compute shader from the cooked assets, as Assetyard cooks it: the code for this device's driver, and
-    ///     the resource and thread counts from its <c>.json</c>. With hot reload, the shader is reloaded when its asset is cooked
-    ///     again.
+    ///     Attempts to load a compute shader from the cooked assets, as Assetyard cooks it: a <c>.shader</c> file, with the code for each
+    ///     GPU driver. With hot reload, the shader is reloaded when its asset is cooked again.
     /// </summary>
     /// <param name="name">
-    ///     The shader's path relative to <see cref="Assets.Directory" />, without an extension, ending with <c>.comp</c>, such as
-    ///     <c>Shaders/Particles.comp</c>.
+    ///     The shader's path relative to <see cref="Assets.Directory" />, without its extension: <c>Shaders/Particles</c>.
     /// </param>
     /// <param name="shader">If successful, the shader; otherwise, <c>null</c>.</param>
     /// <returns><c>true</c> if the shader was loaded; otherwise, <c>false</c>, and the reason is logged.</returns>
     public bool TryLoadComputeShader(string name, [NotNullWhen(true)] out GpuComputeShader? shader)
     {
         shader = null;
-        if (!name.EndsWith(".comp", StringComparison.Ordinal))
-        {
-            LogShaderLoadFailed(name, "a compute shader's name ends with .comp");
-            return false;
-        }
-
-        if (!TryCreateComputeShaderHandle(name, out var handle))
+        if (!TryReadShaderAsset(name, out var file) || !TryCreateComputeShaderHandle(name, file, out var handle))
         {
             return false;
         }
@@ -87,36 +61,53 @@ public sealed unsafe partial class GpuDevice
     }
 
     /// <summary>
+    ///     Attempts to create a vertex or fragment shader from the contents of a <c>.shader</c> file that Assetyard cooked. For libraries
+    ///     that have their shaders in their assembly; games use
+    ///     <see cref="TryLoadGraphicsShader(string, GpuGraphicsShaderStage, out GpuGraphicsShader?)" />.
+    /// </summary>
+    /// <param name="name">What to call the shader when it fails.</param>
+    /// <param name="cookedShader">The file's contents.</param>
+    /// <param name="stage">Which of the shader's stages to create.</param>
+    /// <param name="shader">If successful, the shader; otherwise, <c>null</c>.</param>
+    /// <returns><c>true</c> if the shader was created; otherwise, <c>false</c>, and the reason is logged.</returns>
+    public bool TryCreateGraphicsShader(
+        string name,
+        byte[] cookedShader,
+        GpuGraphicsShaderStage stage,
+        [NotNullWhen(true)] out GpuGraphicsShader? shader)
+    {
+        shader = null;
+        ShaderFile file;
+        try
+        {
+            file = ShaderFile.Read(cookedShader);
+        }
+        catch (InvalidDataException exception)
+        {
+            LogShaderLoadFailed(name, exception.Message);
+            return false;
+        }
+
+        if (!TryCreateGraphicsShaderHandle(name, file, stage, out var handle, out var format))
+        {
+            return false;
+        }
+
+        shader = new GpuGraphicsShader(this, handle, format, stage);
+        return true;
+    }
+
+    /// <summary>
     ///     Reloads the shaders whose assets changed, and creates the pipelines that use them again. Called by
-    ///     <see cref="Application" /> at the start of a frame, with the paths of the cooked files that changed. Assetyard writes a
-    ///     shader's <c>.json</c> last, so it's the one to look for.
+    ///     <see cref="Application" /> at the start of a frame, with the paths of the cooked files that changed.
     /// </summary>
     internal void ReloadAssets(IReadOnlyList<string> changedPaths)
     {
         foreach (var path in changedPaths)
         {
-            if (!path.EndsWith(ShaderInfoExtension, StringComparison.Ordinal))
+            if (path.EndsWith(ShaderFile.Extension, StringComparison.Ordinal))
             {
-                continue;
-            }
-
-            var name = path[..^ShaderInfoExtension.Length];
-            foreach (var shader in _assetGraphicsShaders.Where(shader => shader.AssetName == name).ToList())
-            {
-                ReloadGraphicsShader(shader);
-            }
-
-            foreach (var shader in _assetComputeShaders.Where(shader => shader.AssetName == name).ToList())
-            {
-                if (TryCreateComputeShaderHandle(name, out var handle))
-                {
-                    shader.ReplaceHandle(handle);
-                    LogShaderReloaded(name, 0);
-                }
-                else
-                {
-                    LogShaderReloadFailed(name);
-                }
+                ReloadShaders(path[..^ShaderFile.Extension.Length]);
             }
         }
     }
@@ -136,19 +127,48 @@ public sealed unsafe partial class GpuDevice
         _pipelines.Remove(pipeline);
     }
 
-    private void ReloadGraphicsShader(GpuGraphicsShader shader)
+    private void ReloadShaders(string name)
     {
-        var name = shader.AssetName!;
-        if (!TryCreateGraphicsShaderHandle(name, shader.Stage, out var handle, out _))
+        var graphicsShaders = _assetGraphicsShaders.Where(shader => shader.AssetName == name).ToList();
+        var computeShaders = _assetComputeShaders.Where(shader => shader.AssetName == name).ToList();
+        if (graphicsShaders.Count == 0 && computeShaders.Count == 0)
         {
-            // The old shader and its pipelines keep working
+            return;
+        }
+
+        // All of them or none: a new vertex shader may not fit the old fragment shader
+        var graphicsHandles = new List<IntPtr>();
+        var computeHandles = new List<IntPtr>();
+        if (!TryCreateHandles(name, graphicsShaders, computeShaders.Count, graphicsHandles, computeHandles))
+        {
+            foreach (var handle in graphicsHandles)
+            {
+                SDL_ReleaseGPUShader(HandleTyped, (SDL_GPUShader*)handle);
+            }
+
+            foreach (var handle in computeHandles)
+            {
+                SDL_ReleaseGPUComputePipeline(HandleTyped, (SDL_GPUComputePipeline*)handle);
+            }
+
+            // The old shaders and their pipelines keep working
             LogShaderReloadFailed(name);
             return;
         }
 
-        shader.ReplaceHandle(handle);
+        for (var i = 0; i < graphicsShaders.Count; i++)
+        {
+            graphicsShaders[i].ReplaceHandle((SDL_GPUShader*)graphicsHandles[i]);
+        }
+
+        for (var i = 0; i < computeShaders.Count; i++)
+        {
+            computeShaders[i].ReplaceHandle((SDL_GPUComputePipeline*)computeHandles[i]);
+        }
+
         var rebuiltCount = 0;
-        foreach (var pipeline in _pipelines.Where(pipeline => pipeline.VertexShader == shader || pipeline.FragmentShader == shader))
+        foreach (var pipeline in _pipelines.Where(pipeline =>
+                     graphicsShaders.Contains(pipeline.VertexShader) || graphicsShaders.Contains(pipeline.FragmentShader)))
         {
             if (pipeline.TryRebuild())
             {
@@ -164,36 +184,71 @@ public sealed unsafe partial class GpuDevice
         LogShaderReloaded(name, rebuiltCount);
     }
 
+    private bool TryCreateHandles(
+        string name,
+        List<GpuGraphicsShader> graphicsShaders,
+        int computeShaderCount,
+        List<IntPtr> graphicsHandles,
+        List<IntPtr> computeHandles)
+    {
+        if (!TryReadShaderAsset(name, out var file))
+        {
+            return false;
+        }
+
+        foreach (var shader in graphicsShaders)
+        {
+            if (!TryCreateGraphicsShaderHandle(name, file, shader.Stage, out var handle, out _))
+            {
+                return false;
+            }
+
+            graphicsHandles.Add((IntPtr)handle);
+        }
+
+        for (var i = 0; i < computeShaderCount; i++)
+        {
+            if (!TryCreateComputeShaderHandle(name, file, out var handle))
+            {
+                return false;
+            }
+
+            computeHandles.Add((IntPtr)handle);
+        }
+
+        return true;
+    }
+
     private bool TryCreateGraphicsShaderHandle(
         string name,
+        ShaderFile file,
         GpuGraphicsShaderStage stage,
         out SDL_GPUShader* handle,
         out GpuShaderFormats format)
     {
         handle = null;
-        if (!TryReadShaderAsset(name, out var code, out var counts, out format, out var entryPoint))
+        format = GpuShaderFormats.None;
+        var fileStage = stage == GpuGraphicsShaderStage.Vertex ? ShaderFileStage.Vertex : ShaderFileStage.Fragment;
+        if (!TryGetCode(name, file, fileStage, out var shader, out var code))
         {
             return false;
         }
 
-        using (counts)
+        format = (GpuShaderFormats)code.Format;
+        var info = default(SDL_GPUShaderCreateInfo);
+        info.format = (SDL_GPUShaderFormat)(uint)format;
+        info.stage = (SDL_GPUShaderStage)stage;
+        info.num_samplers = shader.Counts.Samplers;
+        info.num_storage_textures = shader.Counts.StorageTextures;
+        info.num_storage_buffers = shader.Counts.StorageBuffers;
+        info.num_uniform_buffers = shader.Counts.UniformBuffers;
+        fixed (byte* codePointer = code.Data.Span)
         {
-            var root = counts.RootElement;
-            var info = default(SDL_GPUShaderCreateInfo);
-            info.format = (SDL_GPUShaderFormat)(uint)format;
-            info.stage = (SDL_GPUShaderStage)stage;
-            info.num_samplers = GetCount(root, "samplers");
-            info.num_storage_textures = GetCount(root, "storage_textures");
-            info.num_storage_buffers = GetCount(root, "storage_buffers");
-            info.num_uniform_buffers = GetCount(root, "uniform_buffers");
-            fixed (byte* codePointer = code)
-            {
-                info.code = codePointer;
-                info.code_size = (ulong)code.Length;
-                info.entrypoint = Allocator.AllocateCString(entryPoint);
-                handle = SDL_CreateGPUShader(HandleTyped, &info);
-                Allocator.Reset();
-            }
+            info.code = codePointer;
+            info.code_size = (ulong)code.Data.Length;
+            info.entrypoint = Allocator.AllocateCString(shader.EntryPoint);
+            handle = SDL_CreateGPUShader(HandleTyped, &info);
+            Allocator.Reset();
         }
 
         if (handle == null)
@@ -205,36 +260,32 @@ public sealed unsafe partial class GpuDevice
         return true;
     }
 
-    private bool TryCreateComputeShaderHandle(string name, out SDL_GPUComputePipeline* handle)
+    private bool TryCreateComputeShaderHandle(string name, ShaderFile file, out SDL_GPUComputePipeline* handle)
     {
         handle = null;
-        if (!TryReadShaderAsset(name, out var code, out var counts, out var format, out var entryPoint))
+        if (!TryGetCode(name, file, ShaderFileStage.Compute, out var shader, out var code))
         {
             return false;
         }
 
-        using (counts)
+        var info = default(SDL_GPUComputePipelineCreateInfo);
+        info.format = (uint)code.Format;
+        info.num_samplers = shader.Counts.Samplers;
+        info.num_readonly_storage_textures = shader.Counts.StorageTextures;
+        info.num_readonly_storage_buffers = shader.Counts.StorageBuffers;
+        info.num_readwrite_storage_textures = shader.Counts.WritableStorageTextures;
+        info.num_readwrite_storage_buffers = shader.Counts.WritableStorageBuffers;
+        info.num_uniform_buffers = shader.Counts.UniformBuffers;
+        info.threadcount_x = shader.Counts.ThreadsX;
+        info.threadcount_y = shader.Counts.ThreadsY;
+        info.threadcount_z = shader.Counts.ThreadsZ;
+        fixed (byte* codePointer = code.Data.Span)
         {
-            var root = counts.RootElement;
-            var info = default(SDL_GPUComputePipelineCreateInfo);
-            info.format = (uint)format;
-            info.num_samplers = GetCount(root, "samplers");
-            info.num_readonly_storage_textures = GetCount(root, "readonly_storage_textures");
-            info.num_readonly_storage_buffers = GetCount(root, "readonly_storage_buffers");
-            info.num_readwrite_storage_textures = GetCount(root, "readwrite_storage_textures");
-            info.num_readwrite_storage_buffers = GetCount(root, "readwrite_storage_buffers");
-            info.num_uniform_buffers = GetCount(root, "uniform_buffers");
-            info.threadcount_x = GetCount(root, "threadcount_x");
-            info.threadcount_y = GetCount(root, "threadcount_y");
-            info.threadcount_z = GetCount(root, "threadcount_z");
-            fixed (byte* codePointer = code)
-            {
-                info.code = codePointer;
-                info.code_size = (ulong)code.Length;
-                info.entrypoint = Allocator.AllocateCString(entryPoint);
-                handle = SDL_CreateGPUComputePipeline(HandleTyped, &info);
-                Allocator.Reset();
-            }
+            info.code = codePointer;
+            info.code_size = (ulong)code.Data.Length;
+            info.entrypoint = Allocator.AllocateCString(shader.EntryPoint);
+            handle = SDL_CreateGPUComputePipeline(HandleTyped, &info);
+            Allocator.Reset();
         }
 
         if (handle == null)
@@ -246,47 +297,51 @@ public sealed unsafe partial class GpuDevice
         return true;
     }
 
-    // The cooked code for this device's driver, and the .json with the counts SDL needs
-    private bool TryReadShaderAsset(
-        string name,
-        out byte[] code,
-        out JsonDocument counts,
-        out GpuShaderFormats format,
-        out string entryPoint)
+    private bool TryReadShaderAsset(string name, [NotNullWhen(true)] out ShaderFile? file)
     {
-        code = [];
-        counts = null!;
-        string extension;
-        (format, extension, entryPoint) = Driver switch
-        {
-            GpuDriver.Metal => (GpuShaderFormats.MSL, ".msl", "main0"),
-            GpuDriver.DirectX12 => (GpuShaderFormats.DXIL, ".dxil", "main"),
-            _ => (GpuShaderFormats.SPIRV, ".spv", "main")
-        };
-
-        if ((SupportedShaderFormats & format) == 0)
-        {
-            LogShaderLoadFailed(name, $"the {Driver} driver doesn't accept {format} shaders");
-            return false;
-        }
-
-        var assets = Application.Current.Assets;
+        file = null;
         try
         {
-            code = File.ReadAllBytes(assets.GetFullPath(name + extension));
-            counts = JsonDocument.Parse(File.ReadAllBytes(assets.GetFullPath(name + ShaderInfoExtension)));
+            file = ShaderFile.Read(File.ReadAllBytes(Application.Current.Assets.GetFullPath(name + ShaderFile.Extension)));
             return true;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+        catch (InvalidDataException exception)
+        {
+            LogShaderLoadFailed(name, exception.Message);
+            return false;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             LogShaderLoadFailed(name, $"{exception.Message} Cook the assets with Assetyard: assetyard cook");
             return false;
         }
     }
 
-    private static uint GetCount(JsonElement root, string property)
+    // A stage of the shader, and its code in a format that this device's driver accepts
+    private bool TryGetCode(
+        string name,
+        ShaderFile file,
+        ShaderFileStage kind,
+        [NotNullWhen(true)] out ShaderFile.Stage? stage,
+        [NotNullWhen(true)] out ShaderFile.Code? code)
     {
-        return root.TryGetProperty(property, out var value) && value.TryGetUInt32(out var count) ? count : 0;
+        code = null;
+        stage = file.Stages.FirstOrDefault(stage => stage.Kind == kind);
+        if (stage == null)
+        {
+            LogShaderLoadFailed(name, $"it has no {kind}Main function");
+            return false;
+        }
+
+        var supportedFormats = SupportedShaderFormats;
+        code = stage.Codes.FirstOrDefault(code => (supportedFormats & (GpuShaderFormats)code.Format) != 0);
+        if (code == null)
+        {
+            LogShaderLoadFailed(name, $"it has no code that the {Driver} driver accepts");
+            return false;
+        }
+
+        return true;
     }
 
     [LoggerMessage(LogEventId.ShaderLoadFailed, LogLevel.Error, "Loading the shader {Name} failed: {Reason}")]

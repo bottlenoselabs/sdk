@@ -26,7 +26,7 @@ internal static class Cooker
             var rawFiles = Directory.EnumerateFiles(project.RawPath, "*", SearchOption.AllDirectories)
                 .Where(path => !IsInHiddenFolder(project, path))
                 .ToList();
-            // Each shader runs SDL_shadercross once per cooked format; several at once keep the computer busy
+            // Each shader runs SDL_shadercross for each stage and format; several at once keep the computer busy
             Parallel.ForEach(rawFiles, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, rawPath =>
             {
                 var result = Cook(project, rawPath, shaderCross);

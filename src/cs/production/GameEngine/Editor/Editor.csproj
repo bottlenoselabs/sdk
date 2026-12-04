@@ -20,7 +20,7 @@
 
   <!-- The model viewer's. Cooked by Assetyard from Assets/Raw, and committed, as SDL.ImGui's are. See CONTRIBUTING.md -->
   <ItemGroup>
-    <EmbeddedResource Include="Assets/Cooked/Shaders/*.spv;Assets/Cooked/Shaders/*.msl;Assets/Cooked/Shaders/*.dxil" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Assets/Cooked/Shaders/*.shader" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

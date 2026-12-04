@@ -93,7 +93,7 @@ internal sealed class AssetList
     {
         if (e.Asset != null && e.Path != null)
         {
-            // The name is next to it, so the error only needs the line: Sprite.frag.hlsl:3:12
+            // The name is next to it, so the error only needs the line: Sprite.hlsl:3:12
             var error = status == AssetStatus.Failed
                 ? (e.Message ?? string.Empty).Replace(e.Path, Path.GetFileName(e.Path), StringComparison.Ordinal)
                 : null;
@@ -101,6 +101,6 @@ internal sealed class AssetList
         }
     }
 
-    // Name: relative to the Assets folder, such as Raw/Shaders/Sprite.frag.hlsl. Path: the full path of the raw file
+    // Name: relative to the Assets folder, such as Raw/Shaders/Sprite.hlsl. Path: the full path of the raw file
     internal sealed record Asset(string Name, string Path, AssetStatus Status, string? Error);
 }

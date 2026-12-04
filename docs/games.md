@@ -73,17 +73,17 @@ On macOS, a game run from a terminal (`dotnet run`) is brought to the front when
 
 ## Assets
 
-Put the files you edit, such as shaders, images and sounds, in `Assets/Raw` next to the project file. [Assetyard](../src/cs/production/Assetyard/Assetyard.Tool/README.md) cooks them into `Assets/Cooked`, with the same folders and file names: HLSL shaders into the formats SDL's GPU API needs, 3D models made with Blender (`.blend` files, or `.model.cs` scripts in C#) into `.glb` files, and anything else copied as it is. [Models](../src/cs/production/Assetyard/Assetyard.Tool/README.md#models) need Blender installed.
+Put the files you edit, such as shaders, images and sounds, in `Assets/Raw` next to the project file. [Assetyard](../src/cs/production/Assetyard/Assetyard.Tool/README.md) cooks them into `Assets/Cooked`, with the same folders and names: HLSL shaders into `.shader` files with the code for each GPU driver, 3D models made with Blender (`.blend` files, or `.model.cs` scripts in C#) into `.glb` files, and anything else copied as it is. [Models](../src/cs/production/Assetyard/Assetyard.Tool/README.md#models) need Blender installed.
 
 ```text
 src/cs/MyGame/
 ├── MyGame.csproj
 └── Assets/
     ├── Raw/                       ← you edit these, and commit them
-    │   ├── Shaders/Sprite.frag.hlsl
+    │   ├── Shaders/Sprite.hlsl
     │   └── Textures/player.png
     └── Cooked/                    ← Assetyard writes these; in .gitignore
-        ├── Shaders/Sprite.frag.spv, .msl, .dxil, .json
+        ├── Shaders/Sprite.shader
         └── Textures/player.png
 ```
 
@@ -95,12 +95,13 @@ dotnet assetyard cook       # cook every asset
 dotnet assetyard watch      # cook each asset again when you save it, while the game runs
 ```
 
-When you build or publish, `Assets/Cooked`'s contents are copied next to the executable, into `Assets/`: the game loads `Assets/Shaders/Sprite.frag.spv`, not `Assets/Cooked/...`. `Assets/Raw` is never copied. Other files directly in `Assets/` are copied as they are, so games that don't use Assetyard work too. The reusable CI workflows cook assets before building when the repository's tool manifest has Assetyard.
+When you build or publish, `Assets/Cooked`'s contents are copied next to the executable, into `Assets/`: the game loads `Assets/Shaders/Sprite.shader`, not `Assets/Cooked/...`. `Assets/Raw` is never copied. Other files directly in `Assets/` are copied as they are, so games that don't use Assetyard work too. The reusable CI workflows cook assets before building when the repository's tool manifest has Assetyard.
 
-Load assets through `Application.Assets`, by their path in the cooked assets:
+Load assets by their path in the cooked assets. Shaders have [one HLSL file](../src/cs/production/Assetyard/Assetyard.Tool/README.md#shaders) with all their stages:
 
 ```csharp
-device.TryLoadGraphicsShader("Shaders/Sprite.frag", out var shader);   // picks .msl, .dxil or .spv for the GPU driver
+device.TryLoadGraphicsShader("Shaders/Sprite", GpuGraphicsShaderStage.Vertex, out var vertexShader);
+device.TryLoadGraphicsShader("Shaders/Sprite", GpuGraphicsShaderStage.Fragment, out var fragmentShader);
 var path = Assets.GetFullPath("Textures/player.png");
 ```
 

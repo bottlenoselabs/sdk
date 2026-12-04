@@ -310,8 +310,8 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
 
     private bool TryCreatePipeline(GpuTextureFormat targetFormat)
     {
-        using var vertexShader = LoadShader("ImGui.vert", GpuGraphicsShaderStage.Vertex);
-        using var fragmentShader = LoadShader("ImGui.frag", GpuGraphicsShaderStage.Fragment);
+        using var vertexShader = LoadShader(GpuGraphicsShaderStage.Vertex);
+        using var fragmentShader = LoadShader(GpuGraphicsShaderStage.Fragment);
         if (vertexShader == null || fragmentShader == null)
         {
             return false;
@@ -338,32 +338,12 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
         return _device.TryCreateGraphicsPipeline(options, out _pipeline);
     }
 
-    private GpuGraphicsShader? LoadShader(string name, GpuGraphicsShaderStage stage)
+    private GpuGraphicsShader? LoadShader(GpuGraphicsShaderStage stage)
     {
-        var (format, extension, entryPoint) = _device.SupportedShaderFormats switch
-        {
-            var formats when (formats & GpuShaderFormats.SPIRV) != 0 => (GpuShaderFormats.SPIRV, ".spv", "main"),
-            var formats when (formats & GpuShaderFormats.MSL) != 0 => (GpuShaderFormats.MSL, ".msl", "main0"),
-            _ => (GpuShaderFormats.DXIL, ".dxil", "main")
-        };
-
-        using var stream = typeof(ImGuiRenderer).Assembly.GetManifestResourceStream(name + extension)!;
-        var code = new byte[stream.Length];
-        stream.ReadExactly(code);
-        fixed (byte* codePointer = code)
-        {
-            using var options = new GpuGraphicsShaderOptions
-            {
-                DataPointer = (IntPtr)codePointer,
-                DataSize = code.Length,
-                Format = format,
-                EntryPoint = entryPoint,
-                Stage = stage,
-                SamplerCount = stage == GpuGraphicsShaderStage.Fragment ? 1 : 0,
-                UniformBufferCount = 1
-            };
-            return _device.TryCreateGraphicsShader(options, out var shader) ? shader : null;
-        }
+        using var stream = typeof(ImGuiRenderer).Assembly.GetManifestResourceStream("ImGui.shader")!;
+        var cookedShader = new byte[stream.Length];
+        stream.ReadExactly(cookedShader);
+        return _device.TryCreateGraphicsShader("ImGui", cookedShader, stage, out var shader) ? shader : null;
     }
 
     private bool TryCreateSampler()
@@ -380,7 +360,7 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
         return _device.TryCreateSampler(options, out _sampler);
     }
 
-    // The same as in ImGui.vert.hlsl
+    // The same as VertexUniforms in ImGui.hlsl
     [StructLayout(LayoutKind.Sequential)]
     private readonly record struct Uniforms(Vector2 Scale, Vector2 Translation);
 }
