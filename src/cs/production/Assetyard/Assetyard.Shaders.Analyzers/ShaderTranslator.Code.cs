@@ -21,7 +21,7 @@ internal sealed partial class ShaderTranslator
         length lerp line lineadj linear log log2 matrix max min mul nointerpolation noperspective normalize numthreads out packoffset pass
         pixelfragment point pow precise radians register reflect refract row_major rsqrt sample sampler saturate self shared sign sin sincos
         smoothstep snorm sqrt static step string tan tbuffer technique texture transpose triangle triangleadj trunc uniform unorm unsigned
-        vector vertexfragment volatile SamplerState Texture2D ByteAddressBuffer
+        vector vertexfragment volatile SamplerState Texture2D ByteAddressBuffer RWByteAddressBuffer storage_address
         """.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries),
         StringComparer.Ordinal);
 
@@ -70,6 +70,9 @@ internal sealed partial class ShaderTranslator
 
     // What a method of a struct calls the struct. It's in ReservedNames, so nothing else has this name
     private const string Self = "self";
+
+    // Where in a storage buffer a statement writes. It's in ReservedNames too
+    private const string StorageAddress = "storage_address";
 
     private const string Discard = "Discard";
 
@@ -244,6 +247,15 @@ internal sealed partial class ShaderTranslator
                     AddLine(operation, declaration + ";");
                 }
 
+                break;
+
+            case IExpressionStatementOperation { Operation: IAssignmentOperation { Target: IPropertyReferenceOperation target } assignment } when IsStorageItem(target):
+                AddStorageAssignment(assignment, target, GetNewItem(assignment, target));
+                break;
+
+            case IExpressionStatementOperation { Operation: IIncrementOrDecrementOperation { IsLifted: false, OperatorMethod: null, Target: IPropertyReferenceOperation target } increment }
+                when IsStorageItem(target):
+                AddStorageAssignment(increment, target, $"{GetStorageItem(target, StorageAddress)} {(increment.Kind == OperationKind.Increment ? "+" : "-")} 1");
                 break;
 
             case IExpressionStatementOperation statement:
@@ -557,18 +569,66 @@ internal sealed partial class ShaderTranslator
             : throw Unsupported(property);
     }
 
-    private string GetStorageItem(IPropertyReferenceOperation property)
+    private static bool IsStorageItem(IPropertyReferenceOperation property)
     {
-        if (!property.Property.IsIndexer || property.Instance == null)
+        return IsStorageBuffer(property.Property.ContainingType) && property is { Property.IsIndexer: true, Instance: not null };
+    }
+
+    private string GetStorageItem(IPropertyReferenceOperation property, string? address = null)
+    {
+        if (!IsStorageItem(property))
         {
             throw Unsupported(property);
         }
 
-        var type = property.Property.ContainingType.TypeArguments[0];
-        var buffer = GetResource(property.Instance, out var parameter);
+        var bufferType = property.Property.ContainingType;
+        var buffer = GetResource(property.Instance!, out var parameter);
+        address ??= GetStorageAddress(property, parameter);
+        return $"{GetLoader(bufferType.TypeArguments[0], parameter, GetBufferType(bufferType))}({buffer}, {address})";
+    }
+
+    private string GetStorageAddress(IPropertyReferenceOperation property, IParameterSymbol parameter)
+    {
         var index = GetExpression(property.Arguments[0].Value);
-        var size = GetStorageSize(type, parameter);
-        return $"{GetLoader(type, parameter)}({buffer}, ((uint)({index})) * {size}u)";
+        var size = GetStorageSize(property.Property.ContainingType.TypeArguments[0], parameter);
+        return $"((uint)({index})) * {size}u";
+    }
+
+    // What an assignment to an item of a storage buffer writes
+    private string GetNewItem(IAssignmentOperation assignment, IPropertyReferenceOperation target)
+    {
+        var value = GetExpression(assignment.Value);
+        switch (assignment)
+        {
+            case ISimpleAssignmentOperation { IsRef: false }:
+                return value;
+
+            // In HLSL, * multiplies each of the values on its own
+            case ICompoundAssignmentOperation { OperatorKind: BinaryOperatorKind.Multiply } when IsMatrix(target.Type) && IsMatrix(assignment.Value.Type):
+                return $"mul({GetStorageItem(target, StorageAddress)}, {value})";
+
+            case ICompoundAssignmentOperation { IsLifted: false } compound when IsOperatorSupported(compound.OperatorMethod):
+                return $"{GetStorageItem(target, StorageAddress)} {GetOperator(compound.OperatorKind, compound)} {value}";
+
+            default:
+                throw Unsupported(assignment);
+        }
+    }
+
+    // The address first and only once, as C# has it: the index can be a function that writes too
+    private void AddStorageAssignment(
+        IOperation assignment,
+        IPropertyReferenceOperation target,
+        string value)
+    {
+        var type = target.Property.ContainingType.TypeArguments[0];
+        var buffer = GetResource(target.Instance!, out var parameter);
+        AddLine("{");
+        _indentation++;
+        AddLine(assignment, $"uint {StorageAddress} = {GetStorageAddress(target, parameter)};");
+        AddLine(assignment, $"{GetStorer(type, parameter)}({buffer}, {StorageAddress}, {value});");
+        _indentation--;
+        AddLine("}");
     }
 
     // Rows are the same in HLSL: matrix[0] is the first one

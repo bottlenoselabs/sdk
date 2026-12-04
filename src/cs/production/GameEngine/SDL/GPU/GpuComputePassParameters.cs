@@ -4,18 +4,18 @@
 namespace bottlenoselabs.SDL;
 
 /// <summary>
-///     TODO.
+///     What the shaders of a <see cref="GpuComputePass" /> change.
 /// </summary>
 [PublicAPI]
 public ref struct GpuComputePassParameters
 {
     /// <summary>
-    ///     TODO.
+    ///     The textures, by their slot among those that the shaders change.
     /// </summary>
     public Span<GpuComputePassBindingTextureReadWrite> TextureWriteBindings;
 
     /// <summary>
-    ///     TODO.
+    ///     The buffers, by their slot among those that the shaders change.
     /// </summary>
     public Span<GpuComputePassBindingDataBufferReadWrite> DataBufferWriteBindings;
 }

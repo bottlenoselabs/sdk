@@ -115,7 +115,7 @@ public sealed class ShaderAnalyzerTests : IDisposable
     {
         WriteEditorConfig("dotnet_diagnostic.BLSHADER0002.severity = none");
         var exception = Assert.Throws<InvalidDataException>(() => Translate("#pragma warning disable BLSHADER0002\npublic sealed class Test : Shader;"));
-        Assert.Contains("error: BLSHADER0002: Test has no VertexMain or FragmentMain", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("error: BLSHADER0002: Test has no VertexMain, FragmentMain or ComputeMain", exception.Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -129,7 +129,21 @@ public sealed class ShaderAnalyzerTests : IDisposable
     [InlineData("BLSHADER0005", "public struct V { public Vector4 A; } public sealed class Test : Shader { public V VertexMain() => default; }")]
     [InlineData("BLSHADER0006", "public struct V { [Position] public Vector3 A; } public sealed class Test : Shader { public V VertexMain() => default; }")]
     [InlineData("BLSHADER0006", "public struct V { [Position] public Vector4 A; public Matrix4x4 B; } public sealed class Test : Shader { public V VertexMain() => default; }")]
-    [InlineData("BLSHADER0007", "public sealed class Test : Shader { public void ComputeMain() { } }")]
+    [InlineData("BLSHADER0004", "public sealed class Test : Shader { [ThreadsPerGroup(64)] public void ComputeMain(uint id) { } }")]
+    [InlineData("BLSHADER0004", "public sealed class Test : Shader { [ThreadsPerGroup(64)] public void ComputeMain([ThreadId] int id) { } }")]
+    [InlineData("BLSHADER0005", "public sealed class Test : Shader { [ThreadsPerGroup(64)] public float ComputeMain() => 1; }")]
+    [InlineData("BLSHADER0007", "public sealed class Test : Shader { [ThreadsPerGroup(64)] public void ComputeMain() { } public Vector4 FragmentMain() => default; }")]
+    [InlineData("BLSHADER0008", "public sealed class Test : Shader { public void ComputeMain() { } }")]
+    [InlineData("BLSHADER0008", "public sealed class Test : Shader { [ThreadsPerGroup(0)] public void ComputeMain() { } }")]
+    [InlineData("BLSHADER0008", "public sealed class Test : Shader { [ThreadsPerGroup(1025)] public void ComputeMain() { } }")]
+    [InlineData("BLSHADER0011", "public sealed class Test([ComputeUniforms, VertexUniforms] float x) : Shader { [ThreadsPerGroup(64)] public void ComputeMain() { } }")]
+    [InlineData("BLSHADER0014", "public sealed class Test([FragmentUniforms] uint x, WritableStorageBuffer<uint> b) : Shader { [ThreadsPerGroup(64)] public void ComputeMain() { b[0] = x; } }")]
+    [InlineData("BLSHADER0022", "public sealed class Test(WritableStorageBuffer<uint> b) : Shader { [ThreadsPerGroup(64)] public void ComputeMain() { for (var i = 0; i < 2; b[i] = 1) { i++; } } }")]
+    [InlineData("BLSHADER0027", "public sealed class Test(WritableStorageBuffer<float> b) : Shader { [ThreadsPerGroup(64)] public void ComputeMain() { b[0] = Ddx(1f); } }")]
+    [InlineData("BLSHADER0031", "public sealed class Test(Texture2D t, WritableStorageBuffer<Vector4> b) : Shader { [ThreadsPerGroup(64)] public void ComputeMain() { b[0] = t.Sample(Vector2.Zero); } }")]
+    [InlineData("BLSHADER0031", "public sealed class Test(WritableStorageBuffer<float> b) : Shader { public Vector4 VertexMain() { b[0] = 1; return default; } }")]
+    [InlineData("BLSHADER0032", "public sealed class Test(WritableStorageBuffer<float> b) : Shader { [ThreadsPerGroup(64)] public void ComputeMain() { var x = b; x[0] = 1; } }")]
+    [InlineData("BLSHADER0033", "public sealed class Test(WritableStorageBuffer<bool> b) : Shader { [ThreadsPerGroup(64)] public void ComputeMain() { b[0] = true; } }")]
     [InlineData("BLSHADER0011", "public sealed class Test(float x) : Shader { public Vector4 FragmentMain() => new(x); }")]
     [InlineData("BLSHADER0012", "public sealed class Test([FragmentUniforms] bool x) : Shader { public Vector4 FragmentMain() => default; }")]
     [InlineData("BLSHADER0013", "public struct U { public Vector3 A; public Vector2 B; } public sealed class Test([FragmentUniforms] U u) : Shader { public Vector4 FragmentMain() => default; }")]
@@ -205,35 +219,55 @@ public sealed class ShaderAnalyzerTests : IDisposable
     }
 
     // Editors run the analyzer while the code is being written: here each token is missing once
-    [Fact]
-    public void HalfWrittenCodeOnlyHasTheErrorsOfCSharp()
-    {
-        const string code =
-            """
-            public record struct Uniforms(float Time, Vector2 Size);
-            public struct Item { public Vector4 Offset; public Pair Pair; }
-            public struct Pair { public float A; public uint B; }
-            public sealed class Test([FragmentUniforms] Uniforms uniforms, [VertexUniforms] Vector4 offset, Texture2D image, StorageBuffer<Item> items) : Shader
+    [Theory]
+    [InlineData(
+        """
+        public record struct Uniforms(float Time, uint Count);
+        public struct Item { public Vector4 Offset; public int Number; }
+        public sealed class Test([ComputeUniforms] Uniforms uniforms, StorageBuffer<Vector4> offsets, WritableStorageBuffer<Item> items, WritableStorageBuffer<uint> counts) : Shader
+        {
+            [ThreadsPerGroup(64)]
+            public void ComputeMain([ThreadId] uint id)
             {
-                private static readonly Vector3 Tint = new(1, 2, 3);
-                public struct Varyings { public Vector2 TexCoord; [Position] public Vector4 Position; }
-                public Varyings VertexMain([VertexId] uint id)
-                {
-                    var corner = Vector2.Zero;
-                    if (id == 1) { corner.X = 2; } else { corner[1] = -2; }
-                    return new Varyings { TexCoord = corner, Position = new Vector4(corner, 0, 1) + offset + items[id].Offset };
-                }
-                public Vector4 FragmentMain(Varyings input)
-                {
-                    var sum = 0f;
-                    for (var i = 0; i < 3; i++) { sum += Get(input.TexCoord, i) * uniforms.Time; }
-                    while (sum > 1) { sum /= uniforms.Size.Length(); }
-                    return new Vector4(sum > 0 ? Tint : Vector3.One, 1) * GetColor(image, input.TexCoord);
-                }
-                private static Vector4 GetColor(Texture2D texture, Vector2 position) => texture.Sample(position);
-                private static float Get(Vector2 position, int i) => Sin(position.X + i) * MathF.Sqrt(2);
+                if (id >= uniforms.Count) { return; }
+                var item = items[id];
+                item.Offset += offsets[id] * uniforms.Time;
+                items[id] = item;
+                counts[0] += 2;
+                counts[1]++;
+                Clear(counts, (int)id);
             }
-            """;
+            private static void Clear(WritableStorageBuffer<uint> buffer, int index) { buffer[index + 2] = 0; }
+        }
+        """)]
+    [InlineData(
+        """
+        public record struct Uniforms(float Time, Vector2 Size);
+        public struct Item { public Vector4 Offset; public Pair Pair; }
+        public struct Pair { public float A; public uint B; }
+        public sealed class Test([FragmentUniforms] Uniforms uniforms, [VertexUniforms] Vector4 offset, Texture2D image, StorageBuffer<Item> items) : Shader
+        {
+            private static readonly Vector3 Tint = new(1, 2, 3);
+            public struct Varyings { public Vector2 TexCoord; [Position] public Vector4 Position; }
+            public Varyings VertexMain([VertexId] uint id)
+            {
+                var corner = Vector2.Zero;
+                if (id == 1) { corner.X = 2; } else { corner[1] = -2; }
+                return new Varyings { TexCoord = corner, Position = new Vector4(corner, 0, 1) + offset + items[id].Offset };
+            }
+            public Vector4 FragmentMain(Varyings input)
+            {
+                var sum = 0f;
+                for (var i = 0; i < 3; i++) { sum += Get(input.TexCoord, i) * uniforms.Time; }
+                while (sum > 1) { sum /= uniforms.Size.Length(); }
+                return new Vector4(sum > 0 ? Tint : Vector3.One, 1) * GetColor(image, input.TexCoord);
+            }
+            private static Vector4 GetColor(Texture2D texture, Vector2 position) => texture.Sample(position);
+            private static float Get(Vector2 position, int i) => Sin(position.X + i) * MathF.Sqrt(2);
+        }
+        """)]
+    public void HalfWrittenCodeOnlyHasTheErrorsOfCSharp(string code)
+    {
         Translate(code);
         var compilation = ShaderSource.Compile(Path.Combine(_folder.FullName, "Test.shader.cs"));
         var tree = compilation.SyntaxTrees[0];

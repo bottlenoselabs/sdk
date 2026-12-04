@@ -4,7 +4,8 @@
 namespace bottlenoselabs.SDL;
 
 /// <summary>
-///     TODO.
+///     Runs compute shaders, which calculate on the GPU without drawing. Begin one with <see cref="GpuCommandBuffer.BeginComputePass" />, with
+///     the buffers and textures that the shaders change.
 /// </summary>
 [PublicAPI]
 public sealed unsafe class GpuComputePass : Poolable<GpuComputePass>
@@ -12,6 +13,8 @@ public sealed unsafe class GpuComputePass : Poolable<GpuComputePass>
 #pragma warning disable SA1401
     internal SDL_GPUComputePass* Handle;
 #pragma warning restore SA1401
+
+    private GpuComputeShader? _shader;
 
     /// <summary>
     ///     Gets the <see cref="GpuDevice" /> instance associated with the compute pass.
@@ -31,16 +34,34 @@ public sealed unsafe class GpuComputePass : Poolable<GpuComputePass>
     }
 
     /// <summary>
-    ///     TODO.
+    ///     Binds the compute shader that <see cref="Dispatch" /> runs.
     /// </summary>
     /// <param name="computeShader">The compute shader.</param>
     public void BindShader(GpuComputeShader computeShader)
     {
+        ArgumentNullException.ThrowIfNull(computeShader);
+        _shader = computeShader;
         SDL_BindGPUComputePipeline(Handle, computeShader.HandleTyped);
     }
 
     /// <summary>
-    ///     TODO.
+    ///     Binds a storage buffer for compute shaders to read in subsequent dispatches. Those that they change are given to
+    ///     <see cref="GpuCommandBuffer.BeginComputePass" /> instead. In HLSL, it's a <c>ByteAddressBuffer</c> in <c>space0</c>, and its register
+    ///     comes after those of the shader's textures.
+    /// </summary>
+    /// <param name="buffer">The buffer, created with <see cref="GpuDataBufferUsages.ComputeStorageRead" />.</param>
+    /// <param name="slotIndex">The index of the buffer among those that the shader only reads.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="buffer" /> is null.</exception>
+    public void BindStorageBuffer(GpuDataBuffer buffer, int slotIndex = 0)
+    {
+        ArgumentNullException.ThrowIfNull(buffer);
+        var handle = (SDL_GPUBuffer*)buffer.Handle;
+        SDL_BindGPUComputeStorageBuffers(Handle, (uint)slotIndex, &handle, 1);
+    }
+
+    /// <summary>
+    ///     Runs the shader for a number of thread groups. The shader says how many threads are in each: for 1000 items with 64 threads per
+    ///     group, that's 16 groups.
     /// </summary>
     /// <param name="workGroupsCountX">The number of thread groups to dispatch in the X dimension.</param>
     /// <param name="workGroupsCountY">The number of thread groups to dispatch in the Y dimension.</param>
@@ -50,6 +71,11 @@ public sealed unsafe class GpuComputePass : Poolable<GpuComputePass>
         int workGroupsCountY,
         int workGroupsCountZ)
     {
+        if (_shader != null)
+        {
+            Device.CheckUniformSizes(_shader, CommandBuffer.ComputeUniformSizes);
+        }
+
         SDL_DispatchGPUCompute(
             Handle, (uint)workGroupsCountX, (uint)workGroupsCountY, (uint)workGroupsCountZ);
     }
@@ -67,6 +93,7 @@ public sealed unsafe class GpuComputePass : Poolable<GpuComputePass>
     /// <inheritdoc />
     protected override void Reset()
     {
+        _shader = null;
         Device.EndComputePassTryInternal(this);
     }
 }

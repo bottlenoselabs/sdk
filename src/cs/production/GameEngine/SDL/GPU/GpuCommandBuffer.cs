@@ -44,6 +44,7 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
     // What was pushed to each slot, in bytes; SDL has four for each stage
     private readonly int[] _vertexUniformSizes = new int[4];
     private readonly int[] _fragmentUniformSizes = new int[4];
+    private readonly int[] _computeUniformSizes = new int[4];
     private bool _isSubmitted;
 
     /// <summary>
@@ -65,6 +66,8 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
     internal ReadOnlySpan<int> VertexUniformSizes => _vertexUniformSizes;
 
     internal ReadOnlySpan<int> FragmentUniformSizes => _fragmentUniformSizes;
+
+    internal ReadOnlySpan<int> ComputeUniformSizes => _computeUniformSizes;
 
     internal GpuCommandBuffer(GpuDevice device)
     {
@@ -366,6 +369,28 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
     }
 
     /// <summary>
+    ///     Pushes any unmanaged value, such as a struct of <see cref="Vector4" /> fields, to a compute shader uniform slot.
+    ///     Subsequent dispatches will use this uniform data.
+    /// </summary>
+    /// <param name="data">
+    ///     The data to push. Its layout must match the shader's <c>cbuffer</c>: <see cref="Vector4" /> and
+    ///     <see cref="Matrix4x4" /> fields are the simplest way to match it on every backend.
+    ///     For cooked shaders, an error is logged when it has another size.
+    /// </param>
+    /// <param name="slotIndex">The compute shader uniform slot to push data to.</param>
+    /// <typeparam name="T">The type of the data.</typeparam>
+    public void PushComputeShaderUniformData<T>(in T data, int slotIndex = 0)
+        where T : unmanaged
+    {
+        fixed (T* pointer = &data)
+        {
+            SDL_PushGPUComputeUniformData(HandleTyped, (uint)slotIndex, pointer, (uint)sizeof(T));
+        }
+
+        _computeUniformSizes[slotIndex] = sizeof(T);
+    }
+
+    /// <summary>
     ///     Cancels the command buffer, none of the enqueued commands are executed.
     /// </summary>
     /// <remarks>
@@ -457,6 +482,7 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
         _isSubmitted = false;
         Array.Clear(_vertexUniformSizes);
         Array.Clear(_fragmentUniformSizes);
+        Array.Clear(_computeUniformSizes);
     }
 
     [Conditional("DEBUG")]

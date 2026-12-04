@@ -20,6 +20,9 @@ internal static partial class ShaderCooker
     private const string IncludeExtension = ".hlsli";
     private const string CSharpExtension = ".shader.cs";
 
+    // The space that SDL has what compute shaders change in
+    private const uint WritableSpace = 1;
+
     // The files each shader in C# included when it was last cooked, with when they were last written: they can be outside of Assets/Raw
     private static readonly ConcurrentDictionary<string, Dictionary<string, DateTime>> CSharpIncludes = new(StringComparer.OrdinalIgnoreCase);
 
@@ -256,13 +259,23 @@ internal static partial class ShaderCooker
         var samplerCount = Math.Max(counts.Samplers, SpirvResources.GetSamplerSlotCount(spirv, textureSpace));
         var textureCount = samplerCount + counts.StorageTextures;
         var registerCount = SpirvResources.GetStorageBufferRegisterCount(spirv, textureSpace);
-        counts = counts with
+        var slotCounts = counts with
         {
             Samplers = samplerCount,
             StorageBuffers = registerCount > textureCount ? Math.Max(counts.StorageBuffers, registerCount - textureCount) : counts.StorageBuffers,
             UniformBuffers = Math.Max(counts.UniformBuffers, (uint)uniformSizes.Length)
         };
-        return new ShaderFile.Stage(stage, entryPoint, counts, uniformSizes, codes);
+        if (stage == ShaderFileStage.Compute)
+        {
+            ThrowOnUnusedSlots(rawPath, counts, slotCounts);
+            var writableRegisterCount = SpirvResources.GetStorageBufferRegisterCount(spirv, WritableSpace);
+            if (writableRegisterCount > counts.WritableStorageTextures)
+            {
+                slotCounts = slotCounts with { WritableStorageBuffers = writableRegisterCount - counts.WritableStorageTextures };
+            }
+        }
+
+        return new ShaderFile.Stage(stage, entryPoint, slotCounts, uniformSizes, codes);
 
         byte[] Run(string format)
         {
@@ -280,6 +293,20 @@ internal static partial class ShaderCooker
                 "--output", output
             ]);
             return isSuccess ? File.ReadAllBytes(output) : throw new InvalidDataException(CleanErrors(errors, rawPath));
+        }
+    }
+
+    // In a compute shader for Metal, SDL_shadercross numbers the buffers after how many uniform buffers and read-only storage buffers are
+    // used, and SDL after how many slots there are. With an unused one before a used one, the shader would get the wrong buffers
+    private static void ThrowOnUnusedSlots(
+        string rawPath,
+        ShaderFileCounts used,
+        ShaderFileCounts slots)
+    {
+        var kind = used.UniformBuffers != slots.UniformBuffers ? "uniform buffer" : "storage buffer";
+        if (used.UniformBuffers != slots.UniformBuffers || used.StorageBuffers != slots.StorageBuffers)
+        {
+            throw new InvalidDataException($"  {rawPath}: error: ComputeMain doesn't use a {kind} that comes before one that it uses, which Metal can't have: remove it, or put it last");
         }
     }
 

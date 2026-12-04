@@ -4,18 +4,19 @@
 namespace bottlenoselabs.SDL;
 
 /// <summary>
-///     TODO.
+///     A buffer that the shaders of a <see cref="GpuComputePass" /> change.
 /// </summary>
 [PublicAPI]
 public record struct GpuComputePassBindingDataBufferReadWrite
 {
     /// <summary>
-    ///     TODO.
+    ///     The buffer, created with <see cref="GpuDataBufferUsages.ComputeStorageWrite" />.
     /// </summary>
     public GpuDataBuffer Buffer;
 
     /// <summary>
-    ///     TODO.
+    ///     Whether SDL can give the shaders other memory when the GPU still uses the buffer's. What was in the buffer is lost then, so only for
+    ///     shaders that write all of it.
     /// </summary>
     public bool IsCycled;
 }
