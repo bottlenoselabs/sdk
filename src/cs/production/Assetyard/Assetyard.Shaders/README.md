@@ -72,7 +72,8 @@ commandBuffer.PushFragmentShaderUniformData(new GlowUniforms(color, time, center
 
 - **Types:** `float`, `int`, `uint`, `bool`, `Vector2`, `Vector3`, `Vector4`, and structs of them.
 - **Code:** `if`, loops and math.
-- **Methods:** your own, in the shader or as static methods of other classes, also in other files with `#:include`. Methods of the shader can read its uniforms. `ref` and `out` parameters, and methods of structs, aren't there yet.
+- **Methods:** your own, in the shader or as static methods of other classes, also in other files with `#:include`. Methods of the shader can read its uniforms. `ref` and `out` parameters aren't there yet.
+- **Methods of structs:** `ray.At(2)`, and properties with code, such as `public float Area => Size.X * Size.Y;`. Also of the uniforms' struct, so the game can use them too. They can't change the struct, but can return a changed copy.
 - **Fields:** `const`, and `static readonly` with a value. Structs can have any fields of the types above. A shader has no fields that change: GPUs run it for many pixels at once, so use local variables and parameters.
 - **Math:** the functions of `Shader`, which are HLSL's, and the usual ones of `MathF` and the vectors. Use `color.XYZ` for some of a vector's values.
 - **Stages:** `VertexMain` takes `[VertexId]`, or a struct with the fields of a vertex in order. `FragmentMain` takes what `VertexMain` returns, and returns the color.
@@ -100,12 +101,12 @@ The package has an analyzer, so your editor shows these while you write. `assety
 | `BLSHADER0012` | A type can't be in uniforms | Use numbers and vectors: a `uint` instead of a `bool`, and no structs in structs yet |
 | `BLSHADER0013` | A uniform goes across 16 bytes | GPUs can't read a vector that goes across a multiple of 16 bytes: move it, or put a `float` before it |
 | `BLSHADER0014` | A stage uses the uniforms of the other one | Give this stage uniforms of its own |
-| `BLSHADER0015` | Uniforms are used as a whole | Use their fields |
 | `BLSHADER0021` | A shader can't use this type | Such as `double`, `string`, arrays and classes |
 | `BLSHADER0022` | A shader can't use this C# | GPUs can't run it, or Assetyard can't translate it yet |
 | `BLSHADER0023` | A function calls itself | GPUs can't do that: use a loop |
 | `BLSHADER0024` | A shader uses a field that can change | Use a local variable, a `const`, or a `static readonly` with its value |
 | `BLSHADER0025` | A shader can't use this struct | Structs need fields and no `[StructLayout]`, and only those of a `record struct` are made with a constructor |
+| `BLSHADER0026` | A method of a struct changes it | Change a copy and return that: `var moved = this; moved.Position += offset; return moved;` |
 
 **Warnings:** the shader works, but could be better.
 

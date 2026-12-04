@@ -16,12 +16,12 @@ BLSHADER0011 | bottlenoselabs.Assetyard.Shaders | Error | ShaderAnalyzer: a para
 BLSHADER0012 | bottlenoselabs.Assetyard.Shaders | Error | ShaderAnalyzer: a type can't be in uniforms
 BLSHADER0013 | bottlenoselabs.Assetyard.Shaders | Error | ShaderAnalyzer: a uniform goes across 16 bytes
 BLSHADER0014 | bottlenoselabs.Assetyard.Shaders | Error | ShaderAnalyzer: a stage uses the uniforms of the other one
-BLSHADER0015 | bottlenoselabs.Assetyard.Shaders | Error | ShaderAnalyzer: uniforms are used as a whole
 BLSHADER0021 | bottlenoselabs.Assetyard.Shaders | Error | ShaderAnalyzer: a shader can't use this type
 BLSHADER0022 | bottlenoselabs.Assetyard.Shaders | Error | ShaderAnalyzer: a shader can't use this C#
 BLSHADER0023 | bottlenoselabs.Assetyard.Shaders | Error | ShaderAnalyzer: a function calls itself
 BLSHADER0024 | bottlenoselabs.Assetyard.Shaders | Error | ShaderAnalyzer: a shader uses a field that can change
 BLSHADER0025 | bottlenoselabs.Assetyard.Shaders | Error | ShaderAnalyzer: a shader can't use this struct
+BLSHADER0026 | bottlenoselabs.Assetyard.Shaders | Error | ShaderAnalyzer: a method of a struct changes it
 BLSHADER0101 | bottlenoselabs.Assetyard.Shaders | Warning | ShaderAnalyzer: too many calculations in one statement
 BLSHADER0102 | bottlenoselabs.Assetyard.Shaders | Warning | ShaderAnalyzer: a calculation in a result of ? :
 BLSHADER0103 | bottlenoselabs.Assetyard.Shaders | Warning | ShaderAnalyzer: a main function that isn't public

@@ -28,7 +28,6 @@ internal static class Diagnostics
     public static readonly DiagnosticDescriptor UniformType = CreateError("BLSHADER0012", "A type can't be in uniforms");
     public static readonly DiagnosticDescriptor UniformLayout = CreateError("BLSHADER0013", "A uniform goes across 16 bytes");
     public static readonly DiagnosticDescriptor UniformOfOtherStage = CreateError("BLSHADER0014", "A stage uses the uniforms of the other one");
-    public static readonly DiagnosticDescriptor UniformsAsWhole = CreateError("BLSHADER0015", "Uniforms are used as a whole");
 
     // C# in functions and structs
     public static readonly DiagnosticDescriptor UnsupportedType = CreateError("BLSHADER0021", "A shader can't use this type");
@@ -36,6 +35,7 @@ internal static class Diagnostics
     public static readonly DiagnosticDescriptor Recursion = CreateError("BLSHADER0023", "A function calls itself");
     public static readonly DiagnosticDescriptor ChangingField = CreateError("BLSHADER0024", "A shader uses a field that can change");
     public static readonly DiagnosticDescriptor UnsupportedStruct = CreateError("BLSHADER0025", "A shader can't use this struct");
+    public static readonly DiagnosticDescriptor ChangingStruct = CreateError("BLSHADER0026", "A method of a struct changes it");
 
     public static readonly DiagnosticDescriptor TooManyCalculations = new(
         "BLSHADER0101",
@@ -77,12 +77,12 @@ internal static class Diagnostics
         UniformType,
         UniformLayout,
         UniformOfOtherStage,
-        UniformsAsWhole,
         UnsupportedType,
         UnsupportedCode,
         Recursion,
         ChangingField,
         UnsupportedStruct,
+        ChangingStruct,
         TooManyCalculations,
         CalculationInConditional,
         MainFunctionNotPublic

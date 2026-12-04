@@ -62,11 +62,11 @@ internal sealed class LavaShader([FragmentUniforms] LavaUniforms uniforms) : Sha
         var pixelPosition = (input.TexCoord - windowCenter) * viewSize;
 
         var heat = 0f;
-        for (var blob = 0; blob < BlobCount; blob++)
+        for (var i = 0; i < BlobCount; i++)
         {
-            var blobPosition = GetBlobPosition(blob) * viewSize;
-            var blobRadius = GetBlobRadius(blob);
-            heat += GetHeat(pixelPosition, blobPosition, blobRadius);
+            var blobPosition = GetBlobPosition(i) * viewSize;
+            var blob = new Blob(blobPosition, GetBlobRadius(i));
+            heat += blob.GetHeat(pixelPosition);
         }
 
         var brightness = Saturate(heat * Brightness);
@@ -75,33 +75,21 @@ internal sealed class LavaShader([FragmentUniforms] LavaUniforms uniforms) : Sha
     }
 
     // Blobs swing from side to side, and up and down, each at its own speed
-    private Vector2 GetBlobPosition(int blob)
+    private Vector2 GetBlobPosition(int index)
     {
         // Two angles in radians, one for x and one for y, and how fast each of them changes in a second
-        var startAngles = blob * new Vector2(1.7f, 2.3f);
-        var angularVelocity = new Vector2(0.21f, 0.27f) + (blob * new Vector2(0.05f, 0.04f));
+        var startAngles = index * new Vector2(1.7f, 2.3f);
+        var angularVelocity = new Vector2(0.21f, 0.27f) + (index * new Vector2(0.05f, 0.04f));
         var angles = (uniforms.Time * angularVelocity) + startAngles;
         return Sin(angles) * Reach;
     }
 
     // Blobs grow and shrink slowly, not all at the same time
-    private float GetBlobRadius(int blob)
+    private float GetBlobRadius(int index)
     {
-        var angle = (uniforms.Time * 0.6f) + blob;
+        var angle = (uniforms.Time * 0.6f) + index;
         var change = RadiusChange * Sin(angle);
         return AverageRadius + change;
-    }
-
-    // 1 at the blob's edge, more inside, and less further away
-    private static float GetHeat(Vector2 pixelPosition, Vector2 blobPosition, float blobRadius)
-    {
-        var blobToPixel = pixelPosition - blobPosition;
-        var distanceSquared = Dot(blobToPixel, blobToPixel);
-        var radiusSquared = blobRadius * blobRadius;
-
-        // Not 0, in the middle of the blob
-        var safeDistanceSquared = Max(distanceSquared, 0.0001f);
-        return radiusSquared / safeDistanceSquared;
     }
 
     // From the vertex shader to the fragment shader
@@ -111,5 +99,20 @@ internal sealed class LavaShader([FragmentUniforms] LavaUniforms uniforms) : Sha
 
         [Position]
         public Vector4 Position;
+    }
+
+    private readonly record struct Blob(Vector2 Position, float Radius)
+    {
+        // 1 at the blob's edge, more inside, and less further away
+        public float GetHeat(Vector2 pixelPosition)
+        {
+            var blobToPixel = pixelPosition - Position;
+            var distanceSquared = Dot(blobToPixel, blobToPixel);
+            var radiusSquared = Radius * Radius;
+
+            // Not 0, in the middle of the blob
+            var safeDistanceSquared = Max(distanceSquared, 0.0001f);
+            return radiusSquared / safeDistanceSquared;
+        }
     }
 }

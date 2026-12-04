@@ -143,6 +143,66 @@ public sealed partial class ShaderTranslatorTests : IDisposable
         Assert.Contains("return Apply(color", hlsl, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void StructsHaveMethodsAndProperties()
+    {
+        var hlsl = Translate(
+            """
+            public struct Ray
+            {
+                public Vector3 Origin;
+                public Vector3 Direction { get; set; }
+                public readonly float Length => Direction.Length();
+                public readonly Vector3 End { get { return At(Length); } }
+                public static Ray Create(Vector3 direction) => new() { Direction = direction };
+                public readonly Vector3 At(float self) => Origin + (Direction * self);
+                public readonly Ray Moved(Vector3 offset) { var ray = this; ray.Origin += offset; return ray; }
+            }
+            public sealed class Test : Shader
+            {
+                private float One => 1;
+                public Vector4 FragmentMain() => new(Ray.Create(Vector3.One).Moved(Vector3.UnitX).End, One);
+            }
+            """);
+        Assert.Contains("return float4(Ray_End(Ray_Moved(Create(((float3)1)), float3(1.0f, 0.0f, 0.0f))), One());", hlsl, StringComparison.Ordinal);
+        Assert.Contains("float Ray_Length(Ray self)\n{\n    return length(self.Direction);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("return Ray_At(self, Ray_Length(self));", hlsl, StringComparison.Ordinal);
+        Assert.Contains("float3 Ray_At(Ray self, float self_)\n{\n    return (self.Origin + (self.Direction * self_));", hlsl, StringComparison.Ordinal);
+        Assert.Contains("Ray ray = self;\n    ray.Origin += offset;\n    return ray;", hlsl, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void UniformsHaveMethodsToo()
+    {
+        var hlsl = Translate(
+            """
+            public record struct Uniforms(Vector2 Size, float Time) { public readonly float AspectRatio => Size.X / Size.Y; }
+            public sealed class Test([FragmentUniforms] Uniforms uniforms) : Shader
+            {
+                public Vector4 FragmentMain() => new(uniforms.AspectRatio + Get(uniforms));
+                private static float Get(Uniforms values) => values.Time;
+            }
+            """);
+        Assert.Contains("Uniforms_AspectRatio(Create_Uniforms(uniforms_Size, uniforms_Time))", hlsl, StringComparison.Ordinal);
+        Assert.Contains("Get(Create_Uniforms(uniforms_Size, uniforms_Time))", hlsl, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    // The compiler writes these
+    [InlineData("new S(1).GetHashCode()")]
+    [InlineData("new S(1).Equals(new S(2)) ? 1 : 0")]
+    // Not only a field
+    [InlineData("new S(1).Twice")]
+    public void StructsOnlyHaveMethodsWithCode(string code)
+    {
+        var exception = Assert.Throws<InvalidDataException>(() => Translate(
+            $$"""
+              public record struct S(float A) { public float Twice { get => field * 2; set; } }
+              public sealed class Test : Shader { public Vector4 FragmentMain() => new({{code}}); }
+              """));
+        Assert.Contains("a shader can't use this C#", exception.Message, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("private readonly float _value = 1;", "a shader has no fields of its own")]
     [InlineData("private static float _value = 1;", "a shader can only use static fields that are readonly")]

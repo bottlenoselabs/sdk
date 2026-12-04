@@ -5,7 +5,6 @@ using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
-using Microsoft.CodeAnalysis.Operations;
 
 namespace bottlenoselabs.Assetyard.Shaders.Analyzers;
 
@@ -37,7 +36,7 @@ internal sealed partial class ShaderTranslator
     private readonly Queue<IMethodSymbol> _pendingMethods = new();
 
     private readonly List<(DiagnosticDescriptor Descriptor, Location Location, string Message)> _errors = [];
-    private readonly List<IMethodBodyOperation> _bodies = [];
+    private readonly List<IOperation> _bodies = [];
 
     // What each function uses, with where
     private readonly Dictionary<IMethodSymbol, List<(ISymbol Symbol, Location Location)>> _uses = new(SymbolEqualityComparer.Default);
@@ -316,6 +315,11 @@ internal sealed partial class ShaderTranslator
             };
             return $"{modifier}{GetTypeName(parameter.Type, parameter)} {GetLocalName(parameter)}";
         });
+        if (!method.IsStatic && IsStruct(method.ContainingType))
+        {
+            parameters = parameters.Prepend($"{GetTypeName(method.ContainingType, method)} {Self}");
+        }
+
         var signature = $"{GetTypeName(method.ReturnType, method)} {_globalNames[method]}({string.Join(", ", parameters)})";
         // HLSL needs a function before what calls it
         _prototypes.Append(signature).Append(";\n");
@@ -343,7 +347,7 @@ internal sealed partial class ShaderTranslator
             {
                 if (callers.Contains(calledMethod))
                 {
-                    throw new ShaderException(Diagnostics.Recursion, location, $"{calledMethod.Name} calls itself, which GPUs can't do");
+                    throw new ShaderException(Diagnostics.Recursion, location, $"{GetDisplayName(calledMethod)} calls itself, which GPUs can't do");
                 }
 
                 CheckUses(stage, calledMethod, callers, checkedMethods);
