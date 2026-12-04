@@ -64,7 +64,7 @@ The SDKs don't set who a project belongs to: `Company`, `Authors`, `Copyright`, 
 | `ImplicitUsings` | `enable` |
 | `AllowUnsafeBlocks` | `true` |
 | `GenerateDocumentationFile` | `true`. Public types and members need XML documentation |
-| `MSBuildTreatWarningsAsErrors` | `true` |
+| `MSBuildTreatWarningsAsErrors` | `true` [in CI](#warnings-and-errors), otherwise `false` |
 
 ### Compilation
 
@@ -101,16 +101,32 @@ Properties that describe the computer doing the build, for use in your own condi
 | `IsEnabledAnalyzers` | `true`. Set to `false` to turn off everything in this table |
 | `EnableNETAnalyzers`, `EnforceCodeStyleInBuild` | `true` |
 | `AnalysisMode`, `AnalysisLevel` | `all`, `latest`: every .NET analyzer rule |
-| `TreatWarningsAsErrors` | `true` |
+| `TreatWarningsAsErrors` | `true` [in CI](#warnings-and-errors), otherwise `false` |
 
 The code style rules are in [`CodeAnalysis.globalconfig`](../src/cs/production/Sdks/Content/CodeAnalysis/CodeAnalysis.globalconfig). They follow StyleCop's conventions using the analyzers built into .NET, so StyleCop isn't needed. One rule is [our own](#parameters-on-their-own-lines).
 
-To require a header, such as a copyright notice, at the top of every C# file, set `file_header_template` in your `.editorconfig`. Files without it then fail the build:
+To require a header, such as a copyright notice, at the top of every C# file, set `file_header_template` in your `.editorconfig`. Files without it then have a warning:
 
 ```ini
 [*.cs]
 file_header_template = Copyright (c) Acme Inc. All rights reserved.
 ```
+
+#### Warnings and errors
+
+On your own computer, a project with warnings still builds and runs, so you can try code before it's finished. In CI, warnings are errors. The SDK knows it's in CI from the environment variable `CI`, which GitHub Actions and most other CI systems set, or from Azure Pipelines' `TF_BUILD`.
+
+To check your code as CI does before you push it:
+
+```bash
+CI=true dotnet build
+```
+
+In PowerShell, that's `$env:CI = 'true'; dotnet build; $env:CI = $null`.
+
+.NET only shows warnings when it compiles a project, so a second build without changes shows none. `CI=true dotnet build` does compile again after a local build.
+
+To have errors everywhere, set `TreatWarningsAsErrors` to `true` in your project or `Directory.Build.props`.
 
 #### Parameters on their own lines
 

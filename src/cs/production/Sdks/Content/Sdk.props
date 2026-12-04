@@ -23,6 +23,13 @@
     <DefaultItemExcludes>$(DefaultItemExcludes);artifacts/**</DefaultItemExcludes>
   </PropertyGroup>
 
+  <!-- Warnings are errors only in CI, so code can be unfinished while someone writes it. GitHub Actions and most other CI systems set `CI`;
+       Azure Pipelines sets `TF_BUILD` -->
+  <PropertyGroup>
+    <_IsContinuousIntegration>false</_IsContinuousIntegration>
+    <_IsContinuousIntegration Condition=" '$(CI)' == 'true' OR '$(CI)' == '1' OR '$(TF_BUILD)' == 'true' ">true</_IsContinuousIntegration>
+  </PropertyGroup>
+
   <!-- MSBuild project settings -->
   <PropertyGroup>
     <NeutralLanguage>en</NeutralLanguage>
@@ -33,7 +40,7 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <AppendTargetFrameworkToOutputPath>true</AppendTargetFrameworkToOutputPath>
     <AppendRuntimeIdentifierToOutputPath>true</AppendRuntimeIdentifierToOutputPath>
-    <MSBuildTreatWarningsAsErrors>true</MSBuildTreatWarningsAsErrors>
+    <MSBuildTreatWarningsAsErrors>$(_IsContinuousIntegration)</MSBuildTreatWarningsAsErrors>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 

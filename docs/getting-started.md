@@ -82,7 +82,7 @@ The new repository pins the SDK and the reusable workflows to the same release t
 
 3. Remove settings the SDK now provides, such as `Nullable`, `ImplicitUsings`, `LangVersion` and `AllowUnsafeBlocks`. See the [reference](reference.md) for the full list.
 
-4. Build. The SDK turns on all .NET analyzers and treats warnings as errors, so an existing project usually needs some cleanup on the first build. To turn a rule down while you work through it, add it to `.editorconfig`:
+4. Build. The SDK turns on all .NET analyzers, so an existing project usually has many warnings on the first build. [In CI they're errors](reference.md#warnings-and-errors). To turn a rule down while you work through it, add it to `.editorconfig`:
 
    ```ini
    [*.cs]
