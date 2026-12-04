@@ -67,7 +67,7 @@ NativeAOT has one big rule: no code generation at runtime and no reflection over
 | Configuration binding (`builder.Configuration.Get<T>()`) | Most of Entity Framework Core |
 | Dapper with its AOT support, or raw ADO.NET | Libraries that build code at runtime |
 
-You don't have to remember this list: the NativeAOT analyzers are on in Debug too, so code that won't work with NativeAOT fails the build as you write it.
+You don't have to remember this list: the NativeAOT analyzers are on in Debug too, so code that won't work with NativeAOT has a warning as you write it, and [fails the build in CI](reference.md#warnings-and-errors).
 
 ASP.NET Core only turns on its source generators for minimal APIs and configuration binding when you publish with NativeAOT. The SDK turns them on in every configuration (`EnableRequestDelegateGenerator`, `EnableConfigurationBindingGenerator`), so minimal APIs pass the analyzers in Debug too.
 

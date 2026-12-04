@@ -69,7 +69,8 @@
     <Error Condition=" '$(PackageIcon)' != '' " Text="PackageIcon is '$(PackageIcon)'; the SDK must not set it." />
     <Error Condition=" '$(GameAppBundleIdentifier)' != '' AND $(GameAppBundleIdentifier.Contains('bottlenose')) " Text="GameAppBundleIdentifier is '$(GameAppBundleIdentifier)'; it must not name Bottlenose Labs." />
     <Error Condition=" '$(Nullable)' != 'enable' " Text="Nullable is '$(Nullable)', expected 'enable'." />
-    <Error Condition=" '$(TreatWarningsAsErrors)' != 'true' " Text="TreatWarningsAsErrors is '$(TreatWarningsAsErrors)', expected 'true'." />
+    <Error Condition=" '$(CI)' == 'true' AND '$(TreatWarningsAsErrors)' != 'true' " Text="TreatWarningsAsErrors is '$(TreatWarningsAsErrors)' in CI, expected 'true'." />
+    <Error Condition=" '$(CI)' == '' AND '$(TreatWarningsAsErrors)' != 'false' " Text="TreatWarningsAsErrors is '$(TreatWarningsAsErrors)' outside CI, expected 'false'." />
 
     <!-- Library, tool and tests: what kind of project it is, without the project saying so -->
     <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.Library' AND '$(OutputType)' != 'Library' " Text="Library OutputType is '$(OutputType)', expected 'Library'." />

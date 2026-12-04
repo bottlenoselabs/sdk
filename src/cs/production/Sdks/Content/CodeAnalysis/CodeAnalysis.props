@@ -13,7 +13,7 @@
     <AnalysisLevel>latest</AnalysisLevel>
     <RunAnalyzersDuringBuild>true</RunAnalyzersDuringBuild>
     <RunAnalyzersDuringLiveAnalysis>true</RunAnalyzersDuringLiveAnalysis>
-    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <TreatWarningsAsErrors>$(_IsContinuousIntegration)</TreatWarningsAsErrors>
   </PropertyGroup>
 
   <!-- Analyzer and code style rules -->

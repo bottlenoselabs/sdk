@@ -121,15 +121,15 @@ The SDKs must never put Bottlenose Labs' name on other people's projects: no com
 
 ## Code style rules
 
-Rules in the build are how we keep code readable, whether a person or an AI tool writes it: both see what's wrong right away. For a new rule, use the first of these that can do it:
+Rules in the build are how we keep code readable, whether a person or an AI tool writes it: both see what's wrong right away. They're warnings on your computer and errors in CI, so build with `CI=true dotnet build` in `src/cs` before you push. AI tools should always build that way. Run `dotnet test` without `CI=true`, which skips the tests that need a GPU. For a new rule, use the first of these that can do it:
 
-1. An analyzer that's built into .NET. Turn it on in `Content/CodeAnalysis/CodeAnalysis.globalconfig`.
+1. An analyzer that's built into .NET. Turn it on in `Content/CodeAnalysis/CodeAnalysis.globalconfig`, as a `warning`: an `error` there would also be one on people's own computers.
 2. An analyzer that others maintain, if it's worth a package in every project.
 3. Our own. Use the same setting names as JetBrains' tools when they have the same rule, and write a fix so `dotnet format` can change existing code.
 
 Our own rules for all C# code are in `Sdks/Sdk.Analyzers`, with IDs that start with `BLSTYLE`. Those for shaders are in `Assetyard/Assetyard.Shaders.Analyzers`. When .NET gets a rule that does the same as one of ours, use .NET's and delete ours.
 
-A new rule can break the build of every project that updates its SDK. Say so in the pull request, with how to fix the code and how to turn the rule off.
+A new rule can break the CI of every project that updates its SDK. Say so in the pull request, with how to fix the code and how to turn the rule off.
 
 This repository's projects use the analyzers from source, through `Sdks/Sdk.Analyzers/FromSource.targets`.
 
@@ -146,7 +146,7 @@ For a new major version, such as from .NET 11 to 12. These steps are for people 
    ```
 
    That has the `CA` rules. For the `IDE` rules and their options, read the [code style rules](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/).
-3. For each new rule, decide whether it stays on: `AnalysisMode` is `all`, so new `CA` rules are errors at once. Turn one off in `CodeAnalysis.globalconfig` only with a comment that says why.
+3. For each new rule, decide whether it stays on: `AnalysisMode` is `all`, so new `CA` rules are errors in CI at once. Turn one off in `CodeAnalysis.globalconfig` only with a comment that says why.
 4. Check whether a new rule replaces one of [our own](#code-style-rules), and whether the reasons for the rules that are turned off still hold.
 5. Look for settings in `Sdks/Content/` that are now .NET's default, and for workarounds that aren't needed anymore. Delete them.
 6. Update the version everywhere: `git grep -nE "net11\.0|11\.0\.|\.NET 11"` finds `global.json`, the projects, the bindings' configuration, the workflows and the docs. Some things follow from it:

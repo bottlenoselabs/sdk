@@ -7,7 +7,7 @@ Software development kits (SDKs) for C# projects at [Bottlenose Labs](https://gi
 Configures your `.csproj` with settings and libraries. Any setting can still be overridden.
 
 - **Debug for prototyping, Release for shipping.** Release compiles to native code with NativeAOT.
-- **Strict code analysis.** Every .NET analyzer rule, nullable reference types, and warnings as errors.
+- **Strict code analysis.** Every .NET analyzer rule, and nullable reference types. Problems are warnings while you write code, and errors in CI.
 - **Games that ship.** SDL, an assets folder, icons, and a Windows `.exe`, macOS `.app` or Linux AppImage.
 - **Web apps.** A WebAssembly front end with MudBlazor, and a NativeAOT back end with problems shown in Debug, not at publish time.
 

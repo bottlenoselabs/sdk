@@ -5,6 +5,11 @@
         <Version>0.0.0.0-pre</Version>
     </PropertyGroup>
 
+    <!-- Compile again when warnings become errors: otherwise `CI=true dotnet build` after a local build finds nothing to do, and passes -->
+    <ItemGroup>
+        <CoreCompileCache Include="TreatWarningsAsErrors=$(TreatWarningsAsErrors)" />
+    </ItemGroup>
+
     <!-- Code coverage: set `IsEnabledCodeCoverage` to `false` to exclude the whole assembly from coverage reports -->
     <ItemGroup Condition=" '$(IsEnabledCodeCoverage)' == 'false' ">
         <AssemblyAttribute Include="System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage" />

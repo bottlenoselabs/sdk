@@ -9,6 +9,9 @@ set -euo pipefail
 test_scope="${TEST_SCOPE:-all}"
 cd "$(dirname "$0")"
 
+# As in CI, also on this computer: warnings are errors
+export CI=true
+
 # Reused MSBuild nodes cache SDK files in memory, so a re-packed SDK could be ignored
 export MSBUILDDISABLENODEREUSE=1
 
@@ -245,8 +248,11 @@ internal static class Parameters
     }
 }
 EOF
+# A warning while someone writes code, and an error in CI, also when nothing changed since the local build
+parameters_output="$(cd "$work/TestLibrary" && env -u CI dotnet build --disable-build-servers ./src/cs --nologo)"
+grep -q "warning BLSTYLE0001: 'Add' has 3 parameters" <<< "$parameters_output" || { echo "The local build should have the warning BLSTYLE0001:" >&2; echo "$parameters_output" >&2; exit 1; }
 parameters_output="$(cd "$work/TestLibrary" && dotnet build --disable-build-servers ./src/cs --nologo 2>&1 || true)"
-grep -q "error BLSTYLE0001: 'Add' has 3 parameters" <<< "$parameters_output" || { echo "The build should fail with BLSTYLE0001:" >&2; echo "$parameters_output" >&2; exit 1; }
+grep -q "error BLSTYLE0001: 'Add' has 3 parameters" <<< "$parameters_output" || { echo "The build in CI should fail with BLSTYLE0001:" >&2; echo "$parameters_output" >&2; exit 1; }
 (cd "$work/TestLibrary" && dotnet build --disable-build-servers ./src/cs --nologo -p:IsEnabledAnalyzers=false)
 (cd "$work/TestLibrary" && dotnet format analyzers ./src/cs/TestLibrary.slnx --diagnostics BLSTYLE0001 --severity warn)
 (cd "$work/TestLibrary" && dotnet build --disable-build-servers ./src/cs --nologo)
