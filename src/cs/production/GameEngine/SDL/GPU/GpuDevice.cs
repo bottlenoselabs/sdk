@@ -483,6 +483,16 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
             bufferCreateInfo.usage |= SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ;
         }
 
+        if ((usages & GpuDataBufferUsages.ComputeStorageRead) != 0)
+        {
+            bufferCreateInfo.usage |= SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ;
+        }
+
+        if ((usages & GpuDataBufferUsages.ComputeStorageWrite) != 0)
+        {
+            bufferCreateInfo.usage |= SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_WRITE;
+        }
+
         bufferCreateInfo.size = (uint)(sizeof(TElement) * elementCount);
         var handle = SDL_CreateGPUBuffer(HandleTyped, &bufferCreateInfo);
         if (handle == null)

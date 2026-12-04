@@ -16,23 +16,34 @@ public sealed unsafe class GpuComputeShader : GpuResource<SDL_GPUComputePipeline
     /// </summary>
     public string? AssetName { get; }
 
+    /// <summary>
+    ///     Gets the size in bytes of what's in each uniform buffer, by its slot. Empty for a shader that isn't cooked.
+    /// </summary>
+    internal int[] UniformSizes { get; private set; }
+
+    internal bool IsUniformSizeErrorLogged { get; set; }
+
     internal GpuComputeShader(
         GpuDevice device,
         SDL_GPUComputePipeline* handle,
-        string? assetName = null)
+        string? assetName = null,
+        int[]? uniformSizes = null)
         : base(device, handle)
     {
         AssetName = assetName;
+        UniformSizes = uniformSizes ?? [];
     }
 
     /// <summary>
     ///     Replaces the shader with a reloaded one. SDL keeps the old one until the GPU no longer uses it.
     /// </summary>
-    internal void ReplaceHandle(SDL_GPUComputePipeline* handle)
+    internal void ReplaceHandle(SDL_GPUComputePipeline* handle, int[] uniformSizes)
     {
         SDL_ReleaseGPUComputePipeline(Device.HandleTyped, HandleTyped);
         HandleTyped = handle;
         Handle = (IntPtr)handle;
+        UniformSizes = uniformSizes;
+        IsUniformSizeErrorLogged = false;
     }
 
     /// <inheritdoc />

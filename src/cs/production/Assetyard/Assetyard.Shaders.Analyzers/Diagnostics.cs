@@ -21,13 +21,14 @@ internal static class Diagnostics
     public static readonly DiagnosticDescriptor MainFunctionParameters = CreateError("BLSHADER0004", "A main function has the wrong parameters");
     public static readonly DiagnosticDescriptor MainFunctionReturnType = CreateError("BLSHADER0005", "A main function returns the wrong type");
     public static readonly DiagnosticDescriptor StageField = CreateError("BLSHADER0006", "A field can't go from one stage to the next");
-    public static readonly DiagnosticDescriptor ComputeShader = CreateError("BLSHADER0007", "Compute shaders can't be in C# yet");
+    public static readonly DiagnosticDescriptor ComputeWithOtherStages = CreateError("BLSHADER0007", "A compute shader has other stages");
+    public static readonly DiagnosticDescriptor ThreadsPerGroup = CreateError("BLSHADER0008", "ComputeMain doesn't say how many threads are in a group");
 
     // Uniforms
     public static readonly DiagnosticDescriptor UniformParameter = CreateError("BLSHADER0011", "A parameter doesn't say whose uniforms it has");
     public static readonly DiagnosticDescriptor UniformType = CreateError("BLSHADER0012", "A type can't be in uniforms");
     public static readonly DiagnosticDescriptor UniformLayout = CreateError("BLSHADER0013", "A uniform goes across 16 bytes");
-    public static readonly DiagnosticDescriptor UniformOfOtherStage = CreateError("BLSHADER0014", "A stage uses the uniforms of the other one");
+    public static readonly DiagnosticDescriptor UniformOfOtherStage = CreateError("BLSHADER0014", "A stage uses the uniforms of another one");
 
     // C# in functions and structs
     public static readonly DiagnosticDescriptor UnsupportedType = CreateError("BLSHADER0021", "A shader can't use this type");
@@ -36,7 +37,7 @@ internal static class Diagnostics
     public static readonly DiagnosticDescriptor ChangingField = CreateError("BLSHADER0024", "A shader uses a field that can change");
     public static readonly DiagnosticDescriptor UnsupportedStruct = CreateError("BLSHADER0025", "A shader can't use this struct");
     public static readonly DiagnosticDescriptor ChangingStruct = CreateError("BLSHADER0026", "A method of a struct changes it");
-    public static readonly DiagnosticDescriptor FragmentFunction = CreateError("BLSHADER0027", "The vertex stage uses a function that only the fragment stage has");
+    public static readonly DiagnosticDescriptor FragmentFunction = CreateError("BLSHADER0027", "A stage uses a function that only the fragment stage has");
 
     // Textures and storage buffers
     public static readonly DiagnosticDescriptor ResourceOfOtherStage = CreateError("BLSHADER0031", "A stage uses a texture or storage buffer that it can't have");
@@ -78,7 +79,8 @@ internal static class Diagnostics
         MainFunctionParameters,
         MainFunctionReturnType,
         StageField,
-        ComputeShader,
+        ComputeWithOtherStages,
+        ThreadsPerGroup,
         UniformParameter,
         UniformType,
         UniformLayout,

@@ -28,5 +28,15 @@ public enum GpuDataBufferUsages
     /// <summary>
     ///     Data that vertex shaders read, with <see cref="GpuRenderPass.BindVertexStorageBuffer" />.
     /// </summary>
-    GraphicsStorageRead = 1 << 2
+    GraphicsStorageRead = 1 << 2,
+
+    /// <summary>
+    ///     Data that compute shaders read, with <see cref="GpuComputePass.BindStorageBuffer" />.
+    /// </summary>
+    ComputeStorageRead = 1 << 3,
+
+    /// <summary>
+    ///     Data that compute shaders change, with <see cref="GpuComputePassParameters.DataBufferWriteBindings" />. They can read it too.
+    /// </summary>
+    ComputeStorageWrite = 1 << 4
 }

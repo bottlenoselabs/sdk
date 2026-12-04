@@ -225,6 +225,45 @@ public sealed partial class ShaderTranslatorTests : IDisposable
     }
 
     [Fact]
+    public void ComputeShadersChangeStorageBuffers()
+    {
+        var hlsl = Translate(
+            """
+            public record struct Item(Vector3 Position, Matrix4x4 Transform);
+            public sealed class Test([ComputeUniforms] Vector4 offset, WritableStorageBuffer<Item> items, StorageBuffer<float> weights, WritableStorageBuffer<uint> counts, WritableStorageBuffer<Matrix4x4> transforms) : Shader
+            {
+                [ThreadsPerGroup(64)]
+                public void ComputeMain([ThreadId] uint id)
+                {
+                    var item = items[id];
+                    item.Position += offset.XYZ * weights[id];
+                    items[id] = item;
+                    counts[Next(counts)] -= 2 + id;
+                    counts[1]++;
+                    transforms[id] *= item.Transform;
+                }
+                private static uint Next(WritableStorageBuffer<uint> buffer) { buffer[0] = 1; return buffer[0]; }
+            }
+            """);
+        Assert.Contains("cbuffer ComputeUniforms0 : register(b0, space2)", hlsl, StringComparison.Ordinal);
+        // Those that it only reads, and those that it changes, each have their own slots
+        Assert.Contains("RWByteAddressBuffer items : register(u0, space1);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("\nByteAddressBuffer weights : register(t0, space0);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("RWByteAddressBuffer counts : register(u1, space1);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("[numthreads(64, 1, 1)]\nvoid ComputeMain(uint id : SV_DispatchThreadID)\n", hlsl, StringComparison.Ordinal);
+        Assert.Contains("uint storage_address = ((uint)(id)) * 76u;\n        Store_Item(items, storage_address, item);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("Store_float4x4(buffer_, address + 12u, value.Transform);", hlsl, StringComparison.Ordinal);
+        // The index is a function that writes, so it's only called once
+        Assert.Contains(
+            "uint storage_address = ((uint)(Next(counts))) * 4u;\n        Store_uint(counts, storage_address, Load_uint(counts, storage_address) - (2u + id));",
+            hlsl,
+            StringComparison.Ordinal);
+        Assert.Contains("Store_uint(counts, storage_address, Load_uint(counts, storage_address) + 1);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("Store_float4x4(transforms, storage_address, mul(Load_float4x4(transforms, storage_address), item.Transform));", hlsl, StringComparison.Ordinal);
+        Assert.Contains("uint Next(RWByteAddressBuffer buffer_)", hlsl, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void VerticesAndBuffersHaveWholeNumbers()
     {
         var hlsl = Translate(

@@ -53,12 +53,12 @@ public sealed unsafe partial class GpuDevice
     public bool TryLoadComputeShader(string name, [NotNullWhen(true)] out GpuComputeShader? shader)
     {
         shader = null;
-        if (!TryReadShaderAsset(name, out var file) || !TryCreateComputeShaderHandle(name, file, out var handle))
+        if (!TryReadShaderAsset(name, out var file) || !TryCreateComputeShaderHandle(name, file, out var handle, out var uniformSizes))
         {
             return false;
         }
 
-        shader = new GpuComputeShader(this, handle, name);
+        shader = new GpuComputeShader(this, handle, name, uniformSizes);
         _assetComputeShaders.Add(shader);
         return true;
     }
@@ -80,23 +80,36 @@ public sealed unsafe partial class GpuDevice
         [NotNullWhen(true)] out GpuGraphicsShader? shader)
     {
         shader = null;
-        ShaderFile file;
-        try
-        {
-            file = ShaderFile.Read(cookedShader);
-        }
-        catch (InvalidDataException exception)
-        {
-            LogShaderLoadFailed(name, exception.Message);
-            return false;
-        }
-
-        if (!TryCreateGraphicsShaderHandle(name, file, stage, out var handle, out var format, out var uniformSizes))
+        if (!TryReadShader(name, cookedShader, out var file) ||
+            !TryCreateGraphicsShaderHandle(name, file, stage, out var handle, out var format, out var uniformSizes))
         {
             return false;
         }
 
         shader = new GpuGraphicsShader(this, handle, format, stage, uniformSizes: uniformSizes);
+        return true;
+    }
+
+    /// <summary>
+    ///     Attempts to create a compute shader from the contents of a <c>.shader</c> file that Assetyard cooked. For libraries that have their
+    ///     shaders in their assembly; games use <see cref="TryLoadComputeShader(string, out GpuComputeShader?)" />.
+    /// </summary>
+    /// <param name="name">What to call the shader when it fails.</param>
+    /// <param name="cookedShader">The file's contents.</param>
+    /// <param name="shader">If successful, the shader; otherwise, <c>null</c>.</param>
+    /// <returns><c>true</c> if the shader was created; otherwise, <c>false</c>, and the reason is logged.</returns>
+    public bool TryCreateComputeShader(
+        string name,
+        byte[] cookedShader,
+        [NotNullWhen(true)] out GpuComputeShader? shader)
+    {
+        shader = null;
+        if (!TryReadShader(name, cookedShader, out var file) || !TryCreateComputeShaderHandle(name, file, out var handle, out var uniformSizes))
+        {
+            return false;
+        }
+
+        shader = new GpuComputeShader(this, handle, uniformSizes: uniformSizes);
         return true;
     }
 
@@ -141,7 +154,7 @@ public sealed unsafe partial class GpuDevice
 
         // All of them or none: a new vertex shader may not fit the old fragment shader
         var graphicsHandles = new List<(IntPtr Handle, int[] UniformSizes)>();
-        var computeHandles = new List<IntPtr>();
+        var computeHandles = new List<(IntPtr Handle, int[] UniformSizes)>();
         if (!TryCreateHandles(name, graphicsShaders, computeShaders.Count, graphicsHandles, computeHandles))
         {
             foreach (var (handle, _) in graphicsHandles)
@@ -149,7 +162,7 @@ public sealed unsafe partial class GpuDevice
                 SDL_ReleaseGPUShader(HandleTyped, (SDL_GPUShader*)handle);
             }
 
-            foreach (var handle in computeHandles)
+            foreach (var (handle, _) in computeHandles)
             {
                 SDL_ReleaseGPUComputePipeline(HandleTyped, (SDL_GPUComputePipeline*)handle);
             }
@@ -166,7 +179,7 @@ public sealed unsafe partial class GpuDevice
 
         for (var i = 0; i < computeShaders.Count; i++)
         {
-            computeShaders[i].ReplaceHandle((SDL_GPUComputePipeline*)computeHandles[i]);
+            computeShaders[i].ReplaceHandle((SDL_GPUComputePipeline*)computeHandles[i].Handle, computeHandles[i].UniformSizes);
         }
 
         var rebuiltCount = 0;
@@ -192,7 +205,7 @@ public sealed unsafe partial class GpuDevice
         List<GpuGraphicsShader> graphicsShaders,
         int computeShaderCount,
         List<(IntPtr Handle, int[] UniformSizes)> graphicsHandles,
-        List<IntPtr> computeHandles)
+        List<(IntPtr Handle, int[] UniformSizes)> computeHandles)
     {
         if (!TryReadShaderAsset(name, out var file))
         {
@@ -211,12 +224,12 @@ public sealed unsafe partial class GpuDevice
 
         for (var i = 0; i < computeShaderCount; i++)
         {
-            if (!TryCreateComputeShaderHandle(name, file, out var handle))
+            if (!TryCreateComputeShaderHandle(name, file, out var handle, out var uniformSizes))
             {
                 return false;
             }
 
-            computeHandles.Add((IntPtr)handle);
+            computeHandles.Add(((IntPtr)handle, uniformSizes));
         }
 
         return true;
@@ -269,14 +282,17 @@ public sealed unsafe partial class GpuDevice
     private bool TryCreateComputeShaderHandle(
         string name,
         ShaderFile file,
-        out SDL_GPUComputePipeline* handle)
+        out SDL_GPUComputePipeline* handle,
+        out int[] uniformSizes)
     {
         handle = null;
+        uniformSizes = [];
         if (!TryGetCode(name, file, ShaderFileStage.Compute, out var shader, out var code))
         {
             return false;
         }
 
+        uniformSizes = [.. shader.UniformSizes];
         var info = default(SDL_GPUComputePipelineCreateInfo);
         info.format = (uint)code.Format;
         info.num_samplers = shader.Counts.Samplers;
@@ -304,6 +320,24 @@ public sealed unsafe partial class GpuDevice
         }
 
         return true;
+    }
+
+    private bool TryReadShader(
+        string name,
+        byte[] cookedShader,
+        [NotNullWhen(true)] out ShaderFile? file)
+    {
+        try
+        {
+            file = ShaderFile.Read(cookedShader);
+            return true;
+        }
+        catch (InvalidDataException exception)
+        {
+            LogShaderLoadFailed(name, exception.Message);
+            file = null;
+            return false;
+        }
     }
 
     private bool TryReadShaderAsset(string name, [NotNullWhen(true)] out ShaderFile? file)
@@ -364,8 +398,19 @@ public sealed unsafe partial class GpuDevice
     {
         if (!pipeline.IsUniformSizeErrorLogged)
         {
-            pipeline.IsUniformSizeErrorLogged = !CheckUniformSizes(pipeline.VertexShader, vertexSizes) |
-                                                !CheckUniformSizes(pipeline.FragmentShader, fragmentSizes);
+            pipeline.IsUniformSizeErrorLogged = !CheckUniformSizes(pipeline.VertexShader.AssetName, ShaderFileStage.Vertex, pipeline.VertexShader.UniformSizes, vertexSizes) |
+                                                !CheckUniformSizes(pipeline.FragmentShader.AssetName, ShaderFileStage.Fragment, pipeline.FragmentShader.UniformSizes, fragmentSizes);
+        }
+    }
+
+    /// <summary>
+    ///     The same for a compute shader: once, until it's reloaded.
+    /// </summary>
+    internal void CheckUniformSizes(GpuComputeShader shader, ReadOnlySpan<int> sizes)
+    {
+        if (!shader.IsUniformSizeErrorLogged)
+        {
+            shader.IsUniformSizeErrorLogged = !CheckUniformSizes(shader.AssetName, ShaderFileStage.Compute, shader.UniformSizes, sizes);
         }
     }
 
@@ -378,16 +423,19 @@ public sealed unsafe partial class GpuDevice
         return pushedSize == size || pushedSize == (size + 15) / 16 * 16;
     }
 
-    private bool CheckUniformSizes(GpuGraphicsShader shader, ReadOnlySpan<int> pushedSizes)
+    private bool CheckUniformSizes(
+        string? assetName,
+        ShaderFileStage stage,
+        int[] sizes,
+        ReadOnlySpan<int> pushedSizes)
     {
         var isRight = true;
-        var sizes = shader.UniformSizes;
         for (var slot = 0; slot < sizes.Length && slot < pushedSizes.Length; slot++)
         {
             // 0: the shader doesn't use the slot, or the data was pushed with SDL's own function
             if (sizes[slot] != 0 && pushedSizes[slot] != 0 && !IsUniformSizeRight(pushedSizes[slot], sizes[slot]))
             {
-                LogUniformSizeWrong(shader.AssetName ?? "(not an asset)", shader.Stage, slot, sizes[slot], pushedSizes[slot]);
+                LogUniformSizeWrong(assetName ?? "(not an asset)", stage, slot, sizes[slot], pushedSizes[slot]);
                 isRight = false;
             }
         }
@@ -398,7 +446,7 @@ public sealed unsafe partial class GpuDevice
     [LoggerMessage(LogEventId.UniformSizeWrong, LogLevel.Error, "The shader {Name} reads wrong uniform data: its {Stage} stage has {Size} bytes in uniform buffer {Slot}, and the game pushed {PushedSize}. Make the C# struct the same as the shader's cbuffer")]
     private partial void LogUniformSizeWrong(
         string name,
-        GpuGraphicsShaderStage stage,
+        ShaderFileStage stage,
         int slot,
         int size,
         int pushedSize);

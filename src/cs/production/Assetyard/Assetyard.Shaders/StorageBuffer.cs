@@ -4,8 +4,8 @@
 namespace bottlenoselabs.Assetyard.Shaders;
 
 /// <summary>
-///     A list of items that a shader reads, as a parameter of its constructor. The first one is in slot 0 of the vertex stage, the next
-///     one in slot 1, and so on: the game binds a buffer to each.
+///     A list of items that a shader reads, as a parameter of its constructor. The first one is in slot 0 of the vertex or compute
+///     stage, the next one in slot 1, and so on: the game binds a buffer to each.
 /// </summary>
 /// <remarks>
 ///     The items have the same bytes as in the game, so both can use the same struct. The constructor is for running a shader on the CPU,

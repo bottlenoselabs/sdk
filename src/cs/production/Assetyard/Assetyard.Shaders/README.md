@@ -2,7 +2,7 @@
 
 Write shaders for [SDL](https://github.com/libsdl-org/SDL)'s GPU API in C#. [Assetyard](https://www.nuget.org/packages/bottlenoselabs.Assetyard) translates them to HLSL, and cooks them for Vulkan, Metal and Direct3D 12.
 
-**This is an experiment.** It has what simple shaders need, and compute shaders aren't there yet. Write those in [HLSL](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/Assetyard/Assetyard.Tool/README.md#shaders), which is cooked to the same `.shader` files.
+**This is an experiment.** It has what simple shaders need. What isn't there yet, such as textures in compute shaders, can be in [HLSL](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/Assetyard/Assetyard.Tool/README.md#shaders), which is cooked to the same `.shader` files.
 
 `Assets/Raw/Shaders/Glow.shader.cs` is cooked to `Assets/Cooked/Shaders/Glow.shader`:
 
@@ -127,12 +127,71 @@ The first storage buffer is in slot 0, the next one in slot 1, and so on. Unifor
 renderPass.BindVertexStorageBuffer(buffer, slotIndex: 0);
 ```
 
-- Only `VertexMain` and the functions it calls can use storage buffers, and they can't change them.
+- `FragmentMain` and the functions it calls can't use storage buffers. Only [compute shaders](#compute-shaders) can change them.
 - Items are numbers, vectors, matrices, or structs of those, also with structs in them. They have the same bytes as in C#, so unlike uniforms, they need no `float` to fill a gap.
 - Functions can have `StorageBuffer<T>` parameters. As with textures, one can't be in a variable or a struct.
 - An index outside of the buffer isn't checked on the GPU.
 
 In a test, give the shader a list: `new StorageBuffer<Person>([new Person(...), new Person(...)])`.
+
+## Compute shaders
+
+A compute shader calculates on the GPU without drawing, such as where thousands of particles go. It has a `ComputeMain`, and is in a file of its own:
+
+```csharp
+public sealed class ParticlesShader(
+    [ComputeUniforms] ParticleUniforms uniforms,
+    StorageBuffer<Vector3> winds,
+    WritableStorageBuffer<Particle> particles) : Shader
+{
+    [ThreadsPerGroup(ParticleUniforms.ThreadsPerGroup)]
+    public void ComputeMain([ThreadId] uint id)
+    {
+        if (id >= uniforms.ParticleCount)
+        {
+            return;
+        }
+
+        var particle = particles[id];
+        var wind = winds[particle.WindIndex];
+        particle.Velocity += wind * uniforms.DeltaTime;
+        particle.Position += particle.Velocity * uniforms.DeltaTime;
+        particles[id] = particle;
+    }
+}
+```
+
+The GPU runs `ComputeMain` many times at once, each in a thread with its own `id`, from 0. The game starts groups of threads, so there can be a few more threads than particles: the `if` is for those. 64 threads per group is right for most shaders. `ThreadsPerGroup` is a constant in `ParticleUniforms.cs`, which the game has too:
+
+```csharp
+device.TryLoadComputeShader("Shaders/Particles", out var shader);
+
+commandBuffer.PushComputeShaderUniformData(new ParticleUniforms(particleCount, deltaTime));
+var computePass = commandBuffer.BeginComputePass(new GpuComputePassParameters
+{
+    DataBufferWriteBindings = [new() { Buffer = particles }]
+});
+computePass.BindShader(shader);
+computePass.BindStorageBuffer(winds, slotIndex: 0);
+var groupCount = (particleCount + ParticleUniforms.ThreadsPerGroup - 1) / ParticleUniforms.ThreadsPerGroup;
+computePass.Dispatch(groupCount, 1, 1);
+computePass.End();
+```
+
+- Those that the shader only reads, and those that it changes, each have their own slots, from 0.
+- Create a `WritableStorageBuffer<T>` with `GpuDataBufferUsages.ComputeStorageWrite`, and a `StorageBuffer<T>` with `ComputeStorageRead`. Add `GraphicsStorageRead` to draw with the same buffer in a vertex shader.
+- Threads run in any order. Each should only change items of its own, and not read those that others change. There's no way yet to add up a total with all threads, or to have them wait for each other.
+- Change an item as a whole: get it, change the copy, and set it.
+- Use all of the uniforms and storage buffers, or put the unused ones last. Metal can't have others, and Assetyard says so.
+- Compute shaders can't use textures yet.
+
+In a test, call `ComputeMain` for each `id`, and then look at what's in the buffer:
+
+```csharp
+var particles = new WritableStorageBuffer<Particle>([new Particle(...)]);
+new ParticlesShader(uniforms, winds, particles).ComputeMain(0);
+Assert.Equal(expectedPosition, particles[0].Position);
+```
 
 ## Vertices
 
@@ -153,14 +212,14 @@ Whole numbers that go on to `FragmentMain` aren't mixed: all pixels of a triangl
 
 ## What shaders can use
 
-- **Types:** `float`, `int`, `uint`, `bool`, `Vector2`, `Vector3`, `Vector4`, `Matrix4x4`, `UInt4` (4 whole numbers), and structs of them. `Texture2D` for [textures](#textures), and `StorageBuffer<T>` for [storage buffers](#storage-buffers).
+- **Types:** `float`, `int`, `uint`, `bool`, `Vector2`, `Vector3`, `Vector4`, `Matrix4x4`, `UInt4` (4 whole numbers), and structs of them. `Texture2D` for [textures](#textures), and `StorageBuffer<T>` and `WritableStorageBuffer<T>` for [storage buffers](#storage-buffers).
 - **Code:** `if`, loops and math.
 - **Methods:** your own, in the shader or as static methods of other classes, also in other files with `#:include`. Methods of the shader can read its uniforms. `ref` and `out` parameters aren't there yet.
 - **Methods of structs:** `ray.At(2)`, and properties with code, such as `public float Area => Size.X * Size.Y;`. Also of the uniforms' struct, so the game can use them too. They can't change the struct, but can return a changed copy.
 - **Fields:** `const`, and `static readonly` with a value. Structs can have any fields of the types above. A shader has no fields that change: GPUs run it for many pixels at once, so use local variables and parameters.
 - **Math:** the functions of `Shader`, which are HLSL's, and the usual ones of `MathF` and the vectors. Use `color.XYZ` for some of a vector's values.
 - **Matrices:** the same code gives the same result as in the game, so there's nothing to transpose. `world * view * projection` is in that order, and `Vector4.Transform(position, matrix)` moves a position with it. For a direction, use `Vector3.TransformNormal`. Make matrices in the game, with functions like `Matrix4x4.CreateRotationY`, and give them to the shader as uniforms: these functions and `Matrix4x4.Invert` aren't there in shaders.
-- **Stages:** `VertexMain` takes `[VertexId]`, or a struct with the fields of a vertex in order. `FragmentMain` takes what `VertexMain` returns, and returns the color.
+- **Stages:** `VertexMain` takes `[VertexId]`, or a struct with the fields of a vertex in order. `FragmentMain` takes what `VertexMain` returns, and returns the color. `ComputeMain` takes `[ThreadId]`, and returns nothing.
 
 Anything else, such as classes, strings and arrays, is an error.
 
@@ -175,24 +234,25 @@ The package has analyzers, so your editor shows these while you write. `assetyar
 | ID | What's wrong | More |
 | --- | --- | --- |
 | `BLSHADER0001` | The file doesn't have one shader | The file needs one class that inherits from `Shader` |
-| `BLSHADER0002` | The shader has no main function | The shader needs a `VertexMain` or a `FragmentMain`, or both |
-| `BLSHADER0003` | The shader has a main function twice | There are two `VertexMain` or two `FragmentMain` |
-| `BLSHADER0004` | A main function has the wrong parameters | `VertexMain` takes `[VertexId] uint` or the fields of a vertex, and `FragmentMain` takes what `VertexMain` returns |
-| `BLSHADER0005` | A main function returns the wrong type | `VertexMain` returns the `[Position]`, and `FragmentMain` a `Vector4` |
+| `BLSHADER0002` | The shader has no main function | The shader needs a `VertexMain` or a `FragmentMain`, or both, or a `ComputeMain` |
+| `BLSHADER0003` | The shader has a main function twice | There are two `VertexMain`, two `FragmentMain` or two `ComputeMain` |
+| `BLSHADER0004` | A main function has the wrong parameters | `VertexMain` takes `[VertexId] uint` or the fields of a vertex, `FragmentMain` what `VertexMain` returns, and `ComputeMain` `[ThreadId] uint` |
+| `BLSHADER0005` | A main function returns the wrong type | `VertexMain` returns the `[Position]`, `FragmentMain` a `Vector4`, and `ComputeMain` nothing |
 | `BLSHADER0006` | A field can't go from one stage to the next | `[Position]` is a `Vector4`. Other fields are numbers and vectors |
-| `BLSHADER0007` | Compute shaders can't be in C# yet | Write this one in HLSL |
-| `BLSHADER0011` | A parameter doesn't say whose uniforms it has | A shader has one constructor, and its parameters have `[VertexUniforms]` or `[FragmentUniforms]`. Only textures and storage buffers have neither |
+| `BLSHADER0007` | A compute shader has other stages | Put `ComputeMain` in a file of its own |
+| `BLSHADER0008` | `ComputeMain` doesn't say how many threads are in a group | Write `[ThreadsPerGroup(64)]` before it, or another number from 1 to 1024 |
+| `BLSHADER0011` | A parameter doesn't say whose uniforms it has | A shader has one constructor, and its parameters have `[VertexUniforms]`, `[FragmentUniforms]` or `[ComputeUniforms]`. Only textures and storage buffers have neither |
 | `BLSHADER0012` | A type can't be in uniforms | Use numbers and vectors: a `uint` instead of a `bool`, and no structs in structs yet |
 | `BLSHADER0013` | A uniform goes across 16 bytes | GPUs can't read a vector that goes across a multiple of 16 bytes: move it, or put a `float` before it. Matrices start at a multiple of 16 bytes |
-| `BLSHADER0014` | A stage uses the uniforms of the other one | Give this stage uniforms of its own |
+| `BLSHADER0014` | A stage uses the uniforms of another one | Give this stage uniforms of its own |
 | `BLSHADER0021` | A shader can't use this type | Such as `double`, `string`, arrays and classes |
 | `BLSHADER0022` | A shader can't use this C# | GPUs can't run it, or Assetyard can't translate it yet |
 | `BLSHADER0023` | A function calls itself | GPUs can't do that: use a loop |
 | `BLSHADER0024` | A shader uses a field that can change | Use a local variable, a `const`, or a `static readonly` with its value |
 | `BLSHADER0025` | A shader can't use this struct | Structs need fields and no `[StructLayout]`, and only those of a `record struct` are made with a constructor |
 | `BLSHADER0026` | A method of a struct changes it | Change a copy and return that: `var moved = this; moved.Position += offset; return moved;` |
-| `BLSHADER0027` | The vertex stage uses a function that only the fragment stage has | `Discard`, `Ddx` and `Ddy` are for pixels |
-| `BLSHADER0031` | A stage uses a texture or storage buffer that it can't have | For now, only the fragment stage can use textures, and only the vertex stage storage buffers |
+| `BLSHADER0027` | A stage uses a function that only the fragment stage has | `Discard`, `Ddx` and `Ddy` are for pixels |
+| `BLSHADER0031` | A stage uses a texture or storage buffer that it can't have | For now, only the fragment stage can use textures. Only the vertex and compute stages can use storage buffers, and only the compute stage can change them |
 | `BLSHADER0032` | A texture or storage buffer is used as a value | A shader can only read it, or give it to a function. It can't be in a variable or a struct |
 | `BLSHADER0033` | A type can't be in a storage buffer | Use a `uint` instead of a `bool` |
 

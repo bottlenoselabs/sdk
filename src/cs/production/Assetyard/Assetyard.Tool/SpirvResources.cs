@@ -126,8 +126,8 @@ internal sealed class SpirvResources
     }
 
     /// <summary>
-    ///     Gets how many registers a shader needs for its textures and read-only storage buffers together, up to the last storage buffer that
-    ///     it uses: they share their numbers, and the storage buffers are last. It's 0 without storage buffers.
+    ///     Gets how many registers a shader needs for its textures and storage buffers together, up to the last storage buffer that it uses:
+    ///     they share their numbers, and the storage buffers are last. It's 0 without storage buffers.
     /// </summary>
     /// <param name="spirv">The shader's code.</param>
     /// <param name="space">The HLSL space of the stage's textures and storage buffers.</param>
