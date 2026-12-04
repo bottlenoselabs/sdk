@@ -325,7 +325,7 @@ To upgrade ImGui, check out a newer `-docking` tag in the submodule, copy `dcimg
 
 In Debug, it runs `assetyard watch --json` for the game's project, in a process of its own, and reads a line of JSON for each thing that happens. Those lines are `LogEvent` in Assetyard and `AssetyardEvent` in the editor: change them together. Assetyard stops when its input is closed, so it doesn't outlive a game that crashes.
 
-The model viewer's shaders are cooked and committed like `SDL.ImGui`'s. They began as copies of Diorama's, which is in C# now. After changing them in `Assets/Raw`, cook them again:
+The model viewer's shader is in C#. It's a copy of Diorama's, so that changing the light in Diorama doesn't change the editor: fix a bug in both. It's cooked and committed like `SDL.ImGui`'s. After changing it in `Assets/Raw`, or `ModelUniforms.cs`, which it includes, cook it again:
 
 ```bash
 dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/production/GameEngine/Editor

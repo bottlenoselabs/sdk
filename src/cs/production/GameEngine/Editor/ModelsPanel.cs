@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Collections.Immutable;
+using System.Numerics;
 using bottlenoselabs.ImGui;
 using bottlenoselabs.SDL;
 using bottlenoselabs.SDL.ImGui;
