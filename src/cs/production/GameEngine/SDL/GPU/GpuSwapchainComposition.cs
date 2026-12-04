@@ -4,7 +4,6 @@
 namespace bottlenoselabs.SDL;
 
 // ReSharper disable InconsistentNaming
-
 /// <summary>
 ///     Defines the texture format and colorspace of the swapchain textures.
 /// </summary>

@@ -4,7 +4,7 @@
 namespace bottlenoselabs.SDL;
 
 /// <summary>
-///  TODO.
+///     TODO.
 /// </summary>
 [PublicAPI]
 public sealed unsafe class GpuComputePass : Poolable<GpuComputePass>

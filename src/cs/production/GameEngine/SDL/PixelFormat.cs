@@ -4,7 +4,6 @@
 namespace bottlenoselabs.SDL;
 
 // ReSharper disable IdentifierTypo
-
 /// <summary>
 ///     TODO.
 /// </summary>
@@ -12,12 +11,12 @@ namespace bottlenoselabs.SDL;
 public enum PixelFormat
 {
     /// <summary>
-    ///  TODO.
+    ///     TODO.
     /// </summary>
     Unknown = 0,
 
     /// <summary>
-    ///  TODO.
+    ///     TODO.
     /// </summary>
     Index1Lsb = 286261504,
 

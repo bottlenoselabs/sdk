@@ -22,7 +22,7 @@ public record struct GpuRenderTargetInfoDepthStencil
     public float ClearDepth;
 
     /// <summary>
-    ///    TODO.
+    ///     TODO.
     /// </summary>
     public GpuRenderTargetLoadOperation LoadOperation;
 

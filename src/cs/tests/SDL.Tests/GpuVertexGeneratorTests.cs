@@ -16,8 +16,8 @@ public sealed class GpuVertexGeneratorTests
     private static readonly ImmutableArray<MetadataReference> References =
     [
         .. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
-            .Split(Path.PathSeparator)
-            .Select(x => MetadataReference.CreateFromFile(x)),
+        .Split(Path.PathSeparator)
+        .Select(x => MetadataReference.CreateFromFile(x)),
         MetadataReference.CreateFromFile(typeof(GpuVertexAttribute).Assembly.Location)
     ];
 

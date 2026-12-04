@@ -42,7 +42,7 @@ public sealed class GpuDeviceOptions : BaseOptions
     {
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc />
     protected override void OnReset()
     {
         ShaderFormats = GpuShaderFormats.None;

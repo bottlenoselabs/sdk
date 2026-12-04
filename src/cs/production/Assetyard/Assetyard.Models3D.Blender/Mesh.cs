@@ -182,11 +182,13 @@ public sealed class Mesh
                 continue;
             }
 
-            rings.Add([.. Enumerable.Range(0, sides).Select(side =>
-            {
-                var (sin, cos) = MathF.SinCos(MathF.Tau * side / sides);
-                return mesh.AddVertex(new Vector3(radius * cos, radius * sin, height));
-            })]);
+            rings.Add([
+                .. Enumerable.Range(0, sides).Select(side =>
+                {
+                    var (sin, cos) = MathF.SinCos(MathF.Tau * side / sides);
+                    return mesh.AddVertex(new Vector3(radius * cos, radius * sin, height));
+                })
+            ]);
         }
 
         // How far up each ring is in a texture: along the surface, so it isn't stretched where the profile is flat

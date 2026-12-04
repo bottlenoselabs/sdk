@@ -6,3 +6,5 @@
 Rule ID | Category | Severity | Notes
 --------|----------|----------|-------
 BLSTYLE0001 | bottlenoselabs.Sdk | Warning | ParameterLinesAnalyzer: parameters that should each be on their own line
+BLSTYLE0101 | bottlenoselabs.Sdk | Warning | DocumentationAnalyzer: XML documentation without text
+BLSTYLE0102 | bottlenoselabs.Sdk | Warning | DocumentationAnalyzer: XML documentation without a summary

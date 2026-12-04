@@ -103,7 +103,7 @@ Properties that describe the computer doing the build, for use in your own condi
 | `AnalysisMode`, `AnalysisLevel` | `all`, `latest`: every .NET analyzer rule |
 | `TreatWarningsAsErrors` | `true` [in CI](#warnings-and-errors), otherwise `false` |
 
-The code style rules are in [`CodeAnalysis.globalconfig`](../src/cs/production/Sdks/Content/CodeAnalysis/CodeAnalysis.globalconfig). They follow StyleCop's conventions using the analyzers built into .NET, so StyleCop isn't needed. One rule is [our own](#parameters-on-their-own-lines).
+The code style rules are in [`CodeAnalysis.globalconfig`](../src/cs/production/Sdks/Content/CodeAnalysis/CodeAnalysis.globalconfig). They follow StyleCop's conventions using the analyzers built into .NET, so StyleCop isn't needed. A few rules are our own, for [parameters](#parameters-on-their-own-lines) and [documentation](#xml-documentation).
 
 To require a header, such as a copyright notice, at the top of every C# file, set `file_header_template` in your `.editorconfig`. Files without it then have a warning:
 
@@ -154,6 +154,19 @@ csharp_max_primary_constructor_parameters_on_line = 3
 # Or turn it off
 dotnet_diagnostic.BLSTYLE0001.severity = none
 ```
+
+#### XML documentation
+
+The C# compiler checks most of it: that public types and members have documentation (`CS1591`), that the parameters in it exist (`CS1572`), that either all or none are described (`CS1573`), and that its references exist (`CS1574`). But it's happy with documentation that says nothing, so the SDKs add two rules, also for code that isn't public:
+
+| Rule | What's wrong |
+| --- | --- |
+| `BLSTYLE0101` | A `<summary>`, `<remarks>`, `<param>`, `<typeparam>`, `<returns>` or `<value>` has no text |
+| `BLSTYLE0102` | There's documentation, but no `<summary>`. `<inheritdoc />` and `<include />` count as one |
+
+#### Rider and ReSharper
+
+They have their own formatter, which doesn't agree with these rules by default. The templates' [`.editorconfig`](../src/cs/production/Sdks/Templates/shared/.editorconfig) has settings that make it agree. Copy them to use them in an existing repository.
 
 ### Code coverage
 
