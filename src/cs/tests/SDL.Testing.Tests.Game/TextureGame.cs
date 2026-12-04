@@ -6,18 +6,32 @@ namespace bottlenoselabs.SDL.Testing.Tests.Game;
 /// <summary>
 ///     Draws Textures.shader.cs.
 /// </summary>
-internal sealed class TextureGame(string shaderPath) : ShaderGame(shaderPath)
+internal class TextureGame(string shaderPath) : ShaderGame(shaderPath)
 {
     private readonly List<(GpuTexture Texture, GpuSampler Sampler)> _slots = [];
+    private readonly List<IDisposable> _resources = [];
 
     protected override void OnStart()
     {
         base.OnStart();
-        AddSlot(GpuSamplerFilterMode.Nearest, GpuSamplerAddressMode.Repeat);
+        AddSlots();
+    }
+
+    /// <summary>
+    ///     Adds the 4 textures of the shader.
+    /// </summary>
+    protected virtual void AddSlots()
+    {
+        AddSlot(CreateTexture(0), CreateSampler(GpuSamplerFilterMode.Nearest, GpuSamplerAddressMode.Repeat));
         // The one that the shader doesn't use
-        AddSlot(GpuSamplerFilterMode.Nearest, GpuSamplerAddressMode.Repeat);
-        AddSlot(GpuSamplerFilterMode.Linear, GpuSamplerAddressMode.Repeat);
-        AddSlot(GpuSamplerFilterMode.Linear, GpuSamplerAddressMode.ClampToEdge);
+        AddSlot(CreateTexture(1), CreateSampler(GpuSamplerFilterMode.Nearest, GpuSamplerAddressMode.Repeat));
+        AddSlot(CreateTexture(2), CreateSampler(GpuSamplerFilterMode.Linear, GpuSamplerAddressMode.Repeat));
+        AddSlot(CreateTexture(3), CreateSampler(GpuSamplerFilterMode.Linear, GpuSamplerAddressMode.ClampToEdge));
+    }
+
+    protected void AddSlot(GpuTexture texture, GpuSampler sampler)
+    {
+        _slots.Add((texture, sampler));
     }
 
     protected override void OnDraw(GpuCommandBuffer commandBuffer, GpuRenderPass renderPass)
@@ -30,43 +44,69 @@ internal sealed class TextureGame(string shaderPath) : ShaderGame(shaderPath)
 
     protected override void OnExit()
     {
-        foreach (var (texture, sampler) in _slots)
+        foreach (var resource in _resources)
         {
-            texture.Dispose();
-            sampler.Dispose();
+            resource.Dispose();
         }
 
         base.OnExit();
     }
 
-    private void AddSlot(GpuSamplerFilterMode filter, GpuSamplerAddressMode address)
+    protected GpuSampler CreateSampler(GpuSamplerFilterMode filter, GpuSamplerAddressMode address)
     {
-        using var textureOptions = new GpuTextureOptions
-        {
-            Type = GpuTextureType.TwoDimensional,
-            Format = GpuTextureFormat.R8G8B8A8_UNORM,
-            Usage = GpuTextureUsages.Sampler,
-            Width = TexturePixels.Width,
-            Height = TexturePixels.Height,
-            LayersCountOrDepth = 1,
-            MipmapLevelsCount = 1
-        };
-        using var samplerOptions = new GpuSamplerOptions
+        using var options = new GpuSamplerOptions
         {
             MagnificationFilterMode = filter,
             MinificationFilterMode = filter,
             AddressModeU = address,
             AddressModeV = address
         };
-        var pixels = TexturePixels.GetBytes(_slots.Count);
-        if (!Device.TryCreateTexture(textureOptions, out var texture) ||
-            !Device.TryCreateSampler(samplerOptions, out var sampler) ||
-            !Device.TryCreateUploadTransferBuffer(pixels.Length, out var transferBuffer))
+        if (!Device.TryCreateSampler(options, out var sampler))
+        {
+            throw new InvalidOperationException("Creating a sampler failed.");
+        }
+
+        _resources.Add(sampler);
+        return sampler;
+    }
+
+    protected GpuTexture CreateTexture(
+        int width,
+        int height,
+        GpuTextureFormat format,
+        GpuTextureUsages usages)
+    {
+        using var options = new GpuTextureOptions
+        {
+            Type = GpuTextureType.TwoDimensional,
+            Format = format,
+            Usage = usages,
+            Width = width,
+            Height = height,
+            LayersCountOrDepth = 1,
+            MipmapLevelsCount = 1
+        };
+        if (!Device.TryCreateTexture(options, out var texture))
         {
             throw new InvalidOperationException("Creating a texture failed.");
         }
 
-        _slots.Add((texture, sampler));
+        _resources.Add(texture);
+        return texture;
+    }
+
+    /// <summary>
+    ///     Creates the texture with the pixels that <see cref="TexturePixels" /> has for a slot.
+    /// </summary>
+    protected GpuTexture CreateTexture(int slot)
+    {
+        var texture = CreateTexture(TexturePixels.Width, TexturePixels.Height, GpuTextureFormat.R8G8B8A8_UNORM, GpuTextureUsages.Sampler);
+        var pixels = TexturePixels.GetBytes(slot);
+        if (!Device.TryCreateUploadTransferBuffer(pixels.Length, out var transferBuffer))
+        {
+            throw new InvalidOperationException("Creating a transfer buffer failed.");
+        }
+
         using (transferBuffer)
         {
             pixels.CopyTo(transferBuffer.MapAsSpan());
@@ -80,5 +120,7 @@ internal sealed class TextureGame(string shaderPath) : ShaderGame(shaderPath)
 
             commandBuffer.Submit();
         }
+
+        return texture;
     }
 }

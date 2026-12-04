@@ -21,7 +21,8 @@ internal sealed partial class ShaderTranslator
         length lerp line lineadj linear log log2 matrix max min mul nointerpolation noperspective normalize numthreads out packoffset pass
         pixelfragment point pow precise radians register reflect refract row_major rsqrt sample sampler saturate self shared sign sin sincos
         smoothstep snorm sqrt static step string tan tbuffer technique texture transpose triangle triangleadj trunc uniform unorm unsigned
-        vector vertexfragment volatile SamplerState Texture2D ByteAddressBuffer RWByteAddressBuffer storage_address
+        vector vertexfragment volatile SamplerState Texture2D ByteAddressBuffer RWByteAddressBuffer RWTexture2D
+        storage_address
         """.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries),
         StringComparer.Ordinal);
 
@@ -754,7 +755,18 @@ internal sealed partial class ShaderTranslator
         if (IsTexture(method.ContainingType))
         {
             var texture = invocation.Instance == null ? throw Unsupported(invocation) : GetResource(invocation.Instance);
+            _uses[_method].Add((method, invocation.Syntax.GetLocation()));
             return $"{texture}.{GetHlslName(method, invocation)}({string.Join(", ", arguments.Prepend(GetSamplerName(texture)))})";
+        }
+
+        if (IsWritableTexture(method.ContainingType))
+        {
+            if (method.Name != "Write" || invocation.Instance == null)
+            {
+                throw Error(Diagnostics.ResourceAsValue, invocation, $"a shader can't use {method.Name} of a texture that it writes: it's for running the shader on the CPU");
+            }
+
+            return $"{GetTextureWriter()}({string.Join(", ", arguments.Prepend(GetResource(invocation.Instance)))})";
         }
 
         if (IsLibraryType(method.ContainingType, ShaderClass))
@@ -810,7 +822,7 @@ internal sealed partial class ShaderTranslator
             return $"{texture}, {GetSamplerName(texture)}";
         }
 
-        if (IsStorageBuffer(argument.Parameter.Type))
+        if (IsWritableTexture(argument.Parameter.Type) || IsStorageBuffer(argument.Parameter.Type))
         {
             return GetResource(argument.Value);
         }

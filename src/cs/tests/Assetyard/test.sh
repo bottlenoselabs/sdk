@@ -137,16 +137,26 @@ if dotnet assetyard cook > cook.log 2>&1 || ! grep -q "NoStage.hlsl: it has no V
 fi
 rm Assets/Raw/Shaders/NoStage.hlsl
 
-# A compute shader with an unused buffer before a used one, which would get the wrong buffers on Metal
-for kind in "storage:ByteAddressBuffer A : register(t0, space0); ByteAddressBuffer B : register(t1, space0);:B.Load(0)" \
-    "uniform:cbuffer A : register(b0, space2) { uint a; }; cbuffer B : register(b1, space2) { uint b; };:b"; do
-    IFS='|' read -r name declarations value <<< "$(sed -E 's/^([a-z]+):(.*):([^:]*)$/\1|\2|\3/' <<< "$kind")"
-    printf '%s\nRWByteAddressBuffer Result : register(u0, space1);\n[numthreads(1, 1, 1)]\nvoid ComputeMain()\n{\n    Result.Store(0, %s);\n}\n' "$declarations" "$value" > Assets/Raw/Shaders/Unused.hlsl
-    if dotnet assetyard cook > cook.log 2>&1 || ! grep -q "Unused.hlsl: error: ComputeMain doesn't use a $name buffer that comes before one that it uses" cook.log; then
-        echo "Unexpected output for a compute shader with an unused $name buffer:" >&2; cat cook.log >&2
+# A compute shader with an unused buffer or texture: before a used one, it would get the wrong ones on Metal. After it, it's fine
+check_unused() {
+    local name="$1" declarations="$2" first="$3" second="$4"
+    local result='RWByteAddressBuffer Result : register(u0, space1);'
+    for value in "$first" "$second"; do
+        printf '%s\n%s\n[numthreads(1, 1, 1)]\nvoid ComputeMain()\n{\n    Result.Store(0, %s);\n}\n' "$declarations" "$result" "$value" > Assets/Raw/Shaders/Unused.hlsl
+        if dotnet assetyard cook > cook.log 2>&1; then is_cooked=true; else is_cooked=false; fi
+        if [ "$value" = "$first" ]; then
+            grep -q "Unused.hlsl -> " cook.log && continue
+        elif [ $is_cooked = false ] && grep -q "Unused.hlsl: error: ComputeMain doesn't use a $name that comes before one that it uses" cook.log; then
+            continue
+        fi
+        echo "Unexpected output for a compute shader with an unused $name, which uses $value:" >&2; cat cook.log >&2
         exit 1
-    fi
-done
+    done
+}
+check_unused "storage buffer" 'ByteAddressBuffer A : register(t0, space0); ByteAddressBuffer B : register(t1, space0);' 'A.Load(0)' 'B.Load(0)'
+check_unused "uniform buffer" 'cbuffer A : register(b0, space2) { uint a; }; cbuffer B : register(b1, space2) { uint b; };' 'a' 'b'
+check_unused "texture" 'Texture2D A : register(t0, space0); SamplerState As : register(s0, space0); Texture2D B : register(t1, space0); SamplerState Bs : register(s1, space0);' \
+    'A.SampleLevel(As, 0, 0).x' 'B.SampleLevel(Bs, 0, 0).x'
 rm Assets/Raw/Shaders/Unused.hlsl
 
 # Watching for a program: lines of JSON, until its input is closed, which it is from the start here

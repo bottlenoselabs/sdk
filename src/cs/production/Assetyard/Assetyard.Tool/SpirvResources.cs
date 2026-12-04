@@ -22,11 +22,18 @@ internal sealed class SpirvResources
     private readonly List<uint> _uniformVariables = [];
     private readonly List<uint> _constantVariables = [];
     private readonly List<uint> _storageVariables = [];
+    private readonly HashSet<uint> _usedVariables = [];
     private readonly Dictionary<(uint Target, Decoration Decoration), uint> _decorations = [];
     private readonly Dictionary<(uint Struct, uint Member, Decoration Decoration), uint> _memberDecorations = [];
 
-    private SpirvResources(ReadOnlySpan<uint> words)
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="SpirvResources" /> class.
+    /// </summary>
+    /// <param name="spirv">The shader's code.</param>
+    /// <param name="onlyUsed">Whether to leave out what the shader declares, but doesn't use.</param>
+    public SpirvResources(byte[] spirv, bool onlyUsed)
     {
+        ReadOnlySpan<uint> words = MemoryMarshal.Cast<byte, uint>(spirv);
         for (var i = HeaderLength; i < words.Length;)
         {
             var length = (int)(words[i] >> 16);
@@ -38,6 +45,14 @@ internal sealed class SpirvResources
             Add((Operation)(words[i] & 0xFFFF), words.Slice(i, length));
             i += length;
         }
+
+        if (onlyUsed)
+        {
+            foreach (var variables in new[] { _uniformVariables, _constantVariables, _storageVariables })
+            {
+                variables.RemoveAll(variable => !_usedVariables.Contains(variable));
+            }
+        }
     }
 
     private enum Operation
@@ -46,12 +61,20 @@ internal sealed class SpirvResources
         TypeFloat = 22,
         TypeVector = 23,
         TypeMatrix = 24,
+        TypeImage = 25,
         TypeSampler = 26,
         TypeArray = 28,
         TypeStruct = 30,
         TypePointer = 32,
         Constant = 43,
+        FunctionCall = 57,
         Variable = 59,
+        ImageTexelPointer = 60,
+        Load = 61,
+        Store = 62,
+        AccessChain = 65,
+        InBoundsAccessChain = 66,
+        ArrayLength = 68,
         Decorate = 71,
         MemberDecorate = 72
     }
@@ -72,30 +95,28 @@ internal sealed class SpirvResources
     ///     Gets the size in bytes of what's in each uniform buffer, by its slot: up to the end of its last field, without padding after it.
     ///     It's 0 for a slot that the shader doesn't have.
     /// </summary>
-    /// <param name="spirv">The shader's code.</param>
     /// <param name="space">The HLSL space of the stage's uniform buffers. The SPIR-V can also have those of the shader's other stages.</param>
-    public static int[] GetUniformSizes(byte[] spirv, uint space)
+    public int[] GetUniformSizes(uint space)
     {
-        var module = new SpirvResources(MemoryMarshal.Cast<byte, uint>(spirv));
         var sizes = new List<int>();
-        foreach (var variable in module._uniformVariables)
+        foreach (var variable in _uniformVariables)
         {
             // [opcode, pointer type, identifier, storage class], then the pointer's [opcode, identifier, storage class, type]
-            var type = module._instructions[module._instructions[variable][1]][3];
+            var type = _instructions[_instructions[variable][1]][3];
             // Storage buffers can have the same storage class, but aren't a Block then
-            if (!module._decorations.ContainsKey((type, Decoration.Block)) ||
-                module._decorations[(variable, Decoration.DescriptorSet)] != space)
+            if (!_decorations.ContainsKey((type, Decoration.Block)) ||
+                _decorations[(variable, Decoration.DescriptorSet)] != space)
             {
                 continue;
             }
 
-            var slot = (int)module._decorations[(variable, Decoration.Binding)];
+            var slot = (int)_decorations[(variable, Decoration.Binding)];
             while (sizes.Count <= slot)
             {
                 sizes.Add(0);
             }
 
-            sizes[slot] = (int)module.GetStructSize(type);
+            sizes[slot] = (int)GetStructSize(type);
         }
 
         return [.. sizes];
@@ -105,50 +126,60 @@ internal sealed class SpirvResources
     ///     Gets how many slots a shader needs for its textures with a sampler: up to the last one that it uses. SDL_shadercross only counts
     ///     those that it uses, and those after one that it doesn't would have no slot then.
     /// </summary>
-    /// <param name="spirv">The shader's code.</param>
     /// <param name="space">The HLSL space of the stage's textures and samplers.</param>
-    public static uint GetSamplerSlotCount(byte[] spirv, uint space)
+    public uint GetSamplerSlotCount(uint space)
     {
-        var module = new SpirvResources(MemoryMarshal.Cast<byte, uint>(spirv));
-        var count = 0u;
-        foreach (var variable in module._constantVariables)
-        {
-            var type = module._instructions[module._instructions[variable][1]][3];
-            if (module._instructions.TryGetValue(type, out var words) &&
-                (Operation)(words[0] & 0xFFFF) == Operation.TypeSampler &&
-                module._decorations[(variable, Decoration.DescriptorSet)] == space)
-            {
-                count = Math.Max(count, module._decorations[(variable, Decoration.Binding)] + 1);
-            }
-        }
+        return GetRegisterCount(space, Operation.TypeSampler);
+    }
 
-        return count;
+    /// <summary>
+    ///     Gets how many registers a shader needs for its textures, with or without a sampler: up to the last one that it uses.
+    /// </summary>
+    /// <param name="space">The HLSL space of the textures.</param>
+    public uint GetTextureRegisterCount(uint space)
+    {
+        return GetRegisterCount(space, Operation.TypeImage);
     }
 
     /// <summary>
     ///     Gets how many registers a shader needs for its textures and storage buffers together, up to the last storage buffer that it uses:
     ///     they share their numbers, and the storage buffers are last. It's 0 without storage buffers.
     /// </summary>
-    /// <param name="spirv">The shader's code.</param>
     /// <param name="space">The HLSL space of the stage's textures and storage buffers.</param>
-    public static uint GetStorageBufferRegisterCount(byte[] spirv, uint space)
+    public uint GetStorageBufferRegisterCount(uint space)
     {
-        var module = new SpirvResources(MemoryMarshal.Cast<byte, uint>(spirv));
         // Older SPIR-V has them with the uniform buffers, as a BufferBlock
-        return module._uniformVariables
-            .Where(variable => module._decorations.ContainsKey((module._instructions[module._instructions[variable][1]][3], Decoration.BufferBlock)))
-            .Concat(module._storageVariables)
-            .Where(variable => module._decorations[(variable, Decoration.DescriptorSet)] == space)
-            .Select(variable => module._decorations[(variable, Decoration.Binding)] + 1)
+        return _uniformVariables
+            .Where(variable => _decorations.ContainsKey((_instructions[_instructions[variable][1]][3], Decoration.BufferBlock)))
+            .Concat(_storageVariables)
+            .Where(variable => _decorations[(variable, Decoration.DescriptorSet)] == space)
+            .Select(variable => _decorations[(variable, Decoration.Binding)] + 1)
             .DefaultIfEmpty()
             .Max();
+    }
+
+    private uint GetRegisterCount(uint space, Operation kind)
+    {
+        var count = 0u;
+        foreach (var variable in _constantVariables)
+        {
+            var type = _instructions[_instructions[variable][1]][3];
+            if (_instructions.TryGetValue(type, out var words) &&
+                (Operation)(words[0] & 0xFFFF) == kind &&
+                _decorations[(variable, Decoration.DescriptorSet)] == space)
+            {
+                count = Math.Max(count, _decorations[(variable, Decoration.Binding)] + 1);
+            }
+        }
+
+        return count;
     }
 
     private void Add(Operation operation, ReadOnlySpan<uint> words)
     {
         switch (operation)
         {
-            case Operation.TypeInt or Operation.TypeFloat or Operation.TypeVector or Operation.TypeMatrix or Operation.TypeSampler or
+            case Operation.TypeInt or Operation.TypeFloat or Operation.TypeVector or Operation.TypeMatrix or Operation.TypeImage or Operation.TypeSampler or
                 Operation.TypeArray or Operation.TypeStruct or Operation.TypePointer:
                 _instructions[words[1]] = words.ToArray();
                 break;
@@ -170,6 +201,19 @@ internal sealed class SpirvResources
 
             case Operation.Variable when words[3] == StorageBufferStorageClass:
                 _storageVariables.Add(words[2]);
+                break;
+
+            // Only these take a variable: the others take what they give
+            case Operation.Store:
+                _usedVariables.Add(words[1]);
+                break;
+
+            case Operation.ImageTexelPointer or Operation.Load or Operation.AccessChain or Operation.InBoundsAccessChain or Operation.ArrayLength:
+                _usedVariables.Add(words[3]);
+                break;
+
+            case Operation.FunctionCall:
+                _usedVariables.UnionWith(words[4..].ToArray());
                 break;
 
             case Operation.Decorate:

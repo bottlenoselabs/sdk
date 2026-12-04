@@ -140,7 +140,14 @@ public sealed class ShaderAnalyzerTests : IDisposable
     [InlineData("BLSHADER0014", "public sealed class Test([FragmentUniforms] uint x, WritableStorageBuffer<uint> b) : Shader { [ThreadsPerGroup(64)] public void ComputeMain() { b[0] = x; } }")]
     [InlineData("BLSHADER0022", "public sealed class Test(WritableStorageBuffer<uint> b) : Shader { [ThreadsPerGroup(64)] public void ComputeMain() { for (var i = 0; i < 2; b[i] = 1) { i++; } } }")]
     [InlineData("BLSHADER0027", "public sealed class Test(WritableStorageBuffer<float> b) : Shader { [ThreadsPerGroup(64)] public void ComputeMain() { b[0] = Ddx(1f); } }")]
-    [InlineData("BLSHADER0031", "public sealed class Test(Texture2D t, WritableStorageBuffer<Vector4> b) : Shader { [ThreadsPerGroup(64)] public void ComputeMain() { b[0] = t.Sample(Vector2.Zero); } }")]
+    [InlineData("BLSHADER0004", "public sealed class Test : Shader { [ThreadsPerGroup(8, 8)] public void ComputeMain([ThreadId] uint id) { } }")]
+    [InlineData("BLSHADER0008", "public sealed class Test : Shader { [ThreadsPerGroup(8, 0)] public void ComputeMain() { } }")]
+    [InlineData("BLSHADER0008", "public sealed class Test : Shader { [ThreadsPerGroup(64, 32)] public void ComputeMain() { } }")]
+    [InlineData("BLSHADER0027", "public sealed class Test(Texture2D t, WritableStorageBuffer<Vector4> b) : Shader { [ThreadsPerGroup(64)] public void ComputeMain() { b[0] = t.Sample(Vector2.Zero); } }")]
+    [InlineData("BLSHADER0027", "public sealed class Test(Texture2D t, WritableTexture2D w) : Shader { [ThreadsPerGroup(64)] public void ComputeMain() => w.Write(default, Get(t)); private static Vector4 Get(Texture2D t) => t.Sample(Vector2.Zero); }")]
+    [InlineData("BLSHADER0031", "public sealed class Test(WritableTexture2D w) : Shader { public Vector4 FragmentMain() { w.Write(default, default); return default; } }")]
+    [InlineData("BLSHADER0032", "public sealed class Test(WritableTexture2D w) : Shader { [ThreadsPerGroup(64)] public void ComputeMain() => w.Write(default, w.GetPixel(default)); }")]
+    [InlineData("BLSHADER0032", "public sealed class Test(WritableTexture2D w) : Shader { [ThreadsPerGroup(64)] public void ComputeMain() { var x = w; x.Write(default, default); } }")]
     [InlineData("BLSHADER0031", "public sealed class Test(WritableStorageBuffer<float> b) : Shader { public Vector4 VertexMain() { b[0] = 1; return default; } }")]
     [InlineData("BLSHADER0032", "public sealed class Test(WritableStorageBuffer<float> b) : Shader { [ThreadsPerGroup(64)] public void ComputeMain() { var x = b; x[0] = 1; } }")]
     [InlineData("BLSHADER0033", "public sealed class Test(WritableStorageBuffer<bool> b) : Shader { [ThreadsPerGroup(64)] public void ComputeMain() { b[0] = true; } }")]
@@ -238,6 +245,21 @@ public sealed class ShaderAnalyzerTests : IDisposable
                 Clear(counts, (int)id);
             }
             private static void Clear(WritableStorageBuffer<uint> buffer, int index) { buffer[index + 2] = 0; }
+        }
+        """)]
+    [InlineData(
+        """
+        public sealed class Test(Texture2D image, WritableTexture2D result, WritableTexture2D other, [ComputeUniforms] UInt2 size) : Shader
+        {
+            [ThreadsPerGroup(8, 4)]
+            public void ComputeMain([ThreadId] UInt2 id)
+            {
+                if (id.X >= size.X || id.Y >= size.Y) { return; }
+                var position = new Vector2(id.X, id.Y) / new Vector2(size.X, size.Y);
+                result.Write(id, image.SampleLevel(position, 0));
+                Clear(other, new UInt2(id.Y, id.X));
+            }
+            private static void Clear(WritableTexture2D texture, UInt2 position) { texture.Write(position, Vector4.Zero); }
         }
         """)]
     [InlineData(

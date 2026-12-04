@@ -66,6 +66,7 @@ public sealed class ShaderFunctionTests
         var clamped = new Texture2D(2, 2, pixels) { IsLinear = true, IsClamped = true };
         Assert.Equal(Vector4.Zero, clamped.Sample(Vector2.Zero));
         Assert.Equal(new Vector4(4), clamped.Sample(new Vector2(9)));
+        Assert.Equal(new Vector4(1.75f), clamped.SampleLevel(center, 0));
     }
 
     [Fact]
@@ -80,6 +81,21 @@ public sealed class ShaderFunctionTests
         var value = new UInt4(5, 6, 7, 8);
         Assert.Equal([5u, 6u, 7u, 8u], Enumerable.Range(0, 4).Select(i => value[i]));
         Assert.Throws<ArgumentOutOfRangeException>(() => value[4]);
+
+        var pair = new UInt2(5, 6);
+        Assert.Equal([5u, 6u], Enumerable.Range(0, 2).Select(i => pair[i]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => pair[2]);
+    }
+
+    [Fact]
+    public void AWritableTextureKeepsItsPixels()
+    {
+        var texture = new WritableTexture2D(3, 2);
+        texture.Write(new UInt2(2, 1), Vector4.One);
+        Assert.Equal(Vector4.One, texture.GetPixel(new UInt2(2, 1)));
+        Assert.Equal(Vector4.Zero, texture.GetPixel(new UInt2(1, 1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => texture.Write(new UInt2(3, 0), Vector4.One));
+        Assert.Throws<ArgumentOutOfRangeException>(() => texture.Write(new UInt2(0, 2), Vector4.One));
     }
 
     private static void Check(
