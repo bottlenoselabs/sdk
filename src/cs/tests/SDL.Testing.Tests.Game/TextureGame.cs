@@ -9,12 +9,17 @@ namespace bottlenoselabs.SDL.Testing.Tests.Game;
 internal class TextureGame(string shaderPath) : ShaderGame(shaderPath)
 {
     private readonly List<(GpuTexture Texture, GpuSampler Sampler)> _slots = [];
+    private readonly List<GpuTexture> _storageTextures = [];
     private readonly List<IDisposable> _resources = [];
 
     protected override void OnStart()
     {
         base.OnStart();
         AddSlots();
+
+        // Without a sampler. The shader doesn't use the first one
+        _storageTextures.Add(CreateTexture(4, GpuTextureUsages.GraphicsStorageRead));
+        _storageTextures.Add(CreateTexture(5, GpuTextureUsages.GraphicsStorageRead));
     }
 
     /// <summary>
@@ -39,6 +44,11 @@ internal class TextureGame(string shaderPath) : ShaderGame(shaderPath)
         for (var slot = 0; slot < _slots.Count; slot++)
         {
             renderPass.BindFragmentSampler(_slots[slot].Texture, _slots[slot].Sampler, slot);
+        }
+
+        for (var slot = 0; slot < _storageTextures.Count; slot++)
+        {
+            renderPass.BindFragmentStorageTexture(_storageTextures[slot], slot);
         }
     }
 
@@ -98,9 +108,9 @@ internal class TextureGame(string shaderPath) : ShaderGame(shaderPath)
     /// <summary>
     ///     Creates the texture with the pixels that <see cref="TexturePixels" /> has for a slot.
     /// </summary>
-    protected GpuTexture CreateTexture(int slot)
+    protected GpuTexture CreateTexture(int slot, GpuTextureUsages usages = GpuTextureUsages.Sampler)
     {
-        var texture = CreateTexture(TexturePixels.Width, TexturePixels.Height, GpuTextureFormat.R8G8B8A8_UNORM, GpuTextureUsages.Sampler);
+        var texture = CreateTexture(TexturePixels.Width, TexturePixels.Height, GpuTextureFormat.R8G8B8A8_UNORM, usages);
         var pixels = TexturePixels.GetBytes(slot);
         if (!Device.TryCreateUploadTransferBuffer(pixels.Length, out var transferBuffer))
         {

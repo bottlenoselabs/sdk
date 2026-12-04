@@ -183,6 +183,28 @@ public sealed unsafe class GpuRenderPass : Poolable<GpuRenderPass>
     }
 
     /// <summary>
+    ///     Binds a texture without a sampler for fragment shaders to read in subsequent draw calls. In HLSL, it's a <c>Texture2D</c> in
+    ///     <c>space2</c>, and its register comes after those of the textures with a sampler.
+    /// </summary>
+    /// <param name="texture">The texture, created with <see cref="GpuTextureUsages.GraphicsStorageRead" />.</param>
+    /// <param name="slotIndex">The index of the texture among those without a sampler.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="texture" /> is null.</exception>
+    /// <exception cref="ArgumentException">
+    ///     <paramref name="texture" /> wasn't created with <see cref="GpuTextureUsages.GraphicsStorageRead" />.
+    /// </exception>
+    public void BindFragmentStorageTexture(GpuTexture? texture, int slotIndex = 0)
+    {
+        ArgumentNullException.ThrowIfNull(texture);
+        if ((texture.Usages & GpuTextureUsages.GraphicsStorageRead) == 0)
+        {
+            throw new ArgumentException("The texture wasn't created with GpuTextureUsages.GraphicsStorageRead.", nameof(texture));
+        }
+
+        var handle = texture.HandleTyped;
+        SDL_BindGPUFragmentStorageTextures(Handle, (uint)slotIndex, &handle, 1);
+    }
+
+    /// <summary>
     ///     Draws primitives using the bound state.
     /// </summary>
     /// <param name="vertexCount">The number of vertices to draw.</param>

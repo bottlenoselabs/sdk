@@ -72,6 +72,29 @@ public sealed unsafe class GpuComputePass : Poolable<GpuComputePass>
     }
 
     /// <summary>
+    ///     Binds a texture without a sampler for compute shaders to read in subsequent dispatches. Those that they write are given to
+    ///     <see cref="GpuCommandBuffer.BeginComputePass" /> instead. In HLSL, it's a <c>Texture2D</c> in <c>space0</c>, and its register comes
+    ///     after those of the textures with a sampler.
+    /// </summary>
+    /// <param name="texture">The texture, created with <see cref="GpuTextureUsages.ComputeStorageRead" />.</param>
+    /// <param name="slotIndex">The index of the texture among those without a sampler that the shader only reads.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="texture" /> is null.</exception>
+    /// <exception cref="ArgumentException">
+    ///     <paramref name="texture" /> wasn't created with <see cref="GpuTextureUsages.ComputeStorageRead" />.
+    /// </exception>
+    public void BindStorageTexture(GpuTexture texture, int slotIndex = 0)
+    {
+        ArgumentNullException.ThrowIfNull(texture);
+        if ((texture.Usages & GpuTextureUsages.ComputeStorageRead) == 0)
+        {
+            throw new ArgumentException("The texture wasn't created with GpuTextureUsages.ComputeStorageRead.", nameof(texture));
+        }
+
+        var handle = texture.HandleTyped;
+        SDL_BindGPUComputeStorageTextures(Handle, (uint)slotIndex, &handle, 1);
+    }
+
+    /// <summary>
     ///     Binds a storage buffer for compute shaders to read in subsequent dispatches. Those that they change are given to
     ///     <see cref="GpuCommandBuffer.BeginComputePass" /> instead. In HLSL, it's a <c>ByteAddressBuffer</c> in <c>space0</c>, and its register
     ///     comes after those of the shader's textures.

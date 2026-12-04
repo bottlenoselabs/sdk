@@ -186,6 +186,101 @@ public sealed class GpuExamplesTests
     }
 
     [Fact]
+    public void CustomSampling()
+    {
+        using var game = Start("CustomSampling");
+        var first = game.TakeScreenshot();
+        AssertColor(new Rgba8U(153, 229, 80, 255), first, (170, 225));
+        AssertColor(Black, first, (310, 255));
+        AssertColor(Black, first, (30, 255));
+
+        // Each is the average of 5 pixels, which are green or black: 5 of them are green, then 2, and then 1
+        game.Press(KeyboardKey.Right);
+        var mixed = game.TakeScreenshot();
+        AssertColor(new Rgba8U(153, 229, 80, 255), mixed, (170, 225));
+        AssertColor(new Rgba8U(61, 92, 32, 255), mixed, (310, 45));
+        AssertColor(new Rgba8U(31, 46, 16, 255), mixed, (30, 225));
+        game.Press(KeyboardKey.Left);
+        Assert.Equal(0, first.CountDifferentPixels(game.TakeScreenshot()));
+    }
+
+    [Fact]
+    public void TextureTypeTest()
+    {
+        using var game = Start("TextureTypeTest");
+        var first = game.TakeScreenshot();
+
+        // Four images and their smaller versions, and the copy of both
+        for (var left = 0; left <= 256; left += 256)
+        {
+            AssertColor(new Rgba8U(242, 101, 34, 255), first, (left + 20, 20));
+            AssertColor(new Rgba8U(125, 167, 217, 255), first, (left + 90, 20));
+            AssertColor(new Rgba8U(60, 184, 120, 255), first, (left + 20, 90));
+            AssertColor(new Rgba8U(246, 152, 157, 255), first, (left + 90, 90));
+            AssertColor(new Rgba8U(223, 93, 31, 255), first, (left + 140, 10));
+            AssertColor(new Rgba8U(125, 168, 218, 255), first, (left + 170, 10));
+            AssertColor(new Rgba8U(53, 163, 106, 255), first, (left + 140, 50));
+            AssertColor(new Rgba8U(255, 161, 166, 255), first, (left + 170, 50));
+        }
+
+        string[] types = ["2D", "2D array", "3D", "cube", "cube array"];
+        foreach (var source in types)
+        {
+            foreach (var destination in types)
+            {
+                Assert.Equal($"(32) TextureTypeTest: {source} to {destination} (Left and Right), downloads are the same", game.GetWindows()[0].Title);
+                Assert.Equal(0, first.CountDifferentPixels(game.TakeScreenshot()));
+                game.Press(KeyboardKey.Right);
+            }
+
+            game.Press(KeyboardKey.Left);
+        }
+    }
+
+    [Fact]
+    public void CompressedTextures()
+    {
+        using var game = Start("CompressedTextures");
+        var firstTitle = game.GetWindows()[0].Title;
+        var supportedCount = 0;
+        for (var i = 0; i < 26; i++)
+        {
+            var title = game.GetWindows()[0].Title;
+            var path = title.Split(' ')[2].TrimEnd(',');
+            var screenshot = game.TakeScreenshot();
+            AssertColor(Rgba8U.White, screenshot, Center);
+            if (title.Contains("doesn't have", StringComparison.Ordinal))
+            {
+                AssertColor(Rgba8U.White, screenshot, (20, 20));
+            }
+            else
+            {
+                supportedCount++;
+                Assert.Contains("downloads are the same", title, StringComparison.Ordinal);
+
+                // The color around the animal. BC4 only has red, and BC5 only has red and green
+                var background = path switch
+                {
+                    "bcn/BC4.dds" => Rgba8U.Red,
+                    "bcn/BC5.dds" => new Rgba8U(255, 54, 0, 255),
+                    _ when path.StartsWith("bcn", StringComparison.Ordinal) => new Rgba8U(255, 53, 6, 255),
+                    _ => new Rgba8U(255, 127, 39, 255)
+                };
+                AssertColor(background, screenshot, (20, 20), 4);
+                Assert.InRange(screenshot.GetPixel(120, 90).R, 0, 100);
+                Assert.Equal(0, screenshot.Crop(0, 0, 256, 256).CountDifferentPixels(screenshot.Crop(384, 0, 256, 256)));
+            }
+
+            game.Press(KeyboardKey.Right);
+        }
+
+        Assert.Equal(firstTitle, game.GetWindows()[0].Title);
+
+        // Every GPU has all of one kind
+        Assert.InRange(supportedCount, 12, 26);
+    }
+
+    [Fact]
     public void DrawIndirect()
     {
         using var game = Start("DrawIndirect");
@@ -512,13 +607,13 @@ public sealed class GpuExamplesTests
     {
         using var game = Start("1");
         var titles = new HashSet<string>();
-        for (var i = 0; i < 30; i++)
+        for (var i = 0; i < 33; i++)
         {
             titles.Add(game.GetWindows()[0].Title.Split(':')[0]);
             game.Press(KeyboardKey.Number2);
         }
 
-        Assert.Equal(30, titles.Count);
+        Assert.Equal(33, titles.Count);
         Assert.Equal("(1) ClearScreen", game.GetWindows()[0].Title);
         game.Press(KeyboardKey.Number1);
         Assert.StartsWith("(35) UploadStride", game.GetWindows()[0].Title, StringComparison.Ordinal);

@@ -765,6 +765,11 @@ internal sealed partial class ShaderTranslator
             return $"{texture}.{GetHlslName(method, invocation)}({string.Join(", ", arguments.Prepend(GetSamplerName(texture)))})";
         }
 
+        if (IsStorageTexture(method.ContainingType))
+        {
+            return method.Name == "Read" && invocation.Instance != null ? $"{GetResource(invocation.Instance)}[{arguments[0]}]" : throw Unsupported(invocation);
+        }
+
         if (IsWritableTexture(method.ContainingType))
         {
             if (method.Name != "Write" || invocation.Instance == null)
@@ -828,7 +833,7 @@ internal sealed partial class ShaderTranslator
             return $"{texture}, {GetSamplerName(texture)}";
         }
 
-        if (IsWritableTexture(argument.Parameter.Type) || IsStorageBuffer(argument.Parameter.Type))
+        if (IsStorageTexture(argument.Parameter.Type) || IsWritableTexture(argument.Parameter.Type) || IsStorageBuffer(argument.Parameter.Type))
         {
             return GetResource(argument.Value);
         }

@@ -127,6 +127,32 @@ public sealed class WorldShader(Texture2DArray grounds, TextureCube sky) : Shade
 - Create the textures with `GpuTextureType.TwoDimensionalArray` or `GpuTextureType.Cube`. For a cube, the layers are its sides: positive X, negative X, positive Y, negative Y, positive Z and negative Z.
 - In a test, give them textures: `new Texture2DArray(grass, sand)`. A `TextureCube` takes the six sides in the same order.
 
+### Textures without a sampler
+
+A `StorageTexture2D` gives the shader single pixels, by their position. Nothing is mixed, so it's for data in a texture, or to mix pixels in a way of your own:
+
+```csharp
+public sealed class PixelShader([FragmentUniforms] Vector2 imageSize, StorageTexture2D image) : Shader
+{
+    // ...
+
+    public Vector4 FragmentMain(Varyings input)
+    {
+        var position = input.TexCoord * imageSize;
+        return image.Read(new UInt2((uint)position.X, (uint)position.Y));
+    }
+}
+```
+
+```csharp
+renderPass.BindFragmentStorageTexture(texture, slotIndex: 0);
+```
+
+- They have their own slots, from 0: textures with a sampler don't count.
+- Create the texture with `GpuTextureUsages.GraphicsStorageRead`, or `ComputeStorageRead` for a [compute shader](#textures-in-compute-shaders), where `computePass.BindStorageTexture` binds it. SDL doesn't allow `GraphicsStorageRead` together with `Sampler`.
+- What's outside of the texture isn't defined on the GPU, so keep the position inside. In a test, it's an exception.
+- In a test, give the shader pixels: `new StorageTexture2D(2, 1, [Vector4.Zero, Vector4.One])`.
+
 ## Storage buffers
 
 A `StorageBuffer<T>` in the constructor is a list that the game fills, such as the joints of a character. It can be much longer than what fits in uniforms:
@@ -303,7 +329,7 @@ public struct Output
 
 ## What shaders can use
 
-- **Types:** `float`, `int`, `uint`, `bool`, `Vector2`, `Vector3`, `Vector4`, `Matrix4x4`, `UInt2` and `UInt4` (2 and 4 whole numbers), and structs of them. `Texture2D`, `Texture2DArray`, `TextureCube` and `WritableTexture2D` for [textures](#textures), and `StorageBuffer<T>` and `WritableStorageBuffer<T>` for [storage buffers](#storage-buffers).
+- **Types:** `float`, `int`, `uint`, `bool`, `Vector2`, `Vector3`, `Vector4`, `Matrix4x4`, `UInt2` and `UInt4` (2 and 4 whole numbers), and structs of them. `Texture2D`, `Texture2DArray`, `TextureCube`, `StorageTexture2D` and `WritableTexture2D` for [textures](#textures), and `StorageBuffer<T>` and `WritableStorageBuffer<T>` for [storage buffers](#storage-buffers).
 - **Code:** `if`, loops and math.
 - **Methods:** your own, in the shader or as static methods of other classes, also in other files with `#:include`. Methods of the shader can read its uniforms. `ref` and `out` parameters aren't there yet.
 - **Methods of structs:** `ray.At(2)`, and properties with code, such as `public float Area => Size.X * Size.Y;`. Also of the uniforms' struct, so the game can use them too. They can't change the struct, but can return a changed copy.

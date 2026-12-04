@@ -11,13 +11,15 @@ using bottlenoselabs.Assetyard.Shaders;
 // The unused one is here to test that those after it still have the right slots
 #pragma warning disable CS9113
 internal sealed class TexturesShader(
+    StorageTexture2D unusedPixels,
     Texture2D nearest,
     Texture2D unused,
     Texture2D linear,
-    Texture2D clamped) : Shader
+    Texture2D clamped,
+    StorageTexture2D pixels) : Shader
 #pragma warning restore CS9113
 {
-    public const int RowCount = 4;
+    public const int RowCount = 5;
 
     // A triangle that covers the whole window
     public Varyings VertexMain([VertexId] uint id)
@@ -55,12 +57,21 @@ internal sealed class TexturesShader(
         return texture.Sample(new Vector2(texCoord.Y, texCoord.X));
     }
 
+    // The size is that of TexturePixels.cs
+    private static Vector4 ReadWrapped(StorageTexture2D texture, Vector2 texCoord)
+    {
+        var wrapped = texCoord - Floor(texCoord);
+        var position = wrapped * new Vector2(3, 2);
+        return texture.Read(new UInt2((uint)position.X, (uint)position.Y));
+    }
+
     private Vector4 GetColor(float row, Vector2 texCoord)
     {
         var nearestColor = nearest.Sample(texCoord);
         var linearColor = linear.Sample(texCoord);
         var clampedColor = clamped.Sample(texCoord);
         var turnedColor = SampleTurned(linear, texCoord);
+        var pixelColor = ReadWrapped(pixels, texCoord);
         if (row < 1)
         {
             return nearestColor;
@@ -71,7 +82,12 @@ internal sealed class TexturesShader(
             return linearColor;
         }
 
-        return row < 3 ? clampedColor : turnedColor;
+        if (row < 3)
+        {
+            return clampedColor;
+        }
+
+        return row < 4 ? turnedColor : pixelColor;
     }
 
     internal struct Varyings

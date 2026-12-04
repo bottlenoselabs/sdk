@@ -557,6 +557,26 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
     }
 
     /// <summary>
+    ///     Gets a value indicating whether the GPU can have textures of a format. Compressed formats are usually only on some: the BC ones on
+    ///     computers, and the ASTC ones on phones and Macs with Apple's chips.
+    /// </summary>
+    /// <param name="format">The format of the texture.</param>
+    /// <param name="type">The type of the texture.</param>
+    /// <param name="usages">What the texture is used for.</param>
+    /// <returns><c>true</c> if the GPU can have them; otherwise, <c>false</c>.</returns>
+    public bool IsTextureFormatSupported(
+        GpuTextureFormat format,
+        GpuTextureType type,
+        GpuTextureUsages usages)
+    {
+        return SDL_GPUTextureSupportsFormat(
+            HandleTyped,
+            (SDL_GPUTextureFormat)format,
+            (SDL_GPUTextureType)type,
+            (uint)usages);
+    }
+
+    /// <summary>
     ///     Gets a value indicating whether the GPU can draw into textures of a format with this many samples per pixel.
     /// </summary>
     /// <param name="format">The format of the texture.</param>

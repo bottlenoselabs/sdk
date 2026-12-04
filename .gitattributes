@@ -2,6 +2,7 @@
 # to merge them or show their differences. When you add an asset with another extension, add it here
 
 # Images
+*.astc binary
 *.bmp binary
 *.dds binary
 *.hdr binary

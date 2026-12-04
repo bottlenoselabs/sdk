@@ -15,13 +15,15 @@ using bottlenoselabs.SDL.Testing.Tests.Game;
 internal sealed class ComputeTexturesShader(
     [ComputeUniforms] ComputeTextureUniforms uniforms,
     WritableStorageBuffer<Vector4> newTints,
+    StorageTexture2D pixels,
     StorageBuffer<Vector4> tints,
     Texture2D nearest,
     WritableTexture2D first,
     Texture2D linear,
     WritableTexture2D second,
     Texture2D unused,
-    WritableTexture2D unusedWritable) : Shader
+    WritableTexture2D unusedWritable,
+    StorageTexture2D unusedPixels) : Shader
 #pragma warning restore CS9113
 {
     [ThreadsPerGroup(ComputeTextureUniforms.ThreadsX, ComputeTextureUniforms.ThreadsY)]
@@ -35,7 +37,11 @@ internal sealed class ComputeTexturesShader(
 
         var pixelCenter = new Vector2(id.X, id.Y) + new Vector2(0.5f);
         var texCoord = pixelCenter / uniforms.Size;
-        var tint = tints[id.Y];
+
+        // The size is that of TexturePixels.cs
+        var pixelPosition = new UInt2(id.X % 3, id.Y % 2);
+        var pixel = pixels.Read(pixelPosition);
+        var tint = tints[id.Y] * pixel;
         var nearestColor = nearest.SampleLevel(texCoord, 0);
         first.Write(id, Lerp(nearestColor, tint, 0.25f));
         WriteMirrored(second, id, SampleMoved(linear, texCoord));
