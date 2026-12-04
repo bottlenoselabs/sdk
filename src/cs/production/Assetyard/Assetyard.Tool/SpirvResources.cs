@@ -7,7 +7,7 @@ namespace bottlenoselabs.Assetyard;
 
 /// <summary>
 ///     Reads from SPIR-V what SDL_shadercross doesn't say: how large a shader's uniform buffers are, and how many slots it needs for its
-///     textures when it doesn't use all of them. The numbers are from the SPIR-V
+///     textures and storage buffers when it doesn't use all of them. The numbers are from the SPIR-V
 ///     specification: https://registry.khronos.org/SPIR-V/specs/unified1/SPIRV.html.
 /// </summary>
 internal sealed class SpirvResources
@@ -15,11 +15,13 @@ internal sealed class SpirvResources
     private const int HeaderLength = 5;
     private const uint UniformConstantStorageClass = 0;
     private const uint UniformStorageClass = 2;
+    private const uint StorageBufferStorageClass = 12;
 
     // Each instruction that says what a type, constant or variable is, by the identifier it gives it
     private readonly Dictionary<uint, uint[]> _instructions = [];
     private readonly List<uint> _uniformVariables = [];
     private readonly List<uint> _constantVariables = [];
+    private readonly List<uint> _storageVariables = [];
     private readonly Dictionary<(uint Target, Decoration Decoration), uint> _decorations = [];
     private readonly Dictionary<(uint Struct, uint Member, Decoration Decoration), uint> _memberDecorations = [];
 
@@ -57,6 +59,7 @@ internal sealed class SpirvResources
     private enum Decoration
     {
         Block = 2,
+        BufferBlock = 3,
         RowMajor = 4,
         ArrayStride = 6,
         MatrixStride = 7,
@@ -122,6 +125,25 @@ internal sealed class SpirvResources
         return count;
     }
 
+    /// <summary>
+    ///     Gets how many registers a shader needs for its textures and read-only storage buffers together, up to the last storage buffer that
+    ///     it uses: they share their numbers, and the storage buffers are last. It's 0 without storage buffers.
+    /// </summary>
+    /// <param name="spirv">The shader's code.</param>
+    /// <param name="space">The HLSL space of the stage's textures and storage buffers.</param>
+    public static uint GetStorageBufferRegisterCount(byte[] spirv, uint space)
+    {
+        var module = new SpirvResources(MemoryMarshal.Cast<byte, uint>(spirv));
+        // Older SPIR-V has them with the uniform buffers, as a BufferBlock
+        return module._uniformVariables
+            .Where(variable => module._decorations.ContainsKey((module._instructions[module._instructions[variable][1]][3], Decoration.BufferBlock)))
+            .Concat(module._storageVariables)
+            .Where(variable => module._decorations[(variable, Decoration.DescriptorSet)] == space)
+            .Select(variable => module._decorations[(variable, Decoration.Binding)] + 1)
+            .DefaultIfEmpty()
+            .Max();
+    }
+
     private void Add(Operation operation, ReadOnlySpan<uint> words)
     {
         switch (operation)
@@ -144,6 +166,10 @@ internal sealed class SpirvResources
             case Operation.Variable when words[3] == UniformConstantStorageClass:
                 _instructions[words[2]] = words.ToArray();
                 _constantVariables.Add(words[2]);
+                break;
+
+            case Operation.Variable when words[3] == StorageBufferStorageClass:
+                _storageVariables.Add(words[2]);
                 break;
 
             case Operation.Decorate:

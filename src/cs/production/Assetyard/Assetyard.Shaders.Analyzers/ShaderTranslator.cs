@@ -17,6 +17,7 @@ internal sealed partial class ShaderTranslator
     private const string LibraryNamespace = "bottlenoselabs.Assetyard.Shaders";
     private const string ShaderClass = "Shader";
     private const string TextureClass = "Texture2D";
+    private const string StorageBufferClass = "StorageBuffer";
     private const int RegisterSize = 16;
 
     private readonly CSharpCompilation _compilation;
@@ -24,7 +25,7 @@ internal sealed partial class ShaderTranslator
 
     // Each part of the HLSL, in the order it's needed
     private readonly StringBuilder _uniforms = new();
-    private readonly StringBuilder _textures = new();
+    private readonly StringBuilder _resources = new();
     private readonly StringBuilder _structs = new();
     private readonly StringBuilder _constants = new();
     private readonly StringBuilder _prototypes = new();
@@ -33,7 +34,10 @@ internal sealed partial class ShaderTranslator
     private readonly Dictionary<ISymbol, string> _globalNames = new(SymbolEqualityComparer.Default);
     private readonly HashSet<string> _usedGlobalNames = new(StringComparer.Ordinal);
     private readonly Dictionary<ISymbol, ShaderStage> _uniformStages = new(SymbolEqualityComparer.Default);
-    private readonly HashSet<ISymbol> _textureParameters = new(SymbolEqualityComparer.Default);
+
+    // The textures and storage buffers in the shader's constructor
+    private readonly Dictionary<ISymbol, ShaderStage> _resourceStages = new(SymbolEqualityComparer.Default);
+    private readonly HashSet<ITypeSymbol> _loadedTypes = new(SymbolEqualityComparer.Default);
     private readonly HashSet<ISymbol> _structsWithSemantics = new(SymbolEqualityComparer.Default);
     private readonly HashSet<ISymbol> _structsInProgress = new(SymbolEqualityComparer.Default);
     private readonly Queue<IMethodSymbol> _pendingMethods = new();
@@ -159,7 +163,7 @@ internal sealed partial class ShaderTranslator
         }
 
         var hlsl = new StringBuilder($"// From {fileName}, by Assetyard\n");
-        foreach (var part in new[] { _uniforms, _textures, _structs, _constants, _prototypes, _functions })
+        foreach (var part in new[] { _uniforms, _resources, _structs, _constants, _prototypes, _functions })
         {
             if (part.Length > 0)
             {
@@ -183,14 +187,14 @@ internal sealed partial class ShaderTranslator
         {
             var isVertex = HasAttribute(parameter, "VertexUniformsAttribute");
             var isFragment = HasAttribute(parameter, "FragmentUniformsAttribute");
-            if (IsTexture(parameter.Type))
+            if (IsResource(parameter.Type))
             {
                 if (isVertex || isFragment)
                 {
-                    throw Error(Diagnostics.UniformParameter, parameter, $"{parameter.Name} is a texture, and not uniforms: it has no attribute");
+                    throw Error(Diagnostics.UniformParameter, parameter, $"{parameter.Name} is a {GetResourceKind(parameter.Type)}, and not uniforms: it has no attribute");
                 }
 
-                AddTexture(parameter);
+                AddResource(parameter);
                 continue;
             }
 
@@ -207,15 +211,23 @@ internal sealed partial class ShaderTranslator
         }
     }
 
-    // SDL has the fragment stage's textures in space2, each with the sampler that has the same number
-    private void AddTexture(IParameterSymbol parameter)
+    // SDL has the fragment stage's textures in space2, each with the sampler that has the same number, and what the vertex stage reads in
+    // space0. Each stage only has one of both, so its slots are the registers
+    private void AddResource(IParameterSymbol parameter)
     {
-        var slot = _textureParameters.Count;
-        _textureParameters.Add(parameter);
+        var stage = IsTexture(parameter.Type) ? ShaderStage.Fragment : ShaderStage.Vertex;
+        var slot = _resourceStages.Values.Count(otherStage => otherStage == stage);
+        _resourceStages.Add(parameter, stage);
         var name = GetGlobalName(parameter, parameter.Name);
+        if (stage == ShaderStage.Vertex)
+        {
+            _resources.Append($"ByteAddressBuffer {name} : register(t{slot}, space0);\n");
+            return;
+        }
+
         _usedGlobalNames.Add(GetSamplerName(name));
-        _textures.Append($"Texture2D<float4> {name} : register(t{slot}, space2);\n");
-        _textures.Append($"SamplerState {GetSamplerName(name)} : register(s{slot}, space2);\n");
+        _resources.Append($"Texture2D<float4> {name} : register(t{slot}, space2);\n");
+        _resources.Append($"SamplerState {GetSamplerName(name)} : register(s{slot}, space2);\n");
     }
 
     // A cbuffer with the same layout as the C# struct, whatever that is: packoffset says where each field is
@@ -377,6 +389,11 @@ internal sealed partial class ShaderTranslator
                 return $"Texture2D<float4> {name}, SamplerState {GetSamplerName(name)}";
             }
 
+            if (IsStorageBuffer(parameter.Type))
+            {
+                return $"ByteAddressBuffer {GetLocalName(parameter)}";
+            }
+
             var modifier = parameter.RefKind switch
             {
                 RefKind.Ref => "inout ",
@@ -417,9 +434,10 @@ internal sealed partial class ShaderTranslator
                 throw new ShaderException(Diagnostics.UniformOfOtherStage, location, $"{symbol.Name} has the uniforms of the {uniformStage} stage, and this is used in the {stage} stage");
             }
 
-            if (_textureParameters.Contains(symbol) && stage != ShaderStage.Fragment)
+            if (_resourceStages.TryGetValue(symbol, out var resourceStage) && resourceStage != stage)
             {
-                throw new ShaderException(Diagnostics.TextureInVertexStage, location, $"{symbol.Name} is a texture, which only the fragment stage can use, and this is used in the {stage} stage");
+                var kind = GetResourceKind(((IParameterSymbol)symbol).Type);
+                throw new ShaderException(Diagnostics.ResourceOfOtherStage, location, $"{symbol.Name} is a {kind}, which only the {resourceStage} stage can use, and this is used in the {stage} stage");
             }
 
             if (symbol is IMethodSymbol calledMethod)
@@ -495,6 +513,21 @@ internal sealed partial class ShaderTranslator
         };
     }
 
+    private static bool IsResource(ITypeSymbol? type)
+    {
+        return IsTexture(type) || IsStorageBuffer(type);
+    }
+
+    private static string GetResourceKind(ITypeSymbol type)
+    {
+        return IsTexture(type) ? "texture" : "storage buffer";
+    }
+
+    private static bool IsStorageBuffer(ITypeSymbol? type)
+    {
+        return IsLibraryType(type, StorageBufferClass);
+    }
+
     private static bool IsTexture(ITypeSymbol? type)
     {
         return IsLibraryType(type, TextureClass);
@@ -517,14 +550,14 @@ internal sealed partial class ShaderTranslator
 
     private static DiagnosticDescriptor GetTypeErrorKind(ITypeSymbol type)
     {
-        return IsTexture(type) ? Diagnostics.TextureAsValue : Diagnostics.UnsupportedType;
+        return IsResource(type) ? Diagnostics.ResourceAsValue : Diagnostics.UnsupportedType;
     }
 
     private static string GetTypeError(ITypeSymbol type)
     {
-        if (IsTexture(type))
+        if (IsResource(type))
         {
-            return "a texture can't be a value: a shader can only sample it, or give it to a function";
+            return $"a {GetResourceKind(type)} can't be a value: a shader can only read it, or give it to a function";
         }
 
         return $"a shader can't use {type.ToDisplayString()}" + type.SpecialType switch
@@ -619,6 +652,68 @@ internal sealed partial class ShaderTranslator
 
         _structs.Append("    return result;\n}\n\n");
         return name;
+    }
+
+    // The function that reads a type from a storage buffer. It reads each field from where C# has it: a StructuredBuffer would have padding
+    // that C# doesn't, and not the same for each GPU API
+    private string GetLoader(ITypeSymbol type, ISymbol usedBy)
+    {
+        var typeName = GetTypeName(type, usedBy);
+        var name = $"Load_{typeName}";
+        if (!_loadedTypes.Add(type))
+        {
+            return name;
+        }
+
+        var code = new StringBuilder($"{typeName} {name}(ByteAddressBuffer buffer_, uint address)\n{{\n");
+        if (GetBuiltInType(type) != null)
+        {
+            code.Append($"    return {GetLoad(type)};\n");
+        }
+        else
+        {
+            var offset = 0;
+            code.Append($"    {typeName} result;\n");
+            foreach (var field in GetFields(type, usedBy))
+            {
+                code.Append($"    result.{GetFieldName(field.Symbol)} = {GetLoader(field.Type, field.Symbol)}(buffer_, address + {offset}u);\n");
+                offset += GetStorageSize(field.Type, field.Symbol);
+            }
+
+            code.Append("    return result;\n");
+        }
+
+        // After those of its fields, which HLSL needs before this one
+        _structs.Append(code).Append("}\n\n");
+        return name;
+    }
+
+    private static string GetLoad(ITypeSymbol type)
+    {
+        return GetBuiltInType(type) switch
+        {
+            "uint" => "buffer_.Load(address)",
+            "int" => "asint(buffer_.Load(address))",
+            "float" => "asfloat(buffer_.Load(address))",
+            "float2" => "asfloat(buffer_.Load2(address))",
+            "float3" => "asfloat(buffer_.Load3(address))",
+            "float4" => "asfloat(buffer_.Load4(address))",
+            // .NET has a matrix's rows one after the other in memory
+            _ => "float4x4(asfloat(buffer_.Load4(address)), asfloat(buffer_.Load4(address + 16u)), asfloat(buffer_.Load4(address + 32u)), asfloat(buffer_.Load4(address + 48u)))"
+        };
+    }
+
+    // All that can be in one has a size and alignment of 4 bytes or a multiple, so C# has no padding between fields
+    private int GetStorageSize(ITypeSymbol type, ISymbol usedBy)
+    {
+        if (type.SpecialType == SpecialType.System_Boolean)
+        {
+            throw Error(Diagnostics.StorageType, usedBy, "a bool can't be in a storage buffer: use a uint");
+        }
+
+        // It also finds structs without fields, or with themselves in it
+        GetTypeName(type, usedBy);
+        return GetBuiltInType(type) != null ? GetSize(type) : GetFields(type, usedBy).Sum(field => GetStorageSize(field.Type, field.Symbol));
     }
 
     private static string GetSamplerName(string textureName)

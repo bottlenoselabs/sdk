@@ -37,9 +37,10 @@ internal static class Diagnostics
     public static readonly DiagnosticDescriptor UnsupportedStruct = CreateError("BLSHADER0025", "A shader can't use this struct");
     public static readonly DiagnosticDescriptor ChangingStruct = CreateError("BLSHADER0026", "A method of a struct changes it");
 
-    // Textures
-    public static readonly DiagnosticDescriptor TextureInVertexStage = CreateError("BLSHADER0031", "The vertex stage uses a texture");
-    public static readonly DiagnosticDescriptor TextureAsValue = CreateError("BLSHADER0032", "A texture is used as a value");
+    // Textures and storage buffers
+    public static readonly DiagnosticDescriptor ResourceOfOtherStage = CreateError("BLSHADER0031", "A stage uses a texture or storage buffer that it can't have");
+    public static readonly DiagnosticDescriptor ResourceAsValue = CreateError("BLSHADER0032", "A texture or storage buffer is used as a value");
+    public static readonly DiagnosticDescriptor StorageType = CreateError("BLSHADER0033", "A type can't be in a storage buffer");
 
     public static readonly DiagnosticDescriptor TooManyCalculations = new(
         "BLSHADER0101",
@@ -87,8 +88,9 @@ internal static class Diagnostics
         ChangingField,
         UnsupportedStruct,
         ChangingStruct,
-        TextureInVertexStage,
-        TextureAsValue,
+        ResourceOfOtherStage,
+        ResourceAsValue,
+        StorageType,
         TooManyCalculations,
         CalculationInConditional,
         MainFunctionNotPublic

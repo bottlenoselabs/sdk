@@ -143,6 +143,14 @@ public sealed class ShaderAnalyzerTests : IDisposable
     [InlineData("BLSHADER0032", "public sealed class Test(Texture2D t) : Shader { public Vector4 FragmentMain() { var x = new Texture2D(1, 1, default); return default; } }")]
     [InlineData("BLSHADER0032", "public struct S { public Texture2D T; } public sealed class Test(Texture2D t) : Shader { public Vector4 FragmentMain() { S s; s.T = t; return default; } }")]
     [InlineData("BLSHADER0032", "public sealed class Test(Texture2D a, Texture2D b) : Shader { public Vector4 FragmentMain() { a = b; return default; } }")]
+    [InlineData("BLSHADER0011", "public sealed class Test([VertexUniforms] StorageBuffer<float> b) : Shader { public Vector4 VertexMain() => new(b[0]); }")]
+    [InlineData("BLSHADER0031", "public sealed class Test(StorageBuffer<float> b) : Shader { public Vector4 FragmentMain() => new(b[0]); }")]
+    [InlineData("BLSHADER0031", "public sealed class Test(StorageBuffer<float> b) : Shader { public Vector4 FragmentMain() => Get(b); private static Vector4 Get(StorageBuffer<float> b) => new(b[0]); }")]
+    [InlineData("BLSHADER0032", "public sealed class Test(StorageBuffer<float> b) : Shader { public Vector4 VertexMain() { var x = b; return new(x[0]); } }")]
+    [InlineData("BLSHADER0032", "public sealed class Test(StorageBuffer<float> a, StorageBuffer<float> b) : Shader { public Vector4 VertexMain() => new((1 > 2 ? a : b)[0]); }")]
+    [InlineData("BLSHADER0033", "public sealed class Test(StorageBuffer<bool> b) : Shader { public Vector4 VertexMain() => new(b[0] ? 1 : 0); }")]
+    [InlineData("BLSHADER0033", "public struct S { public float A; public bool B; } public sealed class Test(StorageBuffer<S> b) : Shader { public Vector4 VertexMain() => new(b[0].A); }")]
+    [InlineData("BLSHADER0021", "public struct S { public float A; public double B; } public sealed class Test(StorageBuffer<S> b) : Shader { public Vector4 VertexMain() => new(b[0].A); }")]
     public void EachKindOfErrorHasItsOwnId(string id, string code)
     {
         var exception = Assert.Throws<InvalidDataException>(() => Translate(code));
@@ -190,7 +198,9 @@ public sealed class ShaderAnalyzerTests : IDisposable
         const string code =
             """
             public record struct Uniforms(float Time, Vector2 Size);
-            public sealed class Test([FragmentUniforms] Uniforms uniforms, [VertexUniforms] Vector4 offset, Texture2D image) : Shader
+            public struct Item { public Vector4 Offset; public Pair Pair; }
+            public struct Pair { public float A; public uint B; }
+            public sealed class Test([FragmentUniforms] Uniforms uniforms, [VertexUniforms] Vector4 offset, Texture2D image, StorageBuffer<Item> items) : Shader
             {
                 private static readonly Vector3 Tint = new(1, 2, 3);
                 public struct Varyings { public Vector2 TexCoord; [Position] public Vector4 Position; }
@@ -198,7 +208,7 @@ public sealed class ShaderAnalyzerTests : IDisposable
                 {
                     var corner = Vector2.Zero;
                     if (id == 1) { corner.X = 2; } else { corner[1] = -2; }
-                    return new Varyings { TexCoord = corner, Position = new Vector4(corner, 0, 1) + offset };
+                    return new Varyings { TexCoord = corner, Position = new Vector4(corner, 0, 1) + offset + items[id].Offset };
                 }
                 public Vector4 FragmentMain(Varyings input)
                 {

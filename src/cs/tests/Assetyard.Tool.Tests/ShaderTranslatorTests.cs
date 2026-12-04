@@ -190,6 +190,34 @@ public sealed partial class ShaderTranslatorTests : IDisposable
     }
 
     [Fact]
+    public void StorageBuffersHaveTheLayoutOfTheStruct()
+    {
+        var hlsl = Translate(
+            """
+            public struct Pair { public Vector2 A; public int B; }
+            public record struct Item(Vector3 Position, Pair Pair, uint Index, Matrix4x4 Transform);
+            public sealed class Test(StorageBuffer<Item> items, Texture2D image, StorageBuffer<Vector3> offsets) : Shader
+            {
+                public Vector4 VertexMain([VertexId] uint id) => new(items[id].Position + Get(offsets, 2), 1);
+                public Vector4 FragmentMain() => image.Sample(Vector2.Zero);
+                private static Vector3 Get(StorageBuffer<Vector3> buffer, int index) => buffer[index + 1];
+            }
+            """);
+        // Textures are in the slots of the other stage
+        Assert.Contains("ByteAddressBuffer items : register(t0, space0);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("ByteAddressBuffer offsets : register(t1, space0);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("Texture2D<float4> image : register(t0, space2);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("result.Position = Load_float3(buffer_, address + 0u);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("result.Pair = Load_Pair(buffer_, address + 12u);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("result.B = Load_int(buffer_, address + 8u);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("result.Index = Load_uint(buffer_, address + 24u);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("result.Transform = Load_float4x4(buffer_, address + 28u);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("Load_Item(items, ((uint)(id)) * 92u).Position + Get(offsets, 2)", hlsl, StringComparison.Ordinal);
+        Assert.Contains("float3 Get(ByteAddressBuffer buffer_, int index)", hlsl, StringComparison.Ordinal);
+        Assert.Contains("return Load_float3(buffer_, ((uint)((index + 1))) * 12u);", hlsl, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void UsesMethodsAndConstantsOfOtherClasses()
     {
         var hlsl = Translate(

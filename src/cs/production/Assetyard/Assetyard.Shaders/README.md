@@ -2,7 +2,7 @@
 
 Write shaders for [SDL](https://github.com/libsdl-org/SDL)'s GPU API in C#. [Assetyard](https://www.nuget.org/packages/bottlenoselabs.Assetyard) translates them to HLSL, and cooks them for Vulkan, Metal and Direct3D 12.
 
-**This is an experiment.** It has what simple shaders need, and storage buffers and compute shaders aren't there yet. Write those in [HLSL](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/Assetyard/Assetyard.Tool/README.md#shaders), which is cooked to the same `.shader` files.
+**This is an experiment.** It has what simple shaders need, and compute shaders aren't there yet. Write those in [HLSL](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/Assetyard/Assetyard.Tool/README.md#shaders), which is cooked to the same `.shader` files.
 
 `Assets/Raw/Shaders/Glow.shader.cs` is cooked to `Assets/Cooked/Shaders/Glow.shader`:
 
@@ -104,9 +104,39 @@ var image = new Texture2D(2, 1, [Vector4.Zero, Vector4.One]) { IsLinear = true }
 var color = new SpriteShader(Vector4.One, image).FragmentMain(new SpriteShader.Varyings { TexCoord = new Vector2(0.5f) });
 ```
 
+## Storage buffers
+
+A `StorageBuffer<T>` in the constructor is a list that the game fills, such as the joints of a character. It can be much longer than what fits in uniforms:
+
+```csharp
+public sealed class CrowdShader(StorageBuffer<Person> people) : Shader
+{
+    // ...
+
+    public Varyings VertexMain([VertexId] uint id)
+    {
+        var person = people[id / 6];
+        // ...
+    }
+}
+```
+
+The first storage buffer is in slot 0, the next one in slot 1, and so on. Uniforms and textures don't count. Create the buffer with `GpuDataBufferUsages.GraphicsStorageRead`, and bind it:
+
+```csharp
+renderPass.BindVertexStorageBuffer(buffer, slotIndex: 0);
+```
+
+- Only `VertexMain` and the functions it calls can use storage buffers, and they can't change them.
+- Items are numbers, vectors, matrices, or structs of those, also with structs in them. They have the same bytes as in C#, so unlike uniforms, they need no `float` to fill a gap.
+- Functions can have `StorageBuffer<T>` parameters. As with textures, one can't be in a variable or a struct.
+- An index outside of the buffer isn't checked on the GPU.
+
+In a test, give the shader a list: `new StorageBuffer<Person>([new Person(...), new Person(...)])`.
+
 ## What shaders can use
 
-- **Types:** `float`, `int`, `uint`, `bool`, `Vector2`, `Vector3`, `Vector4`, `Matrix4x4`, and structs of them. `Texture2D` for [textures](#textures).
+- **Types:** `float`, `int`, `uint`, `bool`, `Vector2`, `Vector3`, `Vector4`, `Matrix4x4`, and structs of them. `Texture2D` for [textures](#textures), and `StorageBuffer<T>` for [storage buffers](#storage-buffers).
 - **Code:** `if`, loops and math.
 - **Methods:** your own, in the shader or as static methods of other classes, also in other files with `#:include`. Methods of the shader can read its uniforms. `ref` and `out` parameters aren't there yet.
 - **Methods of structs:** `ray.At(2)`, and properties with code, such as `public float Area => Size.X * Size.Y;`. Also of the uniforms' struct, so the game can use them too. They can't change the struct, but can return a changed copy.
@@ -134,7 +164,7 @@ The package has an analyzer, so your editor shows these while you write. `assety
 | `BLSHADER0005` | A main function returns the wrong type | `VertexMain` returns the `[Position]`, and `FragmentMain` a `Vector4` |
 | `BLSHADER0006` | A field can't go from one stage to the next | `[Position]` is a `Vector4`. Other fields are numbers and vectors |
 | `BLSHADER0007` | Compute shaders can't be in C# yet | Write this one in HLSL |
-| `BLSHADER0011` | A parameter doesn't say whose uniforms it has | A shader has one constructor, and its parameters have `[VertexUniforms]` or `[FragmentUniforms]`. Only textures have neither |
+| `BLSHADER0011` | A parameter doesn't say whose uniforms it has | A shader has one constructor, and its parameters have `[VertexUniforms]` or `[FragmentUniforms]`. Only textures and storage buffers have neither |
 | `BLSHADER0012` | A type can't be in uniforms | Use numbers and vectors: a `uint` instead of a `bool`, and no structs in structs yet |
 | `BLSHADER0013` | A uniform goes across 16 bytes | GPUs can't read a vector that goes across a multiple of 16 bytes: move it, or put a `float` before it. Matrices start at a multiple of 16 bytes |
 | `BLSHADER0014` | A stage uses the uniforms of the other one | Give this stage uniforms of its own |
@@ -144,8 +174,9 @@ The package has an analyzer, so your editor shows these while you write. `assety
 | `BLSHADER0024` | A shader uses a field that can change | Use a local variable, a `const`, or a `static readonly` with its value |
 | `BLSHADER0025` | A shader can't use this struct | Structs need fields and no `[StructLayout]`, and only those of a `record struct` are made with a constructor |
 | `BLSHADER0026` | A method of a struct changes it | Change a copy and return that: `var moved = this; moved.Position += offset; return moved;` |
-| `BLSHADER0031` | The vertex stage uses a texture | Only the fragment stage can, for now |
-| `BLSHADER0032` | A texture is used as a value | A shader can only call `Sample`, or give the texture to a function. It can't be in a variable or a struct |
+| `BLSHADER0031` | A stage uses a texture or storage buffer that it can't have | For now, only the fragment stage can use textures, and only the vertex stage storage buffers |
+| `BLSHADER0032` | A texture or storage buffer is used as a value | A shader can only read it, or give it to a function. It can't be in a variable or a struct |
+| `BLSHADER0033` | A type can't be in a storage buffer | Use a `uint` instead of a `bool` |
 
 **Warnings:** the shader works, but could be better.
 
