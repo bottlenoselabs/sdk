@@ -35,7 +35,10 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
     /// <returns>The supported depth-stencil <see cref="GpuTextureFormat" />.</returns>
     public GpuTextureFormat SupportedDepthStencilTargetFormat { get; }
 
-    internal GpuDevice(ILogger<GpuDevice> logger, GpuDeviceOptions? options, bool? isEnabledPoolLeakTracking)
+    internal GpuDevice(
+        ILogger<GpuDevice> logger,
+        GpuDeviceOptions? options,
+        bool? isEnabledPoolLeakTracking)
     {
         ArgumentNullException.ThrowIfNull(logger);
         _logger = logger;

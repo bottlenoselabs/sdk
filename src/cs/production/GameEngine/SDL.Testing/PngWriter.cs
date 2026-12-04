@@ -14,7 +14,11 @@ internal static class PngWriter
     private const int BytesPerPixel = 4;
     private static readonly uint[] CrcTable = MakeCrcTable();
 
-    public static void Write(Stream stream, int width, int height, ReadOnlySpan<byte> pixels)
+    public static void Write(
+        Stream stream,
+        int width,
+        int height,
+        ReadOnlySpan<byte> pixels)
     {
         stream.Write([0x89, (byte)'P', (byte)'N', (byte)'G', (byte)'\r', (byte)'\n', 0x1A, (byte)'\n']);
 
@@ -41,7 +45,10 @@ internal static class PngWriter
         WriteChunk(stream, "IEND"u8, []);
     }
 
-    private static void WriteChunk(Stream stream, ReadOnlySpan<byte> type, ReadOnlySpan<byte> data)
+    private static void WriteChunk(
+        Stream stream,
+        ReadOnlySpan<byte> type,
+        ReadOnlySpan<byte> data)
     {
         Span<byte> number = stackalloc byte[4];
         BinaryPrimitives.WriteInt32BigEndian(number, data.Length);

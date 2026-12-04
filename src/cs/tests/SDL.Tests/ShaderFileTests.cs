@@ -80,7 +80,10 @@ public sealed class ShaderFileTests
     [InlineData(96, 68, false)]
     [InlineData(64, 64, true)]
     [InlineData(80, 64, false)]
-    public void UniformDataIsAsLargeAsTheShadersOrPadded(int pushedSize, int size, bool isRight)
+    public void UniformDataIsAsLargeAsTheShadersOrPadded(
+        int pushedSize,
+        int size,
+        bool isRight)
     {
         Assert.Equal(isRight, GpuDevice.IsUniformSizeRight(pushedSize, size));
     }

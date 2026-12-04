@@ -102,5 +102,9 @@ internal sealed class AssetList
     }
 
     // Name: relative to the Assets folder, such as Raw/Shaders/Sprite.hlsl. Path: the full path of the raw file
-    internal sealed record Asset(string Name, string Path, AssetStatus Status, string? Error);
+    internal sealed record Asset(
+        string Name,
+        string Path,
+        AssetStatus Status,
+        string? Error);
 }

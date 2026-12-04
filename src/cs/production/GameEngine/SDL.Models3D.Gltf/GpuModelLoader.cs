@@ -20,7 +20,10 @@ internal sealed partial class GpuModelLoader
     private readonly Dictionary<(int Image, bool IsSrgb), GpuTexture> _textures = [];
     private readonly Dictionary<GltfSampler, GpuSampler> _samplers = [];
 
-    private GpuModelLoader(GpuDevice device, GltfModel source, string name)
+    private GpuModelLoader(
+        GpuDevice device,
+        GltfModel source,
+        string name)
     {
         _device = device;
         _source = source;
@@ -31,7 +34,12 @@ internal sealed partial class GpuModelLoader
     /// <summary>
     ///     Attempts to read a model from the cooked assets and copy it to the GPU. If it fails, the reason is logged.
     /// </summary>
-    public static bool TryLoad(GpuDevice device, Assets assets, ILogger logger, string path, [NotNullWhen(true)] out GpuModelResources? resources)
+    public static bool TryLoad(
+        GpuDevice device,
+        Assets assets,
+        ILogger logger,
+        string path,
+        [NotNullWhen(true)] out GpuModelResources? resources)
     {
         resources = null;
         try
@@ -297,8 +305,14 @@ internal sealed partial class GpuModelLoader
     }
 
     [LoggerMessage(LogEventId.ModelLoadFailed, LogLevel.Error, "Loading the model {Path} failed: {Reason}")]
-    private static partial void LogLoadFailed(ILogger logger, string path, string reason);
+    private static partial void LogLoadFailed(
+        ILogger logger,
+        string path,
+        string reason);
 
     [LoggerMessage(LogEventId.ModelPartlyLoaded, LogLevel.Warning, "The model {Path} has {Ignored}, which aren't loaded")]
-    private static partial void LogPartlyLoaded(ILogger logger, string path, string ignored);
+    private static partial void LogPartlyLoaded(
+        ILogger logger,
+        string path,
+        string ignored);
 }

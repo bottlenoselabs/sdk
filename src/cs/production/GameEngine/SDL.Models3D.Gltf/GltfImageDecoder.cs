@@ -44,7 +44,11 @@ internal static unsafe class GltfImageDecoder
     /// <param name="height">The height from <see cref="GetSize" />.</param>
     /// <param name="pixels">Where to write the pixels, from the top left: 4 bytes for each.</param>
     /// <exception cref="InvalidDataException">The file is damaged.</exception>
-    public static void Decode(GltfImage image, int width, int height, Span<byte> pixels)
+    public static void Decode(
+        GltfImage image,
+        int width,
+        int height,
+        Span<byte> pixels)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(pixels.Length, checked(width * height * 4));
         fixed (byte* file = image.File.Span)
@@ -69,7 +73,12 @@ internal static unsafe class GltfImageDecoder
         }
     }
 
-    private static bool DecodePng(byte* file, int length, int width, int height, byte* destination)
+    private static bool DecodePng(
+        byte* file,
+        int length,
+        int width,
+        int height,
+        byte* destination)
     {
         var surface = SDL_LoadPNG_IO(SDL_IOFromMem(file, (ulong)length), true);
         if (surface == null)

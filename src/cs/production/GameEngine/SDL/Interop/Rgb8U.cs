@@ -42,7 +42,10 @@ public partial struct Rgb8U : IEquatable<Rgb8U>
     /// <param name="r">The red component value.</param>
     /// <param name="g">The green component value.</param>
     /// <param name="b">The blue component value.</param>
-    public Rgb8U(byte r, byte g, byte b)
+    public Rgb8U(
+        byte r,
+        byte g,
+        byte b)
     {
         R = r;
         G = g;

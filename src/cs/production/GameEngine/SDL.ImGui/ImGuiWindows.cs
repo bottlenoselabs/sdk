@@ -64,7 +64,10 @@ internal sealed unsafe class ImGuiWindows : IDisposable
     }
 
     // Where a position in a window is for ImGui
-    public Vector2 GetPosition(SDL_WindowID windowId, float x, float y)
+    public Vector2 GetPosition(
+        SDL_WindowID windowId,
+        float x,
+        float y)
     {
         var position = new Vector2(x, y);
         return IsEnabled ? position + GetPosition(SDL_GetWindowFromID(windowId)) : position;

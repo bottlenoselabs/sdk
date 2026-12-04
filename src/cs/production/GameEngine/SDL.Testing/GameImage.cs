@@ -28,7 +28,10 @@ public sealed class GameImage
     /// </summary>
     public ReadOnlyMemory<byte> Pixels => _pixels;
 
-    internal GameImage(int width, int height, byte[] pixels)
+    internal GameImage(
+        int width,
+        int height,
+        byte[] pixels)
     {
         Width = width;
         Height = height;
@@ -62,7 +65,11 @@ public sealed class GameImage
     /// <param name="height">The part's height.</param>
     /// <returns>The part.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The part is empty, or not all of it is in the image.</exception>
-    public GameImage Crop(int x, int y, int width, int height)
+    public GameImage Crop(
+        int x,
+        int y,
+        int width,
+        int height)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(x);
         ArgumentOutOfRangeException.ThrowIfNegative(y);

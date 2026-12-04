@@ -39,7 +39,12 @@ int AddVertex(Vector3 position, float radius)
     return trunk.AddVertex(position);
 }
 
-void Grow(int parent, Vector3 direction, float length, float radius, int depth)
+void Grow(
+    int parent,
+    Vector3 direction,
+    float length,
+    float radius,
+    int depth)
 {
     var position = trunk.Vertices[parent] + (direction * length);
     var end = AddVertex(position, radius);

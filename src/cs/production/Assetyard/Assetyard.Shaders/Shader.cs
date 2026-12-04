@@ -326,56 +326,80 @@ public abstract class Shader
 
     /// <summary>The value, but not below the minimum or above the maximum.</summary>
     [Hlsl("clamp")]
-    public static float Clamp(float value, float minimum, float maximum)
+    public static float Clamp(
+        float value,
+        float minimum,
+        float maximum)
     {
         return MathF.Min(MathF.Max(value, minimum), maximum);
     }
 
     /// <summary>The value, but not below the minimum or above the maximum. Each of the values on its own.</summary>
     [Hlsl("clamp")]
-    public static Vector2 Clamp(Vector2 value, Vector2 minimum, Vector2 maximum)
+    public static Vector2 Clamp(
+        Vector2 value,
+        Vector2 minimum,
+        Vector2 maximum)
     {
         return Vector2.Clamp(value, minimum, maximum);
     }
 
     /// <summary>The value, but not below the minimum or above the maximum. Each of the values on its own.</summary>
     [Hlsl("clamp")]
-    public static Vector3 Clamp(Vector3 value, Vector3 minimum, Vector3 maximum)
+    public static Vector3 Clamp(
+        Vector3 value,
+        Vector3 minimum,
+        Vector3 maximum)
     {
         return Vector3.Clamp(value, minimum, maximum);
     }
 
     /// <summary>The value, but not below the minimum or above the maximum. Each of the values on its own.</summary>
     [Hlsl("clamp")]
-    public static Vector4 Clamp(Vector4 value, Vector4 minimum, Vector4 maximum)
+    public static Vector4 Clamp(
+        Vector4 value,
+        Vector4 minimum,
+        Vector4 maximum)
     {
         return Vector4.Clamp(value, minimum, maximum);
     }
 
     /// <summary>From a, when the amount is 0, to b, when it is 1.</summary>
     [Hlsl("lerp")]
-    public static float Lerp(float a, float b, float amount)
+    public static float Lerp(
+        float a,
+        float b,
+        float amount)
     {
         return a + ((b - a) * amount);
     }
 
     /// <summary>From a, when the amount is 0, to b, when it is 1.</summary>
     [Hlsl("lerp")]
-    public static Vector2 Lerp(Vector2 a, Vector2 b, float amount)
+    public static Vector2 Lerp(
+        Vector2 a,
+        Vector2 b,
+        float amount)
     {
         return a + ((b - a) * amount);
     }
 
     /// <summary>From a, when the amount is 0, to b, when it is 1.</summary>
     [Hlsl("lerp")]
-    public static Vector3 Lerp(Vector3 a, Vector3 b, float amount)
+    public static Vector3 Lerp(
+        Vector3 a,
+        Vector3 b,
+        float amount)
     {
         return a + ((b - a) * amount);
     }
 
     /// <summary>From a, when the amount is 0, to b, when it is 1.</summary>
     [Hlsl("lerp")]
-    public static Vector4 Lerp(Vector4 a, Vector4 b, float amount)
+    public static Vector4 Lerp(
+        Vector4 a,
+        Vector4 b,
+        float amount)
     {
         return a + ((b - a) * amount);
     }
@@ -389,7 +413,10 @@ public abstract class Shader
 
     /// <summary>From 0 at the start to 1 at the end, slower near both.</summary>
     [Hlsl("smoothstep")]
-    public static float SmoothStep(float start, float end, float value)
+    public static float SmoothStep(
+        float start,
+        float end,
+        float value)
     {
         return SmoothStepCore(Saturate((value - start) / (end - start)));
     }

@@ -1,0 +1,15 @@
+<Project>
+
+  <!-- The analyzers that the packed SDKs bring, from source, for this repository's own projects. Not for the analyzers themselves, which can't
+       check themselves, nor for their tests, which reference them in their own way -->
+  <PropertyGroup>
+    <!-- A project can import both games/Directory.Build.targets and src/cs/Directory.Build.targets -->
+    <_HasSdkAnalyzersFromSource>true</_HasSdkAnalyzersFromSource>
+    <_IsSdkAnalyzersProject Condition=" $(MSBuildProjectName.StartsWith('Sdk.Analyzers')) ">true</_IsSdkAnalyzersProject>
+  </PropertyGroup>
+  <ItemGroup Condition=" '$(IsEnabledAnalyzers)' == 'true' AND '$(_IsSdkAnalyzersProject)' != 'true' ">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)Sdk.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../Sdk.Analyzers.CodeFixes/Sdk.Analyzers.CodeFixes.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

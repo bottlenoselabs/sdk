@@ -27,7 +27,10 @@ internal sealed class AssetyardProcess : IDisposable
     public int ExitCode => _process.ExitCode;
 
     // Returns null and why if it can't be started
-    public static AssetyardProcess? Start(IReadOnlyList<string> command, string projectFolder, out string? error)
+    public static AssetyardProcess? Start(
+        IReadOnlyList<string> command,
+        string projectFolder,
+        out string? error)
     {
         var startInfo = new ProcessStartInfo(command[0])
         {

@@ -11,9 +11,17 @@ namespace bottlenoselabs.SDL.Models3D.Gltf;
 /// <param name="Matrix">The same as a matrix, for nodes that have one instead. Those can't be animated.</param>
 /// <param name="MorphWeights">How much of each of its mesh's morph targets it has, when it isn't animated.</param>
 /// <param name="MorphNames">The names of those morph targets, when the file has them.</param>
-internal sealed record GltfNode(int Parent, GltfTransform Rest, Matrix4x4? Matrix, ImmutableArray<float> MorphWeights, ImmutableArray<string> MorphNames)
+internal sealed record GltfNode(
+    int Parent,
+    GltfTransform Rest,
+    Matrix4x4? Matrix,
+    ImmutableArray<float> MorphWeights,
+    ImmutableArray<string> MorphNames)
 {
-    public GltfNode(int parent, GltfTransform rest, Matrix4x4? matrix)
+    public GltfNode(
+        int parent,
+        GltfTransform rest,
+        Matrix4x4? matrix)
         : this(parent, rest, matrix, [], [])
     {
     }

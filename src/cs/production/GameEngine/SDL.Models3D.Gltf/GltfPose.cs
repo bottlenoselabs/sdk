@@ -29,7 +29,11 @@ internal sealed class GltfPose
     /// <summary>
     ///     Gets the matrix of each node in the model, from where each is relative to its parent.
     /// </summary>
-    public static void GetMatrices(GltfNode[] nodes, int[] order, ReadOnlySpan<GltfTransform> transforms, Span<Matrix4x4> matrices)
+    public static void GetMatrices(
+        GltfNode[] nodes,
+        int[] order,
+        ReadOnlySpan<GltfTransform> transforms,
+        Span<Matrix4x4> matrices)
     {
         foreach (var i in order)
         {
@@ -43,7 +47,11 @@ internal sealed class GltfPose
         SetToRest(_transforms, _weights);
     }
 
-    public bool TryBlend(string name, TimeSpan time, float weight, bool isLooping)
+    public bool TryBlend(
+        string name,
+        TimeSpan time,
+        float weight,
+        bool isLooping)
     {
         var animation = FindAnimation(name);
         if (animation == null)

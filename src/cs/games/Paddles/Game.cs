@@ -9,7 +9,10 @@ namespace Paddles;
 /// <summary>
 ///     The game: SDL calls <see cref="OnUpdate" /> and then <see cref="OnDraw" /> once per frame until the window is closed.
 /// </summary>
-internal sealed class Game(ApplicationOptions options, int? frameCount, string? screenshotFilePath) : Application(options)
+internal sealed class Game(
+    ApplicationOptions options,
+    int? frameCount,
+    string? screenshotFilePath) : Application(options)
 {
     private const int WinningScore = 7;
     private const float PaddleMargin = 36;

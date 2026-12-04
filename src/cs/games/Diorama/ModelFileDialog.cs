@@ -53,7 +53,10 @@ internal static unsafe partial class ModelFileDialog
 
     // On another thread on some platforms. No files if the user canceled, and no list if there can't be a dialog
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static void OnClosed(void* userData, CString* files, int filterIndex)
+    private static void OnClosed(
+        void* userData,
+        CString* files,
+        int filterIndex)
     {
         if (files == null)
         {

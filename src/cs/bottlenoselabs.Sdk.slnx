@@ -24,6 +24,8 @@
     <Project Path="production/GameEngine/SDL.Testing/SDL.Testing.csproj" />
   </Folder>
   <Folder Name="/production/Sdks/">
+    <Project Path="production/Sdks/Sdk.Analyzers/Sdk.Analyzers.csproj" />
+    <Project Path="production/Sdks/Sdk.Analyzers.CodeFixes/Sdk.Analyzers.CodeFixes.csproj" />
     <Project Path="production/Sdks/Sdk.GameApp/Sdk.GameApp.csproj" />
     <Project Path="production/Sdks/Sdk.Library/Sdk.Library.csproj" />
     <Project Path="production/Sdks/Sdk.Tests/Sdk.Tests.csproj" />
@@ -37,6 +39,7 @@
     <Project Path="tests/Assetyard.Tool.Tests/Assetyard.Tool.Tests.csproj" />
     <Project Path="tests/Editor.Tests/Editor.Tests.csproj" />
     <Project Path="tests/ImGui.Tests/ImGui.Tests.csproj" />
+    <Project Path="tests/Sdk.Analyzers.Tests/Sdk.Analyzers.Tests.csproj" />
     <Project Path="tests/SDL.ImGui.Tests/SDL.ImGui.Tests.csproj" />
     <Project Path="tests/SDL.Models3D.Gltf.Tests/SDL.Models3D.Gltf.Tests.csproj" />
     <Project Path="tests/SDL.Testing.Tests/SDL.Testing.Tests.csproj" />

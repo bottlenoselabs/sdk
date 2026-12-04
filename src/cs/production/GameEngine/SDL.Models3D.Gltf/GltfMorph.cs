@@ -9,7 +9,10 @@ namespace bottlenoselabs.SDL.Models3D.Gltf;
 /// <param name="Node">The index of the node that has the weights.</param>
 /// <param name="FirstVertex">The first of the part's vertices among those of all morphs in a pose.</param>
 /// <param name="Targets">The offsets of each vertex, for each target.</param>
-internal sealed record GltfMorph(int Node, int FirstVertex, GpuModelMorphOffset[][] Targets)
+internal sealed record GltfMorph(
+    int Node,
+    int FirstVertex,
+    GpuModelMorphOffset[][] Targets)
 {
     public int VertexCount => Targets[0].Length;
 }

@@ -30,7 +30,10 @@ public readonly record struct MouseMoveEvent
     public readonly MouseButtonState ButtonState;
 
     internal MouseMoveEvent(
-        Window window, Vector2 position, Vector2 positionDelta, MouseButtonState buttonState)
+        Window window,
+        Vector2 position,
+        Vector2 positionDelta,
+        MouseButtonState buttonState)
     {
         Window = window;
         Position = position;

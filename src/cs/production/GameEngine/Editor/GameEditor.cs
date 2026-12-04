@@ -27,7 +27,10 @@ public sealed class GameEditor : Disposable
     private readonly AssetsPanel _assetsPanel;
     private readonly ModelsPanel _modelsPanel;
 
-    private GameEditor(ImGuiOverlay overlay, AssetsPanel assetsPanel, ModelsPanel modelsPanel)
+    private GameEditor(
+        ImGuiOverlay overlay,
+        AssetsPanel assetsPanel,
+        ModelsPanel modelsPanel)
     {
         Overlay = overlay;
         _assetsPanel = assetsPanel;

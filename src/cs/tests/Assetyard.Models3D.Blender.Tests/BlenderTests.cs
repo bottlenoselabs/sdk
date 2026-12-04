@@ -48,7 +48,10 @@ public sealed class BlenderTests
         }
     }
 
-    private static Modifier Create(Type type, ModelObject target, bool isFirst)
+    private static Modifier Create(
+        Type type,
+        ModelObject target,
+        bool isFirst)
     {
         var modifier = (Modifier)Activator.CreateInstance(type)!;
         foreach (var property in type.GetProperties())
@@ -59,7 +62,10 @@ public sealed class BlenderTests
         return modifier;
     }
 
-    private static object CreateValue(Type type, ModelObject target, bool isFirst)
+    private static object CreateValue(
+        Type type,
+        ModelObject target,
+        bool isFirst)
     {
         if (type.IsEnum)
         {

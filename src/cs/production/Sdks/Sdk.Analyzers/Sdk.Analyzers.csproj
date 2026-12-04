@@ -1,0 +1,35 @@
+<!--
+  Code style rules that .NET's analyzers don't have, shipped inside every bottlenoselabs.Sdk.* package (content/CodeAnalysis/Analyzers), not as a
+  package of their own. ../Sdk.Analyzers.CodeFixes has their fixes, as compilers can't load what those need.
+  Targets netstandard2.0, as compilers load analyzers from it; the Roslyn version is the oldest a .NET 11 SDK's compiler loads.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <!-- It's loaded in other people's projects, next to their own analyzers -->
+    <AssemblyName>bottlenoselabs.Sdk.Analyzers</AssemblyName>
+    <RootNamespace>bottlenoselabs.Sdk.Analyzers</RootNamespace>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <IsPackable>false</IsPackable>
+    <!-- Compilers load analyzers into their own process: no NativeAOT, trimming or single file -->
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="4.14.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- The diagnostics' release notes, which Microsoft.CodeAnalysis.Analyzers checks -->
+  <ItemGroup>
+    <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
+    <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="bottlenoselabs.Sdk.Analyzers.CodeFixes" />
+  </ItemGroup>
+
+</Project>

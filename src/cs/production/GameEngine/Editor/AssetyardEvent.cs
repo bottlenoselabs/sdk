@@ -6,7 +6,12 @@ using System.Text.Json.Serialization;
 namespace bottlenoselabs.GameEngine.Editor;
 
 // A line that `assetyard watch --json` writes: Assetyard's LogEvent
-internal sealed record AssetyardEvent(string Type, string? Path = null, string? Asset = null, string? Message = null, bool IsError = false);
+internal sealed record AssetyardEvent(
+    string Type,
+    string? Path = null,
+    string? Asset = null,
+    string? Message = null,
+    bool IsError = false);
 
 // A line that it reads: a raw file to cook again
 internal sealed record CookRequest(string Path);

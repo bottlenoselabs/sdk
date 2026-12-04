@@ -9,7 +9,10 @@ namespace bottlenoselabs.SDL.Models3D.Gltf;
 [PublicAPI]
 public sealed class GpuModelAnimation
 {
-    internal GpuModelAnimation(string name, TimeSpan duration, ImmutableArray<GltfChannel> channels)
+    internal GpuModelAnimation(
+        string name,
+        TimeSpan duration,
+        ImmutableArray<GltfChannel> channels)
     {
         Name = name;
         Duration = duration;

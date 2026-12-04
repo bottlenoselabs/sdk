@@ -166,7 +166,10 @@ internal static class ModelCooker
     }
 
     // Runs a .model.cs script, a single-file C# app, which writes the model it describes to jsonPath (Model.Save)
-    private static bool RunScript(AssetProject project, string rawPath, string jsonPath)
+    private static bool RunScript(
+        AssetProject project,
+        string rawPath,
+        string jsonPath)
     {
         // The .NET CLI that runs Assetyard, when it does
         var dotnet = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH");
@@ -225,7 +228,10 @@ internal static class ModelCooker
         return textures;
     }
 
-    private static bool? Write(AssetProject project, string rawPath, string glbPath)
+    private static bool? Write(
+        AssetProject project,
+        string rawPath,
+        string glbPath)
     {
         var cookedPath = CookedPath(project, rawPath);
         var glb = File.ReadAllBytes(glbPath);

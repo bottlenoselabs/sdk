@@ -74,13 +74,20 @@ internal sealed class EditorConfigSeverities(IReadOnlyDictionary<SyntaxTree, Ana
         return GeneratedKind.Unknown;
     }
 
-    public override bool TryGetDiagnosticValue(SyntaxTree tree, string diagnosticId, CancellationToken cancellationToken, out ReportDiagnostic severity)
+    public override bool TryGetDiagnosticValue(
+        SyntaxTree tree,
+        string diagnosticId,
+        CancellationToken cancellationToken,
+        out ReportDiagnostic severity)
     {
         severity = ReportDiagnostic.Default;
         return files.TryGetValue(tree, out var options) && options.TreeOptions.TryGetValue(diagnosticId, out severity);
     }
 
-    public override bool TryGetGlobalDiagnosticValue(string diagnosticId, CancellationToken cancellationToken, out ReportDiagnostic severity)
+    public override bool TryGetGlobalDiagnosticValue(
+        string diagnosticId,
+        CancellationToken cancellationToken,
+        out ReportDiagnostic severity)
     {
         severity = ReportDiagnostic.Default;
         return false;

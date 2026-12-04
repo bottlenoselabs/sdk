@@ -13,7 +13,10 @@ internal static unsafe class TestScreenshot
     /// <summary>
     ///     Reads the last frame that was drawn into a window.
     /// </summary>
-    public static byte[] Take(Window window, out int width, out int height)
+    public static byte[] Take(
+        Window window,
+        out int width,
+        out int height)
     {
         if (window.Swapchain != null)
         {
@@ -64,7 +67,10 @@ internal static unsafe class TestScreenshot
         return surface;
     }
 
-    private static byte[] Download(GpuSwapchain swapchain, out int width, out int height)
+    private static byte[] Download(
+        GpuSwapchain swapchain,
+        out int width,
+        out int height)
     {
         var texture = swapchain.Texture;
         width = texture.Width;
@@ -133,14 +139,22 @@ internal static unsafe class TestScreenshot
         }
     }
 
-    private static byte[] Convert(SDL_Surface* surface, out int width, out int height)
+    private static byte[] Convert(
+        SDL_Surface* surface,
+        out int width,
+        out int height)
     {
         width = surface->w;
         height = surface->h;
         return Convert(surface->pixels, surface->pitch, surface->format, width, height);
     }
 
-    private static byte[] Convert(void* source, int sourcePitch, SDL_PixelFormat sourceFormat, int width, int height)
+    private static byte[] Convert(
+        void* source,
+        int sourcePitch,
+        SDL_PixelFormat sourceFormat,
+        int width,
+        int height)
     {
         var pixels = new byte[width * height * BytesPerPixel];
         fixed (byte* destination = pixels)

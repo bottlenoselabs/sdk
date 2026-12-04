@@ -6,9 +6,15 @@ namespace bottlenoselabs.SDL.Models3D.Gltf;
 /// <summary>
 ///     Where a node is, relative to its parent.
 /// </summary>
-internal record struct GltfTransform(Vector3 Translation, Quaternion Rotation, Vector3 Scale)
+internal record struct GltfTransform(
+    Vector3 Translation,
+    Quaternion Rotation,
+    Vector3 Scale)
 {
-    public static GltfTransform Lerp(in GltfTransform from, in GltfTransform to, float amount)
+    public static GltfTransform Lerp(
+        in GltfTransform from,
+        in GltfTransform to,
+        float amount)
     {
         return new GltfTransform(
             Vector3.Lerp(from.Translation, to.Translation, amount),

@@ -54,7 +54,11 @@ internal sealed unsafe class ModelRenderer : IDisposable
                    _device.SupportedDepthStencilTargetFormat, GpuTextureUsages.DepthStencilRenderTarget, width, height, out _depthTexture);
     }
 
-    public void Draw(GpuCommandBuffer commandBuffer, GpuModel model, GpuModelPose pose, OrbitCamera camera)
+    public void Draw(
+        GpuCommandBuffer commandBuffer,
+        GpuModel model,
+        GpuModelPose pose,
+        OrbitCamera camera)
     {
         if (Texture == null || _depthTexture == null || !pose.TryUpload(commandBuffer))
         {
@@ -127,7 +131,11 @@ internal sealed unsafe class ModelRenderer : IDisposable
         _pipelines.Clear();
     }
 
-    private static void DrawPart(GpuCommandBuffer commandBuffer, GpuRenderPass renderPass, GpuModelPart part, Vector3 cameraPosition)
+    private static void DrawPart(
+        GpuCommandBuffer commandBuffer,
+        GpuRenderPass renderPass,
+        GpuModelPart part,
+        Vector3 cameraPosition)
     {
         var material = part.Material;
         commandBuffer.PushFragmentShaderUniformData(new ModelFragmentUniforms(
@@ -192,7 +200,11 @@ internal sealed unsafe class ModelRenderer : IDisposable
         return true;
     }
 
-    private bool TryCreatePipeline(GpuGraphicsShader vertexShader, GpuGraphicsShader fragmentShader, bool isBlended, bool isDoubleSided)
+    private bool TryCreatePipeline(
+        GpuGraphicsShader vertexShader,
+        GpuGraphicsShader fragmentShader,
+        bool isBlended,
+        bool isDoubleSided)
     {
         using var options = new GpuGraphicsPipelineOptions
         {

@@ -36,7 +36,11 @@ internal static class Digits
         return (digitCount * DigitWidth) + ((digitCount - 1) * Spacing);
     }
 
-    public static void Draw(Renderer2D renderer, int number, float x, float y)
+    public static void Draw(
+        Renderer2D renderer,
+        int number,
+        float x,
+        float y)
     {
         foreach (var character in number.ToString(System.Globalization.CultureInfo.InvariantCulture))
         {
@@ -45,7 +49,11 @@ internal static class Digits
         }
     }
 
-    private static void DrawDigit(Renderer2D renderer, int digit, float x, float y)
+    private static void DrawDigit(
+        Renderer2D renderer,
+        int digit,
+        float x,
+        float y)
     {
         var segments = SegmentsOfDigit[digit];
         const float halfHeight = DigitHeight / 2;

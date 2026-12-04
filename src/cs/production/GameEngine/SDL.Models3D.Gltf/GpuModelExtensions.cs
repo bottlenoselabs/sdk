@@ -28,7 +28,10 @@ public static class GpuModelExtensions
     /// <param name="path">The model's path relative to <see cref="Assets.Directory" />, such as <c>Models/Crate.glb</c>.</param>
     /// <param name="model">If successful, the model; otherwise, <c>null</c>.</param>
     /// <returns><c>true</c> if the model was loaded; otherwise, <c>false</c>, and the reason is logged.</returns>
-    public static bool TryLoadModel(this GpuDevice device, string path, [NotNullWhen(true)] out GpuModel? model)
+    public static bool TryLoadModel(
+        this GpuDevice device,
+        string path,
+        [NotNullWhen(true)] out GpuModel? model)
     {
         ArgumentNullException.ThrowIfNull(device);
         ArgumentNullException.ThrowIfNull(path);
@@ -67,7 +70,10 @@ public static class GpuModelExtensions
     /// <param name="pose">The pose, copied to the GPU this frame with <see cref="GpuModelPose.TryUpload" />.</param>
     /// <param name="slotIndex">The index of the buffer among the vertex shader's storage buffers.</param>
     /// <exception cref="InvalidOperationException">The pose wasn't copied to the GPU.</exception>
-    public static void BindModelPose(this GpuRenderPass renderPass, GpuModelPose pose, int slotIndex = 0)
+    public static void BindModelPose(
+        this GpuRenderPass renderPass,
+        GpuModelPose pose,
+        int slotIndex = 0)
     {
         ArgumentNullException.ThrowIfNull(renderPass);
         ArgumentNullException.ThrowIfNull(pose);
@@ -84,7 +90,10 @@ public static class GpuModelExtensions
     /// <param name="pose">The pose, copied to the GPU this frame with <see cref="GpuModelPose.TryUpload" />.</param>
     /// <param name="slotIndex">The index of the buffer among the vertex shader's storage buffers.</param>
     /// <exception cref="InvalidOperationException">The pose wasn't copied to the GPU.</exception>
-    public static void BindModelMorphTargets(this GpuRenderPass renderPass, GpuModelPose pose, int slotIndex = 1)
+    public static void BindModelMorphTargets(
+        this GpuRenderPass renderPass,
+        GpuModelPose pose,
+        int slotIndex = 1)
     {
         ArgumentNullException.ThrowIfNull(renderPass);
         ArgumentNullException.ThrowIfNull(pose);
@@ -99,7 +108,10 @@ public static class GpuModelExtensions
     /// <param name="renderPass">The render pass.</param>
     /// <param name="texture">The texture.</param>
     /// <param name="slotIndex">The index of the texture among the fragment shader's textures.</param>
-    public static void BindModelTexture(this GpuRenderPass renderPass, GpuModelTexture texture, int slotIndex = 0)
+    public static void BindModelTexture(
+        this GpuRenderPass renderPass,
+        GpuModelTexture texture,
+        int slotIndex = 0)
     {
         ArgumentNullException.ThrowIfNull(renderPass);
         ArgumentNullException.ThrowIfNull(texture);
@@ -115,7 +127,10 @@ public static class GpuModelExtensions
     /// <param name="part">The part.</param>
     /// <param name="instanceCount">The number of instances to draw.</param>
     /// <exception cref="InvalidOperationException">No graphics pipeline is bound.</exception>
-    public static void DrawModelPart(this GpuRenderPass renderPass, GpuModelPart part, int instanceCount = 1)
+    public static void DrawModelPart(
+        this GpuRenderPass renderPass,
+        GpuModelPart part,
+        int instanceCount = 1)
     {
         ArgumentNullException.ThrowIfNull(renderPass);
         ArgumentNullException.ThrowIfNull(part);

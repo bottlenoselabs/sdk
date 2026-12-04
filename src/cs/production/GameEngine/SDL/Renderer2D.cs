@@ -297,7 +297,11 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
     /// <param name="y1">The y coordinate of the start point.</param>
     /// <param name="x2">The x coordinate of the end point.</param>
     /// <param name="y2">The y coordinate of the end point.</param>
-    public void RenderLine(float x1, float y1, float x2, float y2)
+    public void RenderLine(
+        float x1,
+        float y1,
+        float x2,
+        float y2)
     {
         var isSuccess = SDL_RenderLine(HandleTyped, x1, y1, x2, y2);
         if (!isSuccess)

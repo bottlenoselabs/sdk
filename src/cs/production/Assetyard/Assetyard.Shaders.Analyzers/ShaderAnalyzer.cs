@@ -79,7 +79,11 @@ public sealed class ShaderAnalyzer : DiagnosticAnalyzer
     }
 
     // Not when the file has errors of C# itself: those come first, and the same code would have two
-    private static void ReportError(SemanticModelAnalysisContext context, DiagnosticDescriptor descriptor, Location location, string message)
+    private static void ReportError(
+        SemanticModelAnalysisContext context,
+        DiagnosticDescriptor descriptor,
+        Location location,
+        string message)
     {
         var model = location.SourceTree == context.SemanticModel.SyntaxTree || location.SourceTree == null
             ? context.SemanticModel

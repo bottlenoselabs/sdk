@@ -41,7 +41,10 @@ internal sealed unsafe class TestInput : IDisposable
         _texts.Clear();
     }
 
-    public static void Resize(Window window, int width, int height)
+    public static void Resize(
+        Window window,
+        int width,
+        int height)
     {
         // The window system changes the size, and SDL then sends the events
         if (!SDL_SetWindowSize(window.HandleTyped, width, height))
@@ -68,7 +71,11 @@ internal sealed unsafe class TestInput : IDisposable
         }
     }
 
-    public static void SetKey(Window window, uint key, bool isDown, bool isRepeat)
+    public static void SetKey(
+        Window window,
+        uint key,
+        bool isDown,
+        bool isRepeat)
     {
         uint modifiers = SDL_GetModState().Data;
         var modifier = GetModifier(key);
@@ -107,7 +114,10 @@ internal sealed unsafe class TestInput : IDisposable
         Push(ref e);
     }
 
-    public void MoveMouse(Window window, Vector2 position, bool isTouch = false)
+    public void MoveMouse(
+        Window window,
+        Vector2 position,
+        bool isTouch = false)
     {
         var e = default(SDL_Event);
         e.motion.type = SDL_EventType.SDL_EVENT_MOUSE_MOTION;
@@ -122,7 +132,12 @@ internal sealed unsafe class TestInput : IDisposable
         Push(ref e);
     }
 
-    public void SetMouseButton(Window window, MouseButton button, bool isDown, byte clicks, bool isTouch = false)
+    public void SetMouseButton(
+        Window window,
+        MouseButton button,
+        bool isDown,
+        byte clicks,
+        bool isTouch = false)
     {
         // SDL's numbers are the same as MouseButton's
         var mask = 1u << ((int)button - 1);
@@ -154,7 +169,11 @@ internal sealed unsafe class TestInput : IDisposable
         Push(ref e);
     }
 
-    public void Touch(Window window, int finger, TestTouchPhase phase, Vector2 position)
+    public void Touch(
+        Window window,
+        int finger,
+        TestTouchPhase phase,
+        Vector2 position)
     {
         var isKnown = _fingers.TryGetValue(finger, out var previousPosition);
         if (isKnown == (phase == TestTouchPhase.Down))
@@ -223,7 +242,10 @@ internal sealed unsafe class TestInput : IDisposable
         _ = SDL_DetachVirtualJoystick(new SDL_JoystickID { Data = gamepad });
     }
 
-    public void SetGamepadButton(uint gamepad, int button, bool isDown)
+    public void SetGamepadButton(
+        uint gamepad,
+        int button,
+        bool isDown)
     {
         if (!SDL_SetJoystickVirtualButton(GetJoystick(gamepad), button, isDown))
         {
@@ -231,7 +253,10 @@ internal sealed unsafe class TestInput : IDisposable
         }
     }
 
-    public void SetGamepadAxis(uint gamepad, int axis, short value)
+    public void SetGamepadAxis(
+        uint gamepad,
+        int axis,
+        short value)
     {
         if (!SDL_SetJoystickVirtualAxis(GetJoystick(gamepad), axis, value))
         {
@@ -240,7 +265,11 @@ internal sealed unsafe class TestInput : IDisposable
     }
 
     // SDL makes the first finger a mouse too, unless the game turns that off, but not for events that are pushed
-    private void TouchAsMouse(Window window, int finger, TestTouchPhase phase, Vector2 position)
+    private void TouchAsMouse(
+        Window window,
+        int finger,
+        TestTouchPhase phase,
+        Vector2 position)
     {
         if (phase == TestTouchPhase.Down && _mouseFinger == null && SDL_GetHintBoolean(SDL_HINT_TOUCH_MOUSE_EVENTS, true))
         {

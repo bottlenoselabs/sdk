@@ -9,7 +9,10 @@ namespace bottlenoselabs.Assetyard.Shaders.Analyzers;
 ///     Something in a shader that can't be translated. Only inside <see cref="ShaderTranslator" />, which goes on with the next function.
 /// </summary>
 #pragma warning disable CA1032, CA1064 // It never leaves ShaderTranslator, and always has a location
-internal sealed class ShaderException(DiagnosticDescriptor descriptor, Location location, string message) : Exception(message)
+internal sealed class ShaderException(
+    DiagnosticDescriptor descriptor,
+    Location location,
+    string message) : Exception(message)
 {
     public DiagnosticDescriptor Descriptor { get; } = descriptor;
 

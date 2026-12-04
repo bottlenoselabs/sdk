@@ -44,6 +44,8 @@ src/cs/
       Sdk.WebApi/Sdk/      The entry points for bottlenoselabs.Sdk.WebApi
       Sdk.WebApp/Sdk/      The entry points for bottlenoselabs.Sdk.WebApp
       Sdk.GameApp/Sdk/     The entry points for bottlenoselabs.Sdk.GameApp
+      Sdk.Analyzers/       Our own code style rules. In every SDK package
+      Sdk.Analyzers.CodeFixes/  Their fixes, for editors and `dotnet format`. In every SDK package
       SdkPackage.targets   How the SDK packages are packed
       Templates/           bottlenoselabs.Templates: the bl-game, bl-webapp and bl-lib templates
     GameEngine/          What games are made of: SDL for C#, and what builds on it
@@ -73,6 +75,7 @@ src/cs/
   tests/ImGui.Tests/     Unit tests for ImGui and its bindings; skipped without the native library in lib/
   tests/Assetyard.Models3D.Blender.Tests/  Unit tests for Assetyard.Models3D.Blender; some need Blender, and are skipped without it
   tests/Assetyard.Tool.Tests/  Unit tests for Assetyard's translation of C# shaders, and for Assetyard.Shaders
+  tests/Sdk.Analyzers.Tests/  Unit tests for the SDKs' own code style rules and their fixes
   tests/Consumers/       Test projects that use the packed SDKs, and test.sh
   tests/Assetyard/       Raw assets for Assetyard to cook, and test.sh, which installs the packed tool and runs it
   tests/ShaderCrossNative/  An app that compiles a shader with the packed SDL.ShaderCross.Native, and test.sh
@@ -115,6 +118,44 @@ In the early targets, only set a property when it's empty (`Condition=" '$(Publi
 Every package carries a copy of `Sdks/Content/` as `content/`, so a project only needs the one package it uses. This repository's own projects use `Microsoft.NET.Sdk` and import the shared files directly through `src/cs/Directory.Build.props`. Its test projects, those named `*.Tests`, also get the settings of `Sdk.Tests`, through `src/cs/tests/Directory.Build.props`.
 
 The SDKs must never put Bottlenose Labs' name on other people's projects: no company, authors, copyright, package ID prefix, icon or file header by default. This repository sets its own identity in `src/cs/Directory.Build.props` and `.editorconfig`, the same way any other organization would. The tests fail if that identity leaks into a consumer project or into a repository created from a template.
+
+## Code style rules
+
+Rules in the build are how we keep code readable, whether a person or an AI tool writes it: both see what's wrong right away. For a new rule, use the first of these that can do it:
+
+1. An analyzer that's built into .NET. Turn it on in `Content/CodeAnalysis/CodeAnalysis.globalconfig`.
+2. An analyzer that others maintain, if it's worth a package in every project.
+3. Our own. Use the same setting names as JetBrains' tools when they have the same rule, and write a fix so `dotnet format` can change existing code.
+
+Our own rules for all C# code are in `Sdks/Sdk.Analyzers`, with IDs that start with `BLSTYLE`. Those for shaders are in `Assetyard/Assetyard.Shaders.Analyzers`. When .NET gets a rule that does the same as one of ours, use .NET's and delete ours.
+
+A new rule can break the build of every project that updates its SDK. Say so in the pull request, with how to fix the code and how to turn the rule off.
+
+This repository's projects use the analyzers from source, through `Sdks/Sdk.Analyzers/FromSource.targets`.
+
+## Upgrading .NET
+
+For a new major version, such as from .NET 11 to 12. These steps are for people and AI tools alike:
+
+1. Read what's new in [.NET](https://learn.microsoft.com/dotnet/core/whats-new/) and [C#](https://learn.microsoft.com/dotnet/csharp/whats-new/), and all the [breaking changes](https://learn.microsoft.com/dotnet/core/compatibility/breaking-changes), also those of the SDK, MSBuild and NuGet. Read the pages themselves: what an AI tool remembers can be older than the release.
+2. List the new analyzers. The .NET SDK has the rules of each version, so compare them, here for 11 and 12:
+
+   ```bash
+   config="$(dotnet msbuild src/cs/production/GameEngine/SDL -getProperty:MSBuildSDKsPath)/Microsoft.NET.Sdk/analyzers/build/config"
+   diff "$config/analysislevel_11_all.globalconfig" "$config/analysislevel_12_all.globalconfig"
+   ```
+
+   That has the `CA` rules. For the `IDE` rules and their options, read the [code style rules](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/).
+3. For each new rule, decide whether it stays on: `AnalysisMode` is `all`, so new `CA` rules are errors at once. Turn one off in `CodeAnalysis.globalconfig` only with a comment that says why.
+4. Check whether a new rule replaces one of [our own](#code-style-rules), and whether the reasons for the rules that are turned off still hold.
+5. Look for settings in `Sdks/Content/` that are now .NET's default, and for workarounds that aren't needed anymore. Delete them.
+6. Update the version everywhere: `git grep -nE "net11\.0|11\.0\.|\.NET 11"` finds `global.json`, the projects, the bindings' configuration, the workflows and the docs. Some things follow from it:
+   - the oldest macOS and Linux that .NET supports: `GameAppMinimumMacOSVersion`, and where CI builds the native libraries;
+   - Roslyn in the analyzer projects, which has to be one that the oldest supported compiler loads, and in `Assetyard.Tool`, which compiles shaders with the newest C#.
+7. Build, then run the unit tests and [the script below](#testing). Run the games' tests on a computer with a GPU, because CI skips them.
+8. In the pull request, list the new rules and what was decided for each, what was deleted, and what breaks for projects that use the SDKs.
+
+For a new feature band or patch, such as 11.0.200, steps 1, 6 and 7 are enough, with its release notes instead.
 
 ## Testing
 

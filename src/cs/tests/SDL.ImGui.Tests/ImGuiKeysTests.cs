@@ -19,7 +19,10 @@ public sealed class ImGuiKeysTests
     [InlineData(KeyboardKey.Return, SDL_Scancode.SDL_SCANCODE_RETURN, ImGuiKey.ImGuiKey_Enter)]
     [InlineData(KeyboardKey.Minus, SDL_Scancode.SDL_SCANCODE_MINUS, ImGuiKey.ImGuiKey_Minus)]
     [InlineData(KeyboardKey.LeftControl, SDL_Scancode.SDL_SCANCODE_LCTRL, ImGuiKey.ImGuiKey_LeftCtrl)]
-    public void KeysAreTheSame(KeyboardKey key, SDL_Scancode scancode, ImGuiKey expected)
+    public void KeysAreTheSame(
+        KeyboardKey key,
+        SDL_Scancode scancode,
+        ImGuiKey expected)
     {
         Assert.Equal(expected, ImGuiKeys.Get(key, scancode));
     }

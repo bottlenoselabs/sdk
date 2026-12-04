@@ -11,7 +11,11 @@ namespace Diorama;
 ///     What the vertex shader is given for each part: the same as VertexUniforms in Model.hlsl.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
-internal record struct VertexUniforms(Matrix4x4 Transform, Matrix4x4 NormalTransform, int FirstJoint, int FirstMorphVertex);
+internal record struct VertexUniforms(
+    Matrix4x4 Transform,
+    Matrix4x4 NormalTransform,
+    int FirstJoint,
+    int FirstMorphVertex);
 
 /// <summary>
 ///     What the fragment shader is given for each part: the same as FragmentUniforms in Model.hlsl.

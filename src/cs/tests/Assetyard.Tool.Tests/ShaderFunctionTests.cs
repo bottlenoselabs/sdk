@@ -43,7 +43,11 @@ public sealed class ShaderFunctionTests
         Assert.Equal((0, 0.5f, 1), (Shader.SmoothStep(1, 3, 0), Shader.SmoothStep(1, 3, 2), Shader.SmoothStep(1, 3, 4)));
     }
 
-    private static void Check(Func<float, float> number, Func<Vector2, Vector2> vector2, Func<Vector3, Vector3> vector3, Func<Vector4, Vector4> vector4)
+    private static void Check(
+        Func<float, float> number,
+        Func<Vector2, Vector2> vector2,
+        Func<Vector3, Vector3> vector3,
+        Func<Vector4, Vector4> vector4)
     {
         var expected = new Vector4(number(A.X), number(A.Y), number(A.Z), number(A.W));
         Assert.True((expected - vector4(A)).Length() < 0.0001f);

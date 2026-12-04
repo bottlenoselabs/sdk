@@ -17,7 +17,12 @@ namespace Diorama;
 /// <summary>
 ///     Draws any model, from the cooked assets or from anywhere else, with one light, a camera that the mouse turns, and windows over it with tools and how fast it is.
 /// </summary>
-internal sealed partial class Game(ApplicationOptions options, string modelPath, string? screenshotPath, bool isShowingTools, string? settingsPath) : Application(options)
+internal sealed partial class Game(
+    ApplicationOptions options,
+    string modelPath,
+    string? screenshotPath,
+    bool isShowingTools,
+    string? settingsPath) : Application(options)
 {
     private const int Width = 1280;
     private const int Height = 720;

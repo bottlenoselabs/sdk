@@ -49,7 +49,11 @@ public partial struct Rgba32F : IEquatable<Rgba32F>
     /// <param name="g">The green component value.</param>
     /// <param name="b">The blue component value.</param>
     /// <param name="a">The alpha component value.</param>
-    public Rgba32F(float r, float g, float b, float a)
+    public Rgba32F(
+        float r,
+        float g,
+        float b,
+        float a)
     {
         R = r;
         G = g;

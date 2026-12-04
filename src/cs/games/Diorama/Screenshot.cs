@@ -71,7 +71,12 @@ internal static unsafe class Screenshot
         }
     }
 
-    private static bool TrySave(void* pixels, GpuTextureFormat format, int width, int height, string filePath)
+    private static bool TrySave(
+        void* pixels,
+        GpuTextureFormat format,
+        int width,
+        int height,
+        string filePath)
     {
         var pixelFormat = SDL_GetPixelFormatFromGPUTextureFormat((SDL_GPUTextureFormat)format);
         var surface = SDL_CreateSurfaceFrom(width, height, pixelFormat, pixels, width * 4);

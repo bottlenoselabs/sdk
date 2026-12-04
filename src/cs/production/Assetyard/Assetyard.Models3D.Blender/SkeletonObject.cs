@@ -30,7 +30,11 @@ public sealed class SkeletonObject : ModelObject
     /// <param name="head">Where the bone starts, and turns around, relative to the skeleton.</param>
     /// <param name="tail">Where the bone ends, relative to the skeleton.</param>
     /// <param name="parent">The bone that this one moves with.</param>
-    public Bone AddBone(string name, Vector3 head, Vector3 tail, Bone? parent = null)
+    public Bone AddBone(
+        string name,
+        Vector3 head,
+        Vector3 tail,
+        Bone? parent = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
         if (_bones.Any(bone => bone.Name == name))

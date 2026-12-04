@@ -38,7 +38,11 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
     private uint _hoveredWindowId;
     private int _mouseLeaveFrame = int.MaxValue;
 
-    private ImGuiOverlay(GpuDevice device, Window window, ImGuiRenderer renderer, string? settingsPath)
+    private ImGuiOverlay(
+        GpuDevice device,
+        Window window,
+        ImGuiRenderer renderer,
+        string? settingsPath)
     {
         _window = window;
         _renderer = renderer;
@@ -484,5 +488,8 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
         LogEventId.SettingsNotSaved,
         LogLevel.Warning,
         "The positions of ImGui's windows aren't saved, because the folder for {Path} can't be created: {Reason}")]
-    private static partial void LogSettingsNotSaved(ILogger logger, string path, string reason);
+    private static partial void LogSettingsNotSaved(
+        ILogger logger,
+        string path,
+        string reason);
 }

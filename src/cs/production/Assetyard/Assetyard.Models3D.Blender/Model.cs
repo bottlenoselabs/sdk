@@ -44,7 +44,10 @@ public sealed class Model
     /// <param name="name">The object's name, unique in the model.</param>
     /// <param name="mesh">The mesh, which can still be changed afterwards.</param>
     /// <param name="materials">The materials. Faces have the first one unless they say otherwise.</param>
-    public MeshObject AddMesh(string name, Mesh mesh, params Material[] materials)
+    public MeshObject AddMesh(
+        string name,
+        Mesh mesh,
+        params Material[] materials)
     {
         ArgumentNullException.ThrowIfNull(mesh);
         ArgumentNullException.ThrowIfNull(materials);
@@ -180,7 +183,11 @@ public sealed class Model
     }
 
     // Blender reads more kinds of images, but .glb files only have these
-    private static void WriteTexture(Utf8JsonWriter json, Material material, string property, string? path)
+    private static void WriteTexture(
+        Utf8JsonWriter json,
+        Material material,
+        string property,
+        string? path)
     {
         if (path != null && Path.GetExtension(path).ToUpperInvariant() is not (".PNG" or ".JPG" or ".JPEG"))
         {

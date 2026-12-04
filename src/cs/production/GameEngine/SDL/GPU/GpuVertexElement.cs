@@ -11,4 +11,7 @@ namespace bottlenoselabs.SDL;
 /// <param name="Format">The element's format.</param>
 /// <param name="Offset">The element's offset, in bytes, from the start of the vertex.</param>
 [PublicAPI]
-public readonly record struct GpuVertexElement(int Location, GpuVertexElementFormat Format, int Offset);
+public readonly record struct GpuVertexElement(
+    int Location,
+    GpuVertexElementFormat Format,
+    int Offset);

@@ -24,7 +24,10 @@ public sealed unsafe partial class GpuDevice
     /// <param name="stage">Which of the shader's stages to load.</param>
     /// <param name="shader">If successful, the shader; otherwise, <c>null</c>.</param>
     /// <returns><c>true</c> if the shader was loaded; otherwise, <c>false</c>, and the reason is logged.</returns>
-    public bool TryLoadGraphicsShader(string name, GpuGraphicsShaderStage stage, [NotNullWhen(true)] out GpuGraphicsShader? shader)
+    public bool TryLoadGraphicsShader(
+        string name,
+        GpuGraphicsShaderStage stage,
+        [NotNullWhen(true)] out GpuGraphicsShader? shader)
     {
         shader = null;
         if (!TryReadShaderAsset(name, out var file) ||
@@ -263,7 +266,10 @@ public sealed unsafe partial class GpuDevice
         return true;
     }
 
-    private bool TryCreateComputeShaderHandle(string name, ShaderFile file, out SDL_GPUComputePipeline* handle)
+    private bool TryCreateComputeShaderHandle(
+        string name,
+        ShaderFile file,
+        out SDL_GPUComputePipeline* handle)
     {
         handle = null;
         if (!TryGetCode(name, file, ShaderFileStage.Compute, out var shader, out var code))
@@ -351,7 +357,10 @@ public sealed unsafe partial class GpuDevice
     ///     Logs an error when the uniform data that was pushed isn't as large as what's in the shaders' uniform buffers: what the shaders
     ///     read is then wrong. Once for a pipeline, until it's created again: hot reload can cause it, and fix it.
     /// </summary>
-    internal void CheckUniformSizes(GpuGraphicsPipeline pipeline, ReadOnlySpan<int> vertexSizes, ReadOnlySpan<int> fragmentSizes)
+    internal void CheckUniformSizes(
+        GpuGraphicsPipeline pipeline,
+        ReadOnlySpan<int> vertexSizes,
+        ReadOnlySpan<int> fragmentSizes)
     {
         if (!pipeline.IsUniformSizeErrorLogged)
         {
@@ -387,7 +396,12 @@ public sealed unsafe partial class GpuDevice
     }
 
     [LoggerMessage(LogEventId.UniformSizeWrong, LogLevel.Error, "The shader {Name} reads wrong uniform data: its {Stage} stage has {Size} bytes in uniform buffer {Slot}, and the game pushed {PushedSize}. Make the C# struct the same as the shader's cbuffer")]
-    private partial void LogUniformSizeWrong(string name, GpuGraphicsShaderStage stage, int slot, int size, int pushedSize);
+    private partial void LogUniformSizeWrong(
+        string name,
+        GpuGraphicsShaderStage stage,
+        int slot,
+        int size,
+        int pushedSize);
 
     [LoggerMessage(LogEventId.ShaderLoadFailed, LogLevel.Error, "Loading the shader {Name} failed: {Reason}")]
     private partial void LogShaderLoadFailed(string name, string reason);

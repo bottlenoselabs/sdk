@@ -23,7 +23,10 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
         _device = device;
     }
 
-    public static bool TryCreate(GpuDevice device, GpuTextureFormat targetFormat, [NotNullWhen(true)] out ImGuiRenderer? renderer)
+    public static bool TryCreate(
+        GpuDevice device,
+        GpuTextureFormat targetFormat,
+        [NotNullWhen(true)] out ImGuiRenderer? renderer)
     {
         renderer = new ImGuiRenderer(device);
         if (renderer.TryCreatePipeline(targetFormat) && renderer.TryCreateSampler())
@@ -57,7 +60,11 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
         _gameTextures.Clear();
     }
 
-    public void Draw(ImDrawData* drawData, GpuCommandBuffer commandBuffer, GpuTexture target, GpuRenderTargetLoadOperation loadOperation)
+    public void Draw(
+        ImDrawData* drawData,
+        GpuCommandBuffer commandBuffer,
+        GpuTexture target,
+        GpuRenderTargetLoadOperation loadOperation)
     {
         // The textures even when there's nothing to draw: ImGui waits for them
         if (!TryUpdateTextures(drawData, commandBuffer) ||
@@ -104,7 +111,11 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
         _pipeline?.Dispose();
     }
 
-    private void DrawLists(ImDrawData* drawData, GpuCommandBuffer commandBuffer, GpuRenderPass renderPass, GpuTexture target)
+    private void DrawLists(
+        ImDrawData* drawData,
+        GpuCommandBuffer commandBuffer,
+        GpuRenderPass renderPass,
+        GpuTexture target)
     {
         var scale = new Vector2(2) / drawData->DisplaySize;
         commandBuffer.PushVertexShaderUniformData(new Uniforms(scale, -Vector2.One - (drawData->DisplayPos * scale)));

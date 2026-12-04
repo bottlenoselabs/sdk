@@ -22,7 +22,12 @@ internal sealed class PerformanceWindow
     ///     Shows the window.
     /// </summary>
     /// <returns><c>true</c> if the user changed <paramref name="isWaitingForScreen" />; otherwise, <c>false</c>.</returns>
-    public bool Show(FrameTimes times, MemoryHistory memory, ModelInfo model, int drawCount, out bool isWaitingForScreen)
+    public bool Show(
+        FrameTimes times,
+        MemoryHistory memory,
+        ModelInfo model,
+        int drawCount,
+        out bool isWaitingForScreen)
     {
         var isChanged = false;
         Gui.SetNextWindowPosition(new Vector2(956, 16));
@@ -79,7 +84,10 @@ internal sealed class PerformanceWindow
     }
 
     // The first line is the highest. The chart ends a bit above it, so that it isn't at the edge
-    private static void ShowMemoryChart(string label, MemoryHistory memory, ReadOnlySpan<GuiPlotLine> lines)
+    private static void ShowMemoryChart(
+        string label,
+        MemoryHistory memory,
+        ReadOnlySpan<GuiPlotLine> lines)
     {
         var highest = 0f;
         foreach (var value in lines[0].Values.Span)

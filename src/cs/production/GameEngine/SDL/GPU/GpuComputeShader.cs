@@ -16,7 +16,10 @@ public sealed unsafe class GpuComputeShader : GpuResource<SDL_GPUComputePipeline
     /// </summary>
     public string? AssetName { get; }
 
-    internal GpuComputeShader(GpuDevice device, SDL_GPUComputePipeline* handle, string? assetName = null)
+    internal GpuComputeShader(
+        GpuDevice device,
+        SDL_GPUComputePipeline* handle,
+        string? assetName = null)
         : base(device, handle)
     {
         AssetName = assetName;

@@ -11,4 +11,7 @@ namespace bottlenoselabs.ImGui;
 /// <param name="Values">The numbers, from left to right.</param>
 /// <param name="Color">The line's color: red, green, blue and alpha, from 0 to 1.</param>
 /// <param name="IsBars">Whether to show a bar for each number instead of a line, such as for when something happened.</param>
-public readonly record struct GuiPlotLine(ReadOnlyMemory<float> Values, Vector4 Color, bool IsBars = false);
+public readonly record struct GuiPlotLine(
+    ReadOnlyMemory<float> Values,
+    Vector4 Color,
+    bool IsBars = false);

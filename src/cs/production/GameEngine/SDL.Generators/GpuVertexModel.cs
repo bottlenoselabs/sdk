@@ -22,7 +22,10 @@ internal sealed record GpuVertexModel(
 /// <summary>
 ///     One field of a vertex type: one vertex element.
 /// </summary>
-internal sealed record GpuVertexFieldModel(string Name, string FullyQualifiedTypeName, string Format);
+internal sealed record GpuVertexFieldModel(
+    string Name,
+    string FullyQualifiedTypeName,
+    string Format);
 
 /// <summary>
 ///     A diagnostic, with its location as values instead of a <see cref="Location" />, which holds on to a syntax tree.
@@ -34,7 +37,10 @@ internal sealed record DiagnosticModel(
     LinePositionSpan LineSpan,
     EquatableArray<string> Arguments)
 {
-    public static DiagnosticModel Create(DiagnosticDescriptor descriptor, Location? location, params string[] arguments)
+    public static DiagnosticModel Create(
+        DiagnosticDescriptor descriptor,
+        Location? location,
+        params string[] arguments)
     {
         var lineSpan = location?.GetLineSpan() ?? default;
         return new DiagnosticModel(
