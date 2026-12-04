@@ -186,6 +186,104 @@ public sealed class GpuExamplesTests
     }
 
     [Fact]
+    public void DrawIndirect()
+    {
+        using var game = Start("DrawIndirect");
+        var screenshot = game.TakeScreenshot();
+
+        // The square
+        AssertColor(new Rgba8U(247, 215, 223, 255), screenshot, (20, 60));
+        AssertColor(new Rgba8U(127, 111, 239, 255), screenshot, (320, 30));
+        AssertColor(new Rgba8U(8, 24, 223, 255), screenshot, (620, 60));
+
+        // The triangles on the left and the right, which are mirrored
+        AssertColor(new Rgba8U(191, 32, 32, 255), screenshot, (160, 120));
+        AssertColor(new Rgba8U(42, 170, 43, 255), screenshot, (80, 400));
+        AssertColor(new Rgba8U(42, 42, 171, 255), screenshot, (240, 400));
+        AssertColor(new Rgba8U(191, 32, 32, 255), screenshot, (480, 120));
+        AssertColor(new Rgba8U(42, 43, 170, 255), screenshot, (400, 400));
+        AssertColor(new Rgba8U(42, 171, 42, 255), screenshot, (560, 400));
+    }
+
+    [Fact]
+    public void CopyAndReadback()
+    {
+        using var game = Start("CopyAndReadback");
+        Assert.Equal("(17) CopyAndReadback: the texture's copy is the same, the buffer's copy is the same", game.GetWindows()[0].Title);
+
+        var screenshot = game.TakeScreenshot();
+        AssertColor(new Rgba8U(153, 229, 80, 255), screenshot, (170, 112));
+        AssertColor(Black, screenshot, (150, 127));
+        Assert.Equal(0, screenshot.Crop(0, 0, 320, 240).CountDifferentPixels(screenshot.Crop(320, 0, 320, 240)));
+
+        // Each of the 8 by 8 pixels below is the average of 2 by 2 in the image
+        for (var row = 0; row < 8; row++)
+        {
+            for (var column = 0; column < 8; column++)
+            {
+                var sum = Vector3.Zero;
+                for (var i = 0; i < 4; i++)
+                {
+                    var pixel = screenshot.GetPixel((column * 40) + (i % 2 * 20) + 10, (row * 30) + (i / 2 * 15) + 7);
+                    sum += new Vector3(pixel.R, pixel.G, pixel.B);
+                }
+
+                var average = sum / 4;
+                AssertColor(new Rgba8U((byte)average.X, (byte)average.Y, (byte)average.Z, 255), screenshot, (160 + (column * 40) + 20, 240 + (row * 30) + 15));
+            }
+        }
+    }
+
+    [Fact]
+    public void CopyConsistency()
+    {
+        using var game = Start("CopyConsistency");
+        var screenshot = game.TakeScreenshot();
+
+        // The second image has the opposite colors of the first one. Both have the same see-through corners
+        AssertColor(new Rgba8U(153, 229, 80, 255), screenshot, (170, 225));
+        AssertColor(Black, screenshot, (150, 255));
+        AssertColor(Black, screenshot, (10, 15));
+        AssertColor(new Rgba8U(102, 26, 175, 255), screenshot, (490, 225));
+        AssertColor(Rgba8U.White, screenshot, (470, 255));
+        AssertColor(Black, screenshot, (330, 15));
+    }
+
+    [Fact]
+    public void TriangleMSAA()
+    {
+        using var game = Start("TriangleMSAA");
+        var first = game.TakeScreenshot();
+        var titles = new List<string>();
+        do
+        {
+            var title = game.GetWindows()[0].Title;
+            titles.Add(title);
+            var screenshot = game.TakeScreenshot();
+            AssertColor(new Rgba8U(32, 32, 191, 255), screenshot, Center);
+            AssertColor(Rgba8U.White, screenshot, (40, 60));
+
+            // The top of the triangle covers none of the one sample, and some of the others
+            var top = title switch
+            {
+                "(20) TriangleMSAA: samples per pixel: 1 (Left and Right)" => Rgba8U.White,
+                "(20) TriangleMSAA: samples per pixel: 2 (Left and Right)" => new Rgba8U(223, 223, 255, 255),
+                "(20) TriangleMSAA: samples per pixel: 4 (Left and Right)" => new Rgba8U(175, 175, 255, 255),
+                _ => screenshot.GetPixel(320, 0)
+            };
+            AssertColor(top, screenshot, (320, 0));
+            game.Press(KeyboardKey.Right);
+        }
+        while (game.GetWindows()[0].Title != titles[0]);
+
+        // Every GPU can do 4
+        Assert.Contains("(20) TriangleMSAA: samples per pixel: 4 (Left and Right)", titles);
+        Assert.Equal(0, first.CountDifferentPixels(game.TakeScreenshot()));
+        game.Press(KeyboardKey.Left);
+        Assert.Equal(titles[^1], game.GetWindows()[0].Title);
+    }
+
+    [Fact]
     public void WindowResize()
     {
         using var game = Start("WindowResize");
@@ -414,13 +512,13 @@ public sealed class GpuExamplesTests
     {
         using var game = Start("1");
         var titles = new HashSet<string>();
-        for (var i = 0; i < 26; i++)
+        for (var i = 0; i < 30; i++)
         {
             titles.Add(game.GetWindows()[0].Title.Split(':')[0]);
             game.Press(KeyboardKey.Number2);
         }
 
-        Assert.Equal(26, titles.Count);
+        Assert.Equal(30, titles.Count);
         Assert.Equal("(1) ClearScreen", game.GetWindows()[0].Title);
         game.Press(KeyboardKey.Number1);
         Assert.StartsWith("(35) UploadStride", game.GetWindows()[0].Title, StringComparison.Ordinal);

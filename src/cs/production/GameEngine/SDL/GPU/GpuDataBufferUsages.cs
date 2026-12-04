@@ -38,5 +38,11 @@ public enum GpuDataBufferUsages
     /// <summary>
     ///     Data that compute shaders change, with <see cref="GpuComputePassParameters.DataBufferWriteBindings" />. They can read it too.
     /// </summary>
-    ComputeStorageWrite = 1 << 4
+    ComputeStorageWrite = 1 << 4,
+
+    /// <summary>
+    ///     Draw calls, with <see cref="GpuRenderPass.DrawPrimitivesIndirect" /> and
+    ///     <see cref="GpuRenderPass.DrawPrimitivesIndexedIndirect" />.
+    /// </summary>
+    Indirect = 1 << 5
 }

@@ -145,6 +145,153 @@ public sealed unsafe class GpuCopyPass : IDisposable
     }
 
     /// <summary>
+    ///     Copies data from one data buffer to another one.
+    /// </summary>
+    /// <param name="source">The data buffer to copy from.</param>
+    /// <param name="sourceOffset">The starting byte of the data in <paramref name="source" />.</param>
+    /// <param name="destination">The data buffer to copy to.</param>
+    /// <param name="destinationOffset">The starting byte within <paramref name="destination" />.</param>
+    /// <param name="bytesCount">The size in bytes of the data to copy.</param>
+    /// <param name="isCycled">
+    ///     If <c>true</c>, cycles the destination if it is already bound. If <c>false</c>, does not cycle it, overwriting the data.
+    /// </param>
+    /// <exception cref="ArgumentNullException"><paramref name="source" /> or <paramref name="destination" /> is null.</exception>
+    public void CopyDataBuffer(
+        GpuDataBuffer? source,
+        int sourceOffset,
+        GpuDataBuffer? destination,
+        int destinationOffset,
+        int bytesCount,
+        bool isCycled = false)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(destination);
+
+        var sourceLocation = default(SDL_GPUBufferLocation);
+        sourceLocation.buffer = source.HandleTyped;
+        sourceLocation.offset = (uint)sourceOffset;
+        var destinationLocation = default(SDL_GPUBufferLocation);
+        destinationLocation.buffer = destination.HandleTyped;
+        destinationLocation.offset = (uint)destinationOffset;
+        SDL_CopyGPUBufferToBuffer(
+            _handle,
+            &sourceLocation,
+            &destinationLocation,
+            (uint)bytesCount,
+            isCycled);
+    }
+
+    /// <summary>
+    ///     Copies pixels from one texture to another one of the same format. To change the size or the format, use
+    ///     <see cref="GpuCommandBuffer.BlitTexture" />.
+    /// </summary>
+    /// <param name="source">Where to copy from.</param>
+    /// <param name="destination">Where to copy to.</param>
+    /// <param name="width">The number of pixels in each row to copy.</param>
+    /// <param name="height">The number of rows to copy.</param>
+    /// <param name="depth">The number of slices to copy, if they're 3D textures.</param>
+    /// <param name="isCycled">
+    ///     If <c>true</c>, cycles the destination if it is already bound. If <c>false</c>, does not cycle it, overwriting the data.
+    /// </param>
+    /// <exception cref="ArgumentNullException">The texture of <paramref name="source" /> or <paramref name="destination" /> is null.</exception>
+    public void CopyTexture(
+        in GpuTextureLocation source,
+        in GpuTextureLocation destination,
+        int width,
+        int height,
+        int depth = 1,
+        bool isCycled = false)
+    {
+        ArgumentNullException.ThrowIfNull(source.Texture);
+        ArgumentNullException.ThrowIfNull(destination.Texture);
+
+        var sourceLocation = GetLocation(source);
+        var destinationLocation = GetLocation(destination);
+        SDL_CopyGPUTextureToTexture(
+            _handle,
+            &sourceLocation,
+            &destinationLocation,
+            (uint)width,
+            (uint)height,
+            (uint)depth,
+            isCycled);
+    }
+
+    /// <summary>
+    ///     Downloads data from a data buffer.
+    /// </summary>
+    /// <param name="dataBuffer">The data buffer used as the source.</param>
+    /// <param name="dataBufferOffset">The starting byte of the data in the data buffer.</param>
+    /// <param name="transferBuffer">
+    ///     The transfer buffer used as the destination, from <see cref="GpuDevice.TryCreateDownloadTransferBuffer" />. The data is there
+    ///     when the GPU is done with the command buffer: see <see cref="GpuCommandBuffer.TrySubmitWithFence" />.
+    /// </param>
+    /// <param name="transferBufferOffset">The starting byte within the transfer buffer to download data to.</param>
+    /// <param name="bytesCount">The size in bytes of the data to download.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="dataBuffer" /> or <paramref name="transferBuffer" /> is null.</exception>
+    public void DownloadFromDataBuffer(
+        GpuDataBuffer? dataBuffer,
+        int dataBufferOffset,
+        GpuTransferBuffer? transferBuffer,
+        int transferBufferOffset,
+        int bytesCount)
+    {
+        ArgumentNullException.ThrowIfNull(dataBuffer);
+        ArgumentNullException.ThrowIfNull(transferBuffer);
+
+        var source = default(SDL_GPUBufferRegion);
+        source.buffer = dataBuffer.HandleTyped;
+        source.offset = (uint)dataBufferOffset;
+        source.size = (uint)bytesCount;
+        var destination = default(SDL_GPUTransferBufferLocation);
+        destination.transfer_buffer = transferBuffer.HandleTyped;
+        destination.offset = (uint)transferBufferOffset;
+        SDL_DownloadFromGPUBuffer(_handle, &source, &destination);
+    }
+
+    /// <summary>
+    ///     Downloads pixels from a texture. There's nothing between the rows in the transfer buffer.
+    /// </summary>
+    /// <param name="source">Where to download from.</param>
+    /// <param name="width">The number of pixels in each row to download.</param>
+    /// <param name="height">The number of rows to download.</param>
+    /// <param name="transferBuffer">
+    ///     The transfer buffer used as the destination, from <see cref="GpuDevice.TryCreateDownloadTransferBuffer" />. The pixels are there
+    ///     when the GPU is done with the command buffer: see <see cref="GpuCommandBuffer.TrySubmitWithFence" />.
+    /// </param>
+    /// <param name="transferBufferOffset">The starting byte within the transfer buffer to download pixels to.</param>
+    /// <param name="depth">The number of slices to download, if it's a 3D texture.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     The texture of <paramref name="source" /> or <paramref name="transferBuffer" /> is null.
+    /// </exception>
+    public void DownloadFromTexture(
+        in GpuTextureLocation source,
+        int width,
+        int height,
+        GpuTransferBuffer? transferBuffer,
+        int transferBufferOffset = 0,
+        int depth = 1)
+    {
+        ArgumentNullException.ThrowIfNull(source.Texture);
+        ArgumentNullException.ThrowIfNull(transferBuffer);
+
+        var sourceRegion = default(SDL_GPUTextureRegion);
+        sourceRegion.texture = source.Texture.HandleTyped;
+        sourceRegion.mip_level = (uint)source.MipMapLevel;
+        sourceRegion.layer = (uint)source.Layer;
+        sourceRegion.x = (uint)source.X;
+        sourceRegion.y = (uint)source.Y;
+        sourceRegion.z = (uint)source.Z;
+        sourceRegion.w = (uint)width;
+        sourceRegion.h = (uint)height;
+        sourceRegion.d = (uint)depth;
+        var destination = default(SDL_GPUTextureTransferInfo);
+        destination.transfer_buffer = transferBuffer.HandleTyped;
+        destination.offset = (uint)transferBufferOffset;
+        SDL_DownloadFromGPUTexture(_handle, &sourceRegion, &destination);
+    }
+
+    /// <summary>
     ///     Ends the copy pass.
     /// </summary>
     public void End()
@@ -169,6 +316,18 @@ public sealed unsafe class GpuCopyPass : IDisposable
     internal void Begin(SDL_GPUCopyPass* handle)
     {
         _handle = handle;
+    }
+
+    private static SDL_GPUTextureLocation GetLocation(in GpuTextureLocation location)
+    {
+        var result = default(SDL_GPUTextureLocation);
+        result.texture = location.Texture.HandleTyped;
+        result.mip_level = (uint)location.MipMapLevel;
+        result.layer = (uint)location.Layer;
+        result.x = (uint)location.X;
+        result.y = (uint)location.Y;
+        result.z = (uint)location.Z;
+        return result;
     }
 
     // Each row on its own, so that there's nothing between the rows of an upload

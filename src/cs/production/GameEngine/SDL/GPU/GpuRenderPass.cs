@@ -196,13 +196,7 @@ public sealed unsafe class GpuRenderPass : Poolable<GpuRenderPass>
         int firstVertexIndex,
         int firstInstanceId)
     {
-        if (_pipeline == null)
-        {
-            throw new InvalidOperationException("A graphics pipeline must be bound before drawing primitives.");
-        }
-
-        Device.CheckUniformSizes(_pipeline, CommandBuffer.VertexUniformSizes, CommandBuffer.FragmentUniformSizes);
-
+        CheckBeforeDrawing();
         SDL_DrawGPUPrimitives(
             Handle,
             (uint)vertexCount,
@@ -227,13 +221,7 @@ public sealed unsafe class GpuRenderPass : Poolable<GpuRenderPass>
         int vertexOffset,
         int firstInstanceId)
     {
-        if (_pipeline == null)
-        {
-            throw new InvalidOperationException("A graphics pipeline must be bound before drawing primitives.");
-        }
-
-        Device.CheckUniformSizes(_pipeline, CommandBuffer.VertexUniformSizes, CommandBuffer.FragmentUniformSizes);
-
+        CheckBeforeDrawing();
         SDL_DrawGPUIndexedPrimitives(
             Handle,
             (uint)indexCount,
@@ -241,6 +229,56 @@ public sealed unsafe class GpuRenderPass : Poolable<GpuRenderPass>
             (uint)firstIndex,
             vertexOffset,
             (uint)firstInstanceId);
+    }
+
+    /// <summary>
+    ///     Draws primitives using the bound state, with draw calls that are in a buffer: the GPU can have made them itself.
+    /// </summary>
+    /// <param name="buffer">
+    ///     The buffer with one <see cref="GpuIndirectDrawCommand" /> after the other. It needs <see cref="GpuDataBufferUsages.Indirect" />.
+    /// </param>
+    /// <param name="offset">The starting byte of the first draw call in the buffer: a multiple of 4.</param>
+    /// <param name="drawCount">The number of draw calls.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="buffer" /> is null.</exception>
+    /// <exception cref="InvalidOperationException">No graphics pipeline is bound.</exception>
+    public void DrawPrimitivesIndirect(
+        GpuDataBuffer? buffer,
+        int offset = 0,
+        int drawCount = 1)
+    {
+        ArgumentNullException.ThrowIfNull(buffer);
+        CheckBeforeDrawing();
+        SDL_DrawGPUPrimitivesIndirect(
+            Handle,
+            buffer.HandleTyped,
+            (uint)offset,
+            (uint)drawCount);
+    }
+
+    /// <summary>
+    ///     Draws primitives using the bound state with an index buffer, with draw calls that are in a buffer: the GPU can have made them
+    ///     itself.
+    /// </summary>
+    /// <param name="buffer">
+    ///     The buffer with one <see cref="GpuIndexedIndirectDrawCommand" /> after the other. It needs
+    ///     <see cref="GpuDataBufferUsages.Indirect" />.
+    /// </param>
+    /// <param name="offset">The starting byte of the first draw call in the buffer: a multiple of 4.</param>
+    /// <param name="drawCount">The number of draw calls.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="buffer" /> is null.</exception>
+    /// <exception cref="InvalidOperationException">No graphics pipeline is bound.</exception>
+    public void DrawPrimitivesIndexedIndirect(
+        GpuDataBuffer? buffer,
+        int offset = 0,
+        int drawCount = 1)
+    {
+        ArgumentNullException.ThrowIfNull(buffer);
+        CheckBeforeDrawing();
+        SDL_DrawGPUIndexedPrimitivesIndirect(
+            Handle,
+            buffer.HandleTyped,
+            (uint)offset,
+            (uint)drawCount);
     }
 
     /// <summary>
@@ -258,5 +296,15 @@ public sealed unsafe class GpuRenderPass : Poolable<GpuRenderPass>
     {
         Device.EndRenderPassTryInternal(this);
         _pipeline = null;
+    }
+
+    private void CheckBeforeDrawing()
+    {
+        if (_pipeline == null)
+        {
+            throw new InvalidOperationException("A graphics pipeline must be bound before drawing primitives.");
+        }
+
+        Device.CheckUniformSizes(_pipeline, CommandBuffer.VertexUniformSizes, CommandBuffer.FragmentUniformSizes);
     }
 }
