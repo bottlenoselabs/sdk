@@ -1,23 +1,27 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Numerics;
 using System.Runtime.InteropServices;
-using bottlenoselabs.SDL;
 
 namespace bottlenoselabs.GameEngine.Editor;
 
-// The same as VertexUniforms in Model.hlsl
+/// <summary>
+///     What the vertex shader is given for each part. Model.shader.cs includes this file, so it's the same struct there.
+/// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal readonly record struct ModelVertexUniforms(
     Matrix4x4 Transform,
     Matrix4x4 NormalTransform,
-    int FirstJoint,
-    int FirstMorphVertex);
+    uint FirstJoint,
+    uint FirstMorphVertex);
 
-// The same as FragmentUniforms in Model.hlsl
+/// <summary>
+///     What the fragment shader is given for each part: its material, and where the camera is.
+/// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal readonly record struct ModelFragmentUniforms(
-    Rgba32F BaseColor,
+    Vector4 BaseColor,
     Vector4 Emissive,
     Vector3 CameraPosition,
     float AlphaCutoff,

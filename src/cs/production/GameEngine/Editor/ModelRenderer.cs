@@ -1,6 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Numerics;
 using bottlenoselabs.SDL;
 using bottlenoselabs.SDL.Models3D.Gltf;
 using static bottlenoselabs.SDL.Interop;
@@ -111,7 +112,7 @@ internal sealed unsafe class ModelRenderer : IDisposable
                 }
 
                 commandBuffer.PushVertexShaderUniformData(
-                    new ModelVertexUniforms(viewProjection, Matrix4x4.Identity, part.FirstJoint, part.FirstMorphVertex));
+                    new ModelVertexUniforms(viewProjection, Matrix4x4.Identity, (uint)part.FirstJoint, (uint)part.FirstMorphVertex));
                 DrawPart(commandBuffer, renderPass, part, cameraPosition);
             }
         }
@@ -138,8 +139,9 @@ internal sealed unsafe class ModelRenderer : IDisposable
         Vector3 cameraPosition)
     {
         var material = part.Material;
+        var baseColor = material.BaseColor;
         commandBuffer.PushFragmentShaderUniformData(new ModelFragmentUniforms(
-            material.BaseColor,
+            new Vector4(baseColor.R, baseColor.G, baseColor.B, baseColor.A),
             new Vector4(material.Emissive, 0),
             cameraPosition,
             material.AlphaMode == GpuModelAlphaMode.Mask ? material.AlphaCutoff : 0,
