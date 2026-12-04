@@ -28,6 +28,7 @@
   <ItemGroup>
     <ProjectReference Include="../../production/Assetyard/Assetyard.Tool/Assetyard.Tool.csproj" ReferenceOutputAssembly="false" OutputItemType="_GameAssembly" />
     <ProjectReference Include="../SDL.Testing.Tests.Game/SDL.Testing.Tests.Game.csproj" ReferenceOutputAssembly="false" OutputItemType="_GameAssembly" />
+    <ProjectReference Include="../../examples/Gpu/Gpu.csproj" ReferenceOutputAssembly="false" OutputItemType="_GameAssembly" />
     <ProjectReference Include="../../games/Paddles/Paddles.csproj" ReferenceOutputAssembly="false" OutputItemType="_GameAssembly" />
     <ProjectReference Include="../../games/Lava/Lava.csproj" ReferenceOutputAssembly="false" OutputItemType="_GameAssembly" />
     <ProjectReference Include="../../games/Diorama/Diorama.csproj" ReferenceOutputAssembly="false" OutputItemType="_GameAssembly" />

@@ -271,7 +271,7 @@ Whole numbers that go on to `FragmentMain` aren't mixed: all pixels of a triangl
 - **Fields:** `const`, and `static readonly` with a value. Structs can have any fields of the types above. A shader has no fields that change: GPUs run it for many pixels at once, so use local variables and parameters.
 - **Math:** the functions of `Shader`, which are HLSL's, and the usual ones of `MathF` and the vectors. Use `color.XYZ` for some of a vector's values.
 - **Matrices:** the same code gives the same result as in the game, so there's nothing to transpose. `world * view * projection` is in that order, and `Vector4.Transform(position, matrix)` moves a position with it. For a direction, use `Vector3.TransformNormal`. Make matrices in the game, with functions like `Matrix4x4.CreateRotationY`, and give them to the shader as uniforms: these functions and `Matrix4x4.Invert` aren't there in shaders.
-- **Stages:** `VertexMain` takes `[VertexId]`, or a struct with the fields of a vertex in order. `FragmentMain` takes what `VertexMain` returns, and returns the color. `ComputeMain` takes `[ThreadId]`, and returns nothing.
+- **Stages:** `VertexMain` takes `[VertexId]` or a struct with the fields of a vertex in order, and `[InstanceId]` when the same vertices are drawn several times. `FragmentMain` takes what `VertexMain` returns, and returns the color. `ComputeMain` takes `[ThreadId]`, and returns nothing.
 
 Anything else, such as classes, strings and arrays, is an error.
 
@@ -288,7 +288,7 @@ The package has analyzers, so your editor shows these while you write. `assetyar
 | `BLSHADER0001` | The file doesn't have one shader | The file needs one class that inherits from `Shader` |
 | `BLSHADER0002` | The shader has no main function | The shader needs a `VertexMain` or a `FragmentMain`, or both, or a `ComputeMain` |
 | `BLSHADER0003` | The shader has a main function twice | There are two `VertexMain`, two `FragmentMain` or two `ComputeMain` |
-| `BLSHADER0004` | A main function has the wrong parameters | `VertexMain` takes `[VertexId] uint` or the fields of a vertex, `FragmentMain` what `VertexMain` returns, and `ComputeMain` `[ThreadId] uint`, or `[ThreadId] UInt2` for rows of threads |
+| `BLSHADER0004` | A main function has the wrong parameters | `VertexMain` takes `[VertexId] uint`, `[InstanceId] uint` and one struct with the fields of a vertex, `FragmentMain` what `VertexMain` returns, and `ComputeMain` `[ThreadId] uint`, or `[ThreadId] UInt2` for rows of threads |
 | `BLSHADER0005` | A main function returns the wrong type | `VertexMain` returns the `[Position]`, `FragmentMain` a `Vector4`, and `ComputeMain` nothing |
 | `BLSHADER0006` | A field can't go from one stage to the next | `[Position]` is a `Vector4`. Other fields are numbers and vectors |
 | `BLSHADER0007` | A compute shader has other stages | Put `ComputeMain` in a file of its own |

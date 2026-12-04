@@ -199,6 +199,20 @@ public sealed partial class ShaderTranslatorTests : IDisposable
     }
 
     [Fact]
+    public void VertexMainTakesTheVertexAndItsNumbers()
+    {
+        var hlsl = Translate(
+            """
+            public record struct Vertex(Vector3 Position);
+            public sealed class Test : Shader
+            {
+                public Vector4 VertexMain(Vertex vertex, [VertexId] uint id, [InstanceId] uint instanceId) => new(vertex.Position * id, instanceId);
+            }
+            """);
+        Assert.Contains("uint id : SV_VertexID, uint instanceId : SV_InstanceID) : SV_Position", hlsl, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void StorageBuffersHaveTheLayoutOfTheStruct()
     {
         var hlsl = Translate(

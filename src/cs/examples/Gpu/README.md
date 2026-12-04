@@ -1,0 +1,58 @@
+# GPU examples
+
+Small examples of SDL's GPU API in C#. Each is in one file in [Examples](Examples), with its shaders in [Assets/Raw/Shaders](Assets/Raw/Shaders), which are in C# too. They need a GPU: Metal on macOS, Direct3D 12 or Vulkan on Windows, and Vulkan on Linux.
+
+Run these in the repository's root folder:
+
+```bash
+ext/build-sdl.sh                                                        # Once: the native SDL library, in lib/
+ext/build-shadercross.sh                                                # Once: SDL_shadercross, in lib/shadercross/
+dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/examples/Gpu
+dotnet run --project src/cs/examples/Gpu
+```
+
+Keys 1 and 2 go to the previous and the next example, and Escape quits. To start with one, add its name or number: `dotnet run --project src/cs/examples/Gpu -- BasicTriangle`. To change shaders while it runs, use `watch` instead of `cook`, in another terminal.
+
+| Number | Example | What it shows | Keys |
+| --- | --- | --- | --- |
+| 1 | [`ClearScreen`](Examples/01_ClearScreen.cs) | A render pass that fills the window with a color |  |
+| 2 | [`ClearScreenMultiWindow`](Examples/02_ClearScreenMultiWindow.cs) | Two windows with one GPU device |  |
+| 3 | [`BasicTriangle`](Examples/03_BasicTriangle.cs) | A triangle that the shader makes, a viewport and a scissor rectangle | Left, Down, Right |
+| 4 | [`BasicVertexBuffer`](Examples/04_BasicVertexBuffer.cs) | Vertices in a buffer |  |
+| 5 | [`CullMode`](Examples/05_CullMode.cs) | Front and back faces | Left, Right |
+| 6 | [`BasicStencil`](Examples/06_BasicStencil.cs) | A triangle with a hole, where another one was drawn |  |
+| 7 | [`InstancedIndexed`](Examples/07_InstancedIndexed.cs) | Indices, and many instances with one draw call | Left, Right, Up |
+| 8 | [`TexturedQuad`](Examples/08_TexturedQuad.cs) | A texture, with each kind of sampler | Left, Right |
+| 9 | [`TexturedAnimatedQuad`](Examples/09_TexturedAnimatedQuad.cs) | Matrices and colors as uniforms, and see-through pixels |  |
+| 10 | [`Clear3DSlice`](Examples/10_Clear3DSlice.cs) | The slices of a 3D texture |  |
+| 11 | [`BasicCompute`](Examples/11_BasicCompute.cs) | A compute shader that fills a texture |  |
+| 12 | [`ComputeUniforms`](Examples/12_ComputeUniforms.cs) | A compute shader with uniforms, in each frame |  |
+| 16 | [`ComputeSampler`](Examples/16_ComputeSampler.cs) | A compute shader that reads a texture | Left, Right |
+
+The numbers are the places in SDL_gpu_examples, so there are gaps: not all of those are here yet.
+
+`Game.cs` has the window and the list of examples. `Uploads.cs`, `Samplers.cs` and the vertices are for more than one example.
+
+## Where they're from
+
+These are changed versions of the [SDL_gpu_examples](https://github.com/TheSpydog/SDL_gpu_examples) by Caleb Cornett, which are in C and HLSL. They were rewritten in C# for this repository's engine, and aren't the original software. `ravioli.bmp` is theirs, unchanged. This is their license:
+
+```text
+Copyright (C) 2024 Caleb Cornett <caleb.cornett@outlook.com>
+
+This software is provided 'as-is', without any express or implied
+warranty.  In no event will the authors be held liable for any damages
+arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not
+   claim that you wrote the original software. If you use this software
+   in a product, an acknowledgment in the product documentation would be
+   appreciated but is not required.
+2. Altered source versions must be plainly marked as such, and must not be
+   misrepresented as being the original software.
+3. This notice may not be removed or altered from any source distribution.
+```

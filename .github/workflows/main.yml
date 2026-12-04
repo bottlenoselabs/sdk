@@ -73,6 +73,8 @@ jobs:
         # so its shaders are cooked from a copy without the model. They include the uniforms from the game's code
         SDL_VIDEODRIVER=dummy dotnet run --project ./src/cs/games/Paddles --configuration Debug -- --frames 600
         dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook ./src/cs/games/Lava
+        # The examples of SDL's GPU API: they need a GPU to run too
+        dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook ./src/cs/examples/Gpu
         # A shader with matrices: its test needs a GPU, so here it's only cooked
         dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook ./src/cs/tests/SDL.Testing.Tests.Game
         mkdir -p ./artifacts/diorama-shaders/Assets/Raw

@@ -25,6 +25,7 @@
 /bindgen/*/ffi/
 /bindgen/*/ffi-x/
 
-# Assets Assetyard cooks for this repository's games, from their Assets/Raw
+# Assets Assetyard cooks for this repository's games and examples, from their Assets/Raw
+/src/cs/examples/*/Assets/Cooked/
 /src/cs/games/*/Assets/Cooked/
 /src/cs/tests/SDL.Testing.Tests.Game/Assets/Cooked/

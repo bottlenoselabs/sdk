@@ -17,7 +17,8 @@ internal static class Games
     public static string RepositoryPath { get; } = FindRepository();
 
     // Once, as tests that run at the same time would write the same files
-    private static readonly Lazy<string> CookedTestShaders = new(CookTestShaders);
+    private static readonly Lazy<string> CookedTestShaders = new(() => Cook("src/cs/tests/SDL.Testing.Tests.Game"));
+    private static readonly Lazy<string> CookedExamples = new(() => Cook("src/cs/examples/Gpu"));
 
     private static bool HasDummyDriver => Environment.GetEnvironmentVariable("SDL_VIDEODRIVER") == "dummy";
 
@@ -62,20 +63,34 @@ internal static class Games
     /// </summary>
     public static string CookTestShader(string name)
     {
+        SkipWithoutShaderCross();
+        return Path.Combine(CookedTestShaders.Value, "Shaders", name + ".shader");
+    }
+
+    /// <summary>
+    ///     Cooks the GPU examples' shaders and images, which they find by themselves.
+    /// </summary>
+    public static void CookExamples()
+    {
+        SkipWithoutShaderCross();
+        _ = CookedExamples.Value;
+    }
+
+    private static void SkipWithoutShaderCross()
+    {
         Assert.SkipUnless(
             Directory.Exists(Path.Combine(Path.GetDirectoryName(GetAssemblyPath("Assetyard"))!, "shadercross")),
             "Needs SDL_shadercross: run ext/build-shadercross.sh");
-        return Path.Combine(CookedTestShaders.Value, name + ".shader");
     }
 
-    private static string CookTestShaders()
+    private static string Cook(string projectPath)
     {
-        var project = Path.Combine(RepositoryPath, "src/cs/tests/SDL.Testing.Tests.Game");
+        var project = Path.Combine(RepositoryPath, projectPath);
         using var process = Process.Start(new ProcessStartInfo("dotnet", [GetAssemblyPath("Assetyard"), "cook", project]) { RedirectStandardError = true })!;
         var errors = process.StandardError.ReadToEnd();
         process.WaitForExit();
         Assert.True(process.ExitCode == 0, errors);
-        return Path.Combine(project, "Assets/Cooked/Shaders");
+        return Path.Combine(project, "Assets/Cooked");
     }
 
     private static string FindRepository()

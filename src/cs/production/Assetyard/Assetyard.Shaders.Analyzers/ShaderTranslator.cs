@@ -394,14 +394,15 @@ internal sealed partial class ShaderTranslator
             foreach (var parameter in method.Parameters)
             {
                 var name = GetLocalName(parameter);
-                if (HasAttribute(parameter, "VertexIdAttribute"))
+                var isVertexId = HasAttribute(parameter, "VertexIdAttribute");
+                if (isVertexId || HasAttribute(parameter, "InstanceIdAttribute"))
                 {
                     if (parameter.Type.SpecialType != SpecialType.System_UInt32)
                     {
-                        throw Error(Diagnostics.MainFunctionParameters, parameter, "[VertexId] is a uint");
+                        throw Error(Diagnostics.MainFunctionParameters, parameter, $"{(isVertexId ? "[VertexId]" : "[InstanceId]")} is a uint");
                     }
 
-                    parameters.Add($"uint {name} : SV_VertexID");
+                    parameters.Add($"uint {name} : {(isVertexId ? "SV_VertexID" : "SV_InstanceID")}");
                 }
                 else if (IsStruct(parameter.Type))
                 {
@@ -409,11 +410,11 @@ internal sealed partial class ShaderTranslator
                 }
                 else
                 {
-                    throw Error(Diagnostics.MainFunctionParameters, parameter, "VertexMain takes [VertexId], or a struct with the fields of a vertex");
+                    throw Error(Diagnostics.MainFunctionParameters, parameter, "VertexMain takes [VertexId], [InstanceId], and a struct with the fields of a vertex");
                 }
             }
 
-            if (parameters.Count(parameter => !parameter.EndsWith("SV_VertexID", StringComparison.Ordinal)) > 1)
+            if (method.Parameters.Count(parameter => IsStruct(parameter.Type)) > 1)
             {
                 throw Error(Diagnostics.MainFunctionParameters, method, "VertexMain takes one struct with the fields of a vertex");
             }

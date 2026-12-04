@@ -141,6 +141,8 @@ Fields can be `float`, `int`, `uint`, `Vector2`, `Vector3`, `Vector4`, `Rgba8U` 
 
 `src/cs/games/Lava` (a shader) and `src/cs/games/Diorama` (a 3D model) in this repository are small games to try it with.
 
+To see how to use SDL's GPU API, from a triangle to compute shaders, look at the [GPU examples](../src/cs/examples/Gpu/README.md).
+
 To use another folder than `Assets`, set `GameAssetsDirectory`:
 
 ```xml

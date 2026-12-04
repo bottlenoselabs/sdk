@@ -1,0 +1,34 @@
+# Assets that aren't text. Git would guess this from their contents; this makes sure that it never changes their line endings, or tries
+# to merge them or show their differences. When you add an asset with another extension, add it here
+
+# Images
+*.bmp binary
+*.dds binary
+*.hdr binary
+*.icns binary
+*.ico binary
+*.jpeg binary
+*.jpg binary
+*.ktx binary
+*.ktx2 binary
+*.png binary
+*.tga binary
+*.webp binary
+
+# 3D models
+*.blend binary
+*.fbx binary
+*.glb binary
+
+# Shaders that Assetyard cooked. Their sources are text: .shader.cs and .hlsl
+*.shader binary
+
+# Sounds
+*.flac binary
+*.mp3 binary
+*.ogg binary
+*.wav binary
+
+# Fonts
+*.otf binary
+*.ttf binary

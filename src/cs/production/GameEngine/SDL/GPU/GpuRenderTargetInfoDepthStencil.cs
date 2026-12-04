@@ -6,48 +6,48 @@ namespace bottlenoselabs.SDL;
 #pragma warning disable CA1815
 
 /// <summary>
-///     TODO.
+///     Defines the texture with the depth and stencil values of a <see cref="GpuRenderPass" />.
 /// </summary>
 [PublicAPI]
 public record struct GpuRenderTargetInfoDepthStencil
 {
     /// <summary>
-    ///     TODO.
+    ///     The texture, created with <see cref="GpuTextureUsages.DepthStencilRenderTarget" />. It has the same size as the color textures.
     /// </summary>
     public GpuTexture? Texture;
 
     /// <summary>
-    ///     TODO.
+    ///     The depth to fill the texture with first, if <see cref="LoadOperation" /> is <see cref="GpuRenderTargetLoadOperation.Clear" />.
     /// </summary>
     public float ClearDepth;
 
     /// <summary>
-    ///     TODO.
+    ///     What to do with the depth values in the texture before drawing.
     /// </summary>
     public GpuRenderTargetLoadOperation LoadOperation;
 
     /// <summary>
-    ///     TODO.
+    ///     What to do with the depth values after drawing.
     /// </summary>
     public GpuRenderTargetStoreOp StoreOp;
 
     /// <summary>
-    ///     TODO.
+    ///     What to do with the stencil values in the texture before drawing.
     /// </summary>
     public GpuRenderTargetLoadOperation StencilLoadOperation;
 
     /// <summary>
-    ///     TODO.
+    ///     What to do with the stencil values after drawing.
     /// </summary>
     public GpuRenderTargetStoreOp StencilStoreOp;
 
     /// <summary>
-    ///     TODO.
+    ///     Determines whether <see cref="Texture" /> is cycled when it is already bound. Its contents are lost, so don't load them.
     /// </summary>
     public bool IsTextureCycled;
 
     /// <summary>
-    ///     TODO.
+    ///     The stencil value to fill the texture with first, if <see cref="StencilLoadOperation" /> is <see cref="GpuRenderTargetLoadOperation.Clear" />.
     /// </summary>
     public byte ClearStencil;
 }
