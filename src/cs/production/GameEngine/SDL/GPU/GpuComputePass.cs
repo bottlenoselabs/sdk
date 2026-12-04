@@ -45,6 +45,33 @@ public sealed unsafe class GpuComputePass : Poolable<GpuComputePass>
     }
 
     /// <summary>
+    ///     Binds a texture and its sampler for compute shaders to read in subsequent dispatches. In HLSL, they're a <c>Texture2D</c> and a
+    ///     <c>SamplerState</c> in <c>space0</c>, with the same number. Shaders read it with <c>SampleLevel</c>.
+    /// </summary>
+    /// <param name="texture">The texture, created with <see cref="GpuTextureUsages.Sampler" />.</param>
+    /// <param name="sampler">The sampler.</param>
+    /// <param name="slotIndex">The index of the pair among the shader's textures and samplers.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="texture" /> or <paramref name="sampler" /> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="texture" /> wasn't created with <see cref="GpuTextureUsages.Sampler" />.</exception>
+    public void BindSampler(
+        GpuTexture texture,
+        GpuSampler sampler,
+        int slotIndex = 0)
+    {
+        ArgumentNullException.ThrowIfNull(texture);
+        ArgumentNullException.ThrowIfNull(sampler);
+        if ((texture.Usages & GpuTextureUsages.Sampler) == 0)
+        {
+            throw new ArgumentException("The texture wasn't created with GpuTextureUsages.Sampler.", nameof(texture));
+        }
+
+        var binding = default(SDL_GPUTextureSamplerBinding);
+        binding.texture = (SDL_GPUTexture*)texture.Handle;
+        binding.sampler = (SDL_GPUSampler*)sampler.Handle;
+        SDL_BindGPUComputeSamplers(Handle, (uint)slotIndex, &binding, 1);
+    }
+
+    /// <summary>
     ///     Binds a storage buffer for compute shaders to read in subsequent dispatches. Those that they change are given to
     ///     <see cref="GpuCommandBuffer.BeginComputePass" /> instead. In HLSL, it's a <c>ByteAddressBuffer</c> in <c>space0</c>, and its register
     ///     comes after those of the shader's textures.

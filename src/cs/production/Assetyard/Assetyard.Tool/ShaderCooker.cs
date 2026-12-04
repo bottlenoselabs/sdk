@@ -20,7 +20,8 @@ internal static partial class ShaderCooker
     private const string IncludeExtension = ".hlsli";
     private const string CSharpExtension = ".shader.cs";
 
-    // The space that SDL has what compute shaders change in
+    // The spaces that SDL has what compute shaders read and change in
+    private const uint ReadOnlySpace = 0;
     private const uint WritableSpace = 1;
 
     // The files each shader in C# included when it was last cooked, with when they were last written: they can be outside of Assets/Raw
@@ -252,13 +253,15 @@ internal static partial class ShaderCooker
             .Select(format => new ShaderFile.Code(format.Format, Run(format.Name)))
             .ToList();
         var spirv = codes.First(code => code.Format == ShaderFileFormat.Spirv).Data.ToArray();
-        var uniformSizes = SpirvResources.GetUniformSizes(spirv, uniformSpace);
+        // The game binds something to each slot of the other stages, also to those that the shader doesn't use
+        var resources = new SpirvResources(spirv, onlyUsed: stage == ShaderFileStage.Compute);
+        var uniformSizes = resources.GetUniformSizes(uniformSpace);
         using var json = JsonDocument.Parse(Run("JSON"));
         var counts = ReadCounts(json.RootElement, stage);
         // SDL_shadercross only counts what the shader uses, and SDL needs the slots before the last one too
-        var samplerCount = Math.Max(counts.Samplers, SpirvResources.GetSamplerSlotCount(spirv, textureSpace));
+        var samplerCount = Math.Max(counts.Samplers, resources.GetSamplerSlotCount(textureSpace));
         var textureCount = samplerCount + counts.StorageTextures;
-        var registerCount = SpirvResources.GetStorageBufferRegisterCount(spirv, textureSpace);
+        var registerCount = resources.GetStorageBufferRegisterCount(textureSpace);
         var slotCounts = counts with
         {
             Samplers = samplerCount,
@@ -267,8 +270,8 @@ internal static partial class ShaderCooker
         };
         if (stage == ShaderFileStage.Compute)
         {
-            ThrowOnUnusedSlots(rawPath, counts, slotCounts);
-            var writableRegisterCount = SpirvResources.GetStorageBufferRegisterCount(spirv, WritableSpace);
+            ThrowOnUnusedSlots(rawPath, counts, slotCounts, resources);
+            var writableRegisterCount = resources.GetStorageBufferRegisterCount(WritableSpace);
             if (writableRegisterCount > counts.WritableStorageTextures)
             {
                 slotCounts = slotCounts with { WritableStorageBuffers = writableRegisterCount - counts.WritableStorageTextures };
@@ -296,15 +299,30 @@ internal static partial class ShaderCooker
         }
     }
 
-    // In a compute shader for Metal, SDL_shadercross numbers the buffers after how many uniform buffers and read-only storage buffers are
-    // used, and SDL after how many slots there are. With an unused one before a used one, the shader would get the wrong buffers
+    // In a compute shader for Metal, SDL_shadercross numbers what's written after how many textures and buffers are used, and SDL after how
+    // many slots there are. With an unused one before a used one, the shader would get the wrong ones
     private static void ThrowOnUnusedSlots(
         string rawPath,
         ShaderFileCounts used,
-        ShaderFileCounts slots)
+        ShaderFileCounts slots,
+        SpirvResources resources)
     {
-        var kind = used.UniformBuffers != slots.UniformBuffers ? "uniform buffer" : "storage buffer";
-        if (used.UniformBuffers != slots.UniformBuffers || used.StorageBuffers != slots.StorageBuffers)
+        string? kind = null;
+        if (used.UniformBuffers != slots.UniformBuffers)
+        {
+            kind = "uniform buffer";
+        }
+        else if (used.Samplers + used.StorageTextures != resources.GetTextureRegisterCount(ReadOnlySpace) ||
+                 used.WritableStorageTextures != resources.GetTextureRegisterCount(WritableSpace))
+        {
+            kind = "texture";
+        }
+        else if (used.StorageBuffers != slots.StorageBuffers)
+        {
+            kind = "storage buffer";
+        }
+
+        if (kind != null)
         {
             throw new InvalidDataException($"  {rawPath}: error: ComputeMain doesn't use a {kind} that comes before one that it uses, which Metal can't have: remove it, or put it last");
         }

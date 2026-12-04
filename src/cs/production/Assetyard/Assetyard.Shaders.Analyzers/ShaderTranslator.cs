@@ -17,9 +17,15 @@ internal sealed partial class ShaderTranslator
     private const string LibraryNamespace = "bottlenoselabs.Assetyard.Shaders";
     private const string ShaderClass = "Shader";
     private const string TextureClass = "Texture2D";
+    private const string WritableTextureClass = "WritableTexture2D";
     private const string StorageBufferClass = "StorageBuffer";
     private const string WritableStorageBufferClass = "WritableStorageBuffer";
+    private const string UInt2Struct = "UInt2";
     private const string UInt4Struct = "UInt4";
+    private const string WritableTextureType = "RWTexture2D<float4>";
+
+    // Without it, Vulkan would only take textures with 4 floats for each pixel. Textures that are only written can have any format then
+    private const string WritableTextureAttribute = "[[vk::image_format(\"unknown\")]]";
     private const int RegisterSize = 16;
     private const int MaximumThreadsPerGroup = 1024;
 
@@ -40,8 +46,9 @@ internal sealed partial class ShaderTranslator
 
     // The textures and storage buffers in the shader's constructor
     private readonly Dictionary<ISymbol, ShaderStage> _resourceStages = new(SymbolEqualityComparer.Default);
+    private readonly HashSet<ISymbol> _usedResources = new(SymbolEqualityComparer.Default);
 
-    // The functions that read and write storage buffers
+    // The functions that read and write storage buffers, and write textures
     private readonly HashSet<string> _storageFunctions = new(StringComparer.Ordinal);
     private readonly HashSet<ISymbol> _structsWithSemantics = new(SymbolEqualityComparer.Default);
     private readonly HashSet<ISymbol> _structsInProgress = new(SymbolEqualityComparer.Default);
@@ -172,6 +179,7 @@ internal sealed partial class ShaderTranslator
             Try(() => CheckUses(stage, method, [], []));
         }
 
+        AddResourceDeclarations();
         var hlsl = new StringBuilder($"// From {fileName}, by Assetyard\n");
         foreach (var part in new[] { _uniforms, _resources, _structs, _constants, _prototypes, _functions })
         {
@@ -221,39 +229,81 @@ internal sealed partial class ShaderTranslator
         }
     }
 
-    // SDL has the fragment stage's textures in space2, each with the sampler that has the same number. What the vertex or compute stage reads
-    // is in space0, and what the compute stage changes in space1. Each space only has one kind, so its slots are the registers
     private void AddResource(IParameterSymbol parameter)
     {
-        var slot = _resourceStages.Keys.Count(other => IsSameKind(((IParameterSymbol)other).Type, parameter.Type));
         _resourceStages.Add(parameter, GetResourceStage(parameter.Type));
         var name = GetGlobalName(parameter, parameter.Name);
-        if (IsWritableStorageBuffer(parameter.Type))
+        if (IsTexture(parameter.Type))
         {
-            _resources.Append($"{GetBufferType(parameter.Type)} {name} : register(u{slot}, space1);\n");
-            return;
+            _usedGlobalNames.Add(GetSamplerName(name));
         }
-
-        if (IsStorageBuffer(parameter.Type))
-        {
-            _resources.Append($"{GetBufferType(parameter.Type)} {name} : register(t{slot}, space0);\n");
-            return;
-        }
-
-        _usedGlobalNames.Add(GetSamplerName(name));
-        _resources.Append($"Texture2D<float4> {name} : register(t{slot}, space2);\n");
-        _resources.Append($"SamplerState {GetSamplerName(name)} : register(s{slot}, space2);\n");
     }
 
     private ShaderStage GetResourceStage(ITypeSymbol type)
     {
-        if (IsTexture(type))
+        // A compute shader has no other stages
+        if (IsWritable(type) || _shader.GetMembers("ComputeMain").Length > 0)
         {
-            return ShaderStage.Fragment;
+            return ShaderStage.Compute;
         }
 
-        // A compute shader has no other stages
-        return IsWritableStorageBuffer(type) || _shader.GetMembers("ComputeMain").Length > 0 ? ShaderStage.Compute : ShaderStage.Vertex;
+        return IsTexture(type) ? ShaderStage.Fragment : ShaderStage.Vertex;
+    }
+
+    // SDL has the fragment stage's textures in space2, each with the sampler that has the same number. What the vertex or compute stage reads
+    // is in space0, and what the compute stage changes in space1. The game has slots from 0 for each kind
+    private void AddResourceDeclarations()
+    {
+        foreach (var parameter in _shader.InstanceConstructors.SelectMany(constructor => constructor.Parameters).Where(_resourceStages.ContainsKey))
+        {
+            // Its register can be that of a storage buffer
+            if (_resourceStages[parameter] == ShaderStage.Compute && !_usedResources.Contains(parameter))
+            {
+                continue;
+            }
+
+            var type = parameter.Type;
+            var name = _globalNames[parameter];
+            var slot = GetResources(type).IndexOf(parameter);
+            if (IsWritableTexture(type))
+            {
+                _resources.Append($"{WritableTextureAttribute} {WritableTextureType} {name} : register(u{slot}, space1);\n");
+            }
+            else if (IsTexture(type))
+            {
+                var space = _resourceStages[parameter] == ShaderStage.Compute ? 0 : 2;
+                _resources.Append($"Texture2D<float4> {name} : register(t{slot}, space{space});\n");
+                _resources.Append($"SamplerState {GetSamplerName(name)} : register(s{slot}, space{space});\n");
+            }
+            else
+            {
+                var register = GetTextureRegisterCount(parameter) + slot;
+                _resources.Append($"{GetBufferType(type)} {name} : register({(IsWritable(type) ? $"u{register}, space1" : $"t{register}, space0")});\n");
+            }
+        }
+    }
+
+    // In a compute shader, storage buffers share their registers with textures, and come after them. SDL only knows of those up to the last
+    // one that the shader uses
+    private int GetTextureRegisterCount(IParameterSymbol buffer)
+    {
+        if (_resourceStages[buffer] != ShaderStage.Compute)
+        {
+            return 0;
+        }
+
+        return _resourceStages.Keys
+            .OfType<IParameterSymbol>()
+            .Where(parameter => (IsTexture(parameter.Type) || IsWritableTexture(parameter.Type)) && IsWritable(parameter.Type) == IsWritable(buffer.Type) && _usedResources.Contains(parameter))
+            .Select(parameter => GetResources(parameter.Type).IndexOf(parameter) + 1)
+            .DefaultIfEmpty()
+            .Max();
+    }
+
+    // Those of the same kind, by their slot
+    private List<IParameterSymbol> GetResources(ITypeSymbol type)
+    {
+        return _shader.InstanceConstructors[0].Parameters.Where(parameter => IsResource(parameter.Type) && parameter.Type.Name == type.Name).ToList();
     }
 
     // A cbuffer with the same layout as the C# struct, whatever that is: packoffset says where each field is
@@ -395,7 +445,8 @@ internal sealed partial class ShaderTranslator
         {
             parameters.AddRange(GetComputeParameters(method));
             returnSemantic = string.Empty;
-            _functions.Append($"[numthreads({GetThreadsPerGroup(method)}, 1, 1)]\n");
+            var (x, y) = GetThreadsPerGroup(method);
+            _functions.Append($"[numthreads({x}, {y}, 1)]\n");
         }
 
         AddFunctionBody(method, $"{GetTypeName(method.ReturnType, method)} {method.Name}({string.Join(", ", parameters)}){returnSemantic}");
@@ -405,27 +456,37 @@ internal sealed partial class ShaderTranslator
     {
         if (!method.ReturnsVoid)
         {
-            throw Error(Diagnostics.MainFunctionReturnType, method, "ComputeMain returns nothing: it writes to a WritableStorageBuffer");
+            throw Error(Diagnostics.MainFunctionReturnType, method, "ComputeMain returns nothing: it writes to a WritableStorageBuffer or a WritableTexture2D");
         }
 
         if (method.Parameters.Length > 1 ||
-            method.Parameters.Any(parameter => !HasAttribute(parameter, "ThreadIdAttribute") || parameter.Type.SpecialType != SpecialType.System_UInt32))
+            method.Parameters.Any(parameter => !HasAttribute(parameter, "ThreadIdAttribute") || GetBuiltInType(parameter.Type) is not ("uint" or "uint2")))
         {
-            throw Error(Diagnostics.MainFunctionParameters, method, "ComputeMain takes [ThreadId], which is a uint, or nothing");
+            throw Error(Diagnostics.MainFunctionParameters, method, "ComputeMain takes [ThreadId], which is a uint or a UInt2, or nothing");
         }
 
-        return method.Parameters.Select(parameter => $"uint {GetLocalName(parameter)} : SV_DispatchThreadID");
+        // Each row would have the same numbers
+        if (method.Parameters.Any(parameter => GetBuiltInType(parameter.Type) == "uint") && GetThreadsPerGroup(method).Y > 1)
+        {
+            throw Error(Diagnostics.MainFunctionParameters, method, "with rows of threads in a group, [ThreadId] is a UInt2");
+        }
+
+        return method.Parameters.Select(parameter => $"{GetBuiltInType(parameter.Type)} {GetLocalName(parameter)} : SV_DispatchThreadID");
     }
 
-    private static int GetThreadsPerGroup(IMethodSymbol method)
+    private static (int X, int Y) GetThreadsPerGroup(IMethodSymbol method)
     {
         var attribute = method.GetAttributes().FirstOrDefault(attribute => IsLibraryType(attribute.AttributeClass, "ThreadsPerGroupAttribute"));
-        if (attribute?.ConstructorArguments.FirstOrDefault().Value is int count and > 0 and <= MaximumThreadsPerGroup)
+        var counts = attribute?.ConstructorArguments.Select(argument => argument.Value).OfType<int>().ToList();
+        if (counts is { Count: 2 } && counts.All(count => count is > 0 and <= MaximumThreadsPerGroup) && counts[0] * counts[1] <= MaximumThreadsPerGroup)
         {
-            return count;
+            return (counts[0], counts[1]);
         }
 
-        throw Error(Diagnostics.ThreadsPerGroup, method, $"ComputeMain needs [ThreadsPerGroup(64)], or another number from 1 to {MaximumThreadsPerGroup}");
+        throw Error(
+            Diagnostics.ThreadsPerGroup,
+            method,
+            $"ComputeMain needs [ThreadsPerGroup(64)], or [ThreadsPerGroup(8, 8)] for a thread for each pixel: from 1 to {MaximumThreadsPerGroup} threads");
     }
 
     private string GetVertexReturnSemantic(IMethodSymbol method)
@@ -453,6 +514,11 @@ internal sealed partial class ShaderTranslator
             {
                 var name = GetLocalName(parameter);
                 return $"Texture2D<float4> {name}, SamplerState {GetSamplerName(name)}";
+            }
+
+            if (IsWritableTexture(parameter.Type))
+            {
+                return $"{WritableTextureType} {GetLocalName(parameter)}";
             }
 
             if (IsStorageBuffer(parameter.Type))
@@ -506,6 +572,16 @@ internal sealed partial class ShaderTranslator
                 throw new ShaderException(Diagnostics.ResourceOfOtherStage, location, $"{symbol.Name} is a {kind}, which only the {resourceStage} stage can use, and this is used in the {stage} stage");
             }
 
+            if (_resourceStages.ContainsKey(symbol))
+            {
+                _usedResources.Add(symbol);
+            }
+
+            if (symbol is IMethodSymbol { Name: "Sample" } sample && IsTexture(sample.ContainingType) && stage != ShaderStage.Fragment)
+            {
+                throw new ShaderException(Diagnostics.FragmentFunction, location, $"only the fragment stage has Sample, and this is used in the {stage} stage: use SampleLevel");
+            }
+
             if (symbol is IMethodSymbol { Name: "Ddx" or "Ddy" or Discard } function && IsLibraryType(function.ContainingType, ShaderClass) && stage != ShaderStage.Fragment)
             {
                 throw new ShaderException(Diagnostics.FragmentFunction, location, $"only the fragment stage has {function.Name}, and this is used in the {stage} stage");
@@ -555,7 +631,7 @@ internal sealed partial class ShaderTranslator
     {
         return type.Name switch
         {
-            "Vector2" => 8,
+            "Vector2" or UInt2Struct => 8,
             "Vector3" => 12,
             "Vector4" or UInt4Struct => 16,
             "Matrix4x4" => 64,
@@ -578,6 +654,7 @@ internal sealed partial class ShaderTranslator
                     "Vector3" => "float3",
                     "Vector4" => "float4",
                     "Matrix4x4" => "float4x4",
+                    UInt2Struct => "uint2",
                     UInt4Struct => "uint4",
                     _ => null
                 }
@@ -587,17 +664,17 @@ internal sealed partial class ShaderTranslator
 
     private static bool IsResource(ITypeSymbol? type)
     {
-        return IsTexture(type) || IsStorageBuffer(type);
+        return IsTexture(type) || IsWritableTexture(type) || IsStorageBuffer(type);
     }
 
     private static string GetResourceKind(ITypeSymbol type)
     {
-        return IsTexture(type) ? "texture" : "storage buffer";
+        return IsStorageBuffer(type) ? "storage buffer" : "texture";
     }
 
-    private static bool IsSameKind(ITypeSymbol first, ITypeSymbol second)
+    private static bool IsWritable(ITypeSymbol? type)
     {
-        return IsTexture(first) == IsTexture(second) && IsWritableStorageBuffer(first) == IsWritableStorageBuffer(second);
+        return IsWritableTexture(type) || IsWritableStorageBuffer(type);
     }
 
     private static string GetBufferType(ITypeSymbol type)
@@ -621,6 +698,11 @@ internal sealed partial class ShaderTranslator
         return IsLibraryType(type, TextureClass);
     }
 
+    private static bool IsWritableTexture(ITypeSymbol? type)
+    {
+        return IsLibraryType(type, WritableTextureClass);
+    }
+
     private static bool IsMatrix(ITypeSymbol? type)
     {
         return IsVectorOrMatrix(type) && type!.Name == "Matrix4x4";
@@ -628,7 +710,7 @@ internal sealed partial class ShaderTranslator
 
     private static bool IsVectorOrMatrix(ITypeSymbol? type)
     {
-        return IsLibraryType(type, UInt4Struct) || type?.ContainingNamespace?.ToDisplayString() == "System.Numerics";
+        return IsLibraryType(type, UInt2Struct) || IsLibraryType(type, UInt4Struct) || type?.ContainingNamespace?.ToDisplayString() == "System.Numerics";
     }
 
     private string GetTypeName(ITypeSymbol type, ISymbol usedBy)
@@ -645,7 +727,7 @@ internal sealed partial class ShaderTranslator
     {
         if (IsResource(type))
         {
-            return $"a {GetResourceKind(type)} can't be a value: a shader can only read it, or give it to a function";
+            return $"a {GetResourceKind(type)} can't be a value: a shader can only use what's in it, or give it to a function";
         }
 
         return $"a shader can't use {type.ToDisplayString()}" + type.SpecialType switch
@@ -723,7 +805,7 @@ internal sealed partial class ShaderTranslator
 
                 semantic = isPosition ? " : SV_Position" : $" : TEXCOORD{texCoord++}";
                 // Whole numbers can't be mixed between the corners of a triangle
-                interpolation = fieldTypes[i] is "int" or "uint" or "uint4" ? "nointerpolation " : string.Empty;
+                interpolation = fieldTypes[i] is "int" or "uint" or "uint2" or "uint4" ? "nointerpolation " : string.Empty;
             }
 
             _structs.Append($"    {interpolation}{fieldTypes[i]} {GetFieldName(field.Symbol)}{semantic};\n");
@@ -809,12 +891,24 @@ internal sealed partial class ShaderTranslator
         return name;
     }
 
+    // A function, as HLSL gives a value to both sides of an assignment in another order than C# does for arguments
+    private string GetTextureWriter()
+    {
+        const string name = "Store_Pixel";
+        if (_storageFunctions.Add(name))
+        {
+            _structs.Append($"void {name}({WritableTextureType} texture_, uint2 position, float4 color)\n{{\n    texture_[position] = color;\n}}\n\n");
+        }
+
+        return name;
+    }
+
     private static string GetStore(ITypeSymbol type)
     {
         return GetBuiltInType(type) switch
         {
             "uint" or "int" or "float" => "    buffer_.Store(address, asuint(value));\n",
-            "float2" => "    buffer_.Store2(address, asuint(value));\n",
+            "float2" or "uint2" => "    buffer_.Store2(address, asuint(value));\n",
             "float3" => "    buffer_.Store3(address, asuint(value));\n",
             "float4" or "uint4" => "    buffer_.Store4(address, asuint(value));\n",
             // .NET has a matrix's rows one after the other in memory
@@ -828,6 +922,7 @@ internal sealed partial class ShaderTranslator
         {
             "uint" => "buffer_.Load(address)",
             "int" => "asint(buffer_.Load(address))",
+            "uint2" => "buffer_.Load2(address)",
             "uint4" => "buffer_.Load4(address)",
             "float" => "asfloat(buffer_.Load(address))",
             "float2" => "asfloat(buffer_.Load2(address))",

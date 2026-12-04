@@ -6,8 +6,8 @@ using System.Numerics;
 namespace bottlenoselabs.Assetyard.Shaders;
 
 /// <summary>
-///     A texture with its sampler, as a parameter of a shader's constructor. The first one is in slot 0 of the fragment stage, the next
-///     one in slot 1, and so on: the game binds a texture and a sampler to each.
+///     A texture with its sampler, as a parameter of a shader's constructor. The first one is in slot 0 of the fragment stage, or of a
+///     compute shader, the next one in slot 1, and so on: the game binds a texture and a sampler to each.
 /// </summary>
 /// <remarks>
 ///     The constructor and properties are for running a shader on the CPU, such as in a test. On the GPU, the game's sampler decides how
@@ -54,7 +54,8 @@ public sealed class Texture2D
     public bool IsClamped { get; init; }
 
     /// <summary>
-    ///     Gets the color at a position, from 0, 0 at the top left to 1, 1 at the bottom right.
+    ///     Gets the color at a position, from 0, 0 at the top left to 1, 1 at the bottom right. Only for the fragment stage, where the GPU
+    ///     chooses the mipmap: it compares the position with those of the pixels next to it.
     /// </summary>
     /// <param name="texCoord">The position.</param>
     /// <returns>The color.</returns>
@@ -75,6 +76,19 @@ public sealed class Texture2D
         var top = Vector4.Lerp(GetPixel(x, y), GetPixel(x + 1, y), amount.X);
         var bottom = Vector4.Lerp(GetPixel(x, y + 1), GetPixel(x + 1, y + 1), amount.X);
         return Vector4.Lerp(top, bottom, amount.Y);
+    }
+
+    /// <summary>
+    ///     Gets the color at a position, from 0, 0 at the top left to 1, 1 at the bottom right, in a mipmap that the shader chooses. Compute
+    ///     shaders can only use this one.
+    /// </summary>
+    /// <param name="texCoord">The position.</param>
+    /// <param name="level">The mipmap: 0 is the texture in its full size. On the CPU there's only that one.</param>
+    /// <returns>The color.</returns>
+    [Hlsl("SampleLevel")]
+    public Vector4 SampleLevel(Vector2 texCoord, float level)
+    {
+        return Sample(texCoord);
     }
 
     private Vector4 GetPixel(int x, int y)

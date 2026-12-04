@@ -8,24 +8,76 @@ using bottlenoselabs.SDL.Testing.Tests.Game;
 namespace bottlenoselabs.SDL.Testing.Tests;
 
 /// <summary>
-///     Textures in C# shaders: the GPU reads the same colors as the CPU, with each kind of sampler, and from the right slots.
+///     Textures in C# shaders: the GPU reads and writes the same colors as the CPU, with each kind of sampler, and in the right slots.
 /// </summary>
 public sealed class TextureTests
 {
     [Fact]
     public void TheGpuReadsTheSameAsTheCpu()
     {
+        Compare(
+            "textures",
+            "Textures",
+            new TexturesShader(
+                CreateTexture(0),
+                CreateTexture(1),
+                CreateTexture(2, isLinear: true),
+                CreateTexture(3, isLinear: true, isClamped: true)));
+    }
+
+    [Fact]
+    public void AComputeShaderReadsAndWritesTheSameAsTheCpu()
+    {
+        var first = CreateTexture(0);
+        var second = CreateTexture(1, isLinear: true);
+        var tints = ComputeTextureUniforms.CreateTints();
+        var secondPixels = Array.Empty<Vector4>();
+        for (var i = 0; i < 2; i++)
+        {
+            var newFirst = new WritableTexture2D(ComputeTextureUniforms.Width, ComputeTextureUniforms.Height);
+            var newSecond = new WritableTexture2D(ComputeTextureUniforms.Width, ComputeTextureUniforms.Height);
+            var newTints = new WritableStorageBuffer<Vector4>(new Vector4[tints.Length]);
+            var shader = new ComputeTexturesShader(
+                ComputeTextureUniforms.Create(),
+                newTints,
+                new StorageBuffer<Vector4>(tints),
+                first,
+                newFirst,
+                second,
+                newSecond,
+                first,
+                newFirst);
+            // Also the threads that have nothing to do
+            for (var y = 0u; y < ComputeTextureUniforms.Height + 1; y++)
+            {
+                for (var x = 0u; x < ComputeTextureUniforms.Width + 1; x++)
+                {
+                    shader.ComputeMain(new UInt2(x, y));
+                }
+            }
+
+            secondPixels = GetPixels(newSecond);
+            first = new Texture2D(ComputeTextureUniforms.Width, ComputeTextureUniforms.Height, GetPixels(newFirst));
+            second = new Texture2D(ComputeTextureUniforms.Width, ComputeTextureUniforms.Height, secondPixels) { IsLinear = true };
+            tints = [.. Enumerable.Range(0, tints.Length).Select(row => newTints[row])];
+        }
+
+        var clamped = new Texture2D(ComputeTextureUniforms.Width, ComputeTextureUniforms.Height, secondPixels) { IsLinear = true, IsClamped = true };
+        Compare("compute-textures", "ComputeTextures", new TexturesShader(first, first, second, clamped));
+    }
+
+    // Both games draw with Textures.shader.cs
+    private static void Compare(
+        string argument,
+        string shaderName,
+        TexturesShader shader)
+    {
         Games.SkipWithoutGpu();
         var path = Games.GetPath("SDL.Testing.Tests.Game");
-        using var game = GameDriver.Start(path, new GameDriverOptions { Arguments = ["textures", Games.CookTestShader("Textures")] });
+        using var game = GameDriver.Start(path, new GameDriverOptions { Arguments = [argument, Games.CookTestShader(shaderName)] });
         game.Step(2);
         var screenshot = game.TakeScreenshot();
 
-        var shader = new TexturesShader(
-            CreateTexture(0),
-            CreateTexture(1),
-            CreateTexture(2, isLinear: true),
-            CreateTexture(3, isLinear: true, isClamped: true));
         var size = new Vector2(screenshot.Width, screenshot.Height);
         var wrong = new List<string>();
         for (var y = 0; y < screenshot.Height; y++)
@@ -45,6 +97,17 @@ public sealed class TextureTests
         }
 
         Assert.True(wrong.Count == 0, $"{wrong.Count} pixels are wrong:{Environment.NewLine}{string.Join(Environment.NewLine, wrong.Take(20))}");
+    }
+
+    private static Vector4[] GetPixels(WritableTexture2D texture)
+    {
+        var pixels = new Vector4[ComputeTextureUniforms.Width * ComputeTextureUniforms.Height];
+        for (var i = 0u; i < pixels.Length; i++)
+        {
+            pixels[i] = texture.GetPixel(new UInt2(i % ComputeTextureUniforms.Width, i / ComputeTextureUniforms.Width));
+        }
+
+        return pixels;
     }
 
     private static Texture2D CreateTexture(

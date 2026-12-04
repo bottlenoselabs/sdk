@@ -2,7 +2,7 @@
 
 Write shaders for [SDL](https://github.com/libsdl-org/SDL)'s GPU API in C#. [Assetyard](https://www.nuget.org/packages/bottlenoselabs.Assetyard) translates them to HLSL, and cooks them for Vulkan, Metal and Direct3D 12.
 
-**This is an experiment.** It has what simple shaders need. What isn't there yet, such as textures in compute shaders, can be in [HLSL](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/Assetyard/Assetyard.Tool/README.md#shaders), which is cooked to the same `.shader` files.
+**This is an experiment.** It has what simple shaders need. What isn't there yet, such as 3D textures, can be in [HLSL](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/Assetyard/Assetyard.Tool/README.md#shaders), which is cooked to the same `.shader` files.
 
 `Assets/Raw/Shaders/Glow.shader.cs` is cooked to `Assets/Cooked/Shaders/Glow.shader`:
 
@@ -93,7 +93,8 @@ The first texture is in slot 0, the next one in slot 1, and so on. Uniforms don'
 renderPass.BindFragmentSampler(texture, sampler, slotIndex: 0);
 ```
 
-- Only `FragmentMain` and the functions it calls can use textures.
+- `FragmentMain` and the functions it calls can use textures, and so can [compute shaders](#textures-in-compute-shaders). `VertexMain` can't.
+- `image.SampleLevel(texCoord, level)` reads a mipmap that the shader chooses: 0 is the full size.
 - Functions can have `Texture2D` parameters. A texture can't be in a variable or a struct, or be chosen with `? :`: sample both, and choose a color.
 - The game's sampler decides whether pixels are mixed, and what's outside of the texture.
 
@@ -182,8 +183,7 @@ computePass.End();
 - Create a `WritableStorageBuffer<T>` with `GpuDataBufferUsages.ComputeStorageWrite`, and a `StorageBuffer<T>` with `ComputeStorageRead`. Add `GraphicsStorageRead` to draw with the same buffer in a vertex shader.
 - Threads run in any order. Each should only change items of its own, and not read those that others change. There's no way yet to add up a total with all threads, or to have them wait for each other.
 - Change an item as a whole: get it, change the copy, and set it.
-- Use all of the uniforms and storage buffers, or put the unused ones last. Metal can't have others, and Assetyard says so.
-- Compute shaders can't use textures yet.
+- Use all of the uniforms, textures and storage buffers, or put the unused ones last of their kind. Metal can't have others, and Assetyard says so. Only a `WritableStorageBuffer<T>` can be unused anywhere.
 
 In a test, call `ComputeMain` for each `id`, and then look at what's in the buffer:
 
@@ -191,6 +191,57 @@ In a test, call `ComputeMain` for each `id`, and then look at what's in the buff
 var particles = new WritableStorageBuffer<Particle>([new Particle(...)]);
 new ParticlesShader(uniforms, winds, particles).ComputeMain(0);
 Assert.Equal(expectedPosition, particles[0].Position);
+```
+
+### Textures in compute shaders
+
+A compute shader can read a `Texture2D`, and write a `WritableTexture2D`, such as for an effect over the whole picture. It has a thread for each pixel then, in groups of 8 by 8, and the `id` is a `UInt2`:
+
+```csharp
+public sealed class GrayShader(
+    [ComputeUniforms] GrayUniforms uniforms,
+    Texture2D image,
+    WritableTexture2D result) : Shader
+{
+    [ThreadsPerGroup(GrayUniforms.ThreadsPerSide, GrayUniforms.ThreadsPerSide)]
+    public void ComputeMain([ThreadId] UInt2 id)
+    {
+        if (id.X >= uniforms.Size.X || id.Y >= uniforms.Size.Y)
+        {
+            return;
+        }
+
+        var pixelCenter = new Vector2(id.X, id.Y) + new Vector2(0.5f);
+        var color = image.SampleLevel(pixelCenter / uniforms.Size, 0);
+        var brightness = Vector3.Dot(color.XYZ, new Vector3(0.2126f, 0.7152f, 0.0722f));
+        result.Write(id, new Vector4(new Vector3(brightness), color.W));
+    }
+}
+```
+
+```csharp
+commandBuffer.PushComputeShaderUniformData(new GrayUniforms(new Vector2(width, height)));
+var computePass = commandBuffer.BeginComputePass(new GpuComputePassParameters
+{
+    TextureWriteBindings = [new() { Texture = result }]
+});
+computePass.BindShader(shader);
+computePass.BindSampler(image, sampler, slotIndex: 0);
+const int threads = GrayUniforms.ThreadsPerSide;
+computePass.Dispatch((width + threads - 1) / threads, (height + threads - 1) / threads, 1);
+computePass.End();
+```
+
+- Create a `WritableTexture2D` with `GpuTextureUsages.ComputeStorageWrite`, and add `Sampler` to draw it or read it in another shader. `R8G8B8A8_UNORM` and `R16G16B16A16_FLOAT` work on all GPUs, and other formats only on some.
+- A shader can't read what it writes to a `WritableTexture2D`. To change a picture in steps, use two textures: read one and write the other, and swap them for the next step.
+- There's no `Sample` in compute shaders, because GPUs can't choose the mipmap there. Use `SampleLevel`.
+
+In a test, look at the pixels after calling `ComputeMain` for each:
+
+```csharp
+var result = new WritableTexture2D(2, 1);
+new GrayShader(uniforms, image, result).ComputeMain(new UInt2(1, 0));
+Assert.Equal(expectedColor, result.GetPixel(new UInt2(1, 0)));
 ```
 
 ## Vertices
@@ -201,6 +252,7 @@ Assert.Equal(expectedPosition, particles[0].Position);
 | --- | --- |
 | `float`, `Vector2`, `Vector3`, `Vector4` | The same, or smaller numbers that become 0 to 1 or -1 to 1, such as the bytes of a color |
 | `uint`, `int` | The same |
+| `UInt2` | 2 `uint`s, `ushort`s or bytes |
 | `UInt4` | 4 `uint`s, `ushort`s or bytes, such as the joints that move a vertex |
 
 Whole numbers that go on to `FragmentMain` aren't mixed: all pixels of a triangle get those of one of its corners.
@@ -212,7 +264,7 @@ Whole numbers that go on to `FragmentMain` aren't mixed: all pixels of a triangl
 
 ## What shaders can use
 
-- **Types:** `float`, `int`, `uint`, `bool`, `Vector2`, `Vector3`, `Vector4`, `Matrix4x4`, `UInt4` (4 whole numbers), and structs of them. `Texture2D` for [textures](#textures), and `StorageBuffer<T>` and `WritableStorageBuffer<T>` for [storage buffers](#storage-buffers).
+- **Types:** `float`, `int`, `uint`, `bool`, `Vector2`, `Vector3`, `Vector4`, `Matrix4x4`, `UInt2` and `UInt4` (2 and 4 whole numbers), and structs of them. `Texture2D` and `WritableTexture2D` for [textures](#textures), and `StorageBuffer<T>` and `WritableStorageBuffer<T>` for [storage buffers](#storage-buffers).
 - **Code:** `if`, loops and math.
 - **Methods:** your own, in the shader or as static methods of other classes, also in other files with `#:include`. Methods of the shader can read its uniforms. `ref` and `out` parameters aren't there yet.
 - **Methods of structs:** `ray.At(2)`, and properties with code, such as `public float Area => Size.X * Size.Y;`. Also of the uniforms' struct, so the game can use them too. They can't change the struct, but can return a changed copy.
@@ -236,11 +288,11 @@ The package has analyzers, so your editor shows these while you write. `assetyar
 | `BLSHADER0001` | The file doesn't have one shader | The file needs one class that inherits from `Shader` |
 | `BLSHADER0002` | The shader has no main function | The shader needs a `VertexMain` or a `FragmentMain`, or both, or a `ComputeMain` |
 | `BLSHADER0003` | The shader has a main function twice | There are two `VertexMain`, two `FragmentMain` or two `ComputeMain` |
-| `BLSHADER0004` | A main function has the wrong parameters | `VertexMain` takes `[VertexId] uint` or the fields of a vertex, `FragmentMain` what `VertexMain` returns, and `ComputeMain` `[ThreadId] uint` |
+| `BLSHADER0004` | A main function has the wrong parameters | `VertexMain` takes `[VertexId] uint` or the fields of a vertex, `FragmentMain` what `VertexMain` returns, and `ComputeMain` `[ThreadId] uint`, or `[ThreadId] UInt2` for rows of threads |
 | `BLSHADER0005` | A main function returns the wrong type | `VertexMain` returns the `[Position]`, `FragmentMain` a `Vector4`, and `ComputeMain` nothing |
 | `BLSHADER0006` | A field can't go from one stage to the next | `[Position]` is a `Vector4`. Other fields are numbers and vectors |
 | `BLSHADER0007` | A compute shader has other stages | Put `ComputeMain` in a file of its own |
-| `BLSHADER0008` | `ComputeMain` doesn't say how many threads are in a group | Write `[ThreadsPerGroup(64)]` before it, or another number from 1 to 1024 |
+| `BLSHADER0008` | `ComputeMain` doesn't say how many threads are in a group | Write `[ThreadsPerGroup(64)]` before it, or `[ThreadsPerGroup(8, 8)]` for a thread for each pixel. A group has 1 to 1024 threads |
 | `BLSHADER0011` | A parameter doesn't say whose uniforms it has | A shader has one constructor, and its parameters have `[VertexUniforms]`, `[FragmentUniforms]` or `[ComputeUniforms]`. Only textures and storage buffers have neither |
 | `BLSHADER0012` | A type can't be in uniforms | Use numbers and vectors: a `uint` instead of a `bool`, and no structs in structs yet |
 | `BLSHADER0013` | A uniform goes across 16 bytes | GPUs can't read a vector that goes across a multiple of 16 bytes: move it, or put a `float` before it. Matrices start at a multiple of 16 bytes |
@@ -251,9 +303,9 @@ The package has analyzers, so your editor shows these while you write. `assetyar
 | `BLSHADER0024` | A shader uses a field that can change | Use a local variable, a `const`, or a `static readonly` with its value |
 | `BLSHADER0025` | A shader can't use this struct | Structs need fields and no `[StructLayout]`, and only those of a `record struct` are made with a constructor |
 | `BLSHADER0026` | A method of a struct changes it | Change a copy and return that: `var moved = this; moved.Position += offset; return moved;` |
-| `BLSHADER0027` | A stage uses a function that only the fragment stage has | `Discard`, `Ddx` and `Ddy` are for pixels |
-| `BLSHADER0031` | A stage uses a texture or storage buffer that it can't have | For now, only the fragment stage can use textures. Only the vertex and compute stages can use storage buffers, and only the compute stage can change them |
-| `BLSHADER0032` | A texture or storage buffer is used as a value | A shader can only read it, or give it to a function. It can't be in a variable or a struct |
+| `BLSHADER0027` | A stage uses a function that only the fragment stage has | `Discard`, `Ddx` and `Ddy` are for pixels. Instead of a texture's `Sample`, use `SampleLevel` |
+| `BLSHADER0031` | A stage uses a texture or storage buffer that it can't have | The vertex stage can't use textures, and the fragment stage can't use storage buffers. Only the compute stage can change them |
+| `BLSHADER0032` | A texture or storage buffer is used as a value | A shader can only use what's in it, or give it to a function. It can't be in a variable or a struct |
 | `BLSHADER0033` | A type can't be in a storage buffer | Use a `uint` instead of a `bool` |
 
 **Warnings:** the shader works, but could be better.

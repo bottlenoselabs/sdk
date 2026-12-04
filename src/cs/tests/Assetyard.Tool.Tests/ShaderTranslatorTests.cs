@@ -41,6 +41,8 @@ public sealed partial class ShaderTranslatorTests : IDisposable
     [InlineData("var v = new UInt4(1, 2, 3, 4); return v.W;", "uint4 v = uint4(1u, 2u, 3u, 4u);")]
     [InlineData("var v = new UInt4(); v.Y = 2; var i = 1; return v[i] + v.Z;", "return ((float)((v[i] + v.z)));")]
     [InlineData("var v = new UInt4(); return v == default ? 1 : 0;", "(all(v == ((uint4)0)) ? 1 : 0)")]
+    [InlineData("var v = new UInt2(1, 2); v.X = 3; return v.X + v[1];", "return ((float)((v.x + v[1])));")]
+    [InlineData("var v = new UInt2(1, 2); return v == default ? 1 : 0;", "(all(v == ((uint2)0)) ? 1 : 0)")]
     // Matrices: .NET's vectors are rows, on the left, and * isn't HLSL's
     [InlineData("var m = Matrix4x4.Identity; var n = m * m; return n.M11;", "float4x4 n = mul(m, m);")]
     [InlineData("var m = Matrix4x4.Identity; m *= m; return m.M11;", "m = mul(m, m);")]
@@ -261,6 +263,54 @@ public sealed partial class ShaderTranslatorTests : IDisposable
         Assert.Contains("Store_uint(counts, storage_address, Load_uint(counts, storage_address) + 1);", hlsl, StringComparison.Ordinal);
         Assert.Contains("Store_float4x4(transforms, storage_address, mul(Load_float4x4(transforms, storage_address), item.Transform));", hlsl, StringComparison.Ordinal);
         Assert.Contains("uint Next(RWByteAddressBuffer buffer_)", hlsl, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ComputeShadersReadAndWriteTextures()
+    {
+        var hlsl = Translate(
+            """
+            public sealed class Test(WritableStorageBuffer<UInt2> last, Texture2D image, WritableTexture2D result, StorageBuffer<UInt2> sizes, Texture2D other, WritableTexture2D second) : Shader
+            {
+                [ThreadsPerGroup(8, 4)]
+                public void ComputeMain([ThreadId] UInt2 id)
+                {
+                    result.Write(color: image.SampleLevel(Vector2.Zero, 1), position: id);
+                    Write(second, other);
+                    last[0] = sizes[1];
+                }
+                private static void Write(WritableTexture2D texture, Texture2D image) => texture.Write(new UInt2(1, 2), image.SampleLevel(Vector2.One, 0));
+            }
+            """);
+        Assert.Contains("[numthreads(8, 4, 1)]\nvoid ComputeMain(uint2 id : SV_DispatchThreadID)\n", hlsl, StringComparison.Ordinal);
+        Assert.Contains("Texture2D<float4> image : register(t0, space0);\nSamplerState image_Sampler : register(s0, space0);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("Texture2D<float4> other : register(t1, space0);\nSamplerState other_Sampler : register(s1, space0);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("[[vk::image_format(\"unknown\")]] RWTexture2D<float4> result : register(u0, space1);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("[[vk::image_format(\"unknown\")]] RWTexture2D<float4> second : register(u1, space1);", hlsl, StringComparison.Ordinal);
+        // After the textures
+        Assert.Contains("\nByteAddressBuffer sizes : register(t2, space0);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("RWByteAddressBuffer last : register(u2, space1);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("Store_Pixel(result, id, image.SampleLevel(image_Sampler, ((float2)0), 1.0f));", hlsl, StringComparison.Ordinal);
+        Assert.Contains("void Write(RWTexture2D<float4> texture_, Texture2D<float4> image, SamplerState image_Sampler)", hlsl, StringComparison.Ordinal);
+        Assert.Contains("Store_uint2(last, storage_address, Load_uint2(sizes, ((uint)(1)) * 8u));", hlsl, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheLastUnusedTexturesOfAComputeShaderHaveNoRegister()
+    {
+        var hlsl = Translate(
+            """
+            public sealed class Test(Texture2D first, Texture2D image, Texture2D unused, WritableTexture2D unusedWritable, StorageBuffer<float> values, WritableStorageBuffer<float> results) : Shader
+            {
+                [ThreadsPerGroup(64)]
+                public void ComputeMain([ThreadId] uint id) => results[id] = values[id] + image.SampleLevel(Vector2.Zero, 0).X;
+            }
+            """);
+        // SDL only counts the textures up to the last one that's used
+        Assert.Contains("image : register(t1, space0);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("values : register(t2, space0);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("results : register(u0, space1);", hlsl, StringComparison.Ordinal);
+        Assert.DoesNotContain("unused", hlsl, StringComparison.Ordinal);
     }
 
     [Fact]
