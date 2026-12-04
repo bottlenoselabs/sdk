@@ -2,7 +2,6 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 // Changed from examples/input/04-gamepad-events of SDL: see README.md
-using System.Globalization;
 using bottlenoselabs.SDL;
 
 namespace SdlExamples.Input;
@@ -15,11 +14,14 @@ internal sealed class GamepadEvents(Game game) : Example(game)
     // Moving a stick or a trigger sends many events, so only a few of them are shown
     private static readonly TimeSpan TimeBetweenMoves = TimeSpan.FromMilliseconds(40);
 
-    private readonly EventMessages _messages = new();
+    private EventMessages _messages = null!;
     private TimeSpan _nextAxisTime;
 
     public override bool TryStart()
     {
+        // Messages use the window's own size
+        Renderer.SetLogicalSize(0, 0, LogicalPresentation.Disabled);
+        _messages = new EventMessages(this, Game.Window);
         _messages.Add(0, "Please plug in a gamepad.");
 
         // Those that were connected before this example was shown
@@ -47,12 +49,12 @@ internal sealed class GamepadEvents(Game game) : Example(game)
 
     public override void OnGamepadButtonDown(in GamepadButtonEvent e)
     {
-        _messages.Add(e.Gamepad.Id, $"Gamepad #{e.Gamepad.Id} button {e.Button} -> PRESSED");
+        _messages.Add(e.Gamepad.Id, $"Gamepad #{e.Gamepad.Id} button {Gamepad.GetMappingName(e.Button)} -> PRESSED");
     }
 
     public override void OnGamepadButtonUp(in GamepadButtonEvent e)
     {
-        _messages.Add(e.Gamepad.Id, $"Gamepad #{e.Gamepad.Id} button {e.Button} -> RELEASED");
+        _messages.Add(e.Gamepad.Id, $"Gamepad #{e.Gamepad.Id} button {Gamepad.GetMappingName(e.Button)} -> RELEASED");
     }
 
     public override void OnGamepadAxisMove(in GamepadAxisEvent e)
@@ -60,7 +62,7 @@ internal sealed class GamepadEvents(Game game) : Example(game)
         if (Time >= _nextAxisTime)
         {
             _nextAxisTime = Time + TimeBetweenMoves;
-            _messages.Add(e.Gamepad.Id, string.Create(CultureInfo.InvariantCulture, $"Gamepad #{e.Gamepad.Id} axis {e.Axis} -> {e.Value:0.00}"));
+            _messages.Add(e.Gamepad.Id, $"Gamepad #{e.Gamepad.Id} axis {Gamepad.GetMappingName(e.Axis)} -> {e.RawValue}");
         }
     }
 
@@ -69,12 +71,12 @@ internal sealed class GamepadEvents(Game game) : Example(game)
         // A gamepad is a joystick too, with the same number
         if (e.Joystick.IsGamepad)
         {
-            _messages.Add(e.Joystick.Id, $"Gamepad #{e.Joystick.Id} battery -> {e.State} - {e.Percent?.ToString(CultureInfo.InvariantCulture) ?? "?"}%");
+            _messages.Add(e.Joystick.Id, $"Gamepad #{e.Joystick.Id} battery -> {EventMessages.FormatBattery(e)}");
         }
     }
 
     public override void OnDraw()
     {
-        _messages.Draw(Renderer, Time);
+        _messages.Draw();
     }
 }

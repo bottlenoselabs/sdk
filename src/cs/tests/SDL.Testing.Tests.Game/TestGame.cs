@@ -116,7 +116,7 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
     {
         if (!e.Joystick.IsGamepad)
         {
-            Add(string.Create(CultureInfo.InvariantCulture, $"joystick axis {e.Axis} {e.Value:0.##} {e.Joystick.GetAxis(e.Axis):0.##}"));
+            Add(string.Create(CultureInfo.InvariantCulture, $"joystick axis {e.Axis} {e.Value:0.##} {e.RawValue} {e.Joystick.GetAxis(e.Axis):0.##}"));
         }
     }
 
@@ -147,7 +147,7 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
 
     protected override void OnGamepadButtonDown(in GamepadButtonEvent e)
     {
-        Add($"gamepad {e.Button} down {e.Gamepad.IsButtonDown(e.Button)}");
+        Add($"gamepad {Gamepad.GetMappingName(e.Button)} {e.Button} down {e.Gamepad.IsButtonDown(e.Button)}");
     }
 
     protected override void OnGamepadButtonUp(in GamepadButtonEvent e)
@@ -157,7 +157,7 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
 
     protected override void OnGamepadAxisMove(in GamepadAxisEvent e)
     {
-        Add(string.Create(CultureInfo.InvariantCulture, $"gamepad {e.Axis} {e.Value:0.##} {e.Gamepad.GetAxis(e.Axis):0.##}"));
+        Add(string.Create(CultureInfo.InvariantCulture, $"gamepad {Gamepad.GetMappingName(e.Axis)} {e.Axis} {e.Value:0.##} {e.RawValue} {e.Gamepad.GetAxis(e.Axis):0.##}"));
     }
 
     protected override void OnPenMove(in PenMoveEvent e)

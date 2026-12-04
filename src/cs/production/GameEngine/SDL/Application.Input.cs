@@ -169,7 +169,7 @@ public abstract unsafe partial class Application
                 OnJoystickButtonUp(new JoystickButtonEvent(joystick, e.jbutton.button, isDown: false));
                 break;
             case SDL_EventType.SDL_EVENT_JOYSTICK_AXIS_MOTION:
-                OnJoystickAxisMove(new JoystickAxisEvent(joystick, e.jaxis.axis, Joystick.NormalizeAxis(e.jaxis.value)));
+                OnJoystickAxisMove(new JoystickAxisEvent(joystick, e.jaxis.axis, e.jaxis.value));
                 break;
             case SDL_EventType.SDL_EVENT_JOYSTICK_HAT_MOTION:
                 OnJoystickHatMove(new JoystickHatEvent(joystick, e.jhat.hat, (JoystickHat)e.jhat.value));
@@ -212,7 +212,7 @@ public abstract unsafe partial class Application
                 OnGamepadButtonUp(new GamepadButtonEvent(gamepad, (GamepadButton)e.gbutton.button, isDown: false));
                 break;
             case SDL_EventType.SDL_EVENT_GAMEPAD_AXIS_MOTION:
-                OnGamepadAxisMove(new GamepadAxisEvent(gamepad, (GamepadAxis)e.gaxis.axis, Joystick.NormalizeAxis(e.gaxis.value)));
+                OnGamepadAxisMove(new GamepadAxisEvent(gamepad, (GamepadAxis)e.gaxis.axis, e.gaxis.value));
                 break;
         }
     }

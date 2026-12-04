@@ -2,7 +2,6 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 // Changed from examples/input/02-joystick-events of SDL: see README.md
-using System.Globalization;
 using bottlenoselabs.SDL;
 
 namespace SdlExamples.Input;
@@ -15,12 +14,15 @@ internal sealed class JoystickEvents(Game game) : Example(game)
     // Moving an axis or a ball sends many events, so only a few of them are shown
     private static readonly TimeSpan TimeBetweenMoves = TimeSpan.FromMilliseconds(40);
 
-    private readonly EventMessages _messages = new();
+    private EventMessages _messages = null!;
     private TimeSpan _nextAxisTime;
     private TimeSpan _nextBallTime;
 
     public override bool TryStart()
     {
+        // Messages use the window's own size
+        Renderer.SetLogicalSize(0, 0, LogicalPresentation.Disabled);
+        _messages = new EventMessages(this, Game.Window);
         _messages.Add(0, "Please plug in a joystick.");
 
         // Those that were connected before this example was shown
@@ -57,13 +59,27 @@ internal sealed class JoystickEvents(Game game) : Example(game)
         if (Time >= _nextAxisTime)
         {
             _nextAxisTime = Time + TimeBetweenMoves;
-            _messages.Add(e.Joystick.Id, string.Create(CultureInfo.InvariantCulture, $"Joystick #{e.Joystick.Id} axis {e.Axis} -> {e.Value:0.00}"));
+            _messages.Add(e.Joystick.Id, $"Joystick #{e.Joystick.Id} axis {e.Axis} -> {e.RawValue}");
         }
     }
 
     public override void OnJoystickHatMove(in JoystickHatEvent e)
     {
-        _messages.Add(e.Joystick.Id, $"Joystick #{e.Joystick.Id} hat {e.Hat} -> {e.Value}");
+        // Two directions at once are a diagonal
+        var directions = e.Value switch
+        {
+            JoystickHat.None => "CENTERED",
+            JoystickHat.Up => "UP",
+            JoystickHat.Right => "RIGHT",
+            JoystickHat.Down => "DOWN",
+            JoystickHat.Left => "LEFT",
+            JoystickHat.Right | JoystickHat.Up => "RIGHT+UP",
+            JoystickHat.Right | JoystickHat.Down => "RIGHT+DOWN",
+            JoystickHat.Left | JoystickHat.Up => "LEFT+UP",
+            JoystickHat.Left | JoystickHat.Down => "LEFT+DOWN",
+            _ => "UNKNOWN"
+        };
+        _messages.Add(e.Joystick.Id, $"Joystick #{e.Joystick.Id} hat {e.Hat} -> {directions}");
     }
 
     public override void OnJoystickBallMove(in JoystickBallEvent e)
@@ -77,11 +93,11 @@ internal sealed class JoystickEvents(Game game) : Example(game)
 
     public override void OnJoystickBatteryChanged(in JoystickBatteryEvent e)
     {
-        _messages.Add(e.Joystick.Id, $"Joystick #{e.Joystick.Id} battery -> {e.State} - {e.Percent?.ToString(CultureInfo.InvariantCulture) ?? "?"}%");
+        _messages.Add(e.Joystick.Id, $"Joystick #{e.Joystick.Id} battery -> {EventMessages.FormatBattery(e)}");
     }
 
     public override void OnDraw()
     {
-        _messages.Draw(Renderer, Time);
+        _messages.Draw();
     }
 }

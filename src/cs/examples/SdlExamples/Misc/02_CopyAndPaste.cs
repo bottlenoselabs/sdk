@@ -101,14 +101,14 @@ internal sealed class CopyAndPaste(Game game) : Example(game)
         Renderer.RenderRectangle(rectangle);
     }
 
-    // What doesn't fit is cut off
+    // What doesn't fit is cut off, with some space left at the bottom
     private void DrawPastedText()
     {
         const int MaxLineLength = (620 - (Margin * 2)) / Character;
         var y = PastedRectangle.Y + Margin;
         foreach (var line in _pastedText.Split('\n'))
         {
-            if (y + LineHeight > PastedRectangle.Y + PastedRectangle.Height)
+            if (y + Character > PastedRectangle.Height)
             {
                 break;
             }

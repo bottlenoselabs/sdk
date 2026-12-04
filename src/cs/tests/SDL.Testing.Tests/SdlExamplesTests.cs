@@ -394,6 +394,13 @@ public sealed class SdlExamplesTests
         AssertNotColor(gray, screenshot, 350, 475);
         AssertNotColor(gray, screenshot, 340, 465);
 
+        // It uses the window's own size, so in a larger one the crosses are still at the bottom, and as large as before
+        game.ResizeWindow(800, 600);
+        game.Step();
+        AssertColor(gray, game.TakeScreenshot(), 430, 575);
+        AssertNotColor(gray, game.TakeScreenshot(), 430, 595);
+        game.ResizeWindow(640, 480);
+
         joystick.Disconnect();
         game.Step();
         Assert.Equal(0, empty.CountDifferentPixels(game.TakeScreenshot()));

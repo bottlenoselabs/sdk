@@ -235,7 +235,7 @@ Add `--screenshot <file.bmp>` to save one frame and quit, or `--no-hot-reload` t
 
 [`src/cs/examples/Gpu`](src/cs/examples/Gpu/README.md) has small examples of SDL's GPU API, such as a triangle, textures and compute shaders. `GpuExamplesTests` in `SDL.Testing.Tests` checks what each of them draws. It needs a GPU, so CI only builds them and cooks their shaders. To add an example, put it in `Examples/` and in the list in `Game.cs`, with its number in SDL_gpu_examples, and add a test and a line in the README. Each has to be easy to read from top to bottom, because people copy from them.
 
-[`src/cs/examples/SdlExamples`](src/cs/examples/SdlExamples/README.md) has SDL's official examples in C#, such as drawing in 2D and gamepads. They use the engine's types instead of SDL's functions; if one is missing, add it to the engine. `SdlExamplesTests` checks what each of them draws, also in CI. To add an example, put it in the folder of its category and in the list in `Game.cs`, with its number in SDL's `examples/`, and add a test and a line in the README.
+[`src/cs/examples/SdlExamples`](src/cs/examples/SdlExamples/README.md) has SDL's official examples in C#, such as drawing in 2D and gamepads. What they show is the same as in C, because people compare them, but the code uses the engine's types instead of SDL's functions. If one is missing, add it to the engine. `SdlExamplesTests` checks what each of them draws, also in CI. To add an example, put it in the folder of its category and in the list in `Game.cs`, with its number in SDL's `examples/`, and add a test and a line in the README.
 
 ## SDL
 

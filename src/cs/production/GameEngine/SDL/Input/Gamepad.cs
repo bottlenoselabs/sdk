@@ -59,6 +59,27 @@ public sealed unsafe class Gamepad : NativeHandleTyped<SDL_Gamepad>
     }
 
     /// <summary>
+    ///     Gets SDL's name of a button, as in <see cref="Mapping" />, such as <c>a</c> for <see cref="GamepadButton.South" />. It's the same for
+    ///     all gamepads, so it isn't always what's written on the button.
+    /// </summary>
+    /// <param name="button">The button.</param>
+    /// <returns>The name.</returns>
+    public static string GetMappingName(GamepadButton button)
+    {
+        return CString.ToString(SDL_GetGamepadStringForButton((SDL_GamepadButton)button));
+    }
+
+    /// <summary>
+    ///     Gets SDL's name of an axis, as in <see cref="Mapping" />, such as <c>leftx</c> for <see cref="GamepadAxis.LeftX" />.
+    /// </summary>
+    /// <param name="axis">The axis.</param>
+    /// <returns>The name.</returns>
+    public static string GetMappingName(GamepadAxis axis)
+    {
+        return CString.ToString(SDL_GetGamepadStringForAxis((SDL_GamepadAxis)axis));
+    }
+
+    /// <summary>
     ///     Gets where a stick or a trigger is now.
     /// </summary>
     /// <param name="axis">The direction of the stick, or the trigger.</param>

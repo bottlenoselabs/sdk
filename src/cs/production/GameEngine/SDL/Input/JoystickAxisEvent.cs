@@ -24,13 +24,19 @@ public readonly record struct JoystickAxisEvent
     /// </summary>
     public readonly float Value;
 
+    /// <summary>
+    ///     SDL's own number for <see cref="Value" />, from -32768 to 32767.
+    /// </summary>
+    public readonly short RawValue;
+
     internal JoystickAxisEvent(
         Joystick joystick,
         int axis,
-        float value)
+        short rawValue)
     {
         Joystick = joystick;
         Axis = axis;
-        Value = value;
+        Value = Joystick.NormalizeAxis(rawValue);
+        RawValue = rawValue;
     }
 }

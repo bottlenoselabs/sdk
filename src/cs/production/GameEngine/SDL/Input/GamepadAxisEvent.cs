@@ -24,13 +24,19 @@ public readonly record struct GamepadAxisEvent
     /// </summary>
     public readonly float Value;
 
+    /// <summary>
+    ///     SDL's own number for <see cref="Value" />, from -32768 to 32767. A trigger goes from 0.
+    /// </summary>
+    public readonly short RawValue;
+
     internal GamepadAxisEvent(
         Gamepad gamepad,
         GamepadAxis axis,
-        float value)
+        short rawValue)
     {
         Gamepad = gamepad;
         Axis = axis;
-        Value = value;
+        Value = Joystick.NormalizeAxis(rawValue);
+        RawValue = rawValue;
     }
 }

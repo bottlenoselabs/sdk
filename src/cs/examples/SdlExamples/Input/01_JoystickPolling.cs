@@ -13,13 +13,17 @@ namespace SdlExamples.Input;
 /// </summary>
 internal sealed class JoystickPolling(Game game) : Example(game)
 {
-    private const float Size = 30;
+    private const float PartSize = 30;
 
     // A color for each axis, button and hat
     private readonly Rgba8U[] _colors = new Rgba8U[64];
 
+    private Size WindowSize => Game.Window.Size;
+
     public override bool TryStart()
     {
+        // This uses the window's own size
+        Renderer.SetLogicalSize(0, 0, LogicalPresentation.Disabled);
         for (var i = 0; i < _colors.Length; i++)
         {
             _colors[i] = new Rgba8U((byte)SDL_rand(255), (byte)SDL_rand(255), (byte)SDL_rand(255), 255);
@@ -43,75 +47,76 @@ internal sealed class JoystickPolling(Game game) : Example(game)
         }
 
         Renderer.DrawColor = Rgba8U.White;
-        DrawCenteredText(joystick?.Name ?? "Plug in a joystick, please.", Width / 2, (Height - Renderer2D.DebugTextCharacterSize) / 2);
+        var text = joystick?.Name ?? "Plug in a joystick, please.";
+        DrawCenteredText(text, WindowSize.Width / 2f, (WindowSize.Height - Renderer2D.DebugTextCharacterSize) / 2f);
         Renderer.Present();
     }
 
     // Bars that go from the center to the left or right. What each of them is on the joystick isn't known
     private void DrawAxes(Joystick joystick)
     {
-        var y = (Height - (joystick.AxesCount * Size)) / 2;
+        var y = (WindowSize.Height - (joystick.AxesCount * PartSize)) / 2;
+        var center = WindowSize.Width / 2f;
         for (var i = 0; i < joystick.AxesCount; i++)
         {
-            const float Center = Width / 2;
-            var end = Center + (joystick.GetAxis(i) * Center);
+            var end = center + (joystick.GetAxis(i) * center);
             Renderer.DrawColor = _colors[i % _colors.Length];
-            Renderer.RenderRectangleFill(new RectangleF(MathF.Min(Center, end), y, MathF.Abs(end - Center), Size));
-            y += Size;
+            Renderer.RenderRectangleFill(new RectangleF(MathF.Min(center, end), y, MathF.Abs(end - center), PartSize));
+            y += PartSize;
         }
     }
 
     // Squares at the top, which have a color when they're pressed
     private void DrawButtons(Joystick joystick)
     {
-        var x = (Width - (joystick.ButtonsCount * Size)) / 2;
+        var x = (WindowSize.Width - (joystick.ButtonsCount * PartSize)) / 2;
         for (var i = 0; i < joystick.ButtonsCount; i++)
         {
-            var square = new RectangleF(x, 0, Size, Size);
+            var square = new RectangleF(x, 0, PartSize, PartSize);
             Renderer.DrawColor = joystick.IsButtonDown(i) ? _colors[i % _colors.Length] : Rgba8U.Black;
             Renderer.RenderRectangleFill(square);
             Renderer.DrawColor = Rgba8U.White;
             Renderer.RenderRectangle(square);
-            x += Size;
+            x += PartSize;
         }
     }
 
     // Crosses at the bottom
     private void DrawHats(Joystick joystick)
     {
-        const float Part = Size / 3;
-        const float Y = Height - Size;
-        var x = ((Width - (joystick.HatsCount * Size * 2)) / 2) + (Size / 2);
+        const float Part = PartSize / 3;
+        var y = WindowSize.Height - PartSize;
+        var x = ((WindowSize.Width - (joystick.HatsCount * PartSize * 2)) / 2) + (PartSize / 2);
         for (var i = 0; i < joystick.HatsCount; i++)
         {
             Renderer.DrawColor = new Rgba8U(90, 90, 90, 255);
-            Renderer.RenderRectangleFill(new RectangleF(x, Y + Part, Size, Part));
-            Renderer.RenderRectangleFill(new RectangleF(x + Part, Y, Part, Size));
+            Renderer.RenderRectangleFill(new RectangleF(x, y + Part, PartSize, Part));
+            Renderer.RenderRectangleFill(new RectangleF(x + Part, y, Part, PartSize));
 
             // Two of them at once are a diagonal
             Renderer.DrawColor = _colors[i % _colors.Length];
             var hat = joystick.GetHat(i);
             if (hat.HasFlag(JoystickHat.Up))
             {
-                Renderer.RenderRectangleFill(new RectangleF(x + Part, Y, Part, Part));
+                Renderer.RenderRectangleFill(new RectangleF(x + Part, y, Part, Part));
             }
 
             if (hat.HasFlag(JoystickHat.Right))
             {
-                Renderer.RenderRectangleFill(new RectangleF(x + (Part * 2), Y + Part, Part, Part));
+                Renderer.RenderRectangleFill(new RectangleF(x + (Part * 2), y + Part, Part, Part));
             }
 
             if (hat.HasFlag(JoystickHat.Down))
             {
-                Renderer.RenderRectangleFill(new RectangleF(x + Part, Y + (Part * 2), Part, Part));
+                Renderer.RenderRectangleFill(new RectangleF(x + Part, y + (Part * 2), Part, Part));
             }
 
             if (hat.HasFlag(JoystickHat.Left))
             {
-                Renderer.RenderRectangleFill(new RectangleF(x, Y + Part, Part, Part));
+                Renderer.RenderRectangleFill(new RectangleF(x, y + Part, Part, Part));
             }
 
-            x += Size * 2;
+            x += PartSize * 2;
         }
     }
 }

@@ -142,11 +142,11 @@ public sealed class InputTests : IDisposable
         gamepad.PullRightTrigger(1);
         _game.Step();
         AssertEvents(
-            "gamepad South down True",
+            "gamepad a South down True",
             "gamepad South up False",
-            "gamepad LeftX -1 -1",
-            "gamepad LeftY 0.5 0.5",
-            "gamepad RightTrigger 1 1");
+            "gamepad leftx LeftX -1 -32767 -1",
+            "gamepad lefty LeftY 0.5 16384 0.5",
+            "gamepad righttrigger RightTrigger 1 32767 1");
 
         gamepad.Disconnect();
         _game.Step();
@@ -173,7 +173,7 @@ public sealed class InputTests : IDisposable
         joystick.MoveHat(0, JoystickHat.Up | JoystickHat.Right);
         _game.Step();
         var events = _game.SendCommand("events").Split('\n');
-        string[] expected = ["joystick 2 down True", "joystick 2 up False", "joystick axis 1 -1 -1", "joystick hat 0 Up, Right Up, Right"];
+        string[] expected = ["joystick 2 down True", "joystick 2 up False", "joystick axis 1 -1 -32767 -1", "joystick hat 0 Up, Right Up, Right"];
         Assert.Equal(expected.Order(), events.Order());
 
         // SDL's joysticks for tests don't have these, so the game sends them to itself
