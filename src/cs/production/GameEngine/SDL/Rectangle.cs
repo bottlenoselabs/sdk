@@ -30,4 +30,23 @@ public record struct Rectangle
     ///     The height of the rectangle.
     /// </summary>
     public int Height;
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="Rectangle" /> struct.
+    /// </summary>
+    /// <param name="x">The X coordinate of the rectangle.</param>
+    /// <param name="y">The Y coordinate of the rectangle.</param>
+    /// <param name="width">The width of the rectangle.</param>
+    /// <param name="height">The height of the rectangle.</param>
+    public Rectangle(
+        int x,
+        int y,
+        int width,
+        int height)
+    {
+        X = x;
+        Y = y;
+        Width = width;
+        Height = height;
+    }
 }

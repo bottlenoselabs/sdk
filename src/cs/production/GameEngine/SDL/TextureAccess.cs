@@ -1,23 +1,21 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-#pragma warning disable CA1815
-
 namespace bottlenoselabs.SDL;
 
 /// <summary>
-///     Defines a point with 32-bit float components.
+///     Defines how the pixels of a <see cref="Texture" /> change.
 /// </summary>
 [PublicAPI]
-public record struct PointF
+public enum TextureAccess
 {
     /// <summary>
-    ///     The X coordinate of the rectangle.
+    ///     Rarely: with <see cref="Texture.Update" />.
     /// </summary>
-    public float X;
+    Static = 0,
 
     /// <summary>
-    ///     The Y coordinate of the rectangle.
+    ///     Often, such as in each frame: with <see cref="Texture.Lock" />.
     /// </summary>
-    public float Y;
+    Streaming = 1
 }

@@ -4,11 +4,13 @@
 namespace bottlenoselabs.SDL;
 
 /// <summary>
-///     TODO.
+///     Represents an image on the GPU, for a <see cref="Renderer2D" /> to draw.
 /// </summary>
 [PublicAPI]
 public sealed unsafe class Texture : NativeHandleTyped<SDL_Texture>
 {
+    private readonly Renderer2D _renderer;
+
     /// <summary>
     ///     Gets the width of the texture.
     /// </summary>
@@ -29,6 +31,16 @@ public sealed unsafe class Texture : NativeHandleTyped<SDL_Texture>
     }
 
     /// <summary>
+    ///     Gets or sets the modulated color and alpha of the texture, where 1 doesn't change it. It's <see cref="Color" /> and
+    ///     <see cref="Alpha" /> in one, and can have values above 1, such as for HDR.
+    /// </summary>
+    public Rgba32F ColorF
+    {
+        get => GetColorF();
+        set => SetColorF(value);
+    }
+
+    /// <summary>
     ///     Gets or sets the modulated alpha of the texture.
     /// </summary>
     public byte Alpha
@@ -46,9 +58,10 @@ public sealed unsafe class Texture : NativeHandleTyped<SDL_Texture>
         set => SetBlendMode(value);
     }
 
-    internal Texture(SDL_Texture* handle)
+    internal Texture(Renderer2D renderer, SDL_Texture* handle)
         : base(handle)
     {
+        _renderer = renderer;
         float width;
         float height;
         var isSuccess = SDL_GetTextureSize(HandleTyped, &width, &height);
@@ -59,6 +72,116 @@ public sealed unsafe class Texture : NativeHandleTyped<SDL_Texture>
 
         Width = width;
         Height = height;
+    }
+
+    /// <summary>
+    ///     Replaces pixels of the texture. For pixels that change often, <see cref="Lock" /> is faster.
+    /// </summary>
+    /// <param name="pixels">The new pixels in the texture's format, row by row.</param>
+    /// <param name="pitch">The number of bytes from one row in <paramref name="pixels" /> to the next one.</param>
+    /// <param name="area">The area of the texture to replace. Use <c>null</c> for the entire texture.</param>
+    /// <exception cref="ArgumentException"><paramref name="pixels" /> has too few rows for the area.</exception>
+    /// <exception cref="NativeFunctionFailedException">Native function failed.</exception>
+    public void Update(
+        ReadOnlySpan<byte> pixels,
+        int pitch,
+        Rectangle? area = null)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pitch);
+        var rectangle = area ?? new Rectangle(0, 0, (int)Width, (int)Height);
+        var format = SDL_GetPixelFormatDetails(HandleTyped->format);
+        if (format == null)
+        {
+            Error.NativeFunctionFailed(nameof(SDL_GetPixelFormatDetails), isExceptionThrown: true);
+        }
+
+        var rowSize = (long)rectangle.Width * format->bytes_per_pixel;
+        if (pitch < rowSize || pixels.Length < ((long)pitch * (rectangle.Height - 1)) + rowSize)
+        {
+            throw new ArgumentException("There are fewer pixels than the area has.", nameof(pixels));
+        }
+
+        fixed (byte* pixelsPointer = pixels)
+        {
+            if (!SDL_UpdateTexture(HandleTyped, (SDL_Rect*)&rectangle, pixelsPointer, pitch))
+            {
+                Error.NativeFunctionFailed(nameof(SDL_UpdateTexture), isExceptionThrown: true);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Gets pixels of the texture to write, in memory that's fast to give to the GPU. Dispose the result to do that:
+    ///     <code>
+    ///         using (var pixels = texture.Lock())
+    ///         {
+    ///             pixels.Surface.Fill(Rgba8U.Black);
+    ///         }
+    ///     </code>
+    /// </summary>
+    /// <param name="area">The area of the texture to write. Use <c>null</c> for the entire texture.</param>
+    /// <returns>The pixels. They can have any values, so write all of them.</returns>
+    /// <exception cref="NativeFunctionFailedException">
+    ///     Native function failed, such as when the texture isn't <see cref="TextureAccess.Streaming" />.
+    /// </exception>
+    public TextureLock Lock(Rectangle? area = null)
+    {
+        var rectangle = area.GetValueOrDefault();
+        SDL_Surface* surface;
+        if (!SDL_LockTextureToSurface(HandleTyped, area == null ? null : (SDL_Rect*)&rectangle, &surface))
+        {
+            Error.NativeFunctionFailed(nameof(SDL_LockTextureToSurface), isExceptionThrown: true);
+        }
+
+        return new TextureLock(this, new Surface(surface, isOwned: false));
+    }
+
+    internal void Unlock(Surface surface)
+    {
+        // SDL frees the surface
+        surface.Dispose();
+        SDL_UnlockTexture(HandleTyped);
+    }
+
+    /// <inheritdoc />
+    protected override void Dispose(bool isDisposing)
+    {
+        // The renderer frees its textures too. The garbage collector isn't on the main thread, so it leaves that to the renderer
+        if (isDisposing && !_renderer.IsDisposed)
+        {
+            SDL_DestroyTexture(HandleTyped);
+        }
+
+        base.Dispose(isDisposing);
+    }
+
+    private Rgba32F GetColorF()
+    {
+        Rgba32F color;
+        if (!SDL_GetTextureColorModFloat(HandleTyped, &color.R, &color.G, &color.B))
+        {
+            Error.NativeFunctionFailed(nameof(SDL_GetTextureColorModFloat), isExceptionThrown: true);
+        }
+
+        if (!SDL_GetTextureAlphaModFloat(HandleTyped, &color.A))
+        {
+            Error.NativeFunctionFailed(nameof(SDL_GetTextureAlphaModFloat), isExceptionThrown: true);
+        }
+
+        return color;
+    }
+
+    private void SetColorF(in Rgba32F color)
+    {
+        if (!SDL_SetTextureColorModFloat(HandleTyped, color.R, color.G, color.B))
+        {
+            Error.NativeFunctionFailed(nameof(SDL_SetTextureColorModFloat), isExceptionThrown: true);
+        }
+
+        if (!SDL_SetTextureAlphaModFloat(HandleTyped, color.A))
+        {
+            Error.NativeFunctionFailed(nameof(SDL_SetTextureAlphaModFloat), isExceptionThrown: true);
+        }
     }
 
     private Rgb8U GetColor()

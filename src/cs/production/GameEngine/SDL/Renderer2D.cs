@@ -1,6 +1,8 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Runtime.InteropServices.Marshalling;
+
 namespace bottlenoselabs.SDL;
 
 /// <summary>
@@ -9,6 +11,11 @@ namespace bottlenoselabs.SDL;
 [PublicAPI]
 public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
 {
+    /// <summary>
+    ///     The width and height of each character of <see cref="RenderDebugText" />.
+    /// </summary>
+    public const int DebugTextCharacterSize = 8;
+
     /// <summary>
     ///     Gets or sets the color used for rendering operations such as <see cref="RenderRectangle" />,
     ///     <see cref="RenderLine" />, and <see cref="Clear" />.
@@ -20,12 +27,42 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
     }
 
     /// <summary>
-    ///     Gets or sets the viewport of the current render target.
+    ///     Gets or sets <see cref="DrawColor" /> with more precision, where 1 is the most that a usual screen shows. It can have values above 1
+    ///     for HDR.
+    /// </summary>
+    public Rgba32F DrawColorF
+    {
+        get => GetDrawColorF();
+        set => SetDrawColorF(value);
+    }
+
+    /// <summary>
+    ///     Gets or sets the part of the render target that everything is drawn into, and where the position (0, 0) is. It doesn't scale anything.
+    ///     To draw into the entire render target again, use <see cref="ResetViewport" />.
     /// </summary>
     public Rectangle Viewport
     {
         get => GetViewport();
         set => SetViewport(value);
+    }
+
+    /// <summary>
+    ///     Gets or sets the only part of the viewport that changes when something is drawn, or <c>null</c> for all of it. <see cref="Clear" />
+    ///     ignores it.
+    /// </summary>
+    public Rectangle? ClipRectangle
+    {
+        get => GetClipRectangle();
+        set => SetClipRectangle(value);
+    }
+
+    /// <summary>
+    ///     Gets or sets what positions and sizes are multiplied with. It's (1, 1) if nothing is scaled.
+    /// </summary>
+    public Vector2 Scale
+    {
+        get => GetScale();
+        set => SetScale(value);
     }
 
     /// <summary>
@@ -64,8 +101,85 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
             Error.NativeFunctionFailed(nameof(SDL_CreateTextureFromSurface), true);
         }
 
-        var texture = new Texture(textureHandle);
+        var texture = new Texture(this, textureHandle);
         return texture;
+    }
+
+    /// <summary>
+    ///     Creates a <see cref="Texture" />. Its pixels can have any values until they're written.
+    /// </summary>
+    /// <param name="width">The width of the texture in pixels.</param>
+    /// <param name="height">The height of the texture in pixels.</param>
+    /// <param name="access">How the pixels of the texture change.</param>
+    /// <param name="pixelFormat">The pixel format of the texture.</param>
+    /// <returns>A new <see cref="Texture" /> instance.</returns>
+    /// <exception cref="NativeFunctionFailedException">Native function failed.</exception>
+    public Texture CreateTexture(
+        int width,
+        int height,
+        TextureAccess access = TextureAccess.Static,
+        PixelFormat pixelFormat = PixelFormat.Rgba8888)
+    {
+        var texture = SDL_CreateTexture(HandleTyped, (SDL_PixelFormat)pixelFormat, (SDL_TextureAccess)access, width, height);
+        if (texture == null)
+        {
+            Error.NativeFunctionFailed(nameof(SDL_CreateTexture), isExceptionThrown: true);
+        }
+
+        return new Texture(this, texture);
+    }
+
+    /// <summary>
+    ///     Sets a size for everything that's drawn, which the renderer fits into the window. The game can draw as if the window always had this
+    ///     size then.
+    /// </summary>
+    /// <param name="width">The width.</param>
+    /// <param name="height">The height.</param>
+    /// <param name="presentation">How it fits into the window.</param>
+    /// <remarks>
+    ///     <para>The positions of mouse events are still in the window's own size.</para>
+    /// </remarks>
+    public void SetLogicalSize(
+        int width,
+        int height,
+        LogicalPresentation presentation = LogicalPresentation.Letterbox)
+    {
+        if (!SDL_SetRenderLogicalPresentation(HandleTyped, width, height, (SDL_RendererLogicalPresentation)presentation))
+        {
+            Error.NativeFunctionFailed(nameof(SDL_SetRenderLogicalPresentation), isExceptionThrown: true);
+        }
+    }
+
+    /// <summary>
+    ///     Draws into the entire render target again, after <see cref="Viewport" /> was set.
+    /// </summary>
+    public void ResetViewport()
+    {
+        if (!SDL_SetRenderViewport(HandleTyped, null))
+        {
+            Error.NativeFunctionFailed(nameof(SDL_SetRenderViewport), isExceptionThrown: true);
+        }
+    }
+
+    /// <summary>
+    ///     Gets a copy of the pixels that are drawn so far. It's slow, because it waits for the GPU.
+    /// </summary>
+    /// <param name="area">The area in pixels, also with a logical size or a <see cref="Scale" />. Use <c>null</c> for the entire viewport.</param>
+    /// <returns>A new <see cref="Surface" /> instance.</returns>
+    /// <exception cref="NativeFunctionFailedException">Native function failed.</exception>
+    /// <remarks>
+    ///     <para>Call it before <see cref="Present" />: after it, there's nothing to read.</para>
+    /// </remarks>
+    public Surface ReadPixels(Rectangle? area = null)
+    {
+        var rectangle = area.GetValueOrDefault();
+        var surface = SDL_RenderReadPixels(HandleTyped, area == null ? null : (SDL_Rect*)&rectangle);
+        if (surface == null)
+        {
+            Error.NativeFunctionFailed(nameof(SDL_RenderReadPixels), isExceptionThrown: true);
+        }
+
+        return new Surface(surface);
     }
 
     /// <summary>
@@ -191,7 +305,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
         RectangleF? sourceRectangle = null,
         RectangleF? destinationRectangle = null,
         float angle = 0,
-        PointF? center = null,
+        Vector2? center = null,
         FlipMode flipMode = FlipMode.None)
     {
         SDL_FRect* src = null;
@@ -235,6 +349,155 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
         if (!isSuccess)
         {
             Error.NativeFunctionFailed(nameof(SDL_RenderTextureRotated), isExceptionThrown: true);
+        }
+    }
+
+    /// <summary>
+    ///     Renders a <see cref="Texture" /> to the current rendering target, with three of its corners at any positions. It can be rotated,
+    ///     scaled and slanted.
+    /// </summary>
+    /// <param name="texture">The texture to render.</param>
+    /// <param name="topLeft">Where the texture's top left corner is.</param>
+    /// <param name="topRight">Where the texture's top right corner is.</param>
+    /// <param name="bottomLeft">Where the texture's bottom left corner is.</param>
+    /// <param name="sourceRectangle">
+    ///     The rectangle area of the texture to render. Use <c>null</c> for the entire
+    ///     texture.
+    /// </param>
+    public void RenderTextureAffine(
+        Texture texture,
+        Vector2 topLeft,
+        Vector2 topRight,
+        Vector2 bottomLeft,
+        RectangleF? sourceRectangle = null)
+    {
+        var source = sourceRectangle.GetValueOrDefault();
+        var isSuccess = SDL_RenderTextureAffine(
+            HandleTyped,
+            texture.HandleTyped,
+            sourceRectangle == null ? null : (SDL_FRect*)&source,
+            (SDL_FPoint*)&topLeft,
+            (SDL_FPoint*)&topRight,
+            (SDL_FPoint*)&bottomLeft);
+        if (!isSuccess)
+        {
+            Error.NativeFunctionFailed(nameof(SDL_RenderTextureAffine), isExceptionThrown: true);
+        }
+    }
+
+    /// <summary>
+    ///     Renders triangles to the current render target.
+    /// </summary>
+    /// <param name="vertices">The corners of the triangles.</param>
+    /// <param name="indices">
+    ///     For each corner of each triangle, its place in <paramref name="vertices" />, so triangles can share corners. If it's empty, each three
+    ///     vertices are a triangle.
+    /// </param>
+    /// <param name="texture">The texture on the triangles, or <c>null</c> for only their colors.</param>
+    public void RenderGeometry(
+        ReadOnlySpan<Vertex2D> vertices,
+        ReadOnlySpan<int> indices = default,
+        Texture? texture = null)
+    {
+        fixed (Vertex2D* verticesPointer = vertices)
+        {
+            fixed (int* indicesPointer = indices)
+            {
+                var isSuccess = SDL_RenderGeometry(
+                    HandleTyped,
+                    texture == null ? null : texture.HandleTyped,
+                    (SDL_Vertex*)verticesPointer,
+                    vertices.Length,
+                    indicesPointer,
+                    indices.Length);
+                if (!isSuccess)
+                {
+                    Error.NativeFunctionFailed(nameof(SDL_RenderGeometry), isExceptionThrown: true);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Renders text to the current render target using the <see cref="DrawColor" />, with a small font that's always there. It's for
+    ///     debugging: it only has ASCII characters, and each is a square of <see cref="DebugTextCharacterSize" />.
+    /// </summary>
+    /// <param name="text">The text. It's one line, and other characters are shown as a box or not at all.</param>
+    /// <param name="x">The x coordinate of the text's left.</param>
+    /// <param name="y">The y coordinate of the text's top.</param>
+    public void RenderDebugText(
+        string text,
+        float x,
+        float y)
+    {
+        scoped var utf8 = default(Utf8StringMarshaller.ManagedToUnmanagedIn);
+        utf8.FromManaged(text, stackalloc byte[Utf8StringMarshaller.ManagedToUnmanagedIn.BufferSize]);
+        var isSuccess = SDL_RenderDebugText(HandleTyped, x, y, utf8.ToUnmanaged());
+        utf8.Free();
+        if (!isSuccess)
+        {
+            Error.NativeFunctionFailed(nameof(SDL_RenderDebugText), isExceptionThrown: true);
+        }
+    }
+
+    /// <summary>
+    ///     Renders filled rectangles to the current render target using the <see cref="DrawColor" />. It's faster than one at a time.
+    /// </summary>
+    /// <param name="rectangles">The rectangle areas.</param>
+    public void RenderRectanglesFill(ReadOnlySpan<RectangleF> rectangles)
+    {
+        fixed (RectangleF* pointer = rectangles)
+        {
+            if (!SDL_RenderFillRects(HandleTyped, (SDL_FRect*)pointer, rectangles.Length))
+            {
+                Error.NativeFunctionFailed(nameof(SDL_RenderFillRects), isExceptionThrown: true);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Renders outlined rectangles to the current render target using the <see cref="DrawColor" />. It's faster than one at a time.
+    /// </summary>
+    /// <param name="rectangles">The rectangle areas.</param>
+    public void RenderRectangles(ReadOnlySpan<RectangleF> rectangles)
+    {
+        fixed (RectangleF* pointer = rectangles)
+        {
+            if (!SDL_RenderRects(HandleTyped, (SDL_FRect*)pointer, rectangles.Length))
+            {
+                Error.NativeFunctionFailed(nameof(SDL_RenderRects), isExceptionThrown: true);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Renders connected lines to the current render target using the <see cref="DrawColor" />: from the first point to the second one, from
+    ///     there to the third one, and so on.
+    /// </summary>
+    /// <param name="points">The points.</param>
+    public void RenderLines(ReadOnlySpan<Vector2> points)
+    {
+        fixed (Vector2* pointer = points)
+        {
+            if (!SDL_RenderLines(HandleTyped, (SDL_FPoint*)pointer, points.Length))
+            {
+                Error.NativeFunctionFailed(nameof(SDL_RenderLines), isExceptionThrown: true);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Renders points to the current render target using the <see cref="DrawColor" />. It's faster than one at a time.
+    /// </summary>
+    /// <param name="points">The points.</param>
+    public void RenderPoints(ReadOnlySpan<Vector2> points)
+    {
+        fixed (Vector2* pointer = points)
+        {
+            if (!SDL_RenderPoints(HandleTyped, (SDL_FPoint*)pointer, points.Length))
+            {
+                Error.NativeFunctionFailed(nameof(SDL_RenderPoints), isExceptionThrown: true);
+            }
         }
     }
 
@@ -377,6 +640,69 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
         if (!isSuccess)
         {
             Error.NativeFunctionFailed(nameof(SDL_SetRenderDrawColor), isExceptionThrown: true);
+        }
+    }
+
+    private Rgba32F GetDrawColorF()
+    {
+        Rgba32F color;
+        if (!SDL_GetRenderDrawColorFloat(HandleTyped, &color.R, &color.G, &color.B, &color.A))
+        {
+            Error.NativeFunctionFailed(nameof(SDL_GetRenderDrawColorFloat), isExceptionThrown: true);
+        }
+
+        return color;
+    }
+
+    private void SetDrawColorF(in Rgba32F color)
+    {
+        if (!SDL_SetRenderDrawColorFloat(HandleTyped, color.R, color.G, color.B, color.A))
+        {
+            Error.NativeFunctionFailed(nameof(SDL_SetRenderDrawColorFloat), isExceptionThrown: true);
+        }
+    }
+
+    private Rectangle? GetClipRectangle()
+    {
+        if (!SDL_RenderClipEnabled(HandleTyped))
+        {
+            return null;
+        }
+
+        Rectangle rectangle;
+        if (!SDL_GetRenderClipRect(HandleTyped, (SDL_Rect*)&rectangle))
+        {
+            Error.NativeFunctionFailed(nameof(SDL_GetRenderClipRect), isExceptionThrown: true);
+        }
+
+        return rectangle;
+    }
+
+    private void SetClipRectangle(Rectangle? value)
+    {
+        var rectangle = value.GetValueOrDefault();
+        if (!SDL_SetRenderClipRect(HandleTyped, value == null ? null : (SDL_Rect*)&rectangle))
+        {
+            Error.NativeFunctionFailed(nameof(SDL_SetRenderClipRect), isExceptionThrown: true);
+        }
+    }
+
+    private Vector2 GetScale()
+    {
+        Vector2 scale;
+        if (!SDL_GetRenderScale(HandleTyped, &scale.X, &scale.Y))
+        {
+            Error.NativeFunctionFailed(nameof(SDL_GetRenderScale), isExceptionThrown: true);
+        }
+
+        return scale;
+    }
+
+    private void SetScale(Vector2 scale)
+    {
+        if (!SDL_SetRenderScale(HandleTyped, scale.X, scale.Y))
+        {
+            Error.NativeFunctionFailed(nameof(SDL_SetRenderScale), isExceptionThrown: true);
         }
     }
 

@@ -144,7 +144,8 @@ public sealed unsafe class Window : NativeHandleTyped<SDL_Window>
             }
             else
             {
-                Surface = new Surface(surfaceHandle);
+                // SDL frees it with the window
+                Surface = new Surface(surfaceHandle, isOwned: false);
             }
         }
 
@@ -327,6 +328,8 @@ public sealed unsafe class Window : NativeHandleTyped<SDL_Window>
             Swapchain = null;
         }
 
+        // Before the window, which would free it too
+        Renderer?.Dispose();
         SDL_DestroyWindow(HandleTyped);
         base.Dispose(isDisposing);
     }

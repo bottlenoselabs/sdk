@@ -62,7 +62,15 @@ internal static unsafe class TestScreenshot
         SDL_Rect viewport;
         _ = SDL_GetRenderViewport(renderer, &viewport);
         _ = SDL_SetRenderViewport(renderer, null);
+
+        // With a logical size, that's without the bars at the window's sides
+        int logicalWidth;
+        int logicalHeight;
+        SDL_RendererLogicalPresentation presentation;
+        _ = SDL_GetRenderLogicalPresentation(renderer, &logicalWidth, &logicalHeight, &presentation);
+        _ = SDL_SetRenderLogicalPresentation(renderer, 0, 0, SDL_RendererLogicalPresentation.SDL_LOGICAL_PRESENTATION_DISABLED);
         var surface = SDL_RenderReadPixels(renderer, rectangle);
+        _ = SDL_SetRenderLogicalPresentation(renderer, logicalWidth, logicalHeight, presentation);
         _ = SDL_SetRenderViewport(renderer, isViewportSet ? &viewport : null);
         return surface;
     }

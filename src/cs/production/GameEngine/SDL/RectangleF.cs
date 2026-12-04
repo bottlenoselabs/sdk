@@ -32,6 +32,25 @@ public record struct RectangleF
     public float Height;
 
     /// <summary>
+    ///     Initializes a new instance of the <see cref="RectangleF" /> struct.
+    /// </summary>
+    /// <param name="x">The X coordinate of the rectangle.</param>
+    /// <param name="y">The Y coordinate of the rectangle.</param>
+    /// <param name="width">The width of the rectangle.</param>
+    /// <param name="height">The height of the rectangle.</param>
+    public RectangleF(
+        float x,
+        float y,
+        float width,
+        float height)
+    {
+        X = x;
+        Y = y;
+        Width = width;
+        Height = height;
+    }
+
+    /// <summary>
     ///     Determines whether a specified <see cref="Vector2" /> position is inside the rectangle.
     /// </summary>
     /// <param name="position">The position.</param>
