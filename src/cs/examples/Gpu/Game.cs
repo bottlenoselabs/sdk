@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Collections.Immutable;
+using System.Globalization;
 using bottlenoselabs.SDL;
 using Gpu.Examples;
 using Microsoft.Extensions.Logging;
@@ -14,31 +15,31 @@ namespace Gpu;
 /// </summary>
 internal sealed partial class Game(ApplicationOptions options, int firstExample) : Application(options)
 {
-    // To add an example, add it here
-    private static readonly ImmutableArray<(string Name, Func<Game, Example> Create)> AllExamples =
+    // To add an example, add it here. The numbers are its place in SDL_gpu_examples, and some of those aren't here yet
+    private static readonly ImmutableArray<(int Number, string Name, Func<Game, Example> Create)> AllExamples =
     [
-        (nameof(ClearScreen), game => new ClearScreen(game)),
-        (nameof(ClearScreenMultiWindow), game => new ClearScreenMultiWindow(game)),
-        (nameof(BasicTriangle), game => new BasicTriangle(game)),
-        (nameof(BasicVertexBuffer), game => new BasicVertexBuffer(game)),
-        (nameof(CullMode), game => new CullMode(game)),
-        (nameof(BasicStencil), game => new BasicStencil(game)),
-        (nameof(InstancedIndexed), game => new InstancedIndexed(game)),
-        (nameof(TexturedQuad), game => new TexturedQuad(game)),
-        (nameof(TexturedAnimatedQuad), game => new TexturedAnimatedQuad(game)),
-        (nameof(Clear3DSlice), game => new Clear3DSlice(game)),
-        (nameof(BasicCompute), game => new BasicCompute(game)),
-        (nameof(ComputeUniforms), game => new ComputeUniforms(game)),
-        (nameof(ComputeSampler), game => new ComputeSampler(game))
+        (1, nameof(ClearScreen), game => new ClearScreen(game)),
+        (2, nameof(ClearScreenMultiWindow), game => new ClearScreenMultiWindow(game)),
+        (3, nameof(BasicTriangle), game => new BasicTriangle(game)),
+        (4, nameof(BasicVertexBuffer), game => new BasicVertexBuffer(game)),
+        (5, nameof(CullMode), game => new CullMode(game)),
+        (6, nameof(BasicStencil), game => new BasicStencil(game)),
+        (7, nameof(InstancedIndexed), game => new InstancedIndexed(game)),
+        (8, nameof(TexturedQuad), game => new TexturedQuad(game)),
+        (9, nameof(TexturedAnimatedQuad), game => new TexturedAnimatedQuad(game)),
+        (10, nameof(Clear3DSlice), game => new Clear3DSlice(game)),
+        (11, nameof(BasicCompute), game => new BasicCompute(game)),
+        (12, nameof(ComputeUniforms), game => new ComputeUniforms(game)),
+        (16, nameof(ComputeSampler), game => new ComputeSampler(game))
     ];
 
     private int _index = firstExample;
     private Example? _example;
 
     /// <summary>
-    ///     Gets the names of all examples, in order.
+    ///     Gets the names of all examples, in order, with their numbers.
     /// </summary>
-    public static IEnumerable<string> ExampleNames => AllExamples.Select(example => example.Name);
+    public static IEnumerable<string> ExampleNames => AllExamples.Select(GetTitle);
 
     /// <summary>
     ///     Gets the window that the examples draw into.
@@ -56,13 +57,14 @@ internal sealed partial class Game(ApplicationOptions options, int firstExample)
     public int ExitCode { get; private set; }
 
     /// <summary>
-    ///     Gets the index of an example, or -1 if there's none with this name.
+    ///     Gets the index of an example, or -1 if there's none with this name or number.
     /// </summary>
-    public static int FindExample(string name)
+    public static int FindExample(string nameOrNumber)
     {
         for (var i = 0; i < AllExamples.Length; i++)
         {
-            if (AllExamples[i].Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+            var (number, name, _) = AllExamples[i];
+            if (name.Equals(nameOrNumber, StringComparison.OrdinalIgnoreCase) || number.ToString(CultureInfo.InvariantCulture) == nameOrNumber)
             {
                 return i;
             }
@@ -132,14 +134,19 @@ internal sealed partial class Game(ApplicationOptions options, int firstExample)
         Window.Dispose();
     }
 
+    private static string GetTitle((int Number, string Name, Func<Game, Example> Create) example)
+    {
+        return $"({example.Number}) {example.Name}";
+    }
+
     private void StartExample()
     {
         _example?.OnStop();
-        var (name, create) = AllExamples[_index];
-        _example = create(this);
+        var example = AllExamples[_index];
+        _example = example.Create(this);
         if (!_example.TryStart())
         {
-            ExitWithError($"{name} couldn't start. If its shaders aren't cooked, cook them with: dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/examples/Gpu");
+            ExitWithError($"{GetTitle(example)} couldn't start. If its shaders aren't cooked, cook them with: dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/examples/Gpu");
             return;
         }
 
@@ -148,9 +155,9 @@ internal sealed partial class Game(ApplicationOptions options, int firstExample)
 
     private void ShowStatus()
     {
-        var name = AllExamples[_index].Name;
+        var title = GetTitle(AllExamples[_index]);
         var status = _example!.Status;
-        Window.Title = status.Length == 0 ? name : $"{name}: {status}";
+        Window.Title = status.Length == 0 ? title : $"{title}: {status}";
     }
 
     private void ExitWithError(string message)

@@ -188,7 +188,7 @@ public sealed class GpuExamplesTests
     [Fact]
     public void KeysGoToTheOtherExamples()
     {
-        using var game = Start("ClearScreen");
+        using var game = Start("1");
         var titles = new HashSet<string>();
         for (var i = 0; i < 13; i++)
         {
@@ -197,9 +197,9 @@ public sealed class GpuExamplesTests
         }
 
         Assert.Equal(13, titles.Count);
-        Assert.Equal("ClearScreen", game.GetWindows()[0].Title);
+        Assert.Equal("(1) ClearScreen", game.GetWindows()[0].Title);
         game.Press(KeyboardKey.Number1);
-        Assert.StartsWith("ComputeSampler:", game.GetWindows()[0].Title, StringComparison.Ordinal);
+        Assert.StartsWith("(16) ComputeSampler:", game.GetWindows()[0].Title, StringComparison.Ordinal);
         game.KeyDown(KeyboardKey.Escape);
         game.Step();
         Assert.Equal(0, game.WaitForExit());

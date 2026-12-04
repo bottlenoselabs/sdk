@@ -232,7 +232,7 @@ The **Performance** window has how long frames take, how much memory the game us
 
 Add `--screenshot <file.bmp>` to save one frame and quit, or `--no-hot-reload` to keep the assets it started with.
 
-[`src/cs/examples/Gpu`](src/cs/examples/Gpu/README.md) has small examples of SDL's GPU API, such as a triangle, textures and compute shaders. `GpuExamplesTests` in `SDL.Testing.Tests` checks what each of them draws. It needs a GPU, so CI only builds them and cooks their shaders. To add an example, put it in `Examples/` and in the list in `Game.cs`, and add a test and a line in the README. Each has to be easy to read from top to bottom, because people copy from them.
+[`src/cs/examples/Gpu`](src/cs/examples/Gpu/README.md) has small examples of SDL's GPU API, such as a triangle, textures and compute shaders. `GpuExamplesTests` in `SDL.Testing.Tests` checks what each of them draws. It needs a GPU, so CI only builds them and cooks their shaders. To add an example, put it in `Examples/` and in the list in `Game.cs`, with its number in SDL_gpu_examples, and add a test and a line in the README. Each has to be easy to read from top to bottom, because people copy from them.
 
 ## SDL
 

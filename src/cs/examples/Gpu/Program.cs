@@ -6,7 +6,7 @@
 //   dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/examples/Gpu
 //   dotnet run --project src/cs/examples/Gpu
 //
-// Keys 1 and 2 go to the previous and the next example, and Escape quits. Add the name of an example to start with it:
+// Keys 1 and 2 go to the previous and the next example, and Escape quits. Add the name or the number of an example to start with it:
 //
 //   dotnet run --project src/cs/examples/Gpu -- BasicTriangle
 using Gpu;
