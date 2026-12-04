@@ -78,7 +78,7 @@ assetyard extract Assets/Cooked/Shaders/Sprite.shader extracted     # Sprite.ver
 
 ### Shaders in C# (experimental)
 
-A shader can also be a C# file, so `Glow.shader.cs` becomes `Glow.shader`. It uses .NET's own vectors, and can share the struct of its uniform data with the game. It has what simple shaders need: textures, storage buffers and compute shaders aren't there yet. Your editor shows what's wrong in it while you write, and what could be easier to read. [`bottlenoselabs.Assetyard.Shaders`](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/Assetyard/Assetyard.Shaders/README.md) explains how to write one.
+A shader can also be a C# file, so `Glow.shader.cs` becomes `Glow.shader`. It uses .NET's own vectors, and can share the struct of its uniform data with the game. It has what simple shaders need: storage buffers and compute shaders aren't there yet. Your editor shows what's wrong in it while you write, and what could be easier to read. [`bottlenoselabs.Assetyard.Shaders`](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/Assetyard/Assetyard.Shaders/README.md) explains how to write one.
 
 ## Models
 

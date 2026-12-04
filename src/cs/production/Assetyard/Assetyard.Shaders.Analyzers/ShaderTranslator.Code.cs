@@ -21,7 +21,7 @@ internal sealed partial class ShaderTranslator
         length lerp line lineadj linear log log2 matrix max min mul nointerpolation noperspective normalize numthreads out packoffset pass
         pixelfragment point pow precise radians register reflect refract row_major rsqrt sample sampler saturate self shared sign sin sincos
         smoothstep snorm sqrt static step string tan tbuffer technique texture transpose triangle triangleadj trunc uniform unorm unsigned
-        vector vertexfragment volatile
+        vector vertexfragment volatile SamplerState Texture2D
         """.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries),
         StringComparer.Ordinal);
 
@@ -338,7 +338,7 @@ internal sealed partial class ShaderTranslator
     {
         return type == null
             ? throw Unsupported(operation)
-            : TryGetTypeName(type) ?? throw Error(Diagnostics.UnsupportedType, operation, GetTypeError(type));
+            : TryGetTypeName(type) ?? throw Error(GetTypeErrorKind(type), operation, GetTypeError(type));
     }
 
     // In parentheses when it has operators, so the order is always that of C#
@@ -362,6 +362,10 @@ internal sealed partial class ShaderTranslator
 
             case ILocalReferenceOperation local:
                 return GetLocalName(local.Local);
+
+            // GetTexture is for where one can be
+            case IParameterReferenceOperation parameter when IsTexture(parameter.Parameter.Type):
+                throw Error(Diagnostics.TextureAsValue, parameter, GetTypeError(parameter.Parameter.Type));
 
             case IParameterReferenceOperation parameter when _uniformStages.ContainsKey(parameter.Parameter):
                 _uses[_method].Add((parameter.Parameter, parameter.Syntax.GetLocation()));
@@ -506,6 +510,11 @@ internal sealed partial class ShaderTranslator
     private string GetProperty(IPropertyReferenceOperation property)
     {
         var symbol = property.Property;
+        if (IsTexture(symbol.ContainingType))
+        {
+            throw Error(Diagnostics.TextureAsValue, property, $"a shader can't use a texture's {symbol.Name}: it's for running the shader on the CPU");
+        }
+
         if (IsMatrix(symbol.ContainingType))
         {
             return GetMatrixProperty(property);
@@ -658,12 +667,17 @@ internal sealed partial class ShaderTranslator
 
         var arguments = invocation.Arguments
             .OrderBy(argument => argument.Parameter!.Ordinal)
-            .Select(argument => argument.Parameter!.RefKind is RefKind.Ref or RefKind.Out ? GetTarget(argument.Value) : GetExpression(argument.Value))
+            .Select(GetArgument)
             .ToList();
+        if (IsTexture(method.ContainingType))
+        {
+            var texture = invocation.Instance == null ? throw Unsupported(invocation) : GetTexture(invocation.Instance);
+            return $"{texture}.{GetHlslName(method, invocation)}({string.Join(", ", arguments.Prepend(GetSamplerName(texture)))})";
+        }
+
         if (IsLibraryType(method.ContainingType, ShaderClass))
         {
-            var attribute = method.GetAttributes().FirstOrDefault(attribute => IsLibraryType(attribute.AttributeClass, "HlslAttribute"));
-            return attribute == null ? throw Unsupported(invocation) : $"{attribute.ConstructorArguments[0].Value}({string.Join(", ", arguments)})";
+            return $"{GetHlslName(method, invocation)}({string.Join(", ", arguments)})";
         }
 
         if (method.ContainingType.ToDisplayString() is "System.MathF" or "System.Math")
@@ -697,6 +711,46 @@ internal sealed partial class ShaderTranslator
         }
 
         return GetCall(method, invocation.Instance, arguments, invocation);
+    }
+
+    private string GetArgument(IArgumentOperation argument)
+    {
+        if (IsTexture(argument.Parameter!.Type))
+        {
+            var texture = GetTexture(argument.Value);
+            return $"{texture}, {GetSamplerName(texture)}";
+        }
+
+        return argument.Parameter.RefKind is RefKind.Ref or RefKind.Out ? GetTarget(argument.Value) : GetExpression(argument.Value);
+    }
+
+    // The name of a parameter: GPUs can't choose a texture while the shader runs
+    private string GetTexture(IOperation operation)
+    {
+        while (operation is IParenthesizedOperation parenthesized)
+        {
+            operation = parenthesized.Operand;
+        }
+
+        if (operation is not IParameterReferenceOperation { Parameter: var parameter })
+        {
+            throw Error(Diagnostics.TextureAsValue, operation, "a texture can only be a parameter of the shader's constructor, or of a function");
+        }
+
+        if (!_textureParameters.Contains(parameter))
+        {
+            return GetLocalName(parameter);
+        }
+
+        _uses[_method].Add((parameter, operation.Syntax.GetLocation()));
+        return _globalNames[parameter];
+    }
+
+    // What [Hlsl] says
+    private static string GetHlslName(IMethodSymbol method, IOperation operation)
+    {
+        var attribute = method.GetAttributes().FirstOrDefault(attribute => IsLibraryType(attribute.AttributeClass, "HlslAttribute"));
+        return attribute?.ConstructorArguments[0].Value as string ?? throw Unsupported(operation);
     }
 
     // .NET's vectors are rows: they're on the left of the matrix

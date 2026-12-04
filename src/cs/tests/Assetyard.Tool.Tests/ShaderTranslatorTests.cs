@@ -157,6 +157,39 @@ public sealed partial class ShaderTranslatorTests : IDisposable
     }
 
     [Fact]
+    public void TexturesHaveTheirSampler()
+    {
+        var hlsl = Translate(
+            """
+            public sealed class Test(Texture2D baseColor, [FragmentUniforms] Vector4 tint, Texture2D normal) : Shader
+            {
+                public Vector4 FragmentMain() => baseColor.Sample(tint.XY) + normal.Sample(texCoord: tint.ZW);
+            }
+            """);
+        Assert.Contains("Texture2D<float4> baseColor : register(t0, space2);\nSamplerState baseColor_Sampler : register(s0, space2);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("Texture2D<float4> normal : register(t1, space2);\nSamplerState normal_Sampler : register(s1, space2);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("return (baseColor.Sample(baseColor_Sampler, tint.xy) + normal.Sample(normal_Sampler, tint.zw));", hlsl, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FunctionsTakeTextures()
+    {
+        var hlsl = Translate(
+            """
+            public sealed class Test(Texture2D baseColor) : Shader
+            {
+                public Vector4 FragmentMain() => Get(0.5f, baseColor);
+                private static Vector4 Get(float x, Texture2D texture) => Sample(position: new Vector2(x), texture: (texture));
+                private static Vector4 Sample(Texture2D texture, Vector2 position) => texture.Sample(position);
+            }
+            """);
+        Assert.Contains("return Get(0.5f, baseColor, baseColor_Sampler);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("float4 Get(float x, Texture2D<float4> texture_, SamplerState texture__Sampler)", hlsl, StringComparison.Ordinal);
+        Assert.Contains("return Sample(texture_, texture__Sampler, ((float2)(x)));", hlsl, StringComparison.Ordinal);
+        Assert.Contains("return texture_.Sample(texture__Sampler, position);", hlsl, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void UsesMethodsAndConstantsOfOtherClasses()
     {
         var hlsl = Translate(

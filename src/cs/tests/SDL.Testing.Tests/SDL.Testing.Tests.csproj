@@ -18,7 +18,7 @@
     <ProjectReference Include="../../production/Assetyard/Assetyard.Shaders/Assetyard.Shaders.csproj" />
     <ProjectReference Include="../../production/Assetyard/Assetyard.Shaders.Analyzers/Assetyard.Shaders.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <Compile Include="../../games/Lava/LavaUniforms.cs;../../games/Lava/Assets/Raw/Shaders/*.cs" LinkBase="Lava" />
-    <Compile Include="../SDL.Testing.Tests.Game/MatrixUniforms.cs;../SDL.Testing.Tests.Game/Assets/Raw/Shaders/*.cs" LinkBase="Matrices" />
+    <Compile Include="../SDL.Testing.Tests.Game/MatrixUniforms.cs;../SDL.Testing.Tests.Game/TexturePixels.cs;../SDL.Testing.Tests.Game/Assets/Raw/Shaders/*.cs" LinkBase="TestGame" />
   </ItemGroup>
 
   <!-- The games, and Assetyard to cook a shader: built with the tests, but not part of them. Games finds them by these names -->
