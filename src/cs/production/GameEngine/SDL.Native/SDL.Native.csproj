@@ -18,6 +18,8 @@
     <NoWarn>$(NoWarn);NU5128</NoWarn> <!-- No lib/ folder, on purpose: native libraries only -->
     <!-- The package holds SDL, so it carries SDL's license, not this repository's -->
     <PackageLicenseExpression>Zlib</PackageLicenseExpression>
+    <_UseRepositoryPackageLicense>false</_UseRepositoryPackageLicense>
+    <Copyright />
     <PackageTags>SDL;SDL3;native</PackageTags>
     <!-- This package's own readme, not the repository's -->
     <_UseRepositoryPackageReadme>false</_UseRepositoryPackageReadme>
@@ -47,6 +49,11 @@
     <SdlVersion>$(_SdlMajorVersion).$(_SdlMinorVersion).$(_SdlMicroVersion)</SdlVersion>
   </PropertyGroup>
 
+  <!-- SDL's copyright, from the first line of its license -->
+  <PropertyGroup Condition=" Exists('$(_SdlSourcePath)/LICENSE.txt') ">
+    <Copyright>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(_SdlSourcePath)/LICENSE.txt')), 'Copyright[^&lt;\r\n]*').Value.Trim())</Copyright>
+  </PropertyGroup>
+
   <PropertyGroup>
     <PackageDescription>The native SDL $(SdlVersion) library for Windows, macOS and Linux (x64 and Arm64). Built from https://github.com/libsdl-org/SDL by https://github.com/bottlenoselabs/sdk.</PackageDescription>
   </PropertyGroup>
@@ -67,6 +74,7 @@
 
   <Target Name="_PackSdlNativeLibraries" BeforeTargets="_GetPackageFiles" DependsOnTargets="_FindSdlNativeLibraries">
     <Error Condition=" '$(RequireSdlNativeLibraries)' == 'true' AND '@(_SdlNativeLibraryFileMissing)' != '' " Text="Missing native SDL libraries: @(_SdlNativeLibraryFileMissing->'%(RuntimeIdentifier)', ', '). Build each with ext/build-sdl.sh &lt;runtime identifier&gt; on its operating system." />
+    <Error Condition=" '$(RequireSdlNativeLibraries)' == 'true' AND !Exists('$(_SdlSourcePath)/LICENSE.txt') " Text="Missing SDL's license and version, which are in its source. Run: git submodule update --init --depth 1 ext/SDL" />
     <Message Condition=" '@(_SdlNativeLibraryFileMissing)' != '' " Importance="high" Text="$(MSBuildProjectName): packing without @(_SdlNativeLibraryFileMissing->'%(RuntimeIdentifier)', ', '), which aren't built in lib/" />
     <ItemGroup>
       <None Include="@(_SdlNativeLibraryFileFound)" Pack="true" PackagePath="runtimes/%(_SdlNativeLibraryFileFound.RuntimeIdentifier)/native/" />

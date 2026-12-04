@@ -59,4 +59,9 @@ dotnet run --project ./src/cs/MyGame
 5. [Web apps](docs/web-apps.md): ASP.NET Core code that works with NativeAOT.
 6. [Workflows](docs/workflows.md): the reusable GitHub Actions workflows and releasing to NuGet.org.
 7. [Reference](docs/reference.md): every property the SDKs set, and how to change it.
-8. [Contributing](CONTRIBUTING.md): how the SDKs work, testing, and releasing.
+8. [Licenses](docs/licenses.md): what each package contains, and what to include when you ship a game.
+9. [Contributing](CONTRIBUTING.md): how the SDKs work, testing, and releasing.
+
+## License
+
+[MIT](LICENSE). Packages that also contain code from others, such as SDL, have its [licenses](docs/licenses.md) too.

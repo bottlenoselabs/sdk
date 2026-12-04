@@ -23,7 +23,8 @@
     <!-- The tool's SDL_shadercross .dll files are in tools/, not lib/ -->
     <NoWarn>$(NoWarn);NU5100</NoWarn>
     <!-- Assetyard: MIT, like this repository. The SDL_shadercross it carries: zlib (SDL_shadercross, SDL), Apache 2.0 (SPIRV-Cross),
-         LLVM's University of Illinois/NCSA license (DirectXShaderCompiler) -->
+         LLVM's University of Illinois/NCSA license (DirectXShaderCompiler), and what's in that: Apache 2.0 (SPIRV-Tools), MIT
+         (SPIRV-Headers, DirectX-Headers) -->
     <PackageLicenseExpression>MIT AND Zlib AND Apache-2.0 AND NCSA</PackageLicenseExpression>
     <PackageTags>assets;game;shaders;models;Blender;glTF;HLSL;SPIR-V;MSL;DXIL;SDL;hot-reload</PackageTags>
     <PackageDescription>Cooks a game's assets, from Assets/Raw into Assets/Cooked, once or while the game runs. Shaders: HLSL to SPIR-V, MSL and DXIL for SDL's GPU API, with SDL_shadercross. 3D models: Blender files and C# scripts to glTF, with Blender. Run `dotnet assetyard watch` next to a game for hot reload.</PackageDescription>

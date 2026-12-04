@@ -191,9 +191,14 @@ cp -f "$sdl_source_dir/LICENSE.txt" "$output_dir/licenses/SDL.txt"
 cp -f "$source_dir/external/SPIRV-Cross/LICENSE" "$output_dir/licenses/SPIRV-Cross.txt"
 if [[ "$vendored" == "ON" ]]; then
     cp -f "$source_dir/external/DirectXShaderCompiler/LICENSE.TXT" "$output_dir/licenses/DirectXShaderCompiler.txt"
+    # Compiled into DXC
+    cp -f "$source_dir/external/SPIRV-Tools/LICENSE" "$output_dir/licenses/SPIRV-Tools.txt"
+    cp -f "$source_dir/external/SPIRV-Headers/LICENSE" "$output_dir/licenses/SPIRV-Headers.txt"
+    cp -f "$source_dir/external/DirectXShaderCompiler/external/DirectX-Headers/LICENSE" "$output_dir/licenses/DirectX-Headers.txt"
 else
-    dxc_license="$(find "$dxc_dir" -maxdepth 2 -iname "LICENSE*" | head -n 1)"
-    cp -f "$dxc_license" "$output_dir/licenses/DirectXShaderCompiler.txt"
+    # Microsoft's download has more licenses. Its ReleaseNotes.md says that this is the one for all files except d3d12shader.h, which
+    # isn't in the folder
+    cp -f "$dxc_dir/windows/LICENSE-LLVM.txt" "$output_dir/licenses/DirectXShaderCompiler.txt"
 fi
 
 echo "Built in $((SECONDS - start)) seconds: $(ls "$output_dir" | tr '\n' ' ')"
