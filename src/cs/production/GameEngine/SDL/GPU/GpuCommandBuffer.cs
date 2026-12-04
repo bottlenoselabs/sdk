@@ -143,7 +143,7 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
     ///     Begins a render pass.
     /// </summary>
     /// <param name="depthStencilTargetInfo">The depth-stencil render-target to use in the render pass.</param>
-    /// <param name="colorTargetInfos">The color render-targets to use in the render pass.</param>
+    /// <param name="colorTargetInfos">The color render-targets to use in the render pass. With none, it only draws depth and stencil values.</param>
     /// <returns>A pooled <see cref="GpuRenderPass" /> instance.</returns>
     /// <remarks>
     ///     <para>
@@ -157,9 +157,9 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
     {
         ThrowIfSubmitted();
 
-        if (colorTargetInfos.IsEmpty)
+        if (colorTargetInfos.IsEmpty && depthStencilTargetInfo == null)
         {
-            throw new ArgumentException("Color render-targets can not be empty.", nameof(colorTargetInfos));
+            throw new ArgumentException("A render pass needs a color render-target or a depth-stencil render-target.", nameof(colorTargetInfos));
         }
 
         SDL_GPUDepthStencilTargetInfo* depthStencilInfoPointer;
@@ -174,6 +174,7 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
 
             var source = depthStencilTargetInfo.Value;
             destination.texture = (SDL_GPUTexture*)(source.Texture?.Handle ?? IntPtr.Zero);
+            destination.layer = source.Layer;
             destination.cycle = source.IsTextureCycled;
             destination.clear_depth = source.ClearDepth;
             destination.clear_stencil = source.ClearStencil;

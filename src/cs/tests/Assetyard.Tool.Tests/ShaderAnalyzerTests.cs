@@ -129,6 +129,14 @@ public sealed class ShaderAnalyzerTests : IDisposable
     [InlineData("BLSHADER0004", "public sealed class Test : Shader { public Vector4 FragmentMain(float x) => default; }")]
     [InlineData("BLSHADER0005", "public sealed class Test : Shader { public float FragmentMain() => 1; }")]
     [InlineData("BLSHADER0005", "public struct V { public Vector4 A; } public sealed class Test : Shader { public V VertexMain() => default; }")]
+    [InlineData("BLSHADER0005", "public struct O { public Vector4 A; } public sealed class Test : Shader { public O FragmentMain() => default; }")]
+    [InlineData("BLSHADER0005", "public struct O { public Vector4 A; public float B; } public sealed class Test : Shader { public O FragmentMain() => default; }")]
+    [InlineData("BLSHADER0005", "public struct O { public Vector4 A; [Depth] public Vector4 B; } public sealed class Test : Shader { public O FragmentMain() => default; }")]
+    [InlineData("BLSHADER0005", "public struct O { [Position] public Vector4 A; [Depth] public float B; } public sealed class Test : Shader { public O FragmentMain() => default; }")]
+    [InlineData("BLSHADER0006", "public struct V { [Position] public Vector4 A; [Depth] public float B; } public sealed class Test : Shader { public V VertexMain() => default; }")]
+    [InlineData("BLSHADER0006", "public struct O { public Vector4 A; [Depth] public float B; } public sealed class Test : Shader { public O FragmentMain(O input) => input; }")]
+    [InlineData("BLSHADER0027", "public sealed class Test(TextureCube t, WritableTexture2D w) : Shader { [ThreadsPerGroup(64)] public void ComputeMain() => w.Write(default, t.Sample(Vector3.One)); }")]
+    [InlineData("BLSHADER0032", "public sealed class Test(Texture2DArray t) : Shader { public Vector4 FragmentMain() { var x = t; return x.Sample(Vector2.Zero, 0); } }")]
     [InlineData("BLSHADER0006", "public struct V { [Position] public Vector3 A; } public sealed class Test : Shader { public V VertexMain() => default; }")]
     [InlineData("BLSHADER0006", "public struct V { [Position] public Vector4 A; public Matrix4x4 B; } public sealed class Test : Shader { public V VertexMain() => default; }")]
     [InlineData("BLSHADER0004", "public sealed class Test : Shader { [ThreadsPerGroup(64)] public void ComputeMain(uint id) { } }")]
@@ -288,6 +296,21 @@ public sealed class ShaderAnalyzerTests : IDisposable
             }
             private static Vector4 GetColor(Texture2D texture, Vector2 position) => texture.Sample(position);
             private static float Get(Vector2 position, int i) => Sin(position.X + i) * MathF.Sqrt(2);
+        }
+        """)]
+    [InlineData(
+        """
+        public struct Output { public Vector4 Color; [Depth] public float Depth; }
+        public sealed class Test(Texture2DArray images, TextureCube sky) : Shader
+        {
+            public Output FragmentMain()
+            {
+                Output output;
+                output.Color = images.Sample(Vector2.One, 1u) + Get(sky, images);
+                output.Depth = sky.Sample(Vector3.One).X;
+                return output;
+            }
+            private static Vector4 Get(TextureCube cube, Texture2DArray layers) => cube.SampleLevel(Vector3.One, 0) * layers.SampleLevel(Vector2.Zero, 2, 0);
         }
         """)]
     public void HalfWrittenCodeOnlyHasTheErrorsOfCSharp(string code)

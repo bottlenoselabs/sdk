@@ -17,6 +17,11 @@ public record struct GpuRenderTargetInfoDepthStencil
     public GpuTexture? Texture;
 
     /// <summary>
+    ///     The layer of <see cref="Texture" /> to draw into, if it's an array or a cube.
+    /// </summary>
+    public byte Layer;
+
+    /// <summary>
     ///     The depth to fill the texture with first, if <see cref="LoadOperation" /> is <see cref="GpuRenderTargetLoadOperation.Clear" />.
     /// </summary>
     public float ClearDepth;

@@ -91,6 +91,10 @@ public sealed unsafe class GpuCopyPass : IDisposable
     ///     How many rows there are from the start of a layer or slice to the start of the next one in the transfer buffer, if
     ///     there's something between them; or 0 if there isn't.
     /// </param>
+    /// <param name="textureLayer">
+    ///     The layer of the texture, if it's an array; or the side of a cube: positive X, negative X, positive Y, negative Y, positive Z and
+    ///     negative Z.
+    /// </param>
     public void UploadToTexture(
         GpuTransferBuffer? transferBuffer,
         int transferBufferOffset,
@@ -100,7 +104,8 @@ public sealed unsafe class GpuCopyPass : IDisposable
         int textureDepth = 1,
         bool isCycled = false,
         int pixelsPerRow = 0,
-        int rowsPerLayer = 0)
+        int rowsPerLayer = 0,
+        int textureLayer = 0)
     {
         if (transferBuffer == null || texture == null)
         {
@@ -120,7 +125,8 @@ public sealed unsafe class GpuCopyPass : IDisposable
                 textureDepth,
                 isCycled,
                 pixelsPerRow == 0 ? textureWidth : pixelsPerRow,
-                rowsPerLayer == 0 ? textureHeight : rowsPerLayer);
+                rowsPerLayer == 0 ? textureHeight : rowsPerLayer,
+                textureLayer);
             return;
         }
 
@@ -131,6 +137,7 @@ public sealed unsafe class GpuCopyPass : IDisposable
         bufferSourceTexture.rows_per_layer = (uint)rowsPerLayer;
         var bufferDestinationTexture = default(SDL_GPUTextureRegion);
         bufferDestinationTexture.texture = (SDL_GPUTexture*)texture.HandleTyped;
+        bufferDestinationTexture.layer = (uint)textureLayer;
         bufferDestinationTexture.w = (uint)textureWidth;
         bufferDestinationTexture.h = (uint)textureHeight;
         bufferDestinationTexture.d = (uint)textureDepth;
@@ -174,7 +181,8 @@ public sealed unsafe class GpuCopyPass : IDisposable
         int textureDepth,
         bool isCycled,
         int pixelsPerRow,
-        int rowsPerLayer)
+        int rowsPerLayer,
+        int textureLayer)
     {
         // Compressed formats have blocks of more than one row
         var format = (SDL_GPUTextureFormat)texture.Format;
@@ -195,6 +203,7 @@ public sealed unsafe class GpuCopyPass : IDisposable
                 source.offset = (uint)transferBufferOffset + (z * bytesPerLayer) + (y / blockHeight * bytesPerRow);
                 var destination = default(SDL_GPUTextureRegion);
                 destination.texture = (SDL_GPUTexture*)texture.HandleTyped;
+                destination.layer = (uint)textureLayer;
                 destination.y = y;
                 destination.z = z;
                 destination.w = (uint)textureWidth;

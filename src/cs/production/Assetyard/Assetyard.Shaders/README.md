@@ -105,6 +105,28 @@ var image = new Texture2D(2, 1, [Vector4.Zero, Vector4.One]) { IsLinear = true }
 var color = new SpriteShader(Vector4.One, image).FragmentMain(new SpriteShader.Varyings { TexCoord = new Vector2(0.5f) });
 ```
 
+### Texture arrays and cubes
+
+A `Texture2DArray` has several textures of the same size, and the shader chooses one. A `TextureCube` has the six sides of a cube, such as the sky, and the shader reads what's in a direction from its center:
+
+```csharp
+public sealed class WorldShader(Texture2DArray grounds, TextureCube sky) : Shader
+{
+    // ...
+
+    public Vector4 FragmentMain(Varyings input)
+    {
+        var groundColor = grounds.Sample(input.TexCoord, input.GroundIndex);
+        var skyColor = sky.Sample(input.ReflectionDirection);
+        return Lerp(groundColor, skyColor, input.Wetness);
+    }
+}
+```
+
+- They're bound as a `Texture2D` is, and all of them share their slots. Here, `grounds` is in slot 0 and `sky` in slot 1.
+- Create the textures with `GpuTextureType.TwoDimensionalArray` or `GpuTextureType.Cube`. For a cube, the layers are its sides: positive X, negative X, positive Y, negative Y, positive Z and negative Z.
+- In a test, give them textures: `new Texture2DArray(grass, sand)`. A `TextureCube` takes the six sides in the same order.
+
 ## Storage buffers
 
 A `StorageBuffer<T>` in the constructor is a list that the game fills, such as the joints of a character. It can be much longer than what fits in uniforms:
@@ -262,16 +284,33 @@ Whole numbers that go on to `FragmentMain` aren't mixed: all pixels of a triangl
 - `Discard()` draws nothing for this pixel, such as in the holes of a fence. In a test, it throws a `PixelDiscardedException`.
 - `Ddx(value)` and `Ddy(value)` say how much a value changes to the next pixel, to the right and down. GPUs calculate pixels in groups of 4 for this. In a test there's only one, so they throw a `NotSupportedException`: test the functions that don't use them.
 
+### Depth
+
+`FragmentMain` can also return a depth, which the GPU compares and writes instead of the triangle's own. It returns a struct with the color and a `float` that has `[Depth]`, from 0 to 1:
+
+```csharp
+public struct Output
+{
+    public Vector4 Color;
+    [Depth] public float Depth;
+}
+```
+
+- The GPU can't skip hidden pixels early then, so only do this when the depth has to be another one.
+- `input.Position.Z` is the triangle's depth, if `Position` is the field with `[Position]`. `X` and `Y` are the pixel's center in pixels, from the top left.
+- To only draw depth, such as for shadows, `FragmentMain` can return nothing: `public void FragmentMain() { }`. The pipeline and the render pass have no color then.
+- A `Texture2D` or `Texture2DArray` can be a depth texture: the depth is the `X` of what `Sample` returns. Create it with `GpuTextureUsages.DepthStencilRenderTarget | GpuTextureUsages.Sampler`.
+
 ## What shaders can use
 
-- **Types:** `float`, `int`, `uint`, `bool`, `Vector2`, `Vector3`, `Vector4`, `Matrix4x4`, `UInt2` and `UInt4` (2 and 4 whole numbers), and structs of them. `Texture2D` and `WritableTexture2D` for [textures](#textures), and `StorageBuffer<T>` and `WritableStorageBuffer<T>` for [storage buffers](#storage-buffers).
+- **Types:** `float`, `int`, `uint`, `bool`, `Vector2`, `Vector3`, `Vector4`, `Matrix4x4`, `UInt2` and `UInt4` (2 and 4 whole numbers), and structs of them. `Texture2D`, `Texture2DArray`, `TextureCube` and `WritableTexture2D` for [textures](#textures), and `StorageBuffer<T>` and `WritableStorageBuffer<T>` for [storage buffers](#storage-buffers).
 - **Code:** `if`, loops and math.
 - **Methods:** your own, in the shader or as static methods of other classes, also in other files with `#:include`. Methods of the shader can read its uniforms. `ref` and `out` parameters aren't there yet.
 - **Methods of structs:** `ray.At(2)`, and properties with code, such as `public float Area => Size.X * Size.Y;`. Also of the uniforms' struct, so the game can use them too. They can't change the struct, but can return a changed copy.
 - **Fields:** `const`, and `static readonly` with a value. Structs can have any fields of the types above. A shader has no fields that change: GPUs run it for many pixels at once, so use local variables and parameters.
 - **Math:** the functions of `Shader`, which are HLSL's, and the usual ones of `MathF` and the vectors. Use `color.XYZ` for some of a vector's values.
 - **Matrices:** the same code gives the same result as in the game, so there's nothing to transpose. `world * view * projection` is in that order, and `Vector4.Transform(position, matrix)` moves a position with it. For a direction, use `Vector3.TransformNormal`. Make matrices in the game, with functions like `Matrix4x4.CreateRotationY`, and give them to the shader as uniforms: these functions and `Matrix4x4.Invert` aren't there in shaders.
-- **Stages:** `VertexMain` takes `[VertexId]` or a struct with the fields of a vertex in order, and `[InstanceId]` when the same vertices are drawn several times. `FragmentMain` takes what `VertexMain` returns, and returns the color. `ComputeMain` takes `[ThreadId]`, and returns nothing.
+- **Stages:** `VertexMain` takes `[VertexId]` or a struct with the fields of a vertex in order, and `[InstanceId]` when the same vertices are drawn several times. `FragmentMain` takes what `VertexMain` returns, and returns the color, the color and a [depth](#depth), or nothing. `ComputeMain` takes `[ThreadId]`, and returns nothing.
 
 Anything else, such as classes, strings and arrays, is an error.
 
@@ -289,8 +328,8 @@ The package has analyzers, so your editor shows these while you write. `assetyar
 | `BLSHADER0002` | The shader has no main function | The shader needs a `VertexMain` or a `FragmentMain`, or both, or a `ComputeMain` |
 | `BLSHADER0003` | The shader has a main function twice | There are two `VertexMain`, two `FragmentMain` or two `ComputeMain` |
 | `BLSHADER0004` | A main function has the wrong parameters | `VertexMain` takes `[VertexId] uint`, `[InstanceId] uint` and one struct with the fields of a vertex, `FragmentMain` what `VertexMain` returns, and `ComputeMain` `[ThreadId] uint`, or `[ThreadId] UInt2` for rows of threads |
-| `BLSHADER0005` | A main function returns the wrong type | `VertexMain` returns the `[Position]`, `FragmentMain` a `Vector4`, and `ComputeMain` nothing |
-| `BLSHADER0006` | A field can't go from one stage to the next | `[Position]` is a `Vector4`. Other fields are numbers and vectors |
+| `BLSHADER0005` | A main function returns the wrong type | `VertexMain` returns the `[Position]`, `FragmentMain` a `Vector4`, a struct with a `Vector4` and a `float` that has `[Depth]`, or nothing, and `ComputeMain` nothing |
+| `BLSHADER0006` | A field can't go from one stage to the next | `[Position]` is a `Vector4`. Other fields are numbers and vectors. `[Depth]` is only for what `FragmentMain` returns |
 | `BLSHADER0007` | A compute shader has other stages | Put `ComputeMain` in a file of its own |
 | `BLSHADER0008` | `ComputeMain` doesn't say how many threads are in a group | Write `[ThreadsPerGroup(64)]` before it, or `[ThreadsPerGroup(8, 8)]` for a thread for each pixel. A group has 1 to 1024 threads |
 | `BLSHADER0011` | A parameter doesn't say whose uniforms it has | A shader has one constructor, and its parameters have `[VertexUniforms]`, `[FragmentUniforms]` or `[ComputeUniforms]`. Only textures and storage buffers have neither |

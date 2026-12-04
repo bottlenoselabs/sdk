@@ -302,17 +302,125 @@ public sealed class GpuExamplesTests
     }
 
     [Fact]
+    public void Texture2DArray()
+    {
+        using var game = Start("Texture2DArray");
+        var screenshot = game.TakeScreenshot();
+
+        // The second image has the opposite colors of the first one
+        AssertColor(new Rgba8U(153, 229, 80, 255), screenshot, (340, 225));
+        AssertColor(new Rgba8U(102, 26, 175, 255), screenshot, (340, 345));
+    }
+
+    [Fact]
+    public void Cubemap()
+    {
+        using var game = Start("Cubemap");
+        AssertCubeSides(game, Rgba8U.Cyan, Rgba8U.Lime, Rgba8U.Red, Rgba8U.Blue, Rgba8U.Yellow);
+        game.Press(KeyboardKey.Right);
+        AssertCubeSides(game, Rgba8U.Magenta, Rgba8U.Red, Rgba8U.Lime, Rgba8U.Blue, Rgba8U.Yellow);
+    }
+
+    [Fact]
+    public void Blit2DArray()
+    {
+        using var game = Start("Blit2DArray");
+        var screenshot = game.TakeScreenshot();
+
+        AssertColor(new Rgba8U(153, 229, 80, 255), screenshot, (170, 225));
+        AssertColor(new Rgba8U(102, 26, 175, 255), screenshot, (170, 345));
+        Assert.NotEqual(0, screenshot.Crop(0, 0, 320, 480).CountDifferentPixels(screenshot.Crop(320, 0, 320, 480), 10));
+
+        // Each of the copy's 8 by 8 pixels is the average of 2 by 2 in the image on the left
+        for (var row = 0; row < 8; row++)
+        {
+            for (var column = 0; column < 8; column++)
+            {
+                var sum = Vector3.Zero;
+                for (var i = 0; i < 4; i++)
+                {
+                    var pixel = screenshot.GetPixel((column * 40) + (i % 2 * 20) + 10, (row * 60) + (i / 2 * 30) + 15);
+                    sum += new Vector3(pixel.R, pixel.G, pixel.B);
+                }
+
+                var average = sum / 4;
+                AssertColor(new Rgba8U((byte)average.X, (byte)average.Y, (byte)average.Z, 255), screenshot, (320 + (column * 40) + 20, (row * 60) + 30));
+            }
+        }
+    }
+
+    [Fact]
+    public void BlitCube()
+    {
+        using var game = Start("BlitCube");
+        var orange = new Rgba8U(242, 101, 34, 255);
+        var blue = new Rgba8U(125, 167, 217, 255);
+        var green = new Rgba8U(60, 184, 120, 255);
+        var pink = new Rgba8U(246, 152, 157, 255);
+        AssertCubeSides(game, new Rgba8U(255, 248, 153, 255), blue, orange, green, pink);
+
+        // The right end of its mouth is higher than the left one
+        AssertColor(Black, game.TakeScreenshot(), (466, 240));
+        AssertColor(new Rgba8U(255, 248, 153, 255), game.TakeScreenshot(), (200, 230));
+        game.Press(KeyboardKey.Left);
+        AssertCubeSides(game, new Rgba8U(189, 140, 191, 255), orange, blue, green, pink);
+    }
+
+    [Fact]
+    public void DepthSampler()
+    {
+        using var game = Start("DepthSampler");
+        StepToOneSecond(game);
+        var screenshot = game.TakeScreenshot();
+
+        // Through the cube from left to right, with a white and a black line around it
+        (int X, Rgba8U Color)[] row =
+        [
+            (210, new Rgba8U(51, 128, 102, 255)),
+            (214, Rgba8U.White),
+            (218, Black),
+            (222, Rgba8U.Yellow),
+            (398, Rgba8U.Lime),
+            (402, Black),
+            (406, Rgba8U.White),
+            (410, new Rgba8U(51, 128, 102, 255))
+        ];
+        foreach (var (x, color) in row)
+        {
+            AssertColor(color, screenshot, (x, 250));
+        }
+
+        AssertColor(Rgba8U.Blue, screenshot, (320, 200));
+    }
+
+    [Fact]
+    public void DepthArray()
+    {
+        using var game = Start("DepthArray");
+        StepToOneSecond(game);
+        var screenshot = game.TakeScreenshot();
+
+        // Each layer has a cube in one of its quarters, from its own camera
+        AssertColor(new Rgba8U(110, 110, 110, 255), screenshot, (160, 120));
+        AssertColor(new Rgba8U(162, 162, 162, 255), screenshot, (160, 90));
+        AssertColor(new Rgba8U(77, 77, 77, 255), screenshot, (480, 360));
+        AssertColor(new Rgba8U(122, 122, 122, 255), screenshot, (480, 330));
+        AssertColor(Rgba8U.White, screenshot, (480, 120));
+        AssertColor(Rgba8U.White, screenshot, (160, 360));
+    }
+
+    [Fact]
     public void KeysGoToTheOtherExamples()
     {
         using var game = Start("1");
         var titles = new HashSet<string>();
-        for (var i = 0; i < 20; i++)
+        for (var i = 0; i < 26; i++)
         {
             titles.Add(game.GetWindows()[0].Title.Split(':')[0]);
             game.Press(KeyboardKey.Number2);
         }
 
-        Assert.Equal(20, titles.Count);
+        Assert.Equal(26, titles.Count);
         Assert.Equal("(1) ClearScreen", game.GetWindows()[0].Title);
         game.Press(KeyboardKey.Number1);
         Assert.StartsWith("(35) UploadStride", game.GetWindows()[0].Title, StringComparison.Ordinal);
@@ -335,6 +443,29 @@ public sealed class GpuExamplesTests
     {
         game.WindowId = window.Id;
         return game.TakeScreenshot();
+    }
+
+    private static void StepToOneSecond(GameDriver game)
+    {
+        // Start steps once
+        Assert.Equal(1, (game.FrameTime * 60).TotalSeconds, 0.001);
+        game.Step(59);
+    }
+
+    private static void AssertCubeSides(
+        GameDriver game,
+        Rgba8U center,
+        Rgba8U left,
+        Rgba8U right,
+        Rgba8U top,
+        Rgba8U bottom)
+    {
+        var screenshot = game.TakeScreenshot();
+        AssertColor(center, screenshot, Center);
+        AssertColor(left, screenshot, (60, 240));
+        AssertColor(right, screenshot, (580, 240));
+        AssertColor(top, screenshot, (320, 5));
+        AssertColor(bottom, screenshot, (320, 475));
     }
 
     // There are six, and then the first one again

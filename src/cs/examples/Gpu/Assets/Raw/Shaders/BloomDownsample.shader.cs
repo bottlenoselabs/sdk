@@ -13,27 +13,10 @@ using bottlenoselabs.Assetyard.Shaders;
 
 internal sealed class BloomDownsampleShader([FragmentUniforms] Vector2 sourceSize, Texture2D source) : Shader
 {
-    // One triangle that covers the whole texture: two of its corners are outside of it. The other Bloom shaders use this too
+    // The other Bloom shaders use this too
     public FullscreenVaryings VertexMain([VertexId] uint id)
     {
-        var texCoord = Vector2.Zero;
-        if (id == 1)
-        {
-            texCoord.X = 2;
-        }
-        else if (id == 2)
-        {
-            texCoord.Y = 2;
-        }
-
-        var topLeft = new Vector2(-1, 1);
-        var bottomRight = new Vector2(1, -1);
-        var position = topLeft + (texCoord * (bottomRight - topLeft));
-
-        FullscreenVaryings output;
-        output.TexCoord = texCoord;
-        output.Position = new Vector4(position, 0, 1);
-        return output;
+        return FullscreenVaryings.GetCorner(id);
     }
 
     public Vector4 FragmentMain(FullscreenVaryings input)

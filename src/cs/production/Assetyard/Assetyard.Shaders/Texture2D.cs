@@ -44,6 +44,11 @@ public sealed class Texture2D
     }
 
     /// <summary>
+    ///     Gets the size in pixels.
+    /// </summary>
+    internal (int Width, int Height) Size => (_width, _height);
+
+    /// <summary>
     ///     Gets a value indicating whether the colors of the 4 nearest pixels are mixed, instead of using the nearest one.
     /// </summary>
     public bool IsLinear { get; init; }
@@ -62,20 +67,7 @@ public sealed class Texture2D
     [Hlsl("Sample")]
     public Vector4 Sample(Vector2 texCoord)
     {
-        var position = texCoord * new Vector2(_width, _height);
-        if (!IsLinear)
-        {
-            return GetPixel((int)MathF.Floor(position.X), (int)MathF.Floor(position.Y));
-        }
-
-        // A pixel's own color is at its center
-        var fromFirstCenter = position - new Vector2(0.5f);
-        var x = (int)MathF.Floor(fromFirstCenter.X);
-        var y = (int)MathF.Floor(fromFirstCenter.Y);
-        var amount = fromFirstCenter - new Vector2(x, y);
-        var top = Vector4.Lerp(GetPixel(x, y), GetPixel(x + 1, y), amount.X);
-        var bottom = Vector4.Lerp(GetPixel(x, y + 1), GetPixel(x + 1, y + 1), amount.X);
-        return Vector4.Lerp(top, bottom, amount.Y);
+        return Sample(texCoord, IsClamped);
     }
 
     /// <summary>
@@ -91,14 +83,30 @@ public sealed class Texture2D
         return Sample(texCoord);
     }
 
-    private Vector4 GetPixel(int x, int y)
+    internal Vector4 Sample(Vector2 texCoord, bool isClamped)
     {
-        return _pixels[(GetIndex(y, _height) * _width) + GetIndex(x, _width)];
+        var position = texCoord * new Vector2(_width, _height);
+        if (!IsLinear)
+        {
+            return GetPixel((int)MathF.Floor(position.X), (int)MathF.Floor(position.Y), isClamped);
+        }
+
+        // A pixel's own color is at its center
+        var fromFirstCenter = position - new Vector2(0.5f);
+        var x = (int)MathF.Floor(fromFirstCenter.X);
+        var y = (int)MathF.Floor(fromFirstCenter.Y);
+        var amount = fromFirstCenter - new Vector2(x, y);
+        var top = Vector4.Lerp(GetPixel(x, y, isClamped), GetPixel(x + 1, y, isClamped), amount.X);
+        var bottom = Vector4.Lerp(GetPixel(x, y + 1, isClamped), GetPixel(x + 1, y + 1, isClamped), amount.X);
+        return Vector4.Lerp(top, bottom, amount.Y);
     }
 
-    private int GetIndex(int index, int size)
+    private static int GetIndex(
+        int index,
+        int size,
+        bool isClamped)
     {
-        if (IsClamped)
+        if (isClamped)
         {
             return Math.Clamp(index, 0, size - 1);
         }
@@ -106,5 +114,13 @@ public sealed class Texture2D
         // The remainder of a negative number is negative
         var remainder = index % size;
         return remainder < 0 ? remainder + size : remainder;
+    }
+
+    private Vector4 GetPixel(
+        int x,
+        int y,
+        bool isClamped)
+    {
+        return _pixels[(GetIndex(y, _height, isClamped) * _width) + GetIndex(x, _width, isClamped)];
     }
 }

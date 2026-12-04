@@ -280,6 +280,47 @@ public sealed partial class ShaderTranslatorTests : IDisposable
     }
 
     [Fact]
+    public void ShadersReadTextureArraysAndCubes()
+    {
+        var hlsl = Translate(
+            """
+            public sealed class Test(Texture2D image, TextureCube sky, Texture2DArray images) : Shader
+            {
+                public Vector4 FragmentMain()
+                {
+                    var color = image.Sample(Vector2.One) + sky.Sample(Vector3.One) + images.Sample(layer: 2, texCoord: Vector2.One);
+                    return color + Get(images, sky);
+                }
+                private static Vector4 Get(Texture2DArray layers, TextureCube cube) => layers.SampleLevel(Vector2.One, 1, 3) + cube.SampleLevel(Vector3.One, 2);
+            }
+            """);
+
+        // All of them share their slots
+        Assert.Contains("Texture2D<float4> image : register(t0, space2);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("TextureCube<float4> sky : register(t1, space2);\nSamplerState sky_Sampler : register(s1, space2);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("Texture2DArray<float4> images : register(t2, space2);\nSamplerState images_Sampler : register(s2, space2);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("sky.Sample(sky_Sampler, ((float3)1))", hlsl, StringComparison.Ordinal);
+        Assert.Contains("images.Sample(images_Sampler, float3(((float2)1), (float)(", hlsl, StringComparison.Ordinal);
+        Assert.Contains("Get(Texture2DArray<float4> layers, SamplerState layers_Sampler, TextureCube<float4> cube, SamplerState cube_Sampler)", hlsl, StringComparison.Ordinal);
+        Assert.Contains("cube.SampleLevel(cube_Sampler, ((float3)1), 2.0f)", hlsl, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FragmentMainCanReturnADepthOrNothing()
+    {
+        var hlsl = Translate(
+            """
+            public struct Output { [Depth] public float Depth; public Vector4 Color; }
+            public sealed class Test : Shader { public Output FragmentMain() => new() { Color = Vector4.One, Depth = 0.5f }; }
+            """);
+        Assert.Contains("struct Output\n{\n    float Depth : SV_Depth;\n    float4 Color : SV_Target0;\n};", hlsl, StringComparison.Ordinal);
+        Assert.Contains("Output FragmentMain()\n", hlsl, StringComparison.Ordinal);
+
+        hlsl = Translate("public sealed class Test : Shader { public void FragmentMain() { Discard(); } }");
+        Assert.Contains("void FragmentMain()\n", hlsl, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ComputeShadersReadAndWriteTextures()
     {
         var hlsl = Translate(
