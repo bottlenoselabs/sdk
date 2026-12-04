@@ -335,6 +335,7 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
     /// </param>
     /// <returns><c>true</c> if the pipeline was successfully created; otherwise, <c>false</c>.</returns>
     /// <exception cref="InvalidOperationException">The vertex shader or fragment shader is <c>null</c>.</exception>
+    /// <exception cref="ArgumentException">Sample count must be 1, 2, 4, or 8.</exception>
     public bool TryCreateGraphicsPipeline(
         GpuGraphicsPipelineOptions options,
         [NotNullWhen(true)] out GpuGraphicsPipeline? pipeline)
@@ -377,7 +378,7 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
             rasterizerState.enable_depth_clip = options.RasterizerState.IsEnabledDepthClamp;
         }
 
-        // TODO: multi-sample state
+        info.multisample_state.sample_count = GetSampleCount(options.SamplesCount);
 
         ref var depthStencil = ref info.depth_stencil_state;
         {
@@ -493,6 +494,11 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
             bufferCreateInfo.usage |= SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_WRITE;
         }
 
+        if ((usages & GpuDataBufferUsages.Indirect) != 0)
+        {
+            bufferCreateInfo.usage |= SDL_GPU_BUFFERUSAGE_INDIRECT;
+        }
+
         bufferCreateInfo.size = (uint)(sizeof(TElement) * elementCount);
         var handle = SDL_CreateGPUBuffer(HandleTyped, &bufferCreateInfo);
         if (handle == null)
@@ -517,7 +523,7 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
     }
 
     /// <summary>
-    ///     Attempts to create a new transfer <see cref="GpuTransferBuffer" /> instance.
+    ///     Attempts to create a new transfer <see cref="GpuTransferBuffer" /> instance, for giving data to the GPU.
     /// </summary>
     /// <param name="size">
     ///     The size of the transfer buffer in bytes.
@@ -530,22 +536,36 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         int size,
         [NotNullWhen(true)] out GpuTransferBuffer? transferBuffer)
     {
-        var transferBufferCreateInfo = default(SDL_GPUTransferBufferCreateInfo);
-        transferBufferCreateInfo.usage = SDL_GPUTransferBufferUsage.SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-        transferBufferCreateInfo.size = (uint)size;
-        var handle = SDL_CreateGPUTransferBuffer(
-            HandleTyped, &transferBufferCreateInfo);
-        if (handle == null)
-        {
-            Error.NativeFunctionFailed(nameof(SDL_CreateGPUTransferBuffer));
-            transferBuffer = null;
-            return false;
-        }
+        return TryCreateTransferBuffer(SDL_GPUTransferBufferUsage.SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, size, out transferBuffer);
+    }
 
-        transferBuffer = new GpuTransferBuffer(
-            this, handle, (int)transferBufferCreateInfo.size);
+    /// <summary>
+    ///     Attempts to create a new transfer <see cref="GpuTransferBuffer" /> instance, for getting data from the GPU.
+    /// </summary>
+    /// <param name="size">
+    ///     The size of the transfer buffer in bytes.
+    /// </param>
+    /// <param name="transferBuffer">
+    ///     If successful, a new <see cref="GpuTransferBuffer" /> instance; otherwise, <c>null</c>.
+    /// </param>
+    /// <returns><c>true</c> if the transfer buffer was successfully created; otherwise, <c>false</c>.</returns>
+    public bool TryCreateDownloadTransferBuffer(
+        int size,
+        [NotNullWhen(true)] out GpuTransferBuffer? transferBuffer)
+    {
+        return TryCreateTransferBuffer(SDL_GPUTransferBufferUsage.SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD, size, out transferBuffer);
+    }
 
-        return true;
+    /// <summary>
+    ///     Gets a value indicating whether the GPU can draw into textures of a format with this many samples per pixel.
+    /// </summary>
+    /// <param name="format">The format of the texture.</param>
+    /// <param name="samplesCount">The number of samples per pixel: 1, 2, 4 or 8.</param>
+    /// <returns><c>true</c> if the GPU can do it; otherwise, <c>false</c>.</returns>
+    /// <exception cref="ArgumentException">Sample count must be 1, 2, 4, or 8.</exception>
+    public bool IsSamplesCountSupported(GpuTextureFormat format, int samplesCount)
+    {
+        return SDL_GPUTextureSupportsSampleCount(HandleTyped, (SDL_GPUTextureFormat)format, GetSampleCount(samplesCount));
     }
 
     /// <summary>
@@ -570,15 +590,7 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         textureCreateInfo.format = (SDL_GPUTextureFormat)options.Format;
         textureCreateInfo.usage = (uint)options.Usage;
 
-        textureCreateInfo.sample_count = options.SamplesCount switch
-        {
-            0 => SDL_GPUSampleCount.SDL_GPU_SAMPLECOUNT_1,
-            1 => SDL_GPUSampleCount.SDL_GPU_SAMPLECOUNT_1,
-            2 => SDL_GPUSampleCount.SDL_GPU_SAMPLECOUNT_2,
-            4 => SDL_GPUSampleCount.SDL_GPU_SAMPLECOUNT_4,
-            8 => SDL_GPUSampleCount.SDL_GPU_SAMPLECOUNT_8,
-            _ => throw new ArgumentException("Sample count must be 1, 2, 4, or 8.")
-        };
+        textureCreateInfo.sample_count = GetSampleCount(options.SamplesCount);
 
         var handle = SDL_CreateGPUTexture(HandleTyped, &textureCreateInfo);
         if (handle == null)
@@ -691,5 +703,37 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         base.Dispose(isDisposing);
 
         Allocator.Dispose();
+    }
+
+    private static SDL_GPUSampleCount GetSampleCount(int samplesCount)
+    {
+        return samplesCount switch
+        {
+            0 or 1 => SDL_GPUSampleCount.SDL_GPU_SAMPLECOUNT_1,
+            2 => SDL_GPUSampleCount.SDL_GPU_SAMPLECOUNT_2,
+            4 => SDL_GPUSampleCount.SDL_GPU_SAMPLECOUNT_4,
+            8 => SDL_GPUSampleCount.SDL_GPU_SAMPLECOUNT_8,
+            _ => throw new ArgumentException("Sample count must be 1, 2, 4, or 8.", nameof(samplesCount))
+        };
+    }
+
+    private bool TryCreateTransferBuffer(
+        SDL_GPUTransferBufferUsage usage,
+        int size,
+        [NotNullWhen(true)] out GpuTransferBuffer? transferBuffer)
+    {
+        var transferBufferCreateInfo = default(SDL_GPUTransferBufferCreateInfo);
+        transferBufferCreateInfo.usage = usage;
+        transferBufferCreateInfo.size = (uint)size;
+        var handle = SDL_CreateGPUTransferBuffer(HandleTyped, &transferBufferCreateInfo);
+        if (handle == null)
+        {
+            Error.NativeFunctionFailed(nameof(SDL_CreateGPUTransferBuffer));
+            transferBuffer = null;
+            return false;
+        }
+
+        transferBuffer = new GpuTransferBuffer(this, handle, size);
+        return true;
     }
 }

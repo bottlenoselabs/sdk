@@ -27,8 +27,12 @@ Keys 1 and 2 go to the previous and the next example, and Escape quits. To start
 | 10 | [`Clear3DSlice`](Examples/10_Clear3DSlice.cs) | The slices of a 3D texture |  |
 | 11 | [`BasicCompute`](Examples/11_BasicCompute.cs) | A compute shader that fills a texture |  |
 | 12 | [`ComputeUniforms`](Examples/12_ComputeUniforms.cs) | A compute shader with uniforms, in each frame |  |
+| 15 | [`DrawIndirect`](Examples/15_DrawIndirect.cs) | Draw calls that are in a buffer on the GPU |  |
 | 16 | [`ComputeSampler`](Examples/16_ComputeSampler.cs) | A compute shader that reads a texture | Left, Right |
+| 17 | [`CopyAndReadback`](Examples/17_CopyAndReadback.cs) | Copying a texture and a buffer, and getting them back from the GPU |  |
+| 18 | [`CopyConsistency`](Examples/18_CopyConsistency.cs) | Changing a buffer and a texture between two draw calls |  |
 | 19 | [`Texture2DArray`](Examples/19_Texture2DArray.cs) | Two images in one texture: the shader chooses which one it reads |  |
+| 20 | [`TriangleMSAA`](Examples/20_TriangleMSAA.cs) | Smooth edges, with several samples per pixel | Left, Right |
 | 21 | [`Cubemap`](Examples/21_Cubemap.cs) | A texture with the six sides of a cube, such as for the sky, from its center | Left, Right |
 | 22 | [`WindowResize`](Examples/22_WindowResize.cs) | Changing the size of the window | Left, Right |
 | 23 | [`Blit2DArray`](Examples/23_Blit2DArray.cs) | Copying the images of a texture array, to half their size |  |

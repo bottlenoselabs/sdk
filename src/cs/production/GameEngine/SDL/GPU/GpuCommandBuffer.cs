@@ -425,6 +425,32 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
     }
 
     /// <summary>
+    ///     Submits the command buffer to the device for executing the enqueued commands, and gets a fence that tells when the GPU is done
+    ///     with them.
+    /// </summary>
+    /// <param name="fence">If successful, the fence, which the caller has to dispose; otherwise, <c>null</c>.</param>
+    /// <returns><c>true</c> if the command buffer was submitted; otherwise, <c>false</c>.</returns>
+    public bool TrySubmitWithFence([NotNullWhen(true)] out GpuFence? fence)
+    {
+        ThrowIfSubmitted();
+
+        var handle = SDL_SubmitGPUCommandBufferAndAcquireFence(HandleTyped);
+
+        // It's submitted, so returning to the pool doesn't do it again
+        HandleTyped = null;
+        _ = TryToReturnToPool();
+        if (handle == null)
+        {
+            Error.NativeFunctionFailed(nameof(SDL_SubmitGPUCommandBufferAndAcquireFence));
+            fence = null;
+            return false;
+        }
+
+        fence = new GpuFence(Device, handle);
+        return true;
+    }
+
+    /// <summary>
     ///     Blits from a source texture region to a destination texture region.
     /// </summary>
     /// <param name="info">The parameters for the blit.</param>

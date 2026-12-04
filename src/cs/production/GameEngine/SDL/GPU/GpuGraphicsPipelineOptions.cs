@@ -38,9 +38,11 @@ public class GpuGraphicsPipelineOptions : BaseOptions
     public GpuGraphicsPipelineRasterizerState RasterizerState { get; set; } = new();
 
     /// <summary>
-    ///     The multi-sample state of the graphics pipeline.
+    ///     Gets or sets the number of samples per pixel, for smooth edges: 1, 2, 4 or 8. It has to be the same as
+    ///     <see cref="GpuTextureOptions.SamplesCount" /> of the textures that the pipeline draws into.
+    ///     <see cref="GpuDevice.IsSamplesCountSupported" /> tells which ones the GPU can do.
     /// </summary>
-    public SDL_GPUMultisampleState MultiSampleState;
+    public int SamplesCount { get; set; } = 1;
 
     /// <summary>
     ///     Gets or sets the depth-stencil state of the graphics pipeline.
@@ -163,7 +165,7 @@ public class GpuGraphicsPipelineOptions : BaseOptions
         VertexInputState = default;
         PrimitiveType = GpuGraphicsPipelineVertexPrimitiveType.TriangleList;
         RasterizerState.Reset();
-        MultiSampleState = default;
+        SamplesCount = 1;
         DepthStencilState.Reset();
         IsEnabledDepthStencilRenderTarget = false;
         DepthStencilRenderTargetFormat = GpuTextureFormat.Invalid;
