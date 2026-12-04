@@ -11,6 +11,7 @@ using SdlExamples.Cameras;
 using SdlExamples.Demo;
 using SdlExamples.Input;
 using SdlExamples.Misc;
+using SdlExamples.More;
 using SdlExamples.Pen;
 using SdlExamples.Renderer;
 using static bottlenoselabs.SDL.Interop;
@@ -25,7 +26,8 @@ internal sealed partial class Game(
     int firstExample,
     ImmutableArray<string> arguments) : Application(options)
 {
-    // To add an example, add it here. The categories and numbers are those of SDL's examples, which have gaps
+    // To add an example, add it here. The categories and numbers are those of SDL's examples, which have gaps. "more" is
+    // for those that aren't from SDL
     private static readonly ImmutableArray<(string Category, int Number, string Name, Func<Game, Example> Create)> AllExamples =
     [
         ("renderer", 1, nameof(Clear), game => new Clear(game)),
@@ -61,7 +63,13 @@ internal sealed partial class Game(
         ("demo", 1, nameof(Snake), game => new Snake(game)),
         ("demo", 2, nameof(Woodeneye008), game => new Woodeneye008(game)),
         ("demo", 3, nameof(InfiniteMonkeys), game => new InfiniteMonkeys(game)),
-        ("demo", 4, nameof(BytePusher), game => new BytePusher(game))
+        ("demo", 4, nameof(BytePusher), game => new BytePusher(game)),
+        ("more", 1, nameof(ColorKeying), game => new ColorKeying(game)),
+        ("more", 2, nameof(SpriteSheets), game => new SpriteSheets(game)),
+        ("more", 3, nameof(Flipping), game => new Flipping(game)),
+        ("more", 4, nameof(Blending), game => new Blending(game)),
+        ("more", 5, nameof(MouseInput), game => new MouseInput(game)),
+        ("more", 6, nameof(KeyInput), game => new KeyInput(game))
     ];
 
     private int _index = firstExample;
@@ -188,6 +196,11 @@ internal sealed partial class Game(
     protected override void OnMouseUp(in MouseButtonEvent e)
     {
         _example!.OnMouseUp(e);
+    }
+
+    protected override void OnMouseWheel(in MouseWheelEvent e)
+    {
+        _example!.OnMouseWheel(e);
     }
 
     protected override void OnMouseDisconnected(int mouseId)

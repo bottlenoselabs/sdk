@@ -69,6 +69,21 @@ public sealed class InputTests : IDisposable
     }
 
     [Fact]
+    public void ButtonsAreDownUntilTheyAreReleased()
+    {
+        Assert.Equal("False", _game.SendCommand("is button down", "Left"));
+        _game.KeyDown(KeyboardKey.Left);
+        Assert.Equal("False", _game.SendCommand("is button down", "Left"));
+        _game.Step(2);
+        Assert.Equal("True", _game.SendCommand("is button down", "Left"));
+        Assert.Equal("False", _game.SendCommand("is button down", "Right"));
+        _game.KeyDown(KeyboardKey.Left, isRepeat: true);
+        _game.KeyUp(KeyboardKey.Left);
+        _game.Step();
+        Assert.Equal("False", _game.SendCommand("is button down", "Left"));
+    }
+
+    [Fact]
     public void ARelativeMouseIsOnlyTheGames()
     {
         Assert.Equal("True True", _game.SendCommand("relative mouse", "on"));
@@ -191,7 +206,14 @@ public sealed class InputTests : IDisposable
         _game.MoveMouse(5, 5);
         _game.MoveMouseBy(2, -1);
         _game.Scroll(-1.5f);
-        AssertEvents("mouse move 5,5 by 5,5", "mouse move 7,4 by 2,-1", "wheel 0,-1.5 at 7,4");
+        _game.MouseId = _game.ConnectMouse();
+        _game.Scroll(0, 2);
+        AssertEvents(
+            "mouse move 5,5 by 5,5",
+            "mouse move 7,4 by 2,-1",
+            "wheel 0,-1.5 at 7,4",
+            $"added mouse {_game.MouseId}",
+            $"wheel 2,0 at 7,4 mouse {_game.MouseId}");
     }
 
     [Fact]

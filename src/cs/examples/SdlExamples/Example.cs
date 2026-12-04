@@ -94,6 +94,10 @@ internal abstract class Example(Game game)
     {
     }
 
+    public virtual void OnMouseWheel(in MouseWheelEvent e)
+    {
+    }
+
     public virtual void OnMouseDisconnected(int mouseId)
     {
     }

@@ -9,7 +9,7 @@ using System.Runtime.InteropServices;
 namespace bottlenoselabs.SDL.Testing.Tests;
 
 /// <summary>
-///     SDL's examples: each draws what SDL's version in C does. They don't need a GPU, so they run in CI too.
+///     SDL's examples, which draw what their versions in C do, and a few more. They don't need a GPU, so they run in CI too.
 /// </summary>
 public sealed class SdlExamplesTests
 {
@@ -1058,12 +1058,187 @@ public sealed class SdlExamplesTests
     }
 
     [Fact]
+    public void ColorKeying()
+    {
+        using var game = Start("ColorKeying");
+        var screenshot = game.TakeScreenshot();
+        var sky = new Rgba8U(135, 206, 235, 255);
+        AssertColor(sky, screenshot, 60, 165);
+        AssertColor(Rgba8U.Magenta, screenshot, 68, 165);
+        AssertColor(sky, screenshot, 388, 165);
+
+        // Only the background is different
+        var original = screenshot.Crop(64, 160, 192, 240);
+        var backgroundCount = Count(original, Rgba8U.Magenta);
+        Assert.InRange(backgroundCount, 10_000, 30_000);
+        Assert.Equal(backgroundCount, original.CountDifferentPixels(screenshot.Crop(384, 160, 192, 240)));
+    }
+
+    [Fact]
+    public void SpriteSheets()
+    {
+        using var game = Start("SpriteSheets");
+        for (var frame = 0; frame < 5; frame++)
+        {
+            // 8 pictures in a second, and then the first one again. Each is in the sheet, 96 pixels after the last one
+            var screenshot = game.TakeScreenshot();
+            var sheetX = 128 + (frame % 4 * 96);
+            AssertColor(Rgba8U.Yellow, screenshot, sheetX, 100);
+            Assert.Equal(Rgba8U.Yellow, screenshot.GetPixel(sheetX + 95, 100));
+            for (var i = 0; i < 16 * 20; i++)
+            {
+                var (x, y) = (i % 16, i / 16);
+                var expected = screenshot.GetPixel(sheetX + (x * 6) + 3, 40 + (y * 6) + 3);
+                Assert.Equal(expected, screenshot.GetPixel(224 + (x * 12) + 6, 210 + (y * 12) + 6));
+            }
+
+            game.StepUntil(() => game.TakeScreenshot().GetPixel(sheetX, 100) != Rgba8U.Yellow, TimeSpan.FromSeconds(0.2));
+        }
+    }
+
+    [Fact]
+    public void Flipping()
+    {
+        using var game = Start("Flipping");
+        game.Step(59);
+        var screenshot = game.TakeScreenshot();
+
+        // The antenna is at the right of the robot's center
+        var antenna = new Rgba8U(232, 76, 61, 255);
+        Assert.Equal(6 * 6, Count(screenshot.Crop(80, 100, 48, 120), antenna));
+        Assert.Equal(0, Count(screenshot.Crop(32, 100, 48, 120), antenna));
+        for (var i = 0; i < 96 * 120; i++)
+        {
+            // The robots are 160 pixels apart
+            var (x, y) = (i % 96, i / 96);
+            var expected = screenshot.GetPixel(32 + x, 100 + y);
+            Assert.Equal(expected, screenshot.GetPixel(192 + 95 - x, 100 + y));
+            Assert.Equal(expected, screenshot.GetPixel(352 + x, 100 + 119 - y));
+            Assert.Equal(expected, screenshot.GetPixel(512 + 95 - x, 100 + 119 - y));
+        }
+
+        // After a second, the others are turned by a quarter, so the antenna is on the right
+        Assert.NotEqual(0, Count(screenshot.Crop(80, 300, 64, 100), antenna));
+        Assert.Equal(0, Count(screenshot.Crop(16, 300, 64, 100), antenna));
+    }
+
+    [Fact]
+    public void Blending()
+    {
+        // The center of the second light, which is on a blue stripe, for the 5 ways to mix them
+        var light = new Rgba8U(255, 160, 60, 255);
+        var stripe = new Rgba8U(70, 130, 180, 255);
+        const int Y = 219;
+        using var game = Start("Blending");
+        var screenshot = game.TakeScreenshot();
+        AssertColor(light, screenshot, 63, Y);
+        AssertColor(light, screenshot, 64 + 128, Y, 12);
+        AssertColor(White, screenshot, 64 + 256, Y, 20);
+        AssertColor(new Rgba8U(70, 130 * 160 / 255, 180 * 60 / 255, 255), screenshot, 64 + 384, Y, 5);
+
+        // Transparent lights change nothing, unless alpha isn't used
+        game.Step(59);
+        screenshot = game.TakeScreenshot();
+        AssertColor(light, screenshot, 63, Y);
+        AssertColor(stripe, screenshot, 64 + 128, Y);
+        AssertColor(stripe, screenshot, 64 + 256, Y);
+        AssertColor(new Rgba8U(70, 130 * 160 / 255, 180 * 60 / 255, 255), screenshot, 64 + 384, Y, 5);
+    }
+
+    [Fact]
+    public void MouseInput()
+    {
+        using var game = Start("MouseInput");
+        Assert.Equal(100 * 100, Count(game.TakeScreenshot(), Rgba8U.SlateGray));
+        game.MoveMouse(330, 240);
+        game.Step();
+        Assert.Equal(100 * 100, Count(game.TakeScreenshot(), Rgba8U.Yellow));
+
+        // It's held where the mouse took it
+        game.MouseDown();
+        game.MoveMouseBy(50, 60);
+        game.Step();
+        var screenshot = game.TakeScreenshot();
+        Assert.Equal(100 * 100, Count(screenshot.Crop(320, 250, 100, 100), Rgba8U.Orange));
+        game.MouseUp();
+        game.MoveMouseBy(5, 0);
+        game.Scroll(2);
+        Assert.Equal(120 * 120, Count(game.TakeScreenshot().Crop(310, 240, 120, 120), Rgba8U.Yellow));
+        game.Scroll(-100);
+        Assert.Equal(20 * 20, Count(game.TakeScreenshot(), Rgba8U.SlateGray) + Count(game.TakeScreenshot(), Rgba8U.Yellow));
+
+        game.Click(370, 300, clickCount: 2);
+        Assert.Equal(100 * 100, Count(game.TakeScreenshot().Crop(270, 190, 100, 100), Rgba8U.SlateGray));
+
+        // In a larger window too
+        game.ResizeWindow(1280, 960);
+        game.Click(640 + 90, 480);
+        Assert.Equal(200 * 200, Count(game.TakeScreenshot(), Rgba8U.Yellow));
+    }
+
+    [Fact]
+    public void KeyInput()
+    {
+        var antenna = new Rgba8U(232, 76, 61, 255);
+        using var game = Start("KeyInput");
+        var start = FindAntenna();
+        game.KeyDown(KeyboardKey.Right);
+        game.Step(60);
+        var right = FindAntenna();
+        Assert.InRange(right.X - start.X, 190, 210);
+
+        // Walking to the left, the antenna is on the other side
+        game.KeyUp(KeyboardKey.Right);
+        game.KeyDown(KeyboardKey.A);
+        game.Step();
+        Assert.InRange(FindAntenna().X, right.X - 30, right.X - 5);
+        game.Step(59);
+        game.KeyUp(KeyboardKey.A);
+        game.Step(10);
+        var left = FindAntenna();
+        Assert.InRange(left.X, start.X - 30, start.X);
+        game.Step(10);
+        Assert.Equal(left, FindAntenna());
+
+        // It only jumps once while the space bar is held
+        game.KeyDown(KeyboardKey.Space);
+        game.Step(20);
+        Assert.InRange(left.Y - FindAntenna().Y, 80, 120);
+        for (var i = 0; i < 60; i++)
+        {
+            game.KeyDown(KeyboardKey.Space, isRepeat: true);
+            game.Step();
+        }
+
+        Assert.Equal(left, FindAntenna());
+
+        Vector2 FindAntenna()
+        {
+            var screenshot = game.TakeScreenshot();
+            for (var i = 0; i < 640 * 400; i++)
+            {
+                if (screenshot.GetPixel(i % 640, i / 640) == antenna)
+                {
+                    return new Vector2(i % 640, (float)(i / 640));
+                }
+            }
+
+            Assert.Fail("The robot isn't there.");
+            return default;
+        }
+    }
+
+    [Fact]
     public void KeysGoToTheOtherExamples()
     {
         using var game = Start("Clear");
         Assert.Equal("(renderer 1) Clear", GetTitle(game));
         game.Press(KeyboardKey.Number1);
-        Assert.Equal("(demo 4) BytePusher", GetTitle(game));
+        Assert.Equal("(more 6) KeyInput", GetTitle(game));
+        while (GetTitle(game) != "(demo 4) BytePusher")
+        {
+            game.Press(KeyboardKey.Number1);
+        }
 
         // That one has other uses for 1 and 2
         game.Press(KeyboardKey.Number2);
@@ -1071,7 +1246,12 @@ public sealed class SdlExamplesTests
         game.Press(KeyboardKey.PageUp);
         Assert.Equal("(demo 3) InfiniteMonkeys", GetTitle(game));
         game.Press(KeyboardKey.PageDown);
-        game.Press(KeyboardKey.PageDown);
+        while (GetTitle(game) != "(more 6) KeyInput")
+        {
+            game.Press(KeyboardKey.PageDown);
+        }
+
+        game.Press(KeyboardKey.Number2);
         Assert.Equal("(renderer 1) Clear", GetTitle(game));
 
         // A viewport and a clip rectangle are only for the example that sets them

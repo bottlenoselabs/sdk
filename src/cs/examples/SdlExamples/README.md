@@ -1,6 +1,6 @@
 # SDL examples
 
-SDL's official examples in C#, with this repository's engine. Each is in one file, in a folder for its category. They don't need a GPU, and nothing has to be cooked. For SDL's GPU API, see the [GPU examples](../Gpu/README.md).
+SDL's official examples in C#, with this repository's engine, and [a few more](#more). Each is in one file, in a folder for its category. They don't need a GPU, and nothing has to be cooked. For SDL's GPU API, see the [GPU examples](../Gpu/README.md).
 
 Run these in the repository's root folder:
 
@@ -101,13 +101,30 @@ In `Woodeneye008`, players join when they move their mouse or press a key. On so
 
 `BytePusher` needs a program. Drop one on the window, or add its path: `-- BytePusher program.BytePusher`. The [page about BytePusher](https://esolangs.org/wiki/BytePusher) has some. Programs use keys 1 and 2 themselves, so only page up and page down go to the other examples there.
 
-The numbers are those of SDL's examples, which have gaps.
+## More
+
+These aren't from SDL. They're for things that many 2D games need, and SDL has no example for.
+
+| Number | Example | What it shows |
+| --- | --- | --- |
+| 1 | [`ColorKeying`](More/01_ColorKeying.cs) | Making one color of an image transparent |
+| 2 | [`SpriteSheets`](More/02_SpriteSheets.cs) | An animation whose pictures are all in one image |
+| 3 | [`Flipping`](More/03_Flipping.cs) | Drawing an image flipped, and rotated too |
+| 4 | [`Blending`](More/04_Blending.cs) | All ways to mix an image with what's behind it |
+| 5 | [`MouseInput`](More/05_MouseInput.cs) | Dragging, double clicks and the wheel |
+| 6 | [`KeyInput`](More/06_KeyInput.cs) | Walking while a key is held, and jumping when one is pressed |
+
+`Robot.cs` has the robot that several of them show.
+
+The other numbers are those of SDL's examples, which have gaps.
 
 `Game.cs` has the window and the list of examples. `EventMessages.cs` is for `JoystickEvents` and `GamepadEvents`. An example that doesn't work on a computer, such as `ReadAndDraw` without a camera, says so in the window, or ends the program if you started with it.
 
 ## Where they're from
 
-These are changed versions of [SDL's examples](https://github.com/libsdl-org/SDL/tree/main/examples), which are in C and in the public domain. The images are from SDL's tests, unchanged. So are the WAV files, which aren't in this repository, but copied from SDL's when it builds:
+The examples under [More](#more), `robot.png` and `light.png` were made for this repository, and have its license.
+
+The others are changed versions of [SDL's examples](https://github.com/libsdl-org/SDL/tree/main/examples), which are in C and in the public domain. The other images are from SDL's tests, unchanged. So are the WAV files, which aren't in this repository, but copied from SDL's when it builds:
 
 - `sample.wav` is from the song [The Living Proof](https://itunes.apple.com/us/album/the-living-proof/id4153978), copyright 1996 Will Provost, who lets SDL distribute it.
 - `sword.wav` is [sword04.wav](https://freesound.org/s/27858/) by Erdie, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

@@ -252,6 +252,14 @@ public abstract unsafe partial class Application : Disposable
     }
 
     /// <summary>
+    ///     Called when the wheel of a mouse is turned, or something else that scrolls, such as two fingers on a touchpad.
+    /// </summary>
+    /// <param name="e">The event.</param>
+    protected virtual void OnMouseWheel(in MouseWheelEvent e)
+    {
+    }
+
+    /// <summary>
     ///     Called when a keyboard key is pressed down.
     /// </summary>
     /// <param name="e">The event.</param>
@@ -495,6 +503,12 @@ public abstract unsafe partial class Application : Disposable
                     break;
                 }
 
+            case SDL_EventType.SDL_EVENT_MOUSE_WHEEL:
+                {
+                    HandleMouseWheelEvent(e.wheel);
+                    break;
+                }
+
             case SDL_EventType.SDL_EVENT_KEY_DOWN:
             case SDL_EventType.SDL_EVENT_KEY_UP:
                 {
@@ -651,6 +665,15 @@ public abstract unsafe partial class Application : Disposable
         }
     }
 
+    private void HandleMouseWheelEvent(in SDL_MouseWheelEvent mouseWheelEvent)
+    {
+        // NOTE: Without a window, it must be created outside of managed C# code.
+        var window = WindowsById.GetValueOrDefault((int)mouseWheelEvent.windowID.Data)!;
+        var amount = new Vector2(mouseWheelEvent.x, mouseWheelEvent.y);
+        var position = new Vector2(mouseWheelEvent.mouse_x, mouseWheelEvent.mouse_y);
+        OnMouseWheel(new MouseWheelEvent(window, amount, position, (int)mouseWheelEvent.which.Data));
+    }
+
     private void HandleKeyboardEvent(SDL_KeyboardEvent keyboardEvent)
     {
         var isDown = (bool)keyboardEvent.down;
@@ -667,6 +690,16 @@ public abstract unsafe partial class Application : Disposable
 
         // NOTE: Scancode Key is for keyboard layout independent buttons. Virtual keys are for layout dependent buttons. Both have SDL's numbers.
         var button = (KeyboardButton)keyboardEvent.scancode;
+
+        // Before the event, so that it's already so for who handles it
+        if (isDown)
+        {
+            _pressedButtons.Add(button);
+        }
+        else
+        {
+            _pressedButtons.Remove(button);
+        }
 
         var e = new KeyboardEvent(
             window,
