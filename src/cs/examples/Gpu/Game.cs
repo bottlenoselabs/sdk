@@ -30,7 +30,14 @@ internal sealed partial class Game(ApplicationOptions options, int firstExample)
         (10, nameof(Clear3DSlice), game => new Clear3DSlice(game)),
         (11, nameof(BasicCompute), game => new BasicCompute(game)),
         (12, nameof(ComputeUniforms), game => new ComputeUniforms(game)),
-        (16, nameof(ComputeSampler), game => new ComputeSampler(game))
+        (16, nameof(ComputeSampler), game => new ComputeSampler(game)),
+        (22, nameof(WindowResize), game => new WindowResize(game)),
+        (25, nameof(BlitMirror), game => new BlitMirror(game)),
+        (26, nameof(GenerateMipmaps), game => new GenerateMipmaps(game)),
+        (30, nameof(ComputeSpriteBatch), game => new ComputeSpriteBatch(game)),
+        (31, nameof(PullSpriteBatch), game => new PullSpriteBatch(game)),
+        (34, nameof(Bloom), game => new Bloom(game)),
+        (35, nameof(UploadStride), game => new UploadStride(game))
     ];
 
     private int _index = firstExample;

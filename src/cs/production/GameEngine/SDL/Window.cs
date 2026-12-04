@@ -169,6 +169,40 @@ public sealed unsafe class Window : NativeHandleTyped<SDL_Window>
     }
 
     /// <summary>
+    ///     Attempts to move the window to the center of its display.
+    /// </summary>
+    /// <returns><c>true</c> if the window's position was successfully set; otherwise, <c>false</c>.</returns>
+    public bool TryCenter()
+    {
+        return TrySetPosition(unchecked((int)SDL_WINDOWPOS_CENTERED), unchecked((int)SDL_WINDOWPOS_CENTERED));
+    }
+
+    /// <summary>
+    ///     Attempts to set the size of the window, and waits until it has changed.
+    /// </summary>
+    /// <param name="width">The width of the window, in the units of <see cref="Size" />.</param>
+    /// <param name="height">The height of the window, in the units of <see cref="Size" />.</param>
+    /// <returns>
+    ///     <c>true</c> if the window's size was successfully set; otherwise, <c>false</c>. The operating system can choose another size, for
+    ///     example when the display is smaller: see <see cref="Size" />.
+    /// </returns>
+    public bool TrySetSize(int width, int height)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        if (!SDL_SetWindowSize(HandleTyped, width, height))
+        {
+            Error.NativeFunctionFailed(nameof(SDL_SetWindowSize));
+            return false;
+        }
+
+        // Some operating systems change it later. If that takes too long, there's an event for it
+        _ = SDL_SyncWindow(HandleTyped);
+        OnResize();
+        return true;
+    }
+
+    /// <summary>
     ///     Presents the window's surface.
     /// </summary>
     /// <remarks>
