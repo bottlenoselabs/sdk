@@ -74,6 +74,14 @@ public sealed class ShaderFunctionTests
         Assert.Throws<ArgumentException>(() => new Texture2D(2, 2, new Vector4[3]));
     }
 
+    [Fact]
+    public void WholeNumbersHaveAnIndex()
+    {
+        var value = new UInt4(5, 6, 7, 8);
+        Assert.Equal([5u, 6u, 7u, 8u], Enumerable.Range(0, 4).Select(i => value[i]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => value[4]);
+    }
+
     private static void Check(
         Func<float, float> number,
         Func<Vector2, Vector2> vector2,

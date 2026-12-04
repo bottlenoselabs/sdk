@@ -18,6 +18,7 @@ internal sealed partial class ShaderTranslator
     private const string ShaderClass = "Shader";
     private const string TextureClass = "Texture2D";
     private const string StorageBufferClass = "StorageBuffer";
+    private const string UInt4Struct = "UInt4";
     private const int RegisterSize = 16;
 
     private readonly CSharpCompilation _compilation;
@@ -440,6 +441,11 @@ internal sealed partial class ShaderTranslator
                 throw new ShaderException(Diagnostics.ResourceOfOtherStage, location, $"{symbol.Name} is a {kind}, which only the {resourceStage} stage can use, and this is used in the {stage} stage");
             }
 
+            if (symbol is IMethodSymbol { Name: "Ddx" or "Ddy" or Discard } function && IsLibraryType(function.ContainingType, ShaderClass) && stage != ShaderStage.Fragment)
+            {
+                throw new ShaderException(Diagnostics.FragmentFunction, location, $"only the fragment stage has {function.Name}, and this is used in the {stage} stage");
+            }
+
             if (symbol is IMethodSymbol calledMethod)
             {
                 if (callers.Contains(calledMethod))
@@ -486,7 +492,7 @@ internal sealed partial class ShaderTranslator
         {
             "Vector2" => 8,
             "Vector3" => 12,
-            "Vector4" => 16,
+            "Vector4" or UInt4Struct => 16,
             "Matrix4x4" => 64,
             _ => 4
         };
@@ -500,13 +506,14 @@ internal sealed partial class ShaderTranslator
             SpecialType.System_Int32 => "int",
             SpecialType.System_UInt32 => "uint",
             SpecialType.System_Boolean => "bool",
-            _ => IsNumericsType(type)
+            _ => IsVectorOrMatrix(type)
                 ? type.Name switch
                 {
                     "Vector2" => "float2",
                     "Vector3" => "float3",
                     "Vector4" => "float4",
                     "Matrix4x4" => "float4x4",
+                    UInt4Struct => "uint4",
                     _ => null
                 }
                 : null
@@ -535,12 +542,12 @@ internal sealed partial class ShaderTranslator
 
     private static bool IsMatrix(ITypeSymbol? type)
     {
-        return IsNumericsType(type) && type!.Name == "Matrix4x4";
+        return IsVectorOrMatrix(type) && type!.Name == "Matrix4x4";
     }
 
-    private static bool IsNumericsType(ITypeSymbol? type)
+    private static bool IsVectorOrMatrix(ITypeSymbol? type)
     {
-        return type?.ContainingNamespace?.ToDisplayString() == "System.Numerics";
+        return IsLibraryType(type, UInt4Struct) || type?.ContainingNamespace?.ToDisplayString() == "System.Numerics";
     }
 
     private string GetTypeName(ITypeSymbol type, ISymbol usedBy)
@@ -635,7 +642,7 @@ internal sealed partial class ShaderTranslator
 
                 semantic = isPosition ? " : SV_Position" : $" : TEXCOORD{texCoord++}";
                 // Whole numbers can't be mixed between the corners of a triangle
-                interpolation = fieldTypes[i] is "int" or "uint" ? "nointerpolation " : string.Empty;
+                interpolation = fieldTypes[i] is "int" or "uint" or "uint4" ? "nointerpolation " : string.Empty;
             }
 
             _structs.Append($"    {interpolation}{fieldTypes[i]} {GetFieldName(field.Symbol)}{semantic};\n");
@@ -694,6 +701,7 @@ internal sealed partial class ShaderTranslator
         {
             "uint" => "buffer_.Load(address)",
             "int" => "asint(buffer_.Load(address))",
+            "uint4" => "buffer_.Load4(address)",
             "float" => "asfloat(buffer_.Load(address))",
             "float2" => "asfloat(buffer_.Load2(address))",
             "float3" => "asfloat(buffer_.Load3(address))",

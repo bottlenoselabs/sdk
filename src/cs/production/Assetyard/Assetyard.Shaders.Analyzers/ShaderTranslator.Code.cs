@@ -71,6 +71,8 @@ internal sealed partial class ShaderTranslator
     // What a method of a struct calls the struct. It's in ReservedNames, so nothing else has this name
     private const string Self = "self";
 
+    private const string Discard = "Discard";
+
     private const string IdentityMatrix =
         "float4x4(1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f)";
 
@@ -448,7 +450,7 @@ internal sealed partial class ShaderTranslator
             throw Error(Diagnostics.ChangingStruct, target, $"{GetDisplayName(_method)} changes the struct that it's in: change a copy, and return that");
         }
 
-        return target is IPropertyReferenceOperation { Property: var property } && !IsNumericsType(property.ContainingType) && !IsSwizzle(property) && !IsAutoProperty(property)
+        return target is IPropertyReferenceOperation { Property: var property } && !IsVectorOrMatrix(property.ContainingType) && !IsSwizzle(property) && !IsAutoProperty(property)
             ? throw Unsupported(target)
             : GetExpression(target);
     }
@@ -475,7 +477,7 @@ internal sealed partial class ShaderTranslator
 
     private static bool IsOperatorSupported(IMethodSymbol? method)
     {
-        return method == null || IsNumericsType(method.ContainingType);
+        return method == null || IsVectorOrMatrix(method.ContainingType);
     }
 
     private string GetBinary(IBinaryOperation binary)
@@ -486,7 +488,7 @@ internal sealed partial class ShaderTranslator
         var left = GetExpression(binary.LeftOperand);
         var right = GetExpression(binary.RightOperand);
         // HLSL compares each of a vector's values
-        if (binary.OperatorMethod != null && binary.OperatorKind is BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals && IsNumericsType(binary.LeftOperand.Type))
+        if (binary.OperatorMethod != null && binary.OperatorKind is BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals && IsVectorOrMatrix(binary.LeftOperand.Type))
         {
             return binary.OperatorKind == BinaryOperatorKind.Equals ? $"all({left} == {right})" : $"any({left} != {right})";
         }
@@ -525,12 +527,13 @@ internal sealed partial class ShaderTranslator
             return GetMatrixProperty(property);
         }
 
-        if (IsNumericsType(symbol.ContainingType))
+        if (IsVectorOrMatrix(symbol.ContainingType))
         {
             var type = GetTypeName(property.Type, property);
             return (symbol.IsStatic, symbol.IsIndexer, symbol.Name) switch
             {
                 (false, true, _) => $"{GetExpression(property.Instance!)}[{GetExpression(property.Arguments[0].Value)}]",
+                (false, _, "X" or "Y" or "Z" or "W") => $"{GetExpression(property.Instance!)}.{GetSwizzle(symbol.Name)}",
                 (true, _, "Zero") => $"(({type})0)",
                 (true, _, "One") => $"(({type})1)",
                 (true, _, "UnitX" or "UnitY" or "UnitZ" or "UnitW") => GetUnit(type, symbol.Name[symbol.Name.Length - 1]),
@@ -642,7 +645,7 @@ internal sealed partial class ShaderTranslator
         }
 
         // A vector's X, Y, Z and W
-        return IsNumericsType(member.ContainingType)
+        return IsVectorOrMatrix(member.ContainingType)
             ? $"{GetExpression(instance)}.{GetSwizzle(member.Name)}"
             : $"{GetExpression(instance)}.{GetFieldName(member)}";
     }
@@ -696,6 +699,13 @@ internal sealed partial class ShaderTranslator
 
         if (IsLibraryType(method.ContainingType, ShaderClass))
         {
+            _uses[_method].Add((method, invocation.Syntax.GetLocation()));
+            if (method.Name == Discard)
+            {
+                // The same as HLSL's discard, which is a statement and not a function
+                return "clip(-1.0f)";
+            }
+
             return $"{GetHlslName(method, invocation)}({string.Join(", ", arguments)})";
         }
 
@@ -705,7 +715,7 @@ internal sealed partial class ShaderTranslator
             return MathFunctions.TryGetValue(method.Name, out var name) ? $"{name}({string.Join(", ", arguments)})" : throw Unsupported(invocation);
         }
 
-        if (IsNumericsType(method.ContainingType))
+        if (IsVectorOrMatrix(method.ContainingType))
         {
             GetTypeName(invocation.Type, invocation);
             if (!method.IsStatic)

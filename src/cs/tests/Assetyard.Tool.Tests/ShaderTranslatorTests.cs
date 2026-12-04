@@ -34,6 +34,13 @@ public sealed partial class ShaderTranslatorTests : IDisposable
     [InlineData("return Saturate(MathF.Sqrt(2) + Vector3.Dot(Vector3.One, Vector3.One));", "return saturate((sqrt(2.0f) + dot(((float3)1), ((float3)1))));")]
     [InlineData("var v = Vector3.One; return v.Length() + v.LengthSquared();", "return (length(v) + dot(v, v));")]
     [InlineData("return Lerp(amount: 0.5f, a: 1, b: 2);", "return lerp(1.0f, 2.0f, 0.5f);")]
+    // Those that only the fragment stage has
+    [InlineData("Discard(); return 1;", "clip(-1.0f);")]
+    [InlineData("var v = Ddx(Vector3.One) + Ddy(Vector3.One); return v.X;", "float3 v = (ddx(((float3)1)) + ddy(((float3)1)));")]
+    // Whole numbers
+    [InlineData("var v = new UInt4(1, 2, 3, 4); return v.W;", "uint4 v = uint4(1u, 2u, 3u, 4u);")]
+    [InlineData("var v = new UInt4(); v.Y = 2; var i = 1; return v[i] + v.Z;", "return ((float)((v[i] + v.z)));")]
+    [InlineData("var v = new UInt4(); return v == default ? 1 : 0;", "(all(v == ((uint4)0)) ? 1 : 0)")]
     // Matrices: .NET's vectors are rows, on the left, and * isn't HLSL's
     [InlineData("var m = Matrix4x4.Identity; var n = m * m; return n.M11;", "float4x4 n = mul(m, m);")]
     [InlineData("var m = Matrix4x4.Identity; m *= m; return m.M11;", "m = mul(m, m);")]
@@ -215,6 +222,26 @@ public sealed partial class ShaderTranslatorTests : IDisposable
         Assert.Contains("Load_Item(items, ((uint)(id)) * 92u).Position + Get(offsets, 2)", hlsl, StringComparison.Ordinal);
         Assert.Contains("float3 Get(ByteAddressBuffer buffer_, int index)", hlsl, StringComparison.Ordinal);
         Assert.Contains("return Load_float3(buffer_, ((uint)((index + 1))) * 12u);", hlsl, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void VerticesAndBuffersHaveWholeNumbers()
+    {
+        var hlsl = Translate(
+            """
+            public struct Vertex { public Vector3 Position; public UInt4 Joints; }
+            public struct Varyings { public UInt4 Joints; [Position] public Vector4 Position; }
+            public sealed class Test(StorageBuffer<UInt4> buffer, [FragmentUniforms] UInt4 uniform) : Shader
+            {
+                public Varyings VertexMain(Vertex vertex) => new() { Joints = buffer[vertex.Joints.X], Position = new Vector4(vertex.Position, 1) };
+                public Vector4 FragmentMain(Varyings input) => new(input.Joints.Z + uniform.W);
+            }
+            """);
+        Assert.Contains("uint4 Joints : TEXCOORD1;", hlsl, StringComparison.Ordinal);
+        Assert.Contains("nointerpolation uint4 Joints : TEXCOORD0;", hlsl, StringComparison.Ordinal);
+        Assert.Contains("uint4 uniform_ : packoffset(c0.x);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("return buffer_.Load4(address);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("Load_uint4(buffer_, ((uint)(vertex.Joints.x)) * 16u)", hlsl, StringComparison.Ordinal);
     }
 
     [Fact]
