@@ -500,12 +500,13 @@ internal sealed partial class Game(
                 }
 
                 // The pose has where the part is in the model, and the model itself doesn't move: only the camera does
-                commandBuffer.PushVertexShaderUniformData(new VertexUniforms(viewProjection, Matrix4x4.Identity, part.FirstJoint, part.FirstMorphVertex));
-                // Only materials with holes have a cutoff
+                commandBuffer.PushVertexShaderUniformData(new ModelVertexUniforms(viewProjection, Matrix4x4.Identity, (uint)part.FirstJoint, (uint)part.FirstMorphVertex));
                 var material = part.Material;
+                var baseColor = material.BaseColor;
+                // Only materials with holes have a cutoff
                 var alphaCutoff = material.AlphaMode == GpuModelAlphaMode.Mask ? material.AlphaCutoff : 0;
-                commandBuffer.PushFragmentShaderUniformData(new FragmentUniforms(
-                    material.BaseColor,
+                commandBuffer.PushFragmentShaderUniformData(new ModelFragmentUniforms(
+                    new Vector4(baseColor.R, baseColor.G, baseColor.B, baseColor.A),
                     new Vector4(material.Emissive, 0),
                     cameraPosition,
                     alphaCutoff,

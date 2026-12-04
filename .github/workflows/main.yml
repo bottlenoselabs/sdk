@@ -61,13 +61,14 @@ jobs:
 
         # Paddles (src/cs/games) for 600 frames with SDL from source, without a display, and the games' shaders cooked with Assetyard
         # from source (the GPU games, Lava and Diorama, need a GPU to run). Diorama's model needs Blender, which isn't installed here,
-        # so its shaders are cooked from a copy without the model
+        # so its shaders are cooked from a copy without the model. They include the uniforms from the game's code
         SDL_VIDEODRIVER=dummy dotnet run --project ./src/cs/games/Paddles --configuration Debug -- --frames 600
         dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook ./src/cs/games/Lava
         # A shader with matrices: its test needs a GPU, so here it's only cooked
         dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook ./src/cs/tests/SDL.Testing.Tests.Game
         mkdir -p ./artifacts/diorama-shaders/Assets/Raw
         cp -R ./src/cs/games/Diorama/Assets/Raw/Shaders ./artifacts/diorama-shaders/Assets/Raw/
+        cp ./src/cs/games/Diorama/ModelUniforms.cs ./artifacts/diorama-shaders/
         dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook ./artifacts/diorama-shaders
 
   game-publish-job:

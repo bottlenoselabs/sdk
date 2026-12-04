@@ -3,26 +3,25 @@
 
 using System.Numerics;
 using System.Runtime.InteropServices;
-using bottlenoselabs.SDL;
 
 namespace Diorama;
 
 /// <summary>
-///     What the vertex shader is given for each part: the same as VertexUniforms in Model.hlsl.
+///     What the vertex shader is given for each part. Model.shader.cs includes this file, so it's the same struct there.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
-internal record struct VertexUniforms(
+internal readonly record struct ModelVertexUniforms(
     Matrix4x4 Transform,
     Matrix4x4 NormalTransform,
-    int FirstJoint,
-    int FirstMorphVertex);
+    uint FirstJoint,
+    uint FirstMorphVertex);
 
 /// <summary>
-///     What the fragment shader is given for each part: the same as FragmentUniforms in Model.hlsl.
+///     What the fragment shader is given for each part: its material, and where the camera is.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
-internal record struct FragmentUniforms(
-    Rgba32F BaseColor,
+internal readonly record struct ModelFragmentUniforms(
+    Vector4 BaseColor,
     Vector4 Emissive,
     Vector3 CameraPosition,
     float AlphaCutoff,
