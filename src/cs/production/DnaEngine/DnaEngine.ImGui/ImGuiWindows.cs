@@ -232,7 +232,7 @@ internal sealed unsafe class ImGuiWindows : IDisposable
     // that too, so false can become true
     private static FnPtr_ImGuiViewportPtr_CBool GetFunctionPointer(delegate* unmanaged[Cdecl]<ImGuiViewport*, byte> function)
     {
-        return new FnPtr_ImGuiViewportPtr_CBool((delegate* unmanaged[Cdecl]<ImGuiViewport*, bottlenoselabs.ImGui.Runtime.CBool>)function);
+        return new FnPtr_ImGuiViewportPtr_CBool((delegate* unmanaged[Cdecl]<ImGuiViewport*, bottlenoselabs.Bindings.Runtime.CBool>)function);
     }
 
     // What ImGui calls. A callback can't throw, because an exception can't go through C++
@@ -333,7 +333,7 @@ internal sealed unsafe class ImGuiWindows : IDisposable
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static void SetWindowTitle(ImGuiViewport* viewport, bottlenoselabs.ImGui.Runtime.CString title)
+    private static void SetWindowTitle(ImGuiViewport* viewport, bottlenoselabs.Bindings.Runtime.CString title)
     {
         _ = SDL_SetWindowTitle(GetHandle(viewport), (byte*)(IntPtr)title);
     }

@@ -1,11 +1,11 @@
 {
   "targetFrameworkMoniker": "net11.0",
   "inputFilePath": "./ffi-x/cross-platform.json",
-  "outputFileDirectory": "./../../src/cs/production/GameEngine/ImGui/Interop/Generated",
+  "outputFileDirectory": "./../../src/cs/production/Bindings/ImGui/Interop/Generated",
   "namespaceName": "bottlenoselabs.ImGui",
   "className": "Interop",
   "libraryName": "dcimgui",
-  "isEnabledGeneratingRuntimeCode": true,
+  "isEnabledGeneratingRuntimeCode": false,
   "mappedNames": [
     {
       "source": "ImGuiWindowFlags_",

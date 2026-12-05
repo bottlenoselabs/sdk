@@ -5,7 +5,7 @@ global using System.Collections.Immutable;
 global using System.Numerics;
 global using System.Runtime.CompilerServices;
 global using System.Runtime.InteropServices;
-global using bottlenoselabs.SDL.Runtime;
+global using bottlenoselabs.Bindings.Runtime;
 global using JetBrains.Annotations;
 global using Microsoft.Extensions.Logging;
 global using static bottlenoselabs.SDL.Interop;

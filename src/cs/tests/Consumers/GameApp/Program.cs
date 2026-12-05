@@ -4,7 +4,7 @@
 using System.Globalization;
 using bottlenoselabs.SDL;
 using bottlenoselabs.SDL.Models3D.Gltf;
-using bottlenoselabs.SDL.Runtime;
+using bottlenoselabs.Bindings.Runtime;
 using static bottlenoselabs.SDL.Interop;
 
 // Reads an asset from next to the executable, to check that the SDK copied the Assets folder

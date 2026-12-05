@@ -23,7 +23,7 @@ internal static unsafe class ImGuiPlatform
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static bottlenoselabs.ImGui.Runtime.CString GetClipboardText(ImGuiContext* context)
+    private static bottlenoselabs.Bindings.Runtime.CString GetClipboardText(ImGuiContext* context)
     {
         // ImGui still reads the text after this returns: free it the next time
         var platform = ImGui_GetPlatformIO();
@@ -33,7 +33,7 @@ internal static unsafe class ImGuiPlatform
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static void SetClipboardText(ImGuiContext* context, bottlenoselabs.ImGui.Runtime.CString text)
+    private static void SetClipboardText(ImGuiContext* context, bottlenoselabs.Bindings.Runtime.CString text)
     {
         _ = Clipboard.TrySetText(Marshal.PtrToStringUTF8((IntPtr)text) ?? string.Empty);
     }

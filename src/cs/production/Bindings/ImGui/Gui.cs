@@ -4,6 +4,7 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Text;
+using bottlenoselabs.Bindings.Runtime;
 using static bottlenoselabs.ImGui.Interop;
 
 namespace bottlenoselabs.ImGui;
@@ -65,7 +66,7 @@ public static unsafe class Gui
     {
         fixed (byte* titlePointer = ToUtf8(title, stackalloc byte[StackSize]))
         {
-            Runtime.CBool isOpenNative = isOpen;
+            CBool isOpenNative = isOpen;
             var isVisible = ImGui_Begin(titlePointer, &isOpenNative, (ImGuiWindowFlags)flags);
             isOpen = isOpenNative;
             return isVisible;
@@ -257,7 +258,7 @@ public static unsafe class Gui
     {
         fixed (byte* labelPointer = ToUtf8(label, stackalloc byte[StackSize]))
         {
-            Runtime.CBool isCheckedNative = isChecked;
+            CBool isCheckedNative = isChecked;
             var isChanged = ImGui_Checkbox(labelPointer, &isCheckedNative);
             isChecked = isCheckedNative;
             return isChanged;

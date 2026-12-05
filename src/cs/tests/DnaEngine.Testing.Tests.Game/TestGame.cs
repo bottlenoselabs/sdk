@@ -4,7 +4,7 @@
 using System.Globalization;
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using bottlenoselabs.SDL.Runtime;
+using bottlenoselabs.Bindings.Runtime;
 using static bottlenoselabs.SDL.Interop;
 
 namespace bottlenoselabs.SDL.Testing.Tests.Game;

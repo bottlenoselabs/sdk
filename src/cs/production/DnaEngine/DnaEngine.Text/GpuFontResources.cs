@@ -4,7 +4,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Runtime.InteropServices;
-using bottlenoselabs.SDL.Runtime;
+using bottlenoselabs.Bindings.Runtime;
 using Microsoft.Extensions.Logging;
 using static bottlenoselabs.SDL.Interop;
 using static bottlenoselabs.SDL.Ttf.Interop;

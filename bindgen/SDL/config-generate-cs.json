@@ -1,7 +1,7 @@
 {
   "targetFrameworkMoniker": "net11.0",
   "inputFilePath": "./ffi-x/cross-platform.json",
-  "outputFileDirectory": "./../../src/cs/production/GameEngine/SDL/Interop/Generated",
+  "outputFileDirectory": "./../../src/cs/production/Bindings/SDL/Interop/Generated",
   "namespaceName": "bottlenoselabs.SDL",
   "className": "Interop",
   "libraryName": "SDL3",

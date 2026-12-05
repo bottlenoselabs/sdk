@@ -3,7 +3,7 @@
 
 using bottlenoselabs.SDL;
 using bottlenoselabs.SDL.ImGui;
-using bottlenoselabs.SDL.Runtime;
+using bottlenoselabs.Bindings.Runtime;
 
 namespace bottlenoselabs.GameEngine.Editor;
 

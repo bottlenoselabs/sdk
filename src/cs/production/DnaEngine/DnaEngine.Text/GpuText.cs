@@ -5,7 +5,7 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
-using bottlenoselabs.SDL.Runtime;
+using bottlenoselabs.Bindings.Runtime;
 using JetBrains.Annotations;
 using static bottlenoselabs.SDL.Ttf.Interop;
 

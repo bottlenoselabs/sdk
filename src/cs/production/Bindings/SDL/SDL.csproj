@@ -30,6 +30,12 @@
     <PackageReference Include="JetBrains.Annotations" Version="2026.2.0" PrivateAssets="all" />
   </ItemGroup>
 
+  <!-- The types that c2cs's bindings share (CBool, CString, ...), in ../Runtime: compiled into this assembly, which every other assembly of
+       bindings references -->
+  <ItemGroup>
+    <Compile Include="../Runtime/**/*.cs" Link="Runtime/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <!-- Partial types split across files -->
   <ItemGroup>
     <Compile Update="Interop/Rgba8U.Colors.cs" DependentUpon="Rgba8U.cs" />

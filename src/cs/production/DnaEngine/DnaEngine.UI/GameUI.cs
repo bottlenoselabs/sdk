@@ -3,7 +3,7 @@
 
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
-using bottlenoselabs.SDL.Runtime;
+using bottlenoselabs.Bindings.Runtime;
 using bottlenoselabs.SDL.Ttf;
 using JetBrains.Annotations;
 using static bottlenoselabs.SDL.Interop;

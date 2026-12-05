@@ -9,7 +9,7 @@ using System.Text;
 using bottlenoselabs.GameEngine.Editor;
 using bottlenoselabs.SDL;
 using bottlenoselabs.SDL.Models3D.Gltf;
-using bottlenoselabs.SDL.Runtime;
+using bottlenoselabs.Bindings.Runtime;
 using Microsoft.Extensions.Logging;
 
 namespace Diorama;

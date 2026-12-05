@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Generates the C# bindings for SDL (src/cs/production/GameEngine/SDL/Interop/Generated) from the headers in the ext/SDL submodule, with the
-# c2ffi and c2cs tools pinned in dotnet-tools.json.
+# Generates the C# bindings for SDL (src/cs/production/Bindings/SDL/Interop/Generated) from the headers in the ext/SDL submodule, with the
+# c2ffi and c2cs tools pinned in dotnet-tools.json, and the types that every library of bindings shares (src/cs/production/Bindings/Runtime).
 #
 # Usage: bindgen/SDL/bindgen.sh <step>
 #   extract    Read SDL's C API for this operating system's targets (config-extract.json) into ffi/<target>.json.
@@ -70,17 +70,22 @@ case "${1:-}" in
         ;;
     generate)
         require_file ./ffi-x/cross-platform.json "the merge step"
-        generated="$root/src/cs/production/GameEngine/SDL/Interop/Generated"
-        rm -f "$generated"/*.g.cs
+        generated="$root/src/cs/production/Bindings/SDL/Interop/Generated"
+        runtime="$root/src/cs/production/Bindings/Runtime/Generated"
+        rm -f "$generated"/*.g.cs "$runtime"/*.g.cs
         dotnet tool run c2cs generate --config ./config-generate-cs.json
         require_file "$generated/Interop.g.cs" "c2cs generate"
+        require_file "$generated/Runtime.g.cs" "c2cs generate"
 
-        # c2cs always puts its runtime helpers (CBool, CString, ...) in the namespace Interop.Runtime, which every library
-        # generated with c2cs would share; move them into this library's namespace. bottlenoselabs.SDL.Interop is the class with
-        # the bindings, so it can't also be a namespace. See https://github.com/bottlenoselabs/c2cs/issues/200
-        sed -i.bak -E 's/^(namespace|using) Interop\.Runtime;/\1 bottlenoselabs.SDL.Runtime;/' "$generated"/*.g.cs
-        rm -f "$generated"/*.g.cs.bak
-        if grep -q "Interop\.Runtime" "$generated"/*.g.cs; then
+        # c2cs puts its runtime helpers (CBool, CString, ...) next to each library's bindings, in the namespace Interop.Runtime. SDL's,
+        # SDL_ttf's and ImGui's bindings share one copy, in bottlenoselabs.Bindings.Runtime, which SDL's assembly has: SDL_ttf's and
+        # ImGui's are generated without it. bottlenoselabs.SDL.Interop is the class with the bindings, so Interop.Runtime can't be a
+        # namespace. See https://github.com/bottlenoselabs/c2cs/issues/200
+        mkdir -p "$runtime"
+        mv "$generated/Runtime.g.cs" "$runtime/Runtime.g.cs"
+        sed -i.bak -E 's/^(namespace|using) Interop\.Runtime;/\1 bottlenoselabs.Bindings.Runtime;/' "$generated"/*.g.cs "$runtime"/*.g.cs
+        rm -f "$generated"/*.g.cs.bak "$runtime"/*.g.cs.bak
+        if grep -q "Interop\.Runtime" "$generated"/*.g.cs "$runtime"/*.g.cs; then
             echo "bindgen.sh: the generated code still refers to Interop.Runtime" >&2
             exit 1
         fi

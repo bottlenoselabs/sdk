@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generates the C# bindings for SDL_ttf (src/cs/production/GameEngine/SDL.Ttf/Interop/Generated) from the headers in the ext/SDL_ttf
+# Generates the C# bindings for SDL_ttf (src/cs/production/Bindings/SDL.Ttf/Interop/Generated) from the headers in the ext/SDL_ttf
 # submodule, with the c2ffi and c2cs tools pinned in dotnet-tools.json. SDL's own types, such as SDL_Surface, come from bottlenoselabs.SDL.
 #
 # Usage: bindgen/SDL_ttf/bindgen.sh <step>
@@ -89,14 +89,15 @@ case "${1:-}" in
         ;;
     generate)
         require_file ./ffi-x/cross-platform.json "the merge step"
-        generated="$root/src/cs/production/GameEngine/SDL.Ttf/Interop/Generated"
+        generated="$root/src/cs/production/Bindings/SDL.Ttf/Interop/Generated"
         mkdir -p "$generated"
         rm -f "$generated"/*.g.cs
         dotnet tool run c2cs generate --config ./config-generate-cs.json
         require_file "$generated/Interop.g.cs" "c2cs generate"
 
-        # SDL's types, and c2cs's runtime helpers (CBool, CString, ...), are in bottlenoselabs.SDL
-        sed -i.bak -E 's/^using Interop\.Runtime;/using bottlenoselabs.SDL.Runtime;\nusing static bottlenoselabs.SDL.Interop;/' "$generated/Interop.g.cs"
+        # SDL's types are in bottlenoselabs.SDL, and c2cs's runtime helpers (CBool, CString, ...) are the ones SDL's bindings have; see
+        # bindgen/SDL/bindgen.sh
+        sed -i.bak -E 's/^using Interop\.Runtime;/using bottlenoselabs.Bindings.Runtime;\nusing static bottlenoselabs.SDL.Interop;/' "$generated/Interop.g.cs"
         rm -f "$generated"/*.g.cs.bak
 
         # Every function in the header is in the bindings, with its own name: c2cs can change names (see bindgen/ImGui/bindgen.sh)
