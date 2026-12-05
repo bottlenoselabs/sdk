@@ -1,7 +1,8 @@
 <!--
-  Package bottlenoselabs.SDL.Ttf: C# for SDL_ttf, which draws text with fonts. The bindings, 1:1 with SDL_ttf's C API, are the
-  bottlenoselabs.SDL.Ttf.Interop class. Interop/Generated/ is written by bindgen/SDL_ttf/bindgen.sh from the ext/SDL_ttf headers; don't edit
-  it by hand. Apart from bottlenoselabs.SDL, so that only games with text have the native library.
+  Package bottlenoselabs.SDL.Ttf: text drawn with SDL's GPU API (GpuFont, GpuText, TextRenderer), from fonts that Assetyard cooks, and C#
+  for SDL_ttf, which lays it out. The bindings, 1:1 with SDL_ttf's C API, are the bottlenoselabs.SDL.Ttf.Interop class. Interop/Generated/
+  is written by bindgen/SDL_ttf/bindgen.sh from the ext/SDL_ttf headers; don't edit it by hand. Apart from bottlenoselabs.SDL, so that only
+  games with text have the native library.
 
   It also holds that library for every platform, at runtimes/<runtime identifier>/native/, and the licenses of what's in it. Both are built
   by ext/build-ttf.sh into lib/<runtime identifier>/SDL_ttf/. Libraries missing from lib/ are left out, as in SDL.Native. Set
@@ -15,8 +16,8 @@
     <!-- Games publish with NativeAOT: report trimming and NativeAOT problems when this library builds, not when a game publishes -->
     <IsAotCompatible>true</IsAotCompatible>
     <IsPackable>true</IsPackable>
-    <PackageDescription>C# for SDL_ttf 3, which draws text with fonts: bindings ("unsafe" API) that match its C API 1:1, and the native library for Windows, macOS and Linux (x64 and Arm64), with FreeType and HarfBuzz.</PackageDescription>
-    <PackageTags>SDL;SDL3;SDL_ttf;game;text;fonts;bindings;interop;native</PackageTags>
+    <PackageDescription>Text for games, drawn with SDL's GPU API from fonts that Assetyard cooks, sharp at any size and angle, and laid out by SDL_ttf 3. With C# bindings ("unsafe" API) that match SDL_ttf's C API 1:1, and its native library for Windows, macOS and Linux (x64 and Arm64), with FreeType and HarfBuzz.</PackageDescription>
+    <PackageTags>SDL;SDL3;SDL_ttf;game;text;fonts;MSDF;GPU;bindings;interop;native</PackageTags>
     <!-- This repository's code, HarfBuzz, PlutoSVG and PlutoVG: MIT. SDL_ttf: zlib. FreeType: its own license -->
     <PackageLicenseExpression>MIT AND Zlib AND FTL</PackageLicenseExpression>
     <!-- This package's own readme, not the repository's -->
@@ -24,8 +25,20 @@
     <_LibraryDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../../lib'))</_LibraryDirectory>
   </PropertyGroup>
 
+  <!-- The text shader, cooked by Assetyard from Assets/Raw, and committed, so neither this project nor a game that uses it has to cook
+       it. See CONTRIBUTING.md -->
+  <ItemGroup>
+    <Compile Remove="Assets/Raw/**/*" />
+    <EmbeddedResource Include="Assets/Cooked/Shaders/*.shader" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="../SDL/SDL.csproj" />
+    <PackageReference Include="JetBrains.Annotations" Version="2026.2.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SDL.Ttf.Tests" />
   </ItemGroup>
 
   <ItemGroup>

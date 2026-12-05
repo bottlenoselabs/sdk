@@ -19,6 +19,7 @@ internal static class Games
     // Once, as tests that run at the same time would write the same files
     private static readonly Lazy<string> CookedTestShaders = new(() => Cook("src/cs/tests/SDL.Testing.Tests.Game"));
     private static readonly Lazy<string> CookedExamples = new(() => Cook("src/cs/examples/SDL.Gpu"));
+    private static readonly Lazy<string> CookedFont = new(CookFontProject);
 
     private static bool HasDummyDriver => Environment.GetEnvironmentVariable("SDL_VIDEODRIVER") == "dummy";
 
@@ -74,6 +75,27 @@ internal static class Games
     {
         SkipWithoutShaderCross();
         _ = CookedExamples.Value;
+    }
+
+    /// <summary>
+    ///     Cooks the font that the test game draws text with, and gets the folder of the cooked assets.
+    /// </summary>
+    public static string CookFont()
+    {
+        Assert.SkipUnless(
+            Directory.Exists(Path.Combine(Path.GetDirectoryName(GetAssemblyPath("Assetyard"))!, "msdf-atlas-gen")),
+            "Needs msdf-atlas-gen: run ext/build-msdf.sh");
+        return CookedFont.Value;
+    }
+
+    // In a project of its own, next to the tests, so that the test game's shaders cook without msdf-atlas-gen
+    private static string CookFontProject()
+    {
+        var project = Path.Combine(AppContext.BaseDirectory, "TextAssets");
+        var rawFonts = Path.Combine(project, "Assets", "Raw", "Fonts");
+        Directory.CreateDirectory(rawFonts);
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Assets", "KenVectorFuture.ttf"), Path.Combine(rawFonts, "KenVectorFuture.ttf"), overwrite: true);
+        return Cook(project);
     }
 
     private static void SkipWithoutShaderCross()

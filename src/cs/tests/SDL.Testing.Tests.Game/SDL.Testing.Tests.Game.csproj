@@ -18,6 +18,11 @@
     <Compile Remove="Assets/Raw/**/*" />
   </ItemGroup>
 
+  <!-- Text, for TextGame -->
+  <ItemGroup>
+    <ProjectReference Include="../../production/GameEngine/SDL.Ttf/SDL.Ttf.csproj" />
+  </ItemGroup>
+
   <!-- SDL from source, with its native library, as the games have it -->
   <Import Project="../../games/Directory.Build.targets" />
 

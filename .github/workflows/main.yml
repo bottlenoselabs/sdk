@@ -52,7 +52,7 @@ jobs:
 
         # The engine's cooked shaders, which are committed, match their source. Windows has another build of the shader compiler, so only on Linux
         if [[ "$RUNNER_OS" == Linux ]]; then
-          for project in SDL.ImGui Editor; do
+          for project in SDL.ImGui SDL.Ttf Editor; do
             dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook "./src/cs/production/GameEngine/$project"
           done
           changes="$(git status --porcelain -- src/cs/production/GameEngine)"
