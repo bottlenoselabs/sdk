@@ -97,13 +97,8 @@ public sealed class InputTests : IDisposable
     public void ACursorIsMadeFromImages()
     {
         Assert.Equal(
-            """
-            hot spot outside False
-            set True
-            disposed True
-            usual True
-            """,
-            _game.SendCommand("cursor"));
+            ["hot spot outside False", "set True", "disposed True", "usual True"],
+            _game.SendCommand("cursor").Split('\n'));
     }
 
     [Fact]
