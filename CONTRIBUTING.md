@@ -279,11 +279,45 @@ ext/build-ttf.sh      # On Linux, also needs patchelf
 cd src/cs && dotnet test --project tests/SDL.Ttf.Tests
 ```
 
-The library loads the SDL next to it, by the name `ext/build-sdl.sh` gives it. It has the C++ runtime that HarfBuzz needs inside it on Windows and Linux, because players may not have it. The licenses of everything in it are next to it in `lib/<runtime identifier>/licenses/SDL_ttf/`, and `SDL.Ttf` packs both.
+The library loads the SDL next to it, by the name `ext/build-sdl.sh` gives it: see [Native libraries](#native-libraries). It has the C++ runtime that HarfBuzz needs inside it on Windows and Linux, because players may not have it. The licenses of everything in it are next to it in `lib/<runtime identifier>/licenses/SDL_ttf/`, and `SDL.Ttf` packs both.
 
 `bindgen/SDL_ttf/bindgen.sh` generates the bindings in `src/cs/production/GameEngine/SDL.Ttf/Interop/Generated/` with the same steps as SDL's, and `.github/workflows/ttf-bindgen.yml` checks them on each platform. They leave out SDL's own types and use those of `bottlenoselabs.SDL`.
 
 To upgrade SDL_ttf, check out a newer release tag in the submodule, as for SDL, and commit it with the regenerated bindings from the `ttf-bindings` artifact. If it has other libraries in it, add their licenses to `ext/build-ttf.sh`, the checks in `main.yml`, and [Licenses](docs/licenses.md).
+
+## Native libraries
+
+The scripts in `ext/` build each native library from its source, then change a few names inside it, so that it works in a game's folder and not only on the computer that built it:
+
+- **Its own name**, by which other libraries load it: the file's name, such as `libSDL3.dylib`, without a version number. SDL's on Linux keeps its number, which works, as the table below explains.
+- **The names of the libraries it needs.** SDL_ttf and SDL_shadercross need SDL, and have to ask for it by the name that `bottlenoselabs.SDL.Native` gives it, so that a game has only one SDL.
+- **Where it looks for them**: in its own folder, never in the folders of the computer that built it.
+
+Each operating system has its own format, and its own tools to read and change these names:
+
+| | Windows (PE, `.dll`) | macOS (Mach-O, `.dylib`) | Linux (ELF, `.so`) |
+| --- | --- | --- | --- |
+| Its own name | The file's name | The install name: `@rpath/libSDL3.dylib` | `SONAME`: `libSDL3_ttf.so` |
+| The libraries it needs | `SDL3.dll` | `@rpath/libSDL3.dylib` | `NEEDED`: `libSDL3.so` |
+| Where it looks | Its own folder, when it's loaded by its full path, as .NET does | `LC_RPATH`: `@loader_path` | `RUNPATH`: `$ORIGIN` |
+| Read them | `dumpbin /dependents`, from Visual Studio | `otool -L` (names), `otool -l` (where) | `readelf -d` |
+| Change them | Nothing to change | `install_name_tool`, then `codesign`, because changing a library breaks its signature and macOS won't load it | `patchelf` |
+| See what loads while it runs | Process Monitor | `DYLD_PRINT_LIBRARIES=1` | `LD_DEBUG=libs` |
+
+What each script changes:
+
+| Script | macOS | Linux |
+| --- | --- | --- |
+| `build-sdl.sh` | Copies `libSDL3.0.dylib` as `libSDL3.dylib`, and makes that its own name | Copies `libSDL3.so.0.<version>` as `libSDL3.so`. Its own name stays `libSDL3.so.0`; the others ask for SDL as `libSDL3.so`, and Linux finds that file next to them |
+| `build-ttf.sh` | Its own name, SDL's name, and `@loader_path` | Its own name, SDL's name, and `$ORIGIN`, then checks them with `readelf` |
+| `build-shadercross.sh` | The same for the tool and every library next to it | The same for the tool and every library next to it |
+| `build-imgui.sh` | Nothing: it needs no other library | Nothing |
+
+Ubuntu 22.04's `patchelf`, which CI builds Linux with, once mixed up the names when one run changed a library's own name, a needed library's name and where it looks, all at once. So `build-ttf.sh` makes one change per run, and fails if the names aren't right afterwards.
+
+A library also must not need what players may not have. On Linux, that's a newer glibc than Ubuntu 22.04's, which `native-library.yml` checks for SDL, SDL_ttf and ImGui. SDL_ttf has C++ in it, so `build-ttf.sh` also checks that it doesn't need the C++ runtime on Linux, or the Visual C++ runtime on Windows.
+
+To check a library from CI on a Mac, download its artifact from the run: `gh run download <run> --name ttf-native-linux-x64`. LLVM's tools read all three formats: `brew install llvm`, then `$(brew --prefix llvm)/bin/llvm-readelf -d` for Linux and `$(brew --prefix llvm)/bin/llvm-readobj --coff-imports` for Windows. `otool` reads macOS's.
 
 ## Running games without a window
 
