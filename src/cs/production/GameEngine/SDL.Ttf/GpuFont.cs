@@ -77,13 +77,14 @@ public sealed partial class GpuFont : Disposable
     }
 
     /// <summary>
-    ///     Creates a text with the font.
+    ///     Creates a text with the font. Make a text once and keep it, changing what it says with
+    ///     <see cref="GpuText.SetString(ref System.Runtime.CompilerServices.DefaultInterpolatedStringHandler)" />: a new text each frame
+    ///     makes garbage.
     /// </summary>
     /// <param name="value">What it says. Lines end with <c>\n</c>.</param>
     /// <returns>The text. Disposing the font disposes it too.</returns>
-    public GpuText CreateText(string value = "")
+    public GpuText CreateText(ReadOnlySpan<char> value = default)
     {
-        ArgumentNullException.ThrowIfNull(value);
         ObjectDisposedException.ThrowIf(IsDisposed, this);
 
         var text = new GpuText(this, value);

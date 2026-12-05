@@ -18,7 +18,7 @@ var score = font.CreateText("Score: 0");
 score.Size = 32;                                          // Pixels per em, on the screen
 
 // When it changes: it's laid out again only then
-score.String = $"Score: {points}";
+score.SetString($"Score: {points}");
 
 // Each frame
 textRenderer.Add(score, Matrix4x4.CreateTranslation(20, 20, 0), Rgba32F.White);
@@ -37,6 +37,7 @@ textRenderer.Draw(renderPass, TextRenderer.CreateScreenProjection(width, height)
   textRenderer.Draw(renderPass, view * projection);
   ```
 
+- Make each text once and keep it. Changing what it says with `SetString($"...")` makes no garbage, and neither does drawing, so texts don't make the garbage collector pause the game.
 - With hot reload, a font changes when Assetyard cooks it again, and so do its texts.
 - Dispose texts, fonts and the renderer before the device. Disposing a font disposes its texts.
 

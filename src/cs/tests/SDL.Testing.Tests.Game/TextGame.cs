@@ -1,6 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Globalization;
 using System.Numerics;
 using bottlenoselabs.SDL.Ttf;
 
@@ -8,7 +9,7 @@ namespace bottlenoselabs.SDL.Testing.Tests.Game;
 
 /// <summary>
 ///     Draws texts with a cooked font, white on black, as <see cref="TextScene" /> says: one plainly, one with an outline and a shadow,
-///     and one in 3D.
+///     and one in 3D. A fourth, off the window, says a new number each frame.
 /// </summary>
 internal sealed class TextGame(ApplicationOptions options) : Application(options)
 {
@@ -21,6 +22,8 @@ internal sealed class TextGame(ApplicationOptions options) : Application(options
     private GpuText _plain = null!;
     private GpuText _styled = null!;
     private GpuText _world = null!;
+    private GpuText _counter = null!;
+    private int _frame;
 
     protected override void OnStart()
     {
@@ -42,6 +45,8 @@ internal sealed class TextGame(ApplicationOptions options) : Application(options
         // An em is a meter
         _world = _font.CreateText(TextScene.WorldString);
         _world.Size = 1;
+        _counter = _font.CreateText();
+        _counter.Size = TextScene.Size;
     }
 
     protected override void OnDraw(TimeSpan deltaTime)
@@ -53,6 +58,16 @@ internal sealed class TextGame(ApplicationOptions options) : Application(options
         }
 
         commandBuffer.Submit();
+    }
+
+    // For the tests in tests/SDL.Testing.Tests
+    protected override string? OnTestCommand(string name, string argument)
+    {
+        return name switch
+        {
+            "allocated" => GC.GetTotalAllocatedBytes(true).ToString(CultureInfo.InvariantCulture),
+            _ => null
+        };
     }
 
     protected override void OnExit()
@@ -70,6 +85,10 @@ internal sealed class TextGame(ApplicationOptions options) : Application(options
     {
         _screenRenderer!.Add(_plain, Matrix4x4.CreateTranslation(new Vector3(TextScene.PlainPosition, 0)), Rgba32F.White);
         _screenRenderer.Add(_styled, Matrix4x4.CreateTranslation(new Vector3(TextScene.StyledPosition, 0)), TextScene.Style);
+        // Laid out and drawn each frame, but off the window, so the screenshots don't change
+        _frame++;
+        _counter.SetString($"Frame {_frame}");
+        _screenRenderer.Add(_counter, Matrix4x4.CreateTranslation(0, texture.Height, 0), Rgba32F.White);
         _worldRenderer!.Add(_world, TextScene.CreateWorldTransform(_world.Width, _world.Height), Rgba32F.White);
         _screenRenderer.TryUpload(commandBuffer);
         _worldRenderer.TryUpload(commandBuffer);

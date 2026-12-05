@@ -2,6 +2,8 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Text;
 using bottlenoselabs.SDL.Runtime;
 using JetBrains.Annotations;
@@ -11,7 +13,8 @@ namespace bottlenoselabs.SDL.Ttf;
 
 /// <summary>
 ///     A text in a font, made with <see cref="GpuFont.CreateText" />, and drawn with a <see cref="TextRenderer" />. It's laid out again only
-///     when it changes, so keep it from frame to frame.
+///     when it changes, so make it once and keep it from frame to frame. Changing what it says, with
+///     <see cref="SetString(ref DefaultInterpolatedStringHandler)" />, makes no garbage.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -28,17 +31,21 @@ public sealed unsafe class GpuText : Disposable
 {
     private readonly List<TextVertex> _vertices = [];
     private readonly List<int> _missingGlyphs = [];
+
     private TTF_Text* _text;
-    private string _value;
+
+    // What it says, and the same in UTF-8 for SDL_ttf. They only grow, so changing what it says makes no garbage once they're big enough
+    private char[] _characters = [];
+    private int _length;
+    private byte[] _utf8 = [];
     private float _size = 16;
     private float _wrapWidth;
     private Vector2 _layoutSize;
     private bool _isLaidOut;
 
-    internal GpuText(GpuFont font, string value)
+    internal GpuText(GpuFont font, ReadOnlySpan<char> value)
     {
         Font = font;
-        _value = value;
         _text = TTF_CreateText(null, font.Resources.Font, default, 0);
         if (_text == null)
         {
@@ -54,24 +61,9 @@ public sealed unsafe class GpuText : Disposable
     public GpuFont Font { get; }
 
     /// <summary>
-    ///     Gets or sets what it says. Lines end with <c>\n</c>.
+    ///     Gets what it says. Lines end with <c>\n</c>.
     /// </summary>
-    public string String
-    {
-        get => _value;
-        set
-        {
-            ArgumentNullException.ThrowIfNull(value);
-            ObjectDisposedException.ThrowIf(IsDisposed, this);
-            if (value == _value)
-            {
-                return;
-            }
-
-            _value = value;
-            SetString(value);
-        }
-    }
+    public ReadOnlySpan<char> String => _characters.AsSpan(0, _length);
 
     /// <summary>
     ///     Gets or sets how many units an em is: the font's size. 16 at first.
@@ -128,6 +120,53 @@ public sealed unsafe class GpuText : Disposable
     public float Height => LayOut().Y * _size;
 
     /// <summary>
+    ///     Changes what it says. Lines end with <c>\n</c>.
+    /// </summary>
+    /// <param name="value">What it says.</param>
+    public void SetString(ReadOnlySpan<char> value)
+    {
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        if (value.SequenceEqual(String))
+        {
+            return;
+        }
+
+        if (value.Length > _characters.Length)
+        {
+            _characters = new char[value.Length];
+        }
+
+        value.CopyTo(_characters);
+        _length = value.Length;
+
+        var byteCount = Encoding.UTF8.GetByteCount(value);
+        if (byteCount > _utf8.Length)
+        {
+            _utf8 = new byte[byteCount];
+        }
+
+        Encoding.UTF8.GetBytes(value, _utf8);
+        fixed (byte* pointer = _utf8)
+        {
+            // SDL_ttf copies it
+            TTF_SetTextString(_text, pointer, (ulong)byteCount);
+        }
+
+        _isLaidOut = false;
+    }
+
+    /// <summary>
+    ///     Changes what it says to a text with values in it, such as <c>$"Score: {points}"</c>. It doesn't become a string, so it makes no
+    ///     garbage.
+    /// </summary>
+    /// <param name="value">What it says.</param>
+    public void SetString(ref DefaultInterpolatedStringHandler value)
+    {
+        SetString(value.Text);
+        value.Clear();
+    }
+
+    /// <summary>
     ///     Gets the vertices of its glyphs, six for each, in ems.
     /// </summary>
     internal ReadOnlySpan<TextVertex> Vertices
@@ -135,7 +174,7 @@ public sealed unsafe class GpuText : Disposable
         get
         {
             LayOut();
-            return System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_vertices);
+            return CollectionsMarshal.AsSpan(_vertices);
         }
     }
 
@@ -158,17 +197,6 @@ public sealed unsafe class GpuText : Disposable
         TTF_DestroyText(_text);
         _text = null;
         Font.Remove(this);
-    }
-
-    private void SetString(string value)
-    {
-        var bytes = Encoding.UTF8.GetBytes(value);
-        fixed (byte* pointer = bytes)
-        {
-            TTF_SetTextString(_text, pointer, (ulong)bytes.Length);
-        }
-
-        _isLaidOut = false;
     }
 
     private void SetWrapWidth()

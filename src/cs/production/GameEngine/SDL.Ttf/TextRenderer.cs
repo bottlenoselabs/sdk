@@ -27,7 +27,7 @@ namespace bottlenoselabs.SDL.Ttf;
 ///     score.Size = 32;
 ///
 ///     // Each frame
-///     score.String = $"Score: {points}";
+///     score.SetString($"Score: {points}");
 ///     textRenderer.Add(score, Matrix4x4.CreateTranslation(20, 20, 0), Rgba32F.White);
 ///     textRenderer.TryUpload(commandBuffer);
 ///     // In the render pass

@@ -1,6 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Globalization;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -138,6 +139,30 @@ public sealed unsafe class TextTests
         Assert.True(bottomRows > topRows * 2, $"The bottom of the letter has {bottomRows} pixels, and its top {topRows}");
     }
 
+    [Fact]
+    public void FramesMakeNoGarbage()
+    {
+        // A text in the game says a new number each frame
+        using var game = StartGame();
+        // With .NET's own once, such as for what it compiles while the game runs: that's over at some point, and garbage of each frame isn't
+        var sizes = new List<long>();
+        do
+        {
+            var start = GetAllocated(game);
+            game.Step(100);
+            sizes.Add(GetAllocated(game) - start);
+        }
+        while (sizes[^1] >= 100 && sizes.Count < 60);
+
+        // Less than a byte a frame: what's left is of the commands that ask for it
+        Assert.True(sizes[^1] < 100, $"Bytes for each 100 frames: {string.Join(", ", sizes)}");
+    }
+
+    private static long GetAllocated(GameDriver game)
+    {
+        return long.Parse(game.SendCommand("allocated"), CultureInfo.InvariantCulture);
+    }
+
     private static bool IsNear(
         HashSet<(int X, int Y)> pixels,
         (int X, int Y) pixel,
@@ -159,12 +184,17 @@ public sealed unsafe class TextTests
 
     private static GameImage TakeScreenshot()
     {
+        using var game = StartGame();
+        game.Step(2);
+        return game.TakeScreenshot();
+    }
+
+    private static GameDriver StartGame()
+    {
         Games.SkipWithoutGpu();
         var assetsDirectory = Games.CookFont();
         var path = Games.GetPath("SDL.Testing.Tests.Game");
-        using var game = GameDriver.Start(path, new GameDriverOptions { Arguments = ["text", assetsDirectory] });
-        game.Step(2);
-        return game.TakeScreenshot();
+        return GameDriver.Start(path, new GameDriverOptions { Arguments = ["text", assetsDirectory] });
     }
 
     // The text as SDL_ttf draws it by itself, without hinting, as texts are laid out
