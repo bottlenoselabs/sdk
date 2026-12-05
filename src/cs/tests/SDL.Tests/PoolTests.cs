@@ -12,18 +12,10 @@ namespace bottlenoselabs.SDL.Tests;
 /// </summary>
 public sealed class PoolTests
 {
-#if DEBUG
-    private const bool IsDebug = true;
-#else
-    private const bool IsDebug = false;
-#endif
-
     [Theory]
     [InlineData(true, true)]
     [InlineData(false, false)]
-    // As the application was built, which is this project here
-    [InlineData(null, IsDebug)]
-    public void LogsLeaksWhenTracked(bool? isEnabled, bool isLogged)
+    public void LogsLeaksWhenTracked(bool isEnabled, bool isLogged)
     {
         var logger = new ListLogger();
         using var pool = new Pool<Item>(logger, () => new Item(), "Items", isEnabledTrackLeaks: isEnabled);
@@ -34,6 +26,19 @@ public sealed class PoolTests
         var warnings = logger.Warnings.ToArray();
         Assert.Equal(isLogged ? 1 : 0, warnings.Length);
         Assert.All(warnings, warning => Assert.Contains(nameof(Leak), warning, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void DoesntTrackLeaksByDefault()
+    {
+        // Tracking makes garbage with each lease, so games don't have it unless they ask
+        var logger = new ListLogger();
+        using var pool = new Pool<Item>(logger, () => new Item(), "Items");
+        Leak(pool);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+
+        Assert.Empty(logger.Warnings);
     }
 
     // Not inlined, so that nothing keeps the item from the garbage collector

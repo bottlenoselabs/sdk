@@ -36,10 +36,10 @@ public sealed class ApplicationOptions : BaseOptions
 
     /// <summary>
     ///     Gets or sets whether the application's own pools, such as those of command buffers and render passes, log what was leased from them
-    ///     and never came back, and where it was leased. It takes a stack trace for each lease, which is garbage in every frame: turn it off to
-    ///     measure performance. If <c>null</c>: on in Debug builds of the application, and off otherwise.
+    ///     and never came back, and where it was leased. Defaults to <c>false</c>: it takes a stack trace for each lease, which is garbage in
+    ///     every frame, so turn it on only to find a leak.
     /// </summary>
-    public bool? IsEnabledPoolLeakTracking { get; set; }
+    public bool IsEnabledPoolLeakTracking { get; set; }
 
     /// <summary>
     ///     Gets or sets a value indicating whether the application runs without showing any window or coming to the front, such as to test

@@ -21,9 +21,7 @@ using Microsoft.Extensions.Logging;
 using var loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
 using var options = new bottlenoselabs.SDL.ApplicationOptions
 {
-    LoggerFactory = loggerFactory,
-    // Its garbage would be most of what the Performance window shows in Debug
-    IsEnabledPoolLeakTracking = false
+    LoggerFactory = loggerFactory
 };
 var screenshotPath = GetValue("--screenshot");
 options.IsHidden |= screenshotPath != null;
