@@ -35,6 +35,7 @@
     <Compile Include="../../production/GameEngine/Editor/ModelUniforms.cs;../../production/GameEngine/Editor/Assets/Raw/Shaders/*.cs" LinkBase="Editor" />
     <Compile Include="../../production/GameEngine/SDL.ImGui/ImGuiUniforms.cs;../../production/GameEngine/SDL.ImGui/Assets/Raw/Shaders/*.cs" LinkBase="ImGui" />
     <Compile Include="../../production/GameEngine/SDL.Ttf/TextUniforms.cs;../../production/GameEngine/SDL.Ttf/Assets/Raw/Shaders/*.cs" LinkBase="Text" />
+    <Compile Include="../../production/GameEngine/SDL.UI/UIUniforms.cs;../../production/GameEngine/SDL.UI/Assets/Raw/Shaders/*.cs" LinkBase="UI" />
     <Compile Include="../SDL.Testing.Tests.Game/Compute*Uniforms.cs;../SDL.Testing.Tests.Game/MatrixUniforms.cs;../SDL.Testing.Tests.Game/TexturePixels.cs;../SDL.Testing.Tests.Game/StorageItem*.cs;../SDL.Testing.Tests.Game/TextScene.cs;../SDL.Testing.Tests.Game/Assets/Raw/Shaders/*.cs" LinkBase="TestGame" />
   </ItemGroup>
 
@@ -46,6 +47,7 @@
     <ProjectReference Include="../../examples/SDL/Examples.SDL.csproj" ReferenceOutputAssembly="false" OutputItemType="_GameAssembly" />
     <ProjectReference Include="../../games/Paddles/Paddles.csproj" ReferenceOutputAssembly="false" OutputItemType="_GameAssembly" />
     <ProjectReference Include="../../games/Lava/Lava.csproj" ReferenceOutputAssembly="false" OutputItemType="_GameAssembly" />
+    <ProjectReference Include="../../games/Outpost/Outpost.csproj" ReferenceOutputAssembly="false" OutputItemType="_GameAssembly" />
     <ProjectReference Include="../../games/Diorama/Diorama.csproj" ReferenceOutputAssembly="false" OutputItemType="_GameAssembly" />
   </ItemGroup>
 

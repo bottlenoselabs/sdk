@@ -34,6 +34,7 @@ Use one in your `.csproj`:
 | `bottlenoselabs.SDL` | [SDL 3](https://github.com/libsdl-org/SDL) for C#: an idiomatic API and 1:1 bindings | `bottlenoselabs.GameEngine` |
 | `bottlenoselabs.SDL.Native` | SDL's native library for Windows, macOS and Linux | `bottlenoselabs.SDL` |
 | `bottlenoselabs.SDL.Ttf` | Text drawn with the GPU, sharp at any size, from fonts that Assetyard cooks; and [SDL_ttf](https://github.com/libsdl-org/SDL_ttf), which lays it out, for C#: 1:1 bindings and its native library | You, when you need it |
+| `bottlenoselabs.SDL.UI` | Menus, HUDs and inventories for games, on the screen or in a 3D world: the [four types of game UI](src/cs/production/GameEngine/SDL.UI/README.md), with layout, and buttons for the mouse, keyboard and gamepads | You, when you need it |
 | `bottlenoselabs.SDL.ShaderCross.Native` | [SDL_shadercross](https://github.com/libsdl-org/SDL_shadercross)'s native library, for apps that compile shaders while they run | You, when you need it |
 | `bottlenoselabs.Assetyard.Models3D.Blender` | Describe 3D models in C#, which Assetyard cooks with Blender | Your model scripts, with `#:package` |
 | `bottlenoselabs.Assetyard.Shaders` | Write shaders in C#, which Assetyard cooks. An experiment, for simple shaders | Your shaders, with `#:package` |

@@ -65,6 +65,7 @@ src/cs/
       SDL.ShaderCross.Native/  bottlenoselabs.SDL.ShaderCross.Native: the native SDL_shadercross library for every platform
       SDL.Testing/         bottlenoselabs.SDL.Testing: runs a game from a test or a script, with input and screenshots. In the GameEngine package
       SDL.Ttf/             bottlenoselabs.SDL.Ttf: SDL_ttf for C#, with its native library, and text drawn with the GPU; Interop/Generated/ is written by bindgen
+      SDL.UI/              bottlenoselabs.SDL.UI: user interfaces for games, such as menus and HUDs, on the screen or in a 3D world
       Editor/              bottlenoselabs.GameEngine.Editor: tools for making a game, shown over it while it runs. In the GameEngine package
       ImGui/               bottlenoselabs.ImGui: Dear ImGui for C#: Gui has controls, and Interop the bindings; Interop/Generated/ is written by bindgen. In the GameEngine package
     Assetyard/           Cooks a game's assets, such as shaders and models
@@ -75,9 +76,10 @@ src/cs/
   examples/SDL.Gpu/      Small examples of SDL's GPU API, with their shaders in C#. Its README has what each shows
   examples/SDL/          SDL's official examples in C#. Its README has what each shows
   examples/Shared/       What both have in common: the base class of an example, and the game that goes from one to the next
-  games/                 Small games for trying out the GameApp SDK and SDL from source: Paddles, Lava for shader hot reload, and Diorama for 3D models
+  games/                 Small games for trying out the GameApp SDK and SDL from source: Paddles, Lava for shader hot reload, Diorama for 3D models, and Outpost for user interfaces
   tests/SDL.Tests/       Unit tests for SDL and its source generators, from source: `dotnet test` in src/cs
   tests/SDL.Ttf.Tests/   Unit tests for SDL.Ttf; skipped without the native libraries in lib/
+  tests/SDL.UI.Tests/    Unit tests for SDL.UI's placements; SDL.Testing.Tests plays Outpost for the rest
   tests/SDL.Models3D.Gltf.Tests/  Unit tests for SDL.Models3D.Gltf, from source
   tests/SDL.ImGui.Tests/ Unit tests for SDL.ImGui, from source
   tests/SDL.Testing.Tests/  Tests for SDL.Testing, and with it for the games, which they play; skipped without the native library in lib/
@@ -296,6 +298,18 @@ The library loads the SDL next to it, by the name `ext/build-sdl.sh` gives it: s
 dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/production/GameEngine/SDL.Ttf
 ```
 
+### Game UI
+
+`SDL.UI` draws user interfaces for games with the GPU: `GameUI` lays out what a frame describes, and draws it with its own shader, in C#, and `TextRenderer`. Each box is two triangles a little bigger than it, for its glow and its smooth edge, and the shader draws its shape as a distance from its edge, in the panel's units, so it's sharp at any size and angle, as texts are. Lines are boxes turned along them. A panel's boxes are drawn in batches, one for each image in a row, with a white texture for boxes without one, then its texts over them.
+
+Layout keeps what's drawn in lists, and a container that ends moves what's in it, such as to the middle of a grid's cell, so nothing is measured twice. Events come between frames, so the mouse and the focus find buttons where the last frame put them. On a panel in the world, the mouse is a ray from the camera, through the inverse of the panel's transform and the camera's view and projection, which crosses the panel where its z is 0. Nothing in a frame makes garbage: `OutpostTests` in `SDL.Testing.Tests` checks it, with the rest of what Outpost shows, and `UIShaderTests` checks the shader on the CPU.
+
+The shader is cooked and committed like `SDL.Ttf`'s. After changing it in `Assets/Raw`, or `UIUniforms.cs`, which it includes, cook it again:
+
+```bash
+dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/production/GameEngine/SDL.UI
+```
+
 To upgrade SDL_ttf, check out a newer release tag in the submodule, as for SDL, and commit it with the regenerated bindings from the `ttf-bindings` artifact. Check that `SDL_textengine.h` has the same fields as `Interop/TextData.cs`. If it has other libraries in it, add their licenses to `ext/build-ttf.sh`, the checks in `main.yml`, and [Licenses](docs/licenses.md).
 
 ## Native libraries
@@ -419,7 +433,7 @@ dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/p
 
 Cooked fonts are `.font` files, from `.ttf` and `.otf` files: the font, for SDL_ttf to lay text out, and an atlas of its glyphs as multi-channel signed distance fields (MSDF), drawn by [msdf-atlas-gen](#msdf-atlas-gen). `FontFile.cs` in `bottlenoselabs.SDL.Ttf` has their format, and Assetyard compiles the same file, as for shaders: change `Version` in it when the format changes. The atlas has glyphs by their numbers in the font, which is what SDL_ttf lays text out with, so `CharacterMap.cs` reads which glyph each character is, and the file has a character for each glyph, for SDL_ttf to give its size by. Each glyph is drawn twice, in one image: with sharp corners in red, green and blue, and as a plain distance in alpha. Where they disagree by more than a pixel, between the pixels where a GPU blends them, the glyph has outlines that overlap, and the sharp one has flaws there: `FontCooker` then copies alpha into the other three channels for that glyph. The plain distance changes as fast as the one SDL_ttf draws with `TTF_SetFontSDF`, so a game can draw glyphs that aren't in the atlas with SDL_ttf and the same shader.
 
-Cooked shaders are `.shader` files. `ShaderFile.cs` in `bottlenoselabs.SDL` has their format, and Assetyard compiles the same file, so one can't change without the other. When the format changes, change `Version` in it, and cook the committed shaders of `SDL.ImGui`, `SDL.Ttf` and `Editor` again. `assetyard extract` writes what's in one to files.
+Cooked shaders are `.shader` files. `ShaderFile.cs` in `bottlenoselabs.SDL` has their format, and Assetyard compiles the same file, so one can't change without the other. When the format changes, change `Version` in it, and cook the committed shaders of `SDL.ImGui`, `SDL.Ttf`, `SDL.UI` and `Editor` again. `assetyard extract` writes what's in one to files.
 
 Shaders in C# are an experiment. `ShaderSource` compiles one with Roslyn, against the .NET that runs Assetyard and `Assetyard.Shaders`, so no project is built, and it's as fast to cook as HLSL. `ShaderTranslator` then writes HLSL from the compiler's operations, not its syntax, so conversions and overloads are already resolved. Anything that it doesn't know is an error, never a guess. It's in `Assetyard.Shaders.Analyzers`, because `ShaderAnalyzer` runs it too: editors show the errors of the translation itself, not of a copy of its checks. Assetyard runs the analyzer before it cooks, with the `.editorconfig` files that apply to the shader. Errors are for shaders that can't be cooked, and warnings for code that's hard to read (`ShaderReadability`). To add a function, add it to `Shader.cs` with `[Hlsl("...")]`, and with C# that gives the same result, for running shaders in tests. To see the HLSL of a shader, use `assetyard extract Lava.shader.cs`. Matrices have the same rows in HLSL as in .NET, and `A * B` is `mul(A, B)`. `MatrixTests` in `SDL.Testing.Tests` compares what the GPU makes of `Matrices.shader.cs` with the same code on the CPU: add what a shader can do with matrices there too. `TextureTests` does the same for `Textures.shader.cs`, with each kind of sampler, and for `ComputeTextures.shader.cs`, which writes textures for it, and `StorageTests` for `Storage.shader.cs`, and for `Compute.shader.cs`, which writes what that one shows. Storage buffers are a `ByteAddressBuffer` in HLSL, with a function that reads each field from where C# has it: a `StructuredBuffer` would have padding that C# doesn't.
 

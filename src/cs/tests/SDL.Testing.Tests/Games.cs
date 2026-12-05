@@ -20,6 +20,7 @@ internal static class Games
     private static readonly Lazy<string> CookedTestShaders = new(() => Cook("src/cs/tests/SDL.Testing.Tests.Game"));
     private static readonly Lazy<string> CookedExamples = new(() => Cook("src/cs/examples/SDL.Gpu"));
     private static readonly Lazy<string> CookedFont = new(CookFontProject);
+    private static readonly Lazy<string> CookedOutpost = new(() => Cook("src/cs/games/Outpost"));
 
     private static bool HasDummyDriver => Environment.GetEnvironmentVariable("SDL_VIDEODRIVER") == "dummy";
 
@@ -86,6 +87,16 @@ internal static class Games
             Directory.Exists(Path.Combine(Path.GetDirectoryName(GetAssemblyPath("Assetyard"))!, "msdf-atlas-gen")),
             "Needs msdf-atlas-gen: run ext/build-msdf.sh");
         return CookedFont.Value;
+    }
+
+    /// <summary>
+    ///     Cooks Outpost's shaders, font and icons, which it finds by itself.
+    /// </summary>
+    public static void CookOutpost()
+    {
+        SkipWithoutShaderCross();
+        _ = CookFont();
+        _ = CookedOutpost.Value;
     }
 
     // In a project of its own, next to the tests, so that the test game's shaders cook without msdf-atlas-gen
