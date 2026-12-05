@@ -10,5 +10,6 @@ internal enum TestTouchPhase : byte
 {
     Down,
     Move,
-    Up
+    Up,
+    Cancel
 }

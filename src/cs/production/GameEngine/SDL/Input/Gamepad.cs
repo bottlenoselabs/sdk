@@ -46,6 +46,17 @@ public sealed unsafe class Gamepad : NativeHandleTyped<SDL_Gamepad>
     /// </summary>
     public float RightTrigger => GetAxis(GamepadAxis.RightTrigger);
 
+    /// <summary>
+    ///     Gets a value indicating whether the gamepad can rumble: see <see cref="TryRumble" />.
+    /// </summary>
+    public bool CanRumble => HasCapability(SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN);
+
+    /// <summary>
+    ///     Gets a value indicating whether the triggers can rumble on their own: see <see cref="TryRumbleTriggers" />. Only a few gamepads can,
+    ///     such as those of the Xbox One.
+    /// </summary>
+    public bool CanRumbleTriggers => HasCapability(SDL_PROP_GAMEPAD_CAP_TRIGGER_RUMBLE_BOOLEAN);
+
     internal Gamepad(SDL_Gamepad* handle)
         : base(handle)
     {
@@ -99,6 +110,40 @@ public sealed unsafe class Gamepad : NativeHandleTyped<SDL_Gamepad>
         return !IsDisposed && SDL_GetGamepadButton(HandleTyped, (SDL_GamepadButton)button);
     }
 
+    /// <summary>
+    ///     Attempts to let the gamepad rumble, such as for an explosion. This replaces what it did before, and 0 for both strengths stops it.
+    /// </summary>
+    /// <param name="lowFrequency">How strong the deep, heavy rumble is, from 0 to 1. It's usually on the left.</param>
+    /// <param name="highFrequency">How strong the light, fast rumble is, from 0 to 1. It's usually on the right.</param>
+    /// <param name="duration">For how long. It stops after 65 seconds at the latest.</param>
+    /// <returns><c>true</c> if it rumbles; otherwise, <c>false</c>, such as when the gamepad can't, or is disconnected.</returns>
+    public bool TryRumble(
+        float lowFrequency,
+        float highFrequency,
+        TimeSpan duration)
+    {
+        var milliseconds = ToRumbleMilliseconds(duration);
+        return CanRumble && SDL_RumbleGamepad(HandleTyped, ToRumbleStrength(lowFrequency), ToRumbleStrength(highFrequency), milliseconds);
+    }
+
+    /// <summary>
+    ///     Attempts to let the triggers rumble, such as the one that shoots. This replaces what they did before, and 0 for both strengths stops it.
+    /// </summary>
+    /// <param name="left">How strong the left trigger rumbles, from 0 to 1.</param>
+    /// <param name="right">How strong the right trigger rumbles, from 0 to 1.</param>
+    /// <param name="duration">For how long. It stops after 65 seconds at the latest.</param>
+    /// <returns>
+    ///     <c>true</c> if they rumble; otherwise, <c>false</c>, such as when the gamepad's triggers can't, or it's disconnected.
+    /// </returns>
+    public bool TryRumbleTriggers(
+        float left,
+        float right,
+        TimeSpan duration)
+    {
+        var milliseconds = ToRumbleMilliseconds(duration);
+        return CanRumbleTriggers && SDL_RumbleGamepadTriggers(HandleTyped, ToRumbleStrength(left), ToRumbleStrength(right), milliseconds);
+    }
+
     /// <inheritdoc />
     protected override void Dispose(bool isDisposing)
     {
@@ -109,5 +154,23 @@ public sealed unsafe class Gamepad : NativeHandleTyped<SDL_Gamepad>
         }
 
         base.Dispose(isDisposing);
+    }
+
+    private static ushort ToRumbleStrength(float strength)
+    {
+        return (ushort)MathF.Round(Math.Clamp(strength, 0, 1) * ushort.MaxValue);
+    }
+
+    private static uint ToRumbleMilliseconds(TimeSpan duration)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(duration, TimeSpan.Zero);
+
+        // For SDL, 0 is without an end
+        return (uint)Math.Clamp(Math.Ceiling(duration.TotalMilliseconds), 1, ushort.MaxValue);
+    }
+
+    private bool HasCapability(CString name)
+    {
+        return !IsDisposed && SDL_GetBooleanProperty(SDL_GetGamepadProperties(HandleTyped), name, default_value: false);
     }
 }

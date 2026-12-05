@@ -60,6 +60,9 @@ internal enum TestCommand : byte
     /// <summary>Joystick or gamepad (int).</summary>
     DisconnectJoystick,
 
+    /// <summary>Gamepad (int). Answer: low frequency, high frequency, left trigger and right trigger (4 floats).</summary>
+    GetRumble,
+
     /// <summary>Joystick or gamepad (int), button (int), whether it's down (bool).</summary>
     JoystickButton,
 

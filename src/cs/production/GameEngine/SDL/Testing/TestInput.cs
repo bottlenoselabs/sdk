@@ -13,6 +13,7 @@ internal sealed unsafe class TestInput : IDisposable
     private const uint PenId = 1;
 
     private readonly Dictionary<uint, IntPtr> _joysticks = [];
+    private readonly Dictionary<uint, IntPtr> _rumbles = [];
     private readonly Dictionary<int, Vector2> _fingers = [];
     private readonly List<IntPtr> _texts = [];
     private uint _mouseButtons;
@@ -217,6 +218,7 @@ internal sealed unsafe class TestInput : IDisposable
             throw new InvalidOperationException(isKnown ? $"Finger {finger} is already down." : $"Finger {finger} isn't down.");
         }
 
+        var isLifted = phase is TestTouchPhase.Up or TestTouchPhase.Cancel;
         TouchAsMouse(window, finger, phase, position);
 
         // SDL's fingers have positions from 0 to 1
@@ -227,6 +229,7 @@ internal sealed unsafe class TestInput : IDisposable
         {
             TestTouchPhase.Down => SDL_EventType.SDL_EVENT_FINGER_DOWN,
             TestTouchPhase.Move => SDL_EventType.SDL_EVENT_FINGER_MOTION,
+            TestTouchPhase.Cancel => SDL_EventType.SDL_EVENT_FINGER_CANCELED,
             _ => SDL_EventType.SDL_EVENT_FINGER_UP
         };
         e.tfinger.windowID = SDL_GetWindowID(window.HandleTyped);
@@ -237,10 +240,10 @@ internal sealed unsafe class TestInput : IDisposable
         e.tfinger.y = position.Y / size.Y;
         e.tfinger.dx = moved.X / size.X;
         e.tfinger.dy = moved.Y / size.Y;
-        e.tfinger.pressure = phase == TestTouchPhase.Up ? 0 : 1;
+        e.tfinger.pressure = isLifted ? 0 : 1;
         Push(ref e);
 
-        if (phase == TestTouchPhase.Up)
+        if (isLifted)
         {
             _fingers.Remove(finger);
         }
@@ -257,7 +260,27 @@ internal sealed unsafe class TestInput : IDisposable
         description.naxes = (ushort)SDL_GamepadAxis.SDL_GAMEPAD_AXIS_COUNT;
         description.nbuttons = (ushort)SDL_GamepadButton.SDL_GAMEPAD_BUTTON_COUNT;
         description.name = (CString)"Test gamepad"u8;
-        return Connect(description);
+
+        var rumble = (TestRumble*)NativeMemory.AllocZeroed((nuint)sizeof(TestRumble));
+        TestRumble.Connect(rumble, ref description);
+        try
+        {
+            var id = Connect(description);
+            _rumbles.Add(id, (IntPtr)rumble);
+            return id;
+        }
+        catch (InvalidOperationException)
+        {
+            NativeMemory.Free(rumble);
+            throw;
+        }
+    }
+
+    public TestRumble GetRumble(uint gamepad)
+    {
+        return _rumbles.TryGetValue(gamepad, out var rumble)
+            ? *(TestRumble*)rumble
+            : throw new InvalidOperationException("It isn't connected.");
     }
 
     public uint ConnectJoystick(
@@ -279,6 +302,12 @@ internal sealed unsafe class TestInput : IDisposable
         SDL_CloseJoystick(GetJoystick(joystick));
         _joysticks.Remove(joystick);
         _ = SDL_DetachVirtualJoystick(new SDL_JoystickID { Data = joystick });
+
+        // SDL doesn't write to it anymore
+        if (_rumbles.Remove(joystick, out var rumble))
+        {
+            NativeMemory.Free((void*)rumble);
+        }
     }
 
     public void SetJoystickButton(
@@ -388,7 +417,7 @@ internal sealed unsafe class TestInput : IDisposable
         else if (_mouseFinger == finger)
         {
             MoveMouse(window, position, SDL_TOUCH_MOUSEID.Data);
-            if (phase == TestTouchPhase.Up)
+            if (phase is TestTouchPhase.Up or TestTouchPhase.Cancel)
             {
                 SetMouseButton(window, MouseButton.Left, isDown: false, clicks: 1, SDL_TOUCH_MOUSEID.Data);
                 _mouseFinger = null;

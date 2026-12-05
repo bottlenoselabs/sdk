@@ -50,6 +50,11 @@ public sealed unsafe class Window : NativeHandleTyped<SDL_Window>
     public bool IsRelativeMouseMode { get; private set; }
 
     /// <summary>
+    ///     Gets a value indicating whether someone can enter text: see <see cref="TryStartTextInput" />.
+    /// </summary>
+    public bool IsTextInputActive => SDL_TextInputActive(HandleTyped);
+
+    /// <summary>
     ///     Gets a value indicating whether the window is claimed by a <see cref="GpuDevice" />.
     /// </summary>
     public bool IsClaimed => Swapchain != null;
@@ -308,6 +313,45 @@ public sealed unsafe class Window : NativeHandleTyped<SDL_Window>
 
         IsRelativeMouseMode = isRelative;
         return true;
+    }
+
+    /// <summary>
+    ///     Attempts to let someone enter text in the window, such as a name: <see cref="Application.OnTextInput" /> is called with it, until
+    ///     <see cref="StopTextInput" />. On a device without a keyboard, this usually shows one on the screen.
+    /// </summary>
+    /// <param name="cursorArea">
+    ///     Where the text's cursor is, in the units of <see cref="Size" />. Systems show their suggestions next to it, such as for Japanese. Call
+    ///     this again when it moves. If <c>null</c>, the system chooses a place.
+    /// </param>
+    /// <returns><c>true</c> if text can be entered; otherwise, <c>false</c>.</returns>
+    public bool TryStartTextInput(Rectangle? cursorArea = null)
+    {
+        var area = cursorArea.GetValueOrDefault();
+        if (!SDL_SetTextInputArea(HandleTyped, cursorArea == null ? null : (SDL_Rect*)&area, 0))
+        {
+            // It only matters for the suggestions
+            Error.NativeFunctionFailed(nameof(SDL_SetTextInputArea));
+        }
+
+        if (!SDL_StartTextInput(HandleTyped))
+        {
+            Error.NativeFunctionFailed(nameof(SDL_StartTextInput));
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    ///     Ends what <see cref="TryStartTextInput" /> started. Do this when no text is entered anymore, because some systems keep keys for
+    ///     themselves until then.
+    /// </summary>
+    public void StopTextInput()
+    {
+        if (!SDL_StopTextInput(HandleTyped))
+        {
+            Error.NativeFunctionFailed(nameof(SDL_StopTextInput));
+        }
     }
 
     /// <summary>

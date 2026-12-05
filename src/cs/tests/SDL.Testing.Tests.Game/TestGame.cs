@@ -21,6 +21,7 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
     private int _updateCount;
     private bool _isDown;
     private Camera? _camera;
+    private Gamepad? _gamepad;
 
     public int ExitCode { get; private set; }
 
@@ -172,6 +173,7 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
 
     protected override void OnGamepadConnected(Gamepad gamepad)
     {
+        _gamepad = gamepad;
         Add($"gamepad added {gamepad.Name} {Gamepads.Count} {Joysticks.Count}");
     }
 
@@ -215,26 +217,32 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
         Add(string.Create(CultureInfo.InvariantCulture, $"pen {e.Axis} {e.Value}"));
     }
 
+    protected override void OnTextInput(in TextInputEvent e)
+    {
+        Add($"text {e.Text} {e.Window == _window}");
+    }
+
+    protected override void OnTouchDown(in TouchEvent e)
+    {
+        Add($"finger {Format(e)} down");
+    }
+
+    protected override void OnTouchMove(in TouchEvent e)
+    {
+        Add($"finger {Format(e)} move by {Format(e.PositionDelta)}");
+    }
+
+    protected override void OnTouchUp(in TouchEvent e)
+    {
+        Add($"finger {Format(e)} up{(e.IsCanceled ? " canceled" : string.Empty)}");
+    }
+
     protected override void OnEvent(in SDL_Event e)
     {
         switch ((SDL_EventType)e.type)
         {
             case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN when e.button.clicks > 1:
                 Add($"click {e.button.clicks}");
-                break;
-            case SDL_EventType.SDL_EVENT_TEXT_INPUT:
-                Add($"text {CString.ToString(e.text.text)}");
-                break;
-            case SDL_EventType.SDL_EVENT_FINGER_DOWN:
-            case SDL_EventType.SDL_EVENT_FINGER_MOTION:
-            case SDL_EventType.SDL_EVENT_FINGER_UP:
-                var kind = (SDL_EventType)e.type switch
-                {
-                    SDL_EventType.SDL_EVENT_FINGER_DOWN => "down",
-                    SDL_EventType.SDL_EVENT_FINGER_MOTION => "move",
-                    _ => "up"
-                };
-                Add($"finger {e.tfinger.fingerID.Data} {kind} {Format(new Vector2(e.tfinger.x, e.tfinger.y))}");
                 break;
             case SDL_EventType.SDL_EVENT_WINDOW_RESIZED:
                 Add($"resized {_window.Size.Width} {_window.Size.Height}");
@@ -286,8 +294,12 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
             case "refuse":
                 throw new InvalidOperationException("Not now.");
             case "start text":
-                SDL_StartTextInput(_window.HandleTyped);
-                return string.Empty;
+                return $"{_window.IsTextInputActive} {_window.TryStartTextInput(new Rectangle(10, 20, 1, 16))} {_window.IsTextInputActive}";
+            case "stop text":
+                _window.StopTextInput();
+                return $"{_window.IsTextInputActive}";
+            case "rumble":
+                return TestRumble(argument);
             case "ball and battery":
                 SendBallAndBattery(Joysticks[0]);
                 return string.Empty;
@@ -362,6 +374,19 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
         e.jbattery.state = SDL_PowerState.SDL_POWERSTATE_ERROR;
         e.jbattery.percent = -1;
         SDL_PushEvent(&e);
+    }
+
+    // What, how strong twice, and for how many milliseconds
+    private string TestRumble(string argument)
+    {
+        var parts = argument.Split(' ');
+        var values = parts[1..].Select(part => float.Parse(part, CultureInfo.InvariantCulture)).ToArray();
+        var duration = TimeSpan.FromMilliseconds(values[2]);
+        var gamepad = _gamepad!;
+        var isRumbling = parts[0] == "triggers"
+            ? gamepad.TryRumbleTriggers(values[0], values[1], duration)
+            : gamepad.TryRumble(values[0], values[1], duration);
+        return $"{isRumbling} {gamepad.CanRumble} {gamepad.CanRumbleTriggers}";
     }
 
     private static string TestKeyboard()
@@ -518,6 +543,13 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
     private static string FormatId(string device, int id)
     {
         return id == 0 ? string.Empty : $" {device} {id}";
+    }
+
+    private string Format(in TouchEvent e)
+    {
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"{e.FingerId} {Format(e.Position)} {e.Pressure}{(e.Window == _window ? string.Empty : " in another window")}");
     }
 
     private static string Format(Vector2 value)
