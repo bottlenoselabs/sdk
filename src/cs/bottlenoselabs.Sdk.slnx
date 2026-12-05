@@ -7,6 +7,7 @@
   <Folder Name="/games/">
     <Project Path="games/Diorama/Diorama.csproj" />
     <Project Path="games/Lava/Lava.csproj" />
+    <Project Path="games/Outpost/Outpost.csproj" />
     <Project Path="games/Paddles/Paddles.csproj" />
   </Folder>
   <Folder Name="/production/" />
@@ -28,6 +29,7 @@
     <Project Path="production/GameEngine/SDL.ShaderCross.Native/SDL.ShaderCross.Native.csproj" />
     <Project Path="production/GameEngine/SDL.Testing/SDL.Testing.csproj" />
     <Project Path="production/GameEngine/SDL.Ttf/SDL.Ttf.csproj" />
+    <Project Path="production/GameEngine/SDL.UI/SDL.UI.csproj" />
   </Folder>
   <Folder Name="/production/Sdks/">
     <Project Path="production/Sdks/Sdk.Analyzers/Sdk.Analyzers.csproj" />
@@ -52,5 +54,6 @@
     <Project Path="tests/SDL.Testing.Tests.Game/SDL.Testing.Tests.Game.csproj" />
     <Project Path="tests/SDL.Tests/SDL.Tests.csproj" />
     <Project Path="tests/SDL.Ttf.Tests/SDL.Ttf.Tests.csproj" />
+    <Project Path="tests/SDL.UI.Tests/SDL.UI.Tests.csproj" />
   </Folder>
 </Solution>

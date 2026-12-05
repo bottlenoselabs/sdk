@@ -175,7 +175,7 @@ pipelineOptions.SetVertexBufferDescription<Vertex>();
 
 Fields can be `float`, `int`, `uint`, `Vector2`, `Vector3`, `Vector4`, `Rgba8U` or `Rgba32F`. Other field types, auto-properties and structs that aren't `partial` are compile errors (`BLSDL0001` to `BLSDL0005`).
 
-`src/cs/games/Lava` (a shader) and `src/cs/games/Diorama` (a 3D model) in this repository are small games to try it with.
+`src/cs/games/Lava` (a shader), `src/cs/games/Diorama` (a 3D model) and `src/cs/games/Outpost` (user interfaces, with `bottlenoselabs.SDL.UI`) in this repository are small games to try it with.
 
 To see how to use SDL's GPU API, from a triangle to compute shaders, look at the [SDL GPU examples](../src/cs/examples/SDL.Gpu/README.md).
 

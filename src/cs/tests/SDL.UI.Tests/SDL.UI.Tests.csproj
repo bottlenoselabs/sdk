@@ -1,0 +1,14 @@
+<!-- Unit tests for bottlenoselabs.SDL.UI, from source. `dotnet test` runs them, from src/cs. They don't need a GPU: SDL.Testing.Tests
+     plays Outpost (src/cs/games/Outpost) to test the rest -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>bottlenoselabs.SDL.UI.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../production/GameEngine/SDL.UI/SDL.UI.csproj" />
+  </ItemGroup>
+
+</Project>

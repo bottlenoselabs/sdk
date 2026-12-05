@@ -16,7 +16,7 @@ namespace bottlenoselabs.SDL.Ttf;
 /// </summary>
 /// <remarks>
 ///     Each frame, <see cref="Add(GpuText, Matrix4x4, in TextStyle)" /> the texts to draw, then <see cref="TryUpload" /> them before the
-///     render pass, and <see cref="Draw" /> them in it.
+///     render pass, and <see cref="Draw(GpuRenderPass, Matrix4x4)" /> them in it.
 /// </remarks>
 /// <example>
 ///     <code>
@@ -62,7 +62,7 @@ public sealed class TextRenderer : Disposable
     /// </summary>
     /// <param name="width">The width of the window or texture, in pixels.</param>
     /// <param name="height">The height of the window or texture, in pixels.</param>
-    /// <returns>The projection, for <see cref="Draw" />.</returns>
+    /// <returns>The projection, for <see cref="Draw(GpuRenderPass, Matrix4x4)" />.</returns>
     public static Matrix4x4 CreateScreenProjection(float width, float height)
     {
         return Matrix4x4.CreateOrthographicOffCenter(0, width, height, 0, 0, 1);
@@ -78,17 +78,22 @@ public sealed class TextRenderer : Disposable
     ///     The format of the render pass's depth texture, if it has one. Texts are then hidden behind what's closer, as in a 3D world, but
     ///     don't hide what's drawn after them: draw them after everything else.
     /// </param>
+    /// <param name="isDepthTested">
+    ///     Whether texts are hidden behind what's closer, with a <paramref name="depthFormat" />. Without, texts are over everything, such as
+    ///     those on the screen in the same render pass as a 3D world.
+    /// </param>
     /// <returns><c>true</c> if the renderer was created; otherwise, <c>false</c>.</returns>
     public static bool TryCreate(
         GpuDevice device,
         GpuTextureFormat colorFormat,
         [NotNullWhen(true)] out TextRenderer? renderer,
-        GpuTextureFormat depthFormat = GpuTextureFormat.Invalid)
+        GpuTextureFormat depthFormat = GpuTextureFormat.Invalid,
+        bool isDepthTested = true)
     {
         ArgumentNullException.ThrowIfNull(device);
 
         renderer = new TextRenderer(device, colorFormat);
-        if (renderer.TryCreatePipeline(colorFormat, depthFormat) && renderer.TryCreateSampler())
+        if (renderer.TryCreatePipeline(colorFormat, depthFormat, isDepthTested) && renderer.TryCreateSampler())
         {
             return true;
         }
@@ -192,18 +197,41 @@ public sealed class TextRenderer : Disposable
     /// </param>
     public void Draw(GpuRenderPass renderPass, Matrix4x4 viewProjection)
     {
+        Draw(renderPass, viewProjection, 0, _items.Count);
+    }
+
+    /// <summary>
+    ///     Draws some of the texts, in the order they were added, such as those of one panel of a user interface, before what's drawn over
+    ///     them.
+    /// </summary>
+    /// <param name="renderPass">The render pass, of a texture in the color format that the renderer was created with.</param>
+    /// <param name="viewProjection">
+    ///     The camera's view and projection, multiplied, or <see cref="CreateScreenProjection" /> for texts on the screen.
+    /// </param>
+    /// <param name="firstText">The first text to draw: 0 for the first that was added in this frame.</param>
+    /// <param name="textCount">How many texts to draw.</param>
+    public void Draw(
+        GpuRenderPass renderPass,
+        Matrix4x4 viewProjection,
+        int firstText,
+        int textCount)
+    {
         ArgumentNullException.ThrowIfNull(renderPass);
         ObjectDisposedException.ThrowIf(IsDisposed, this);
+        ArgumentOutOfRangeException.ThrowIfNegative(firstText);
+        ArgumentOutOfRangeException.ThrowIfNegative(textCount);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(firstText + textCount, _items.Count, nameof(textCount));
 
-        if (!_isUploaded || _vertexBuffer == null)
+        if (!_isUploaded || _vertexBuffer == null || textCount == 0)
         {
             return;
         }
 
         renderPass.BindPipeline(_pipeline);
         renderPass.BindVertexBuffer(_vertexBuffer);
-        foreach (var item in _items)
+        for (var i = firstText; i < firstText + textCount; i++)
         {
+            var item = _items[i];
             if (item.VertexCount > 0)
             {
                 DrawItem(renderPass, item, viewProjection);
@@ -313,7 +341,10 @@ public sealed class TextRenderer : Disposable
                _device.TryCreateUploadTransferBuffer(_vertexCapacity * Unsafe.SizeOf<TextVertex>(), out _transferBuffer);
     }
 
-    private bool TryCreatePipeline(GpuTextureFormat colorFormat, GpuTextureFormat depthFormat)
+    private bool TryCreatePipeline(
+        GpuTextureFormat colorFormat,
+        GpuTextureFormat depthFormat,
+        bool isDepthTested)
     {
         using var vertexShader = LoadShader(GpuGraphicsShaderStage.Vertex);
         using var fragmentShader = LoadShader(GpuGraphicsShaderStage.Fragment);
@@ -337,7 +368,7 @@ public sealed class TextRenderer : Disposable
         {
             options.IsEnabledDepthStencilRenderTarget = true;
             options.DepthStencilRenderTargetFormat = depthFormat;
-            options.DepthStencilState.IsEnabledDepthTest = true;
+            options.DepthStencilState.IsEnabledDepthTest = isDepthTested;
             options.DepthStencilState.CompareOp = GpuCompareOp.LessOrEqual;
         }
 

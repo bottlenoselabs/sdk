@@ -52,7 +52,7 @@ jobs:
 
         # The engine's cooked shaders, which are committed, match their source. Windows has another build of the shader compiler, so only on Linux
         if [[ "$RUNNER_OS" == Linux ]]; then
-          for project in SDL.ImGui SDL.Ttf Editor; do
+          for project in SDL.ImGui SDL.Ttf SDL.UI Editor; do
             dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook "./src/cs/production/GameEngine/$project"
           done
           changes="$(git status --porcelain -- src/cs/production/GameEngine)"
@@ -74,10 +74,11 @@ jobs:
         SDL_VIDEODRIVER=dummy dotnet test --project ./src/cs/tests/SDL.Testing.Tests --configuration Release
 
         # Paddles (src/cs/games) for 600 frames with SDL from source, without a display, and the games' shaders cooked with Assetyard
-        # from source (the GPU games, Lava and Diorama, need a GPU to run). Diorama's model needs Blender, which isn't installed here,
+        # from source (the GPU games, Lava, Outpost and Diorama, need a GPU to run). Diorama's model needs Blender, which isn't installed here,
         # so its shaders are cooked from a copy without the model. They include the uniforms from the game's code
         SDL_VIDEODRIVER=dummy dotnet run --project ./src/cs/games/Paddles --configuration Debug -- --frames 600
         dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook ./src/cs/games/Lava
+        dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook ./src/cs/games/Outpost
         # The examples of SDL's GPU API: they need a GPU to run too
         dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook ./src/cs/examples/SDL.Gpu
         # A shader with matrices: its test needs a GPU, so here it's only cooked
@@ -150,7 +151,7 @@ jobs:
         env:
           VERSION: ${{ steps.release.outputs.version }}
         run: |
-          for id in bottlenoselabs.Sdk.Library bottlenoselabs.Sdk.Tool bottlenoselabs.Sdk.Tests bottlenoselabs.Sdk.WebApi bottlenoselabs.Sdk.WebApp bottlenoselabs.Sdk.GameApp bottlenoselabs.Templates bottlenoselabs.GameEngine bottlenoselabs.SDL bottlenoselabs.SDL.Native bottlenoselabs.SDL.ShaderCross.Native bottlenoselabs.SDL.Ttf bottlenoselabs.Assetyard bottlenoselabs.Assetyard.linux-x64 bottlenoselabs.Assetyard.Models3D.Blender bottlenoselabs.Assetyard.Shaders; do
+          for id in bottlenoselabs.Sdk.Library bottlenoselabs.Sdk.Tool bottlenoselabs.Sdk.Tests bottlenoselabs.Sdk.WebApi bottlenoselabs.Sdk.WebApp bottlenoselabs.Sdk.GameApp bottlenoselabs.Templates bottlenoselabs.GameEngine bottlenoselabs.SDL bottlenoselabs.SDL.Native bottlenoselabs.SDL.ShaderCross.Native bottlenoselabs.SDL.Ttf bottlenoselabs.SDL.UI bottlenoselabs.Assetyard bottlenoselabs.Assetyard.linux-x64 bottlenoselabs.Assetyard.Models3D.Blender bottlenoselabs.Assetyard.Shaders; do
             test -f "./nupkg/$id.$VERSION.nupkg" || { echo "Missing ./nupkg/$id.$VERSION.nupkg" >&2; exit 1; }
             # The native packages only have code from others, with those licenses
             [[ "$id" == *.Native ]] || unzip -Z1 "./nupkg/$id.$VERSION.nupkg" | grep -qx "LICENSE" || { echo "$id is missing LICENSE" >&2; exit 1; }

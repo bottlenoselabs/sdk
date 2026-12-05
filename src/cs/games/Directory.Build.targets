@@ -45,14 +45,14 @@
       <_SdlNativeLibraryFromSource Include="$(_SdlNativeLibraryDirectory)/$(_SdlNativeRuntimeIdentifier)/SDL/*SDL3.*" />
       <None Include="@(_SdlNativeLibraryFromSource)" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     </ItemGroup>
-    <!-- SDL_ttf, for games with text: those that reference SDL.Ttf, as the package would bring it -->
-    <ItemGroup Condition=" '@(ProjectReference->WithMetadataValue('Filename', 'SDL.Ttf'))' != '' ">
+    <!-- SDL_ttf, for games with text: those that reference SDL.Ttf or SDL.UI, as the packages would bring it -->
+    <ItemGroup Condition=" '@(ProjectReference->WithMetadataValue('Filename', 'SDL.Ttf'))@(ProjectReference->WithMetadataValue('Filename', 'SDL.UI'))' != '' ">
       <_TtfNativeLibraryFromSource Include="$(_SdlNativeLibraryDirectory)/$(_SdlNativeRuntimeIdentifier)/SDL_ttf/*SDL3_ttf.*" />
       <None Include="@(_TtfNativeLibraryFromSource)" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     </ItemGroup>
     <!-- A message, not a warning: CI builds before it downloads the native libraries, and warnings are errors -->
     <Message Condition=" '@(_SdlNativeLibraryFromSource)' == '' " Importance="high" Text="$(MSBuildProjectName): no native SDL library in lib/$(_SdlNativeRuntimeIdentifier)/SDL/, so the game won't start. Build it with: ext/build-sdl.sh $(_SdlNativeRuntimeIdentifier)" />
-    <Message Condition=" '@(ProjectReference->WithMetadataValue('Filename', 'SDL.Ttf'))' != '' AND '@(_TtfNativeLibraryFromSource)' == '' " Importance="high" Text="$(MSBuildProjectName): no native SDL_ttf library in lib/$(_SdlNativeRuntimeIdentifier)/SDL_ttf/, so the game can't show text. Build it with: ext/build-ttf.sh $(_SdlNativeRuntimeIdentifier)" />
+    <Message Condition=" '@(ProjectReference->WithMetadataValue('Filename', 'SDL.Ttf'))@(ProjectReference->WithMetadataValue('Filename', 'SDL.UI'))' != '' AND '@(_TtfNativeLibraryFromSource)' == '' " Importance="high" Text="$(MSBuildProjectName): no native SDL_ttf library in lib/$(_SdlNativeRuntimeIdentifier)/SDL_ttf/, so the game can't show text. Build it with: ext/build-ttf.sh $(_SdlNativeRuntimeIdentifier)" />
     <Message Condition=" '$(IsEnabledImGui)' == 'true' AND '@(_ImGuiNativeLibraryFromSource)' == '' " Importance="high" Text="$(MSBuildProjectName): no native ImGui library in lib/$(_SdlNativeRuntimeIdentifier)/imgui/, so the game can't have development tools. Build it with: ext/build-imgui.sh $(_SdlNativeRuntimeIdentifier)" />
   </Target>
 

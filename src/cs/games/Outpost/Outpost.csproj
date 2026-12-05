@@ -1,0 +1,20 @@
+<!-- bottlenoselabs.Sdk.GameApp from source, imported by path instead of <Project Sdk="bottlenoselabs.Sdk.GameApp">, so changes to the SDK
+     show up without packing it -->
+<Project>
+
+  <Import Project="../../production/Sdks/Sdk.GameApp/Sdk/Sdk.props" />
+
+  <PropertyGroup>
+    <Product>Outpost</Product>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Log to the console; Debug builds keep a console window open next to the game -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="11.0.0" />
+    <!-- The user interface, as the bottlenoselabs.SDL.UI package would bring it -->
+    <ProjectReference Include="../../production/GameEngine/SDL.UI/SDL.UI.csproj" />
+  </ItemGroup>
+
+  <Import Project="../../production/Sdks/Sdk.GameApp/Sdk/Sdk.targets" />
+
+</Project>
