@@ -182,6 +182,41 @@ public abstract unsafe partial class Application
     {
     }
 
+    /// <summary>
+    ///     Called when someone enters text, after <see cref="Window.TryStartTextInput" />. Unlike <see cref="OnKeyDown" />, it has what the keys
+    ///     write together, also for languages with more characters than keys. Keys that don't write, such as backspace and return, only come to
+    ///     <see cref="OnKeyDown" />.
+    /// </summary>
+    /// <param name="e">The event.</param>
+    protected virtual void OnTextInput(in TextInputEvent e)
+    {
+    }
+
+    /// <summary>
+    ///     Called when a finger touches a touch screen. The first finger is a mouse too, so <see cref="OnMouseDown" /> is called as well, with -1
+    ///     as the ID of the mouse.
+    /// </summary>
+    /// <param name="e">The event.</param>
+    protected virtual void OnTouchDown(in TouchEvent e)
+    {
+    }
+
+    /// <summary>
+    ///     Called when a finger moves on a touch screen.
+    /// </summary>
+    /// <param name="e">The event.</param>
+    protected virtual void OnTouchMove(in TouchEvent e)
+    {
+    }
+
+    /// <summary>
+    ///     Called when a finger is lifted from a touch screen, or when the system took the touch away: see <see cref="TouchEvent.IsCanceled" />.
+    /// </summary>
+    /// <param name="e">The event.</param>
+    protected virtual void OnTouchUp(in TouchEvent e)
+    {
+    }
+
     internal bool IsButtonDown(KeyboardButton button)
     {
         return _pressedButtons.Contains(button);
@@ -192,6 +227,49 @@ public abstract unsafe partial class Application
         // NOTE: Without a window, it must be created outside of managed C# code.
         var window = WindowsById.GetValueOrDefault((int)e.windowID.Data)!;
         OnFileDropped(new FileDropEvent(window, CString.ToString(e.data), new Vector2(e.x, e.y)));
+    }
+
+    private void HandleTextInputEvent(in SDL_TextInputEvent e)
+    {
+        // NOTE: Without a window, it must be created outside of managed C# code.
+        var window = WindowsById.GetValueOrDefault((int)e.windowID.Data)!;
+        OnTextInput(new TextInputEvent(window, CString.ToString(e.text)));
+    }
+
+    private void HandleTouchEvent(in SDL_TouchFingerEvent e)
+    {
+        // A trackpad's positions aren't in the window. Macs send them for each finger, also while it scrolls or moves the mouse
+        var isTrackpad = SDL_GetTouchDeviceType(e.touchID) is
+            SDL_TouchDeviceType.SDL_TOUCH_DEVICE_INDIRECT_ABSOLUTE or
+            SDL_TouchDeviceType.SDL_TOUCH_DEVICE_INDIRECT_RELATIVE;
+
+        // Without its size, the position isn't known. The window can be gone by now
+        if (isTrackpad || !WindowsById.TryGetValue((int)e.windowID.Data, out var window))
+        {
+            return;
+        }
+
+        // SDL's go from 0 to 1
+        var windowSize = new Vector2(window.Size.Width, window.Size.Height);
+        var touchEvent = new TouchEvent(
+            window,
+            unchecked((long)e.fingerID.Data),
+            new Vector2(e.x, e.y) * windowSize,
+            new Vector2(e.dx, e.dy) * windowSize,
+            e.pressure,
+            e.type == SDL_EventType.SDL_EVENT_FINGER_CANCELED);
+        switch (e.type)
+        {
+            case SDL_EventType.SDL_EVENT_FINGER_DOWN:
+                OnTouchDown(touchEvent);
+                break;
+            case SDL_EventType.SDL_EVENT_FINGER_MOTION:
+                OnTouchMove(touchEvent);
+                break;
+            default:
+                OnTouchUp(touchEvent);
+                break;
+        }
     }
 
     private void HandleJoystickEvent(in SDL_Event e)

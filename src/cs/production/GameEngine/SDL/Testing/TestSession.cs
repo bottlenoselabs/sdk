@@ -144,6 +144,14 @@ internal sealed class TestSession : IDisposable
                     _writer.Write(true);
                     _writer.Write(joystick);
                     break;
+                case TestCommand.GetRumble:
+                    var rumble = _input.GetRumble((uint)_reader.ReadInt32());
+                    _writer.Write(true);
+                    _writer.Write(rumble.LowFrequency / (float)ushort.MaxValue);
+                    _writer.Write(rumble.HighFrequency / (float)ushort.MaxValue);
+                    _writer.Write(rumble.LeftTrigger / (float)ushort.MaxValue);
+                    _writer.Write(rumble.RightTrigger / (float)ushort.MaxValue);
+                    break;
                 case TestCommand.ConnectCamera:
                     var camera = new TestCamera(_cameras.Count + 1);
                     _cameras.Add(camera);

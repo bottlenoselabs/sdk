@@ -84,6 +84,12 @@ The [SDL examples](https://github.com/bottlenoselabs/sdk/tree/main/src/cs/exampl
 
 Input arrives in methods such as `OnKeyDown` and `OnMouseDown`, for what happens once. To do something for as long as a key is held, such as walking, ask for it in `OnUpdate` with `Keyboard.IsButtonDown(KeyboardButton.W)`. `OnMouseWheel` is for scrolling.
 
+To let someone enter text, such as a name, call `TryStartTextInput` on the window, add what `OnTextInput` gets to the text, and call `StopTextInput` at the end. Keys aren't enough for this: what they write depends on the keyboard's language. Backspace and return still come to `OnKeyDown`.
+
+`OnTouchDown`, `OnTouchMove` and `OnTouchUp` are for the fingers on a touch screen. The first finger is a mouse too, so a game with only a mouse works there. In a game with both, leave out mouse events whose `MouseId` is -1.
+
+`Gamepad.TryRumble` lets a gamepad rumble: `gamepad.TryRumble(0.8f, 0.4f, TimeSpan.FromSeconds(0.3))`. Not all gamepads can.
+
 A game that looks around with the mouse calls `TrySetRelativeMouseMode` on its window: the mouse is hidden then, and `OnMouseMove` says how far it moves, without an end. `OnFileDropped` is for files that someone drops on the window.
 
 To run a game without a display, for example in CI, set the environment variable `SDL_VIDEODRIVER` to `dummy`: windows and rendering work, but draw to memory.

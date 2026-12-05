@@ -516,6 +516,21 @@ public abstract unsafe partial class Application : Disposable
                     break;
                 }
 
+            case SDL_EventType.SDL_EVENT_TEXT_INPUT:
+                {
+                    HandleTextInputEvent(e.text);
+                    break;
+                }
+
+            case SDL_EventType.SDL_EVENT_FINGER_DOWN:
+            case SDL_EventType.SDL_EVENT_FINGER_MOTION:
+            case SDL_EventType.SDL_EVENT_FINGER_UP:
+            case SDL_EventType.SDL_EVENT_FINGER_CANCELED:
+                {
+                    HandleTouchEvent(e.tfinger);
+                    break;
+                }
+
             case SDL_EventType.SDL_EVENT_MOUSE_ADDED:
                 {
                     OnMouseConnected((int)e.mdevice.which.Data);

@@ -573,6 +573,20 @@ public sealed class GameDriver : IDisposable
     }
 
     /// <summary>
+    ///     Ends a finger's touch as if the system took it away, such as for a gesture of its own, from the next frame.
+    /// </summary>
+    /// <param name="finger">Which finger.</param>
+    /// <param name="x">The distance from the left of the window.</param>
+    /// <param name="y">The distance from its top.</param>
+    public void TouchCancel(
+        int finger,
+        float x,
+        float y)
+    {
+        SendTouch(finger, TestTouchPhase.Cancel, x, y);
+    }
+
+    /// <summary>
     ///     Connects a gamepad. The game is told at the start of the next frame.
     /// </summary>
     /// <returns>The gamepad.</returns>
@@ -789,6 +803,40 @@ public sealed class GameDriver : IDisposable
         return _process.ExitCode;
     }
 
+    internal void Send(
+        TestCommand command,
+        Action<BinaryWriter> write,
+        Action<BinaryReader> readAnswer)
+    {
+        ObjectDisposedException.ThrowIf(_isDisposed, this);
+        if (_isExiting)
+        {
+            throw Exited("The game has exited");
+        }
+
+        string? error = null;
+        Receive(
+            reader =>
+            {
+                _writer.Write((byte)command);
+                write(_writer);
+                _writer.Flush();
+                if (reader.ReadBoolean())
+                {
+                    readAnswer(reader);
+                }
+                else
+                {
+                    error = reader.ReadString();
+                }
+            },
+            "The game exited instead of answering");
+        if (error != null)
+        {
+            throw new InvalidOperationException(error);
+        }
+    }
+
     internal void SendInput(
         TestCommand command,
         int id,
@@ -890,40 +938,6 @@ public sealed class GameDriver : IDisposable
             _process.Kill();
             throw new InvalidOperationException(
                 $"The game has another version of bottlenoselabs.SDL than this test: their protocols are {version} and {TestProtocol.Version}.");
-        }
-    }
-
-    private void Send(
-        TestCommand command,
-        Action<BinaryWriter> write,
-        Action<BinaryReader> readAnswer)
-    {
-        ObjectDisposedException.ThrowIf(_isDisposed, this);
-        if (_isExiting)
-        {
-            throw Exited("The game has exited");
-        }
-
-        string? error = null;
-        Receive(
-            reader =>
-            {
-                _writer.Write((byte)command);
-                write(_writer);
-                _writer.Flush();
-                if (reader.ReadBoolean())
-                {
-                    readAnswer(reader);
-                }
-                else
-                {
-                    error = reader.ReadString();
-                }
-            },
-            "The game exited instead of answering");
-        if (error != null)
-        {
-            throw new InvalidOperationException(error);
         }
     }
 

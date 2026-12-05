@@ -10,17 +10,17 @@ namespace bottlenoselabs.SDL;
 public enum GpuSamplerAddressMode
 {
     /// <summary>
-    ///     TODO.
+    ///     The texture starts again.
     /// </summary>
     Repeat = 0,
 
     /// <summary>
-    ///     TODO.
+    ///     The texture starts again, flipped each time, so that its sides fit.
     /// </summary>
     MirroredRepeat = 1,
 
     /// <summary>
-    ///     TODO.
+    ///     The color at the texture's edge goes on.
     /// </summary>
     ClampToEdge = 2
 }

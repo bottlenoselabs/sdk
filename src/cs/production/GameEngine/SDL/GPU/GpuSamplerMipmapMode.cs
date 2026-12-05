@@ -4,18 +4,18 @@
 namespace bottlenoselabs.SDL;
 
 /// <summary>
-///     TODO.
+///     Defines how a sampler uses the mipmap levels of a texture, which are smaller versions of it for when it's drawn small.
 /// </summary>
 [PublicAPI]
 public enum GpuSamplerMipmapMode
 {
     /// <summary>
-    ///     TODO.
+    ///     Reads the level with the closest size. Where it changes, there can be a visible line.
     /// </summary>
     Nearest,
 
     /// <summary>
-    ///     TODO.
+    ///     Mixes the two levels with the closest sizes, so there's no line.
     /// </summary>
     Linear
 }

@@ -168,9 +168,14 @@ public sealed class InputTests : IDisposable
         var exception = Assert.Throws<InvalidOperationException>(() => _game.TypeText("Hello"));
         Assert.Contains("isn't taking text", exception.Message, StringComparison.Ordinal);
 
-        _game.SendCommand("start text");
+        Assert.Equal("False True True", _game.SendCommand("start text"));
         _game.TypeText("Héllo 👋");
-        AssertEvents("text Héllo 👋");
+        AssertEvents("text Héllo 👋 True");
+
+        // Again, as when the cursor moves
+        Assert.Equal("True True True", _game.SendCommand("start text"));
+        Assert.Equal("False", _game.SendCommand("stop text"));
+        Assert.Throws<InvalidOperationException>(() => _game.TypeText("Hello"));
     }
 
     [Fact]
@@ -228,13 +233,31 @@ public sealed class InputTests : IDisposable
         AssertEvents(
             "mouse move 160,100 by 160,100 mouse -1",
             "mouse down Left 160,100 mouse -1",
-            "finger 1 down 0.5,0.5",
-            "finger 2 down 0.25,0.25",
-            "finger 2 move 0.5,0.25",
+            "finger 1 160,100 1 down",
+            "finger 2 80,50 1 down",
+            "finger 2 160,50 1 move by 80,0",
             "mouse move 160,100 by 0,0 mouse -1",
             "mouse up Left 160,100 mouse -1",
-            "finger 1 up 0.5,0.5",
-            "finger 2 up 0.5,0.25");
+            "finger 1 160,100 0 up",
+            "finger 2 160,50 0 up");
+    }
+
+    [Fact]
+    public void TheSystemCanTakeATouchAway()
+    {
+        _game.TouchDown(0, 10, 20);
+        _game.TouchCancel(0, 10, 30);
+        _game.Step();
+        AssertEvents(
+            "mouse move 10,20 by 10,20 mouse -1",
+            "mouse down Left 10,20 mouse -1",
+            "finger 1 10,20 1 down",
+            "mouse move 10,30 by 0,10 mouse -1",
+            "mouse up Left 10,30 mouse -1",
+            "finger 1 10,30 0 up canceled");
+
+        // It can touch the screen again
+        _game.TouchDown(0, 10, 20);
     }
 
     [Fact]
@@ -272,6 +295,32 @@ public sealed class InputTests : IDisposable
         _game.Step();
         Assert.Contains("gamepad removed Test gamepad 0,0 False 0", _game.SendCommand("events"), StringComparison.Ordinal);
         Assert.Throws<InvalidOperationException>(() => gamepad.ButtonDown(GamepadButton.South));
+    }
+
+    [Fact]
+    public void GamepadsRumble()
+    {
+        var gamepad = _game.ConnectGamepad();
+        _game.Step(2);
+        Assert.Equal(default, gamepad.GetRumble());
+
+        // Too much is as much as it can
+        Assert.Equal("True True True", _game.SendCommand("rumble", "both 1 0.2 60000"));
+        Assert.Equal("True True True", _game.SendCommand("rumble", "triggers 0.4 2 60000"));
+        Assert.Equal(new GameRumble(1, 0.2f, 0.4f, 1), gamepad.GetRumble());
+
+        Assert.Equal("True True True", _game.SendCommand("rumble", "triggers 0 0 0"));
+        Assert.Equal(new GameRumble(1, 0.2f, 0, 0), gamepad.GetRumble());
+
+        // It ends by itself, also if it's shorter than SDL can have it
+        Assert.Equal("True True True", _game.SendCommand("rumble", "both 0.6 0.6 0.1"));
+        Assert.Equal(new GameRumble(0.6f, 0.6f, 0, 0), gamepad.GetRumble());
+        _game.WaitUntil(() => gamepad.GetRumble() == default, TimeSpan.FromSeconds(20));
+
+        gamepad.Disconnect();
+        _game.Step();
+        Assert.Equal("False False False", _game.SendCommand("rumble", "both 1 1 1000"));
+        Assert.Throws<InvalidOperationException>(() => gamepad.GetRumble());
     }
 
     [Fact]

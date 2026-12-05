@@ -89,6 +89,21 @@ public sealed class GameGamepad
     }
 
     /// <summary>
+    ///     Gets how the game lets the gamepad rumble now. Unlike the game's own time, the rumble ends in real time, and only when the game is
+    ///     stepped after that.
+    /// </summary>
+    /// <returns>How strong it is.</returns>
+    public GameRumble GetRumble()
+    {
+        GameRumble rumble = default;
+        _driver.Send(
+            TestCommand.GetRumble,
+            writer => writer.Write(_id),
+            reader => rumble = new GameRumble(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle()));
+        return rumble;
+    }
+
+    /// <summary>
     ///     Disconnects the gamepad, as if its cable was pulled out.
     /// </summary>
     public void Disconnect()
