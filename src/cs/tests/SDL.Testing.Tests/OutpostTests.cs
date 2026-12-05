@@ -149,30 +149,31 @@ public sealed class OutpostTests
     }
 
     [Fact]
-    public void HoldingAltShowsAPointerThatClicksWhereItIs()
+    public void AltShowsAPointerThatClicksWhereItIsUntilItsPressedAgain()
     {
         using var game = Start();
-        game.KeyDown(KeyboardKey.LeftAlt);
+        game.Press(KeyboardKey.LeftAlt);
         game.Step(2);
         var start = GetLook(game);
         var position = game.SendCommand("vent-button").Split(' ').Select(value => float.Parse(value, CultureInfo.InvariantCulture)).ToArray();
 
         game.Click(position[0], position[1]);
-        var look = GetLook(game);
-        game.KeyUp(KeyboardKey.LeftAlt);
+        var lookWithPointer = GetLook(game);
+        game.Press(KeyboardKey.LeftAlt);
         game.Step(2);
+        game.MoveMouseBy(100, 0);
+        game.Step();
 
-        Assert.Equal(start, look);
+        Assert.Equal(start, lookWithPointer);
         Assert.Equal("1", game.SendCommand("vents"));
+        Assert.True(GetLook(game).X > start.X + 0.3f, $"{start} to {GetLook(game)}");
     }
 
-    [Theory]
-    [InlineData(KeyboardKey.Tab)]
-    [InlineData(KeyboardKey.Escape)]
-    public void TheHologramAndThePauseMenuHaveAPointerInstead(KeyboardKey opening)
+    [Fact]
+    public void ThePauseMenuHasAPointerInstead()
     {
         using var game = Start();
-        game.Press(opening);
+        game.Press(KeyboardKey.Escape);
         game.Step(2);
         var start = GetLook(game);
 
@@ -180,6 +181,61 @@ public sealed class OutpostTests
         game.Step();
 
         Assert.Equal(start, GetLook(game));
+    }
+
+    [Fact]
+    public void TheMouseStillLooksAroundWhileTheHologramIsOpen()
+    {
+        using var game = Start();
+        game.Press(KeyboardKey.Tab);
+        game.Step(2);
+        var start = GetLook(game);
+
+        game.MoveMouseBy(100, -50);
+        game.Step();
+
+        Assert.True(GetLook(game).X > start.X + 0.3f, $"{start} to {GetLook(game)}");
+        Assert.Equal("MEDKIT", game.SendCommand("focused"));
+    }
+
+    [Fact]
+    public void QAndESwitchTheHologramsTabsInsteadOfTurning()
+    {
+        using var game = Start();
+        game.Press(KeyboardKey.Tab);
+        game.Step(2);
+        var start = GetLook(game);
+
+        game.Press(KeyboardKey.E);
+        game.Step(2);
+        var afterE = game.SendCommand("focused");
+        game.Press(KeyboardKey.Q);
+        game.Step(2);
+
+        Assert.Equal("VITALITY", afterE);
+        Assert.Equal("MEDKIT", game.SendCommand("focused"));
+        Assert.Equal(start, GetLook(game));
+    }
+
+    [Fact]
+    public void TheHologramStaysWhereItIsUntilThePlayerTurnsAway()
+    {
+        using var game = Start();
+        game.Press(KeyboardKey.Tab);
+        game.Step(2);
+        var start = GetHologramYaw(game);
+
+        // About 0.2 radians: looking past it
+        game.MoveMouseBy(50, 0);
+        game.Step(10);
+        var afterLookingPast = GetHologramYaw(game);
+
+        // About 1.2 radians: turned away, so it follows
+        game.MoveMouseBy(250, 0);
+        game.Step(90);
+
+        Assert.Equal(start, afterLookingPast);
+        Assert.True(MathF.Abs(GetHologramYaw(game) - GetLook(game).X) < 0.05f, $"{GetHologramYaw(game)} and {GetLook(game).X}");
     }
 
     [Fact]
@@ -389,6 +445,11 @@ public sealed class OutpostTests
             game.MoveMouseBy(offset.X * mousePerWindowPixel, offset.Y * mousePerWindowPixel);
             game.Step();
         }
+    }
+
+    private static float GetHologramYaw(GameDriver game)
+    {
+        return float.Parse(game.SendCommand("hologram-yaw"), CultureInfo.InvariantCulture);
     }
 
     // How far the player has turned to the right, and looks up, in radians

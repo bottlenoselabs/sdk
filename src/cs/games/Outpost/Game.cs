@@ -95,17 +95,22 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         }
 
         _ui.HandleEvent(e);
-        var isNorthButton = (SDL_EventType)e.type == SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_DOWN &&
-                            (SDL_GamepadButton)e.gbutton.button == SDL_GamepadButton.SDL_GAMEPAD_BUTTON_NORTH;
-        if (isNorthButton && !_pauseMenu.IsOpen)
+        if ((SDL_EventType)e.type != SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_DOWN || _pauseMenu.IsOpen)
         {
-            _hologram.Toggle(_ui);
+            return;
         }
 
-        // Keys let go of in another window would stay down
-        if ((SDL_EventType)e.type == SDL_EventType.SDL_EVENT_WINDOW_FOCUS_LOST)
+        // The north button opens and closes the hologram, and the shoulder buttons switch its tabs, as Q and E do
+        switch ((SDL_GamepadButton)e.gbutton.button)
         {
-            _isPointing = false;
+            case SDL_GamepadButton.SDL_GAMEPAD_BUTTON_NORTH:
+                _hologram.Toggle(_ui);
+                break;
+            case SDL_GamepadButton.SDL_GAMEPAD_BUTTON_LEFT_SHOULDER or SDL_GamepadButton.SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER when _hologram.IsOpen:
+                _hologram.ShowNextTab(_ui);
+                break;
+            default:
+                break;
         }
     }
 
@@ -144,8 +149,14 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
             case KeyboardKey.Tab when _ui != null && !_pauseMenu.IsOpen:
                 _hologram.Toggle(_ui);
                 break;
+            // A pointer until it's pressed again, to click anything, such as the terminal's screen from the side
             case KeyboardKey.LeftAlt:
-                _isPointing = true;
+                _isPointing = !_isPointing;
+                break;
+
+            // While the hologram is open, Q and E switch its tabs: the mouse turns
+            case KeyboardKey.Q or KeyboardKey.E when _ui != null && _hologram.IsOpen && !_pauseMenu.IsOpen:
+                _hologram.ShowNextTab(_ui);
                 break;
             case KeyboardKey.Q or KeyboardKey.E or KeyboardKey.W or KeyboardKey.A or KeyboardKey.S or KeyboardKey.D:
                 SetMoveKey(e.Key, true);
@@ -157,20 +168,14 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
 
     protected override void OnKeyUp(in KeyboardEvent e)
     {
-        if (e.Key == KeyboardKey.LeftAlt)
-        {
-            _isPointing = false;
-        }
-
         SetMoveKey(e.Key, false);
     }
 
     protected override void OnUpdate(TimeSpan deltaTime)
     {
-        // The mouse looks around, and clicks what's in the middle of the screen. Holding Left Alt shows a pointer instead, to click
-        // anywhere, such as on the terminal's screen from the side; and the hologram, which turns with the player, and the pause menu
-        // have one
-        var isMouseLooking = !_pauseMenu.IsOpen && !_hologram.IsOpen && !_isPointing;
+        // The mouse looks around, also while the hologram is open, and clicks what's in the middle of the screen. Left Alt shows a
+        // pointer instead, until it's pressed again, and the pause menu has one
+        var isMouseLooking = !_pauseMenu.IsOpen && !_isPointing;
         if (_window.IsRelativeMouseMode != isMouseLooking)
         {
             _window.TrySetRelativeMouseMode(isMouseLooking);
@@ -186,7 +191,11 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
 
         var turnDirection = Direction(_isTurningLeft, _isTurningRight);
         var walkDirection = new Vector2(Direction(_isWalkingLeft, _isWalkingRight), Direction(_isWalkingBack, _isWalkingForward));
-        _camera.Turn(turnDirection, deltaTime);
+        if (!_hologram.IsOpen)
+        {
+            _camera.Turn(turnDirection, deltaTime);
+        }
+
         if (_rightStick.Length() > StickDeadZone)
         {
             _camera.Look(_rightStick * StickLookSpeed * (float)deltaTime.TotalSeconds);
@@ -225,6 +234,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         {
             "focused" => _focused ?? "none",
             "hologram" => _hologram.IsOpen ? "open" : "closed",
+            "hologram-yaw" => _hologram.Yaw.ToString(CultureInfo.InvariantCulture),
             "pause" => _pauseMenu.IsOpen ? "open" : "closed",
             "cursor" => Cursor == _cursor && _cursor != null ? "pointer" : "usual",
             "look" => string.Create(CultureInfo.InvariantCulture, $"{_camera.Yaw} {_camera.Pitch}"),
@@ -279,7 +289,8 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         // Under the HUD, so it's always readable
         ScreenEffects.Describe(ui, _station, _settings, screenSize);
         _hud.Describe(ui, _station, _settings, _icons!, screenSize, _pauseMenu.IsOpen ? TimeSpan.Zero : deltaTime);
-        _hologram.Describe(ui, _station, _icons!, _camera, viewProjection, ref _focused);
+        var isMouseLooking = _window.IsRelativeMouseMode || _pauseMenu.IsOpen;
+        _hologram.Describe(ui, _station, _icons!, _camera, viewProjection, isMouseLooking, deltaTime, ref _focused);
         if (_pauseMenu.Describe(ui, _settings, screenSize, ref _focused))
         {
             Exit();
