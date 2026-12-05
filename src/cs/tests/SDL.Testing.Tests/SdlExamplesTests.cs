@@ -609,7 +609,7 @@ public sealed class SdlExamplesTests
         camera.Approve();
         game.Step(3);
         screenshot = game.TakeScreenshot();
-        Assert.Contains(game.Output, line => line.Contains("Camera use approved by user!", StringComparison.Ordinal));
+        WaitForOutput(game, "Camera use approved by user!");
         Assert.Equal((320, 200), (screenshot.Width, screenshot.Height));
         Assert.Equal(160 * 200, Count(screenshot.Crop(0, 0, 160, 200), Red));
         Assert.Equal(160 * 200, Count(screenshot.Crop(160, 0, 160, 200), Green));
@@ -632,7 +632,7 @@ public sealed class SdlExamplesTests
         camera.AddFrame(320, 200, CreatePixels(320, 200, Green, Green));
         game.Step();
         Assert.Equal(320 * 200, Count(game.TakeScreenshot(), Green));
-        Assert.Equal(2, game.Output.Count(line => line.Contains("Camera use approved by user!", StringComparison.Ordinal)));
+        WaitForOutput(game, "Camera use approved by user!", 2);
     }
 
     [Fact]
@@ -655,7 +655,7 @@ public sealed class SdlExamplesTests
         camera.Deny();
         game.Step();
         AssertFailed(game);
-        Assert.Contains(game.Output, line => line.Contains("Camera use denied by user!", StringComparison.Ordinal));
+        WaitForOutput(game, "Camera use denied by user!");
 
         game.Press(KeyboardKey.Number2);
         Assert.Equal("(pen 1) DrawingLines", GetTitle(game));
@@ -1246,6 +1246,21 @@ public sealed class SdlExamplesTests
         Assert.NotEqual(0, CountNotBlack(screenshot.Crop(0, 0, 640, 12)));
         game.Step(10);
         Assert.Equal(0, CountNotBlack(game.TakeScreenshot().Crop(0, 0, 640, 5)));
+    }
+
+    // The game writes its log in the background, so a line can come after the frame that it's from
+    private static void WaitForOutput(
+        GameDriver game,
+        string text,
+        int count = 1)
+    {
+        game.WaitUntil(() => CountLines() >= count, TimeSpan.FromSeconds(20));
+        Assert.Equal(count, CountLines());
+
+        int CountLines()
+        {
+            return game.Output.Count(line => line.Contains(text, StringComparison.Ordinal));
+        }
     }
 
     private static string GetTitle(GameDriver game)
