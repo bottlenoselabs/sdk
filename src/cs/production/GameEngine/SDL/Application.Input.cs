@@ -9,6 +9,9 @@ public abstract unsafe partial class Application
     private readonly List<Joystick> _joysticks = [];
     private readonly List<Gamepad> _gamepads = [];
 
+    // From the events, and not from SDL, so that a test's keys are in it too
+    private readonly HashSet<KeyboardButton> _pressedButtons = [];
+
     /// <summary>
     ///     Gets the joysticks that are connected, the first one first. Gamepads are in it too. It's empty until <see cref="OnStart" /> is done.
     /// </summary>
@@ -177,6 +180,11 @@ public abstract unsafe partial class Application
     /// <param name="e">The event.</param>
     protected virtual void OnPenAxisChanged(in PenAxisEvent e)
     {
+    }
+
+    internal bool IsButtonDown(KeyboardButton button)
+    {
+        return _pressedButtons.Contains(button);
     }
 
     private void HandleFileDropEvent(in SDL_DropEvent e)

@@ -110,6 +110,11 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
         Add($"mouse up {e.MouseButton} {Format(e.Position)}{FormatId("mouse", e.MouseId)}");
     }
 
+    protected override void OnMouseWheel(in MouseWheelEvent e)
+    {
+        Add($"wheel {Format(e.Amount)} at {Format(e.Position)}{FormatId("mouse", e.MouseId)}{(e.Window == _window ? string.Empty : " in another window")}");
+    }
+
     protected override void OnJoystickConnected(Joystick joystick)
     {
         if (!joystick.IsGamepad)
@@ -217,9 +222,6 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
             case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN when e.button.clicks > 1:
                 Add($"click {e.button.clicks}");
                 break;
-            case SDL_EventType.SDL_EVENT_MOUSE_WHEEL:
-                Add($"wheel {Format(new Vector2(e.wheel.x, e.wheel.y))} at {Format(new Vector2(e.wheel.mouse_x, e.wheel.mouse_y))}");
-                break;
             case SDL_EventType.SDL_EVENT_TEXT_INPUT:
                 Add($"text {CString.ToString(e.text.text)}");
                 break;
@@ -289,6 +291,8 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
             case "ball and battery":
                 SendBallAndBattery(Joysticks[0]);
                 return string.Empty;
+            case "is button down":
+                return $"{Keyboard.IsButtonDown(Enum.Parse<KeyboardButton>(argument))}";
             case "keyboard":
                 return TestKeyboard();
             case "relative mouse":
