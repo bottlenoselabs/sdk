@@ -4,7 +4,8 @@
 namespace bottlenoselabs.SDL;
 
 /// <summary>
-///     What's the same for all keyboards. What's pressed is in <see cref="Application.OnKeyDown" /> and <see cref="Application.OnKeyUp" />.
+///     What's the same for all keyboards. When a button is pressed or released, <see cref="Application.OnKeyDown" /> or
+///     <see cref="Application.OnKeyUp" /> is called.
 /// </summary>
 [PublicAPI]
 public static unsafe class Keyboard
@@ -23,6 +24,19 @@ public static unsafe class Keyboard
                 Error.NativeFunctionFailed(nameof(SDL_SetHint));
             }
         }
+    }
+
+    /// <summary>
+    ///     Gets a value indicating whether a button is held down now, such as to walk while it is. For what happens once when it's pressed, use
+    ///     <see cref="Application.OnKeyDown" />: a button that's pressed and released between two frames is never down here.
+    /// </summary>
+    /// <param name="button">The button. With several keyboards, it's the same one on any of them.</param>
+    /// <returns>
+    ///     <c>true</c> if it's down; otherwise, <c>false</c>, also while the application's windows don't have the focus.
+    /// </returns>
+    public static bool IsButtonDown(KeyboardButton button)
+    {
+        return Application._current?.IsButtonDown(button) ?? false;
     }
 
     /// <summary>
