@@ -1,6 +1,6 @@
 # bottlenoselabs.Assetyard
 
-Cooks a game's assets: from the files you edit, in `Assets/Raw`, to the files the game loads, in `Assets/Cooked`. Once, or each time you save one while the game runs. It cooks shaders and 3D models; files with nothing to cook are copied as they are.
+Cooks a game's assets: from the files you edit, in `Assets/Raw`, to the files the game loads, in `Assets/Cooked`. Once, or each time you save one while the game runs. It cooks shaders, 3D models and fonts; files with nothing to cook are copied as they are.
 
 ## Install
 
@@ -125,10 +125,26 @@ Assetyard doesn't include Blender. It looks for it in `PATH`, then in the usual 
 
 To load a cooked model in a game that uses SDL, use [`bottlenoselabs.SDL.Models3D.Gltf`](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/GameEngine/SDL.Models3D.Gltf/README.md), from the [bottlenoselabs.GameEngine](https://www.nuget.org/packages/bottlenoselabs.GameEngine) package.
 
+## Fonts
+
+Put `.ttf` and `.otf` fonts in `Assets/Raw`, so `Fonts/Title.ttf` becomes `Fonts/Title.font`. A cooked font has the font itself, and its glyphs as multi-channel signed distance fields ([MSDF](https://github.com/Chlumsky/msdfgen)): images that stay sharp at any size, also on surfaces in 3D. The game engine will draw them; that's coming in a later version.
+
+It has the glyphs of English and most languages of Western Europe: Unicode's Basic Latin and Latin-1 Supplement, those that the font has. To add more, put them in a `.font.json` file with the same name, here `Fonts/Title.font.json`:
+
+```json
+{ "characters": "ĀāĂăĄą€→" }
+```
+
+- Assetyard says which of those the font doesn't have.
+- Glyphs are drawn with sharp corners, except where a glyph's outlines overlap, as they often do in variable fonts: there, the corners would have flaws. Assetyard rounds that glyph's corners instead, and says which glyphs it did that for. A font editor can merge the outlines, such as FontForge's **Element > Overlap > Remove Overlap**.
+- Font collections (`.ttc`) aren't cooked: save each font in its own file.
+
+The cooked file has the font in it, so ship the font's license with your game.
+
 ## Platforms
 
-Windows, macOS and Linux, x64 and Arm64. `dotnet tool install` downloads only your platform's package, which carries [SDL_shadercross](https://github.com/libsdl-org/SDL_shadercross) to compile shaders.
+Windows, macOS and Linux, x64 and Arm64. `dotnet tool install` downloads only your platform's package, which carries [SDL_shadercross](https://github.com/libsdl-org/SDL_shadercross) to compile shaders, and [msdf-atlas-gen](https://github.com/Chlumsky/msdf-atlas-gen) to cook fonts.
 
-Licenses: Assetyard is MIT, and so is [Roslyn](https://github.com/dotnet/roslyn), which reads shaders in C#. SDL_shadercross and SDL are zlib, SPIRV-Cross is Apache 2.0, and DirectXShaderCompiler is LLVM's University of Illinois/NCSA license. Their texts are in the tool's `Licenses/` and `shadercross/licenses/` folders. The shaders and models you cook are yours: none of these licenses apply to them.
+Licenses: Assetyard is MIT, and so is [Roslyn](https://github.com/dotnet/roslyn), which reads shaders in C#. SDL_shadercross and SDL are zlib, SPIRV-Cross is Apache 2.0, and DirectXShaderCompiler is LLVM's University of Illinois/NCSA license. msdf-atlas-gen and msdfgen are MIT, and FreeType, in it, has its own license. Their texts are in the tool's `Licenses/`, `shadercross/licenses/` and `msdf-atlas-gen/licenses/` folders. The shaders, models and fonts you cook are yours: none of these licenses apply to them.
 
 Built by [bottlenoselabs/sdk](https://github.com/bottlenoselabs/sdk).

@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Builds the SDL_shadercross command line tool from the ext/SDL_shadercross submodule into lib/shadercross/<platform>/, with the
-# libraries it needs next to it, so the folder works wherever it's copied. bottlenoselabs.Sdk.GameApp runs the tool when a game
-# builds, to compile HLSL shaders to SPIR-V (Vulkan), MSL (Metal) and DXIL (Direct3D 12).
+# Builds the SDL_shadercross command line tool from the ext/SDL_shadercross submodule into lib/<runtime identifier>/SDL_shadercross/,
+# with the libraries it needs next to it, so the folder works wherever it's copied. Assetyard runs the tool to compile HLSL shaders to
+# SPIR-V (Vulkan), MSL (Metal) and DXIL (Direct3D 12), and bottlenoselabs.SDL.ShaderCross.Native packs the libraries, for apps that
+# compile shaders while they run.
 #
-# Usage: ext/build-shadercross.sh [platform]
-#   win-x64, win-arm64, osx, linux-x64 or linux-arm64. Defaults to this computer's. `osx` is one universal build for Apple Silicon
-#   and Intel Macs. Each operating system can only build for itself; Windows can build for both x64 and Arm64.
+# Usage: ext/build-shadercross.sh [runtime identifier]
+#   The runtime identifier defaults to this computer's, for example osx-arm64. Each operating system can only build for itself;
+#   Windows and macOS can also build for their other CPU architecture (win-x64 and win-arm64, osx-x64 and osx-arm64). An Intel Mac
+#   build on an Apple Silicon Mac needs Rosetta, which runs the tools that DirectXShaderCompiler builds to build itself.
 #
 # DirectXShaderCompiler (DXC): Microsoft's prebuilt binaries on Windows. Elsewhere DXC is built from source, which takes a long
 # time (more than 10 minutes on a fast computer): Microsoft publishes none for macOS or Linux Arm64, and its Linux x64 build needs
@@ -24,19 +26,17 @@ macos_minimum_version="15.0"
 
 # shellcheck source=src/bash/host-rid.sh
 source "$root/src/bash/host-rid.sh"
-default_platform="$HOST_RID"
-[[ "$HOST_RID_OS" == "osx" ]] && default_platform="osx"
-platform="${1:-$default_platform}"
-if [[ "${platform%%-*}" != "$HOST_RID_OS" ]]; then
-    echo "Can't build $platform on this computer ($HOST_RID); build it on its own operating system" >&2
+rid="${1:-$HOST_RID}"
+if [[ "${rid%%-*}" != "$HOST_RID_OS" ]]; then
+    echo "Can't build $rid on this computer ($HOST_RID); build it on its own operating system" >&2
     exit 1
 fi
 
 # Built from source or downloaded: see the comment at the top
-case "$platform" in
+case "$rid" in
     win-x64 | win-arm64) vendored=OFF ;;
-    osx | linux-x64 | linux-arm64) vendored=ON ;;
-    *) echo "Unsupported platform: $platform (expected win-x64, win-arm64, osx, linux-x64 or linux-arm64)" >&2; exit 1 ;;
+    osx-x64 | osx-arm64 | linux-x64 | linux-arm64) vendored=ON ;;
+    *) echo "Unsupported runtime identifier: $rid" >&2; exit 1 ;;
 esac
 
 if [[ ! -f "$sdl_source_dir/CMakeLists.txt" || ! -f "$source_dir/external/SPIRV-Cross/CMakeLists.txt" ]] ||
@@ -57,23 +57,24 @@ command -v cmake > /dev/null || { echo "CMake is not installed" >&2; exit 1; }
 jobs="${BUILD_JOBS:-$(getconf _NPROCESSORS_ONLN 2> /dev/null || echo "${NUMBER_OF_PROCESSORS:-4}")}"
 
 cmake_flags=(-D CMAKE_BUILD_TYPE=Release)
-case "$platform" in
+case "$rid" in
     win-x64) cmake_flags+=(-A x64) ;;
     win-arm64) cmake_flags+=(-A ARM64) ;;
-    osx) cmake_flags+=(-D "CMAKE_OSX_ARCHITECTURES=arm64;x86_64" -D CMAKE_OSX_DEPLOYMENT_TARGET="$macos_minimum_version") ;;
+    osx-x64) cmake_flags+=(-D CMAKE_OSX_ARCHITECTURES=x86_64 -D CMAKE_OSX_DEPLOYMENT_TARGET="$macos_minimum_version") ;;
+    osx-arm64) cmake_flags+=(-D CMAKE_OSX_ARCHITECTURES=arm64 -D CMAKE_OSX_DEPLOYMENT_TARGET="$macos_minimum_version") ;;
 esac
 
-build_dir="$root/ext/.build/shadercross-$platform"
+build_dir="$root/ext/.build/SDL_shadercross-$rid"
 prefix="$build_dir/install"
-output_dir="$root/lib/shadercross/$platform"
+output_dir="$root/lib/$rid/SDL_shadercross"
 rm -rf "$build_dir" "$output_dir"
 mkdir -p "$build_dir" "$output_dir"
 start=$SECONDS
 
 # 1. SDL, which the tool uses for files and logging. Linux: no video or audio libraries needed
-echo "== Building SDL for $platform"
+echo "== Building SDL for $rid"
 sdl_flags=(-D SDL_SHARED=ON -D SDL_STATIC=OFF -D SDL_TEST_LIBRARY=OFF -D SDL_TESTS=OFF -D SDL_EXAMPLES=OFF)
-[[ "$platform" == linux-* ]] && sdl_flags+=(-D SDL_UNIX_CONSOLE_BUILD=ON)
+[[ "$rid" == linux-* ]] && sdl_flags+=(-D SDL_UNIX_CONSOLE_BUILD=ON)
 cmake -S "$sdl_source_dir" -B "$build_dir/SDL" -D CMAKE_INSTALL_PREFIX="$prefix" "${cmake_flags[@]}" "${sdl_flags[@]}"
 cmake --build "$build_dir/SDL" --config Release --parallel "$jobs"
 cmake --install "$build_dir/SDL" --config Release
@@ -109,15 +110,15 @@ cmake --build "$build_dir/SDL_shadercross" --config Release --parallel "$jobs"
 cmake --install "$build_dir/SDL_shadercross" --config Release
 
 # 4. The tool and the libraries it loads, in one folder
-echo "== Collecting into lib/shadercross/$platform"
+echo "== Collecting into lib/$rid/SDL_shadercross"
 dxc_dir="$source_dir/external/DirectXShaderCompiler-binaries"
-case "$platform" in
+case "$rid" in
     win-*)
-        arch="${platform#win-}"
+        arch="${rid#win-}"
         cp -f "$prefix/bin/shadercross.exe" "$prefix"/bin/*.dll "$output_dir/"
         cp -f "$dxc_dir/windows/bin/$arch/dxcompiler.dll" "$dxc_dir/windows/bin/$arch/dxil.dll" "$output_dir/"
         ;;
-    osx)
+    osx-*)
         cp -f "$prefix/bin/shadercross" "$output_dir/"
         # Every library the tool loads through @rpath, and the ones those load, under the name they're loaded by
         queue=("$output_dir/shadercross")
@@ -146,7 +147,6 @@ case "$platform" in
         for file in "$output_dir"/*; do
             while read -r rpath; do
                 install_name_tool -delete_rpath "$rpath" "$file"
-            # Universal files list each path once per architecture; deleting it once removes it from both
             done < <(otool -l "$file" | awk '/cmd LC_RPATH/ { getline; getline; print $2 }' | sort -u)
             install_name_tool -add_rpath "@loader_path" "$file"
             # Changing load commands breaks the signature; re-sign, or macOS refuses to load the file

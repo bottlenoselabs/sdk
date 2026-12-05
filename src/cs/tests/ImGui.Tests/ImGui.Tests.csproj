@@ -12,7 +12,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <None Include="$(_ImGuiLibraryDirectory)/*dcimgui.*" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(_ImGuiLibraryDirectory)/imgui/*dcimgui.*" CopyToOutputDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 
   <ItemGroup>

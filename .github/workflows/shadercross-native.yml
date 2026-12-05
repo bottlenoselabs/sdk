@@ -1,12 +1,13 @@
 # Builds the SDL_shadercross command line tool and libraries for every platform from the ext/SDL_shadercross submodule, with
 # ext/build-shadercross.sh, checks them with ext/test-shadercross.sh, and uploads each as an artifact named
-# `shadercross-native-<platform>` holding lib/shadercross/<platform>/. Used by this repository's main workflow.
+# `SDL_shadercross-native-<runtime identifier>` holding lib/<runtime identifier>/SDL_shadercross/, like native-library.yml. Used by this
+# repository's main workflow.
 #
 # Each platform is only built when its inputs change: the SDL_shadercross commit and the build script. A finished build comes from,
 # in order:
 #   1. the store: an asset of the `native-builds` release (ext/native-store.sh), which never expires and every branch can read;
 #   2. an Actions cache, which GitHub deletes after 7 days unused;
-#   3. a build, which is slow: DirectXShaderCompiler is built from source for macOS (about 40 minutes) and Linux.
+#   3. a build, which is slow: DirectXShaderCompiler is built from source for macOS (about 40 minutes each) and Linux.
 # Every build is saved to the cache, each platform on its own, even if another platform fails. Runs on the default branch also put
 # builds into the store, including ones they found only in the cache. Pull requests only read the store, so code that wasn't
 # reviewed never puts binaries there.
@@ -60,11 +61,11 @@ jobs:
           SHADERCROSS_COMMIT="$(git ls-tree HEAD ext/SDL_shadercross | awk '{ print $3 }')"
 
           keys='{}'; assets='{}'; found='[]'; missing='[]'; build='[]'; linux_build='[]'
-          for platform in win-x64 win-arm64 osx linux-x64 linux-arm64; do
-            key="shadercross-native-$platform-ubuntu22.04-$SHADERCROSS_COMMIT-$BUILD_SCRIPT_HASH"
-            asset="$(./ext/native-store.sh asset-name shadercross-native "$platform" "$key")"
-            keys="$(jq -c --arg p "$platform" --arg k "$key" '. + {($p): $k}' <<< "$keys")"
-            assets="$(jq -c --arg p "$platform" --arg a "$asset" '. + {($p): $a}' <<< "$assets")"
+          for rid in win-x64 win-arm64 osx-x64 osx-arm64 linux-x64 linux-arm64; do
+            key="SDL_shadercross-native-$rid-ubuntu22.04-$SHADERCROSS_COMMIT-$BUILD_SCRIPT_HASH"
+            asset="$(./ext/native-store.sh asset-name SDL_shadercross-native "$rid" "$key")"
+            keys="$(jq -c --arg p "$rid" --arg k "$key" '. + {($p): $k}' <<< "$keys")"
+            assets="$(jq -c --arg p "$rid" --arg a "$asset" '. + {($p): $a}' <<< "$assets")"
             source=""
             if ./ext/native-store.sh has "$asset"; then
               source=store
@@ -78,20 +79,20 @@ jobs:
               done
             fi
             if [[ -n "$source" ]]; then
-              echo "$platform: from the $source ($asset, $key)"
-              found="$(jq -c --arg p "$platform" --arg s "$source" '. + [{platform: $p, source: $s}]' <<< "$found")"
+              echo "$rid: from the $source ($asset, $key)"
+              found="$(jq -c --arg p "$rid" --arg s "$source" '. + [{rid: $p, source: $s}]' <<< "$found")"
             else
-              echo "$platform: not cached, will build ($key)"
-              missing="$(jq -c --arg p "$platform" '. + [$p]' <<< "$missing")"
+              echo "$rid: not cached, will build ($key)"
+              missing="$(jq -c --arg p "$rid" '. + [$p]' <<< "$missing")"
               # Where it builds: the runner, and the SDL_shadercross submodules it needs (Windows uses Microsoft's prebuilt DXC)
-              case "$platform" in
+              case "$rid" in
                 win-*) runner=windows-latest; submodules=external/SPIRV-Cross ;;
-                osx) runner=macos-latest; submodules=--recursive ;;
+                osx-*) runner=macos-latest; submodules=--recursive ;;
                 linux-x64) runner=ubuntu-latest; submodules=--recursive ;;
                 linux-arm64) runner=ubuntu-24.04-arm; submodules=--recursive ;;
               esac
-              entry="$(jq -nc --arg p "$platform" --arg os "$runner" --arg s "$submodules" '{platform: $p, os: $os, submodules: $s}')"
-              if [[ "$platform" == linux-* ]]; then
+              entry="$(jq -nc --arg p "$rid" --arg os "$runner" --arg s "$submodules" '{rid: $p, os: $os, submodules: $s}')"
+              if [[ "$rid" == linux-* ]]; then
                 linux_build="$(jq -c --argjson e "$entry" '. + [$e]' <<< "$linux_build")"
               else
                 build="$(jq -c --argjson e "$entry" '. + [$e]' <<< "$build")"
@@ -126,8 +127,8 @@ jobs:
         shell: bash
     env:
       GH_TOKEN: ${{ github.token }}
-      PLATFORM: ${{ matrix.platform }}
-      ASSET: ${{ fromJSON(needs.lookup-job.outputs.assets)[matrix.platform] }}
+      RID: ${{ matrix.rid }}
+      ASSET: ${{ fromJSON(needs.lookup-job.outputs.assets)[matrix.rid] }}
     steps:
 
       - name: "Clone Git repository"
@@ -135,21 +136,21 @@ jobs:
 
       - name: "From the store"
         if: ${{ matrix.source == 'store' }}
-        run: ./ext/native-store.sh download "$ASSET" "lib/shadercross/$PLATFORM"
+        run: ./ext/native-store.sh download "$ASSET" "lib/$RID/SDL_shadercross"
 
       - name: "From the cache"
         if: ${{ matrix.source == 'cache' }}
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: "lib/shadercross/${{ matrix.platform }}"
-          key: ${{ fromJSON(needs.lookup-job.outputs.keys)[matrix.platform] }}
+          path: "lib/${{ matrix.rid }}/SDL_shadercross"
+          key: ${{ fromJSON(needs.lookup-job.outputs.keys)[matrix.rid] }}
           fail-on-cache-miss: true
 
       - name: "Upload"
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: "shadercross-native-${{ matrix.platform }}"
-          path: "lib/shadercross/${{ matrix.platform }}"
+          name: "SDL_shadercross-native-${{ matrix.rid }}"
+          path: "lib/${{ matrix.rid }}/SDL_shadercross"
           if-no-files-found: error
 
       - name: "Into the store"
@@ -157,8 +158,8 @@ jobs:
         # lose the executable permission; the store's .tar.gz keeps it
         if: ${{ matrix.source == 'cache' && github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
         run: |
-          [[ -f "lib/shadercross/$PLATFORM/shadercross" ]] && chmod +x "lib/shadercross/$PLATFORM/shadercross"
-          ./ext/native-store.sh upload "$ASSET" "lib/shadercross/$PLATFORM"
+          [[ -f "lib/$RID/SDL_shadercross/shadercross" ]] && chmod +x "lib/$RID/SDL_shadercross/shadercross"
+          ./ext/native-store.sh upload "$ASSET" "lib/$RID/SDL_shadercross"
 
   # Windows and macOS platforms that aren't stored or cached; Linux is built in linux-build-job
   build-job:
@@ -166,7 +167,7 @@ jobs:
     needs: [lookup-job]
     if: ${{ needs.lookup-job.outputs.build != '[]' }}
     runs-on: ${{ matrix.os }}
-    # macOS builds DirectXShaderCompiler from source, for both Apple Silicon and Intel
+    # macOS builds DirectXShaderCompiler from source
     timeout-minutes: 150
     strategy:
       fail-fast: false
@@ -188,23 +189,29 @@ jobs:
           # shellcheck disable=SC2086 # SUBMODULES is either a path or --recursive
           git -C ext/SDL_shadercross submodule update --init --depth 1 $SUBMODULES
 
+      - name: "Install Rosetta"
+        # The Intel Mac build runs on an Apple Silicon runner: DirectXShaderCompiler builds tools for Intel that it runs to build itself,
+        # and the test runs the tool
+        if: ${{ matrix.rid == 'osx-x64' }}
+        run: sudo /usr/sbin/softwareupdate --install-rosetta --agree-to-license
+
       - name: "Build"
         env:
-          PLATFORM: ${{ matrix.platform }}
-        run: ./ext/build-shadercross.sh "$PLATFORM"
+          RID: ${{ matrix.rid }}
+        run: ./ext/build-shadercross.sh "$RID"
 
       - name: "Test"
         # An Arm64 Windows build can't run on an x64 runner
-        if: ${{ matrix.platform != 'win-arm64' }}
+        if: ${{ matrix.rid != 'win-arm64' }}
         env:
-          PLATFORM: ${{ matrix.platform }}
-        run: ./ext/test-shadercross.sh "$PLATFORM"
+          RID: ${{ matrix.rid }}
+        run: ./ext/test-shadercross.sh "$RID"
 
       - name: "Upload"
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: "shadercross-native-${{ matrix.platform }}"
-          path: "lib/shadercross/${{ matrix.platform }}"
+          name: "SDL_shadercross-native-${{ matrix.rid }}"
+          path: "lib/${{ matrix.rid }}/SDL_shadercross"
           if-no-files-found: error
 
   # Linux platforms that aren't stored or cached
@@ -248,31 +255,31 @@ jobs:
 
       - name: "Build"
         env:
-          PLATFORM: ${{ matrix.platform }}
-        run: ./ext/build-shadercross.sh "$PLATFORM"
+          RID: ${{ matrix.rid }}
+        run: ./ext/build-shadercross.sh "$RID"
 
       - name: "Test"
         env:
-          PLATFORM: ${{ matrix.platform }}
-        run: ./ext/test-shadercross.sh "$PLATFORM"
+          RID: ${{ matrix.rid }}
+        run: ./ext/test-shadercross.sh "$RID"
 
       - name: "Check glibc"
         env:
-          PLATFORM: ${{ matrix.platform }}
+          RID: ${{ matrix.rid }}
         run: |
           # The newest glibc symbol version any file needs; it must not exceed Ubuntu 22.04's, like native-library.yml
-          NEWEST="$(cat lib/shadercross/"$PLATFORM"/shadercross lib/shadercross/"$PLATFORM"/*.so* | grep -aoE 'GLIBC_2\.[0-9]+(\.[0-9]+)?' | sort -uV | tail -n 1)"
-          echo "lib/shadercross/$PLATFORM needs up to $NEWEST"
+          NEWEST="$(cat lib/"$RID"/SDL_shadercross/shadercross lib/"$RID"/SDL_shadercross/*.so* | grep -aoE 'GLIBC_2\.[0-9]+(\.[0-9]+)?' | sort -uV | tail -n 1)"
+          echo "lib/$RID/SDL_shadercross needs up to $NEWEST"
           if [[ "$(printf '%s\n' "$NEWEST" GLIBC_2.35 | sort -V | tail -n 1)" != "GLIBC_2.35" ]]; then
-            echo "::error::lib/shadercross/$PLATFORM needs $NEWEST, newer than glibc 2.35; it won't run on older Linux distributions"
+            echo "::error::lib/$RID/SDL_shadercross needs $NEWEST, newer than glibc 2.35; it won't run on older Linux distributions"
             exit 1
           fi
 
       - name: "Upload"
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: "shadercross-native-${{ matrix.platform }}"
-          path: "lib/shadercross/${{ matrix.platform }}"
+          name: "SDL_shadercross-native-${{ matrix.rid }}"
+          path: "lib/${{ matrix.rid }}/SDL_shadercross"
           if-no-files-found: error
 
   # Each platform that was built and passed, saved on its own, from Linux, even if another platform failed: to the cache, and on
@@ -288,7 +295,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: ${{ fromJSON(needs.lookup-job.outputs.missing) }}
+        rid: ${{ fromJSON(needs.lookup-job.outputs.missing) }}
     steps:
 
       - name: "Clone Git repository"
@@ -300,15 +307,15 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: "shadercross-native-${{ matrix.platform }}"
-          path: "lib/shadercross/${{ matrix.platform }}"
+          name: "SDL_shadercross-native-${{ matrix.rid }}"
+          path: "lib/${{ matrix.rid }}/SDL_shadercross"
 
       - name: "Into the cache"
         if: ${{ steps.download.outcome == 'success' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: "lib/shadercross/${{ matrix.platform }}"
-          key: ${{ fromJSON(needs.lookup-job.outputs.keys)[matrix.platform] }}
+          path: "lib/${{ matrix.rid }}/SDL_shadercross"
+          key: ${{ fromJSON(needs.lookup-job.outputs.keys)[matrix.rid] }}
 
       - name: "Into the store"
         # Only on the default branch: pull requests don't write to the store. Artifact downloads lose the executable permission
@@ -316,8 +323,8 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          PLATFORM: ${{ matrix.platform }}
-          ASSET: ${{ fromJSON(needs.lookup-job.outputs.assets)[matrix.platform] }}
+          RID: ${{ matrix.rid }}
+          ASSET: ${{ fromJSON(needs.lookup-job.outputs.assets)[matrix.rid] }}
         run: |
-          [[ -f "lib/shadercross/$PLATFORM/shadercross" ]] && chmod +x "lib/shadercross/$PLATFORM/shadercross"
-          ./ext/native-store.sh upload "$ASSET" "lib/shadercross/$PLATFORM"
+          [[ -f "lib/$RID/SDL_shadercross/shadercross" ]] && chmod +x "lib/$RID/SDL_shadercross/shadercross"
+          ./ext/native-store.sh upload "$ASSET" "lib/$RID/SDL_shadercross"

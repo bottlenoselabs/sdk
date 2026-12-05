@@ -1,6 +1,6 @@
 <!--
   Package bottlenoselabs.SDL.Native: the native SDL library for every platform, at runtimes/<runtime identifier>/native/, where .NET
-  picks the one for the platform an app runs or is published for. Built by ext/build-sdl.sh into lib/<runtime identifier>/.
+  picks the one for the platform an app runs or is published for. Built by ext/build-sdl.sh into lib/<runtime identifier>/SDL/.
 
   Libraries missing from lib/ are left out (a computer can only build its own platform), even all of them: the package always packs,
   because bottlenoselabs.SDL depends on it. Set RequireSdlNativeLibraries to true, as releases do, to fail unless all six
@@ -66,7 +66,7 @@
   <!-- Which libraries are built; in a target, because item conditions on file paths aren't allowed during evaluation -->
   <Target Name="_FindSdlNativeLibraries">
     <ItemGroup>
-      <_SdlNativeLibraryFile Include="@(SdlNativeLibrary->'$(_LibraryDirectory)/%(Identity)/%(LibraryFileName)')" RuntimeIdentifier="%(Identity)" />
+      <_SdlNativeLibraryFile Include="@(SdlNativeLibrary->'$(_LibraryDirectory)/%(Identity)/SDL/%(LibraryFileName)')" RuntimeIdentifier="%(Identity)" />
       <_SdlNativeLibraryFileFound Include="@(_SdlNativeLibraryFile)" Condition=" Exists('%(Identity)') " />
       <_SdlNativeLibraryFileMissing Include="@(_SdlNativeLibraryFile)" Condition=" !Exists('%(Identity)') " />
     </ItemGroup>

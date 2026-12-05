@@ -16,12 +16,13 @@ export CI=true
 export MSBUILDDISABLENODEREUSE=1
 
 # Games use SDL, SDL_ttf for text, and ImGui in Debug, so the packed bottlenoselabs.SDL.Native, bottlenoselabs.SDL.Ttf and
-# bottlenoselabs.GameEngine need this computer's native libraries in lib/<runtime identifier>/
+# bottlenoselabs.GameEngine need this computer's native libraries in lib/<runtime identifier>/<library>/
 # shellcheck source=src/bash/host-rid.sh
 source ../../../bash/host-rid.sh
-for pair in SDL3:build-sdl.sh SDL3_ttf:build-ttf.sh dcimgui:build-imgui.sh; do
-    if ! compgen -G "../../../../lib/$HOST_RID/*${pair%%:*}.*" > /dev/null; then
-        echo "No native ${pair%%:*} library for $HOST_RID in lib/$HOST_RID/. Build it with: ext/${pair##*:} (CI downloads it from the Native library workflow)" >&2
+for library in SDL/SDL3:build-sdl.sh SDL_ttf/SDL3_ttf:build-ttf.sh imgui/dcimgui:build-imgui.sh; do
+    path="${library%%:*}"
+    if ! compgen -G "../../../../lib/$HOST_RID/${path%%/*}/*${path##*/}.*" > /dev/null; then
+        echo "No native ${path##*/} library for $HOST_RID in lib/$HOST_RID/${path%%/*}/. Build it with: ext/${library##*:} (CI downloads it from the Native library workflow)" >&2
         exit 1
     fi
 done

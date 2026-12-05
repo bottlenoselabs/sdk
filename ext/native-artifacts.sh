@@ -1,26 +1,34 @@
 #!/usr/bin/env bash
-# Puts the native SDL, SDL_ttf and ImGui libraries that CI's Native library workflow (.github/workflows/native-library.yml) uploaded into
-# lib/<runtime identifier>/, where the SDL.Native, SDL.Ttf and GameEngine package projects read them; the same place ext/build-sdl.sh,
-# ext/build-ttf.sh and ext/build-imgui.sh build them to.
+# Puts the native libraries and tools that CI's workflows (.github/workflows/native-library.yml and shadercross-native.yml) uploaded
+# into lib/<runtime identifier>/<name>/, where the package projects read them: the same place the ext/build-*.sh scripts build them to.
 #
 # Usage: ext/native-artifacts.sh <folder>
-#   <folder>   Where the `<name>-native-<runtime identifier>` artifacts were downloaded, one subfolder each, with the names sdl, ttf
-#              and imgui. It doesn't need to have all of them
+#   <folder>   Where the `<name>-native-<runtime identifier>` artifacts were downloaded, one subfolder each, such as
+#              SDL-native-osx-arm64 or SDL_shadercross-native-linux-x64. It doesn't need to have all of them
 set -euo pipefail
 
-download="${1:?Usage: ext/native-artifacts.sh <folder with the downloaded sdl-native-*, ttf-native-* and imgui-native-* artifacts>}"
+download="${1:?Usage: ext/native-artifacts.sh <folder with the downloaded <name>-native-<runtime identifier> artifacts>}"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 found=false
-for folder in "$download"/sdl-native-* "$download"/ttf-native-* "$download"/imgui-native-*; do
+for folder in "$download"/*-native-*; do
     [[ -d "$folder" ]] || continue
-    rid="${folder##*-native-}"
-    mkdir -p "$root/lib/$rid"
-    cp -Rv "$folder"/* "$root/lib/$rid/"
+    artifact="$(basename "$folder")"
+    name="${artifact%-native-*}"
+    rid="${artifact##*-native-}"
+    output="$root/lib/$rid/$name"
+    rm -rf "$output"
+    mkdir -p "$output"
+    cp -R "$folder"/. "$output/"
+    # Artifact downloads lose the executable permission
+    for tool in shadercross msdf-atlas-gen; do
+        [[ ! -f "$output/$tool" ]] || chmod +x "$output/$tool"
+    done
+    echo "lib/$rid/$name: $(ls "$output" | tr '\n' ' ')"
     found=true
 done
 
 if [[ "$found" != "true" ]]; then
-    echo "native-artifacts.sh: no sdl-native-*, ttf-native-* or imgui-native-* folders in $download" >&2
+    echo "native-artifacts.sh: no <name>-native-<runtime identifier> folders in $download" >&2
     exit 1
 fi

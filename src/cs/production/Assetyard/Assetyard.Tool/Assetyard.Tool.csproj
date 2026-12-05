@@ -1,8 +1,10 @@
 <!--
   Package bottlenoselabs.Assetyard: a .NET tool that cooks a game's assets, from Assets/Raw into Assets/Cooked: `assetyard cook`
   once, or `assetyard watch` while the game runs. Shaders are the first kind of asset: HLSL, or C# translated to it, is compiled to SPIR-V, MSL and DXIL with
-  SDL_shadercross, which each platform package carries for its own platform, from lib/shadercross/<platform>/
-  (ext/build-shadercross.sh). Models are cooked to glTF with Blender, which isn't in the packages: it's found on the computer.
+  SDL_shadercross, which each platform package carries for its own platform, from lib/<runtime identifier>/SDL_shadercross/
+  (ext/build-shadercross.sh). Models are cooked to glTF with Blender, which isn't in the packages: it's found on the computer. Fonts
+  are cooked to an atlas of multi-channel signed distance fields with msdf-atlas-gen, which each platform package also carries, from
+  lib/<runtime identifier>/msdf-atlas-gen/ (ext/build-msdf.sh).
 
   One package per platform, plus a small one that points to them: `dotnet tool install` downloads only this computer's. They're
   framework-dependent, so all six can be packed on any computer; every .NET SDK has the runtime the tool needs.
@@ -26,18 +28,23 @@
     <NoWarn>$(NoWarn);NU5100</NoWarn>
     <!-- Assetyard: MIT, like this repository, and so is Roslyn. The SDL_shadercross it carries: zlib (SDL_shadercross, SDL), Apache 2.0 (SPIRV-Cross),
          LLVM's University of Illinois/NCSA license (DirectXShaderCompiler), and what's in that: Apache 2.0 (SPIRV-Tools), MIT
-         (SPIRV-Headers, DirectX-Headers) -->
-    <PackageLicenseExpression>MIT AND Zlib AND Apache-2.0 AND NCSA</PackageLicenseExpression>
-    <PackageTags>assets;game;shaders;models;Blender;glTF;HLSL;SPIR-V;MSL;DXIL;SDL;hot-reload</PackageTags>
-    <PackageDescription>Cooks a game's assets, from Assets/Raw into Assets/Cooked, once or while the game runs. Shaders: HLSL to SPIR-V, MSL and DXIL for SDL's GPU API, with SDL_shadercross. 3D models: Blender files and C# scripts to glTF, with Blender. Run `dotnet assetyard watch` next to a game for hot reload.</PackageDescription>
+         (SPIRV-Headers, DirectX-Headers). The msdf-atlas-gen it carries: MIT (msdf-atlas-gen, msdfgen), and FreeType's own license -->
+    <PackageLicenseExpression>MIT AND Zlib AND Apache-2.0 AND NCSA AND FTL</PackageLicenseExpression>
+    <PackageTags>assets;game;shaders;models;fonts;Blender;glTF;HLSL;SPIR-V;MSL;DXIL;MSDF;SDL;hot-reload</PackageTags>
+    <PackageDescription>Cooks a game's assets, from Assets/Raw into Assets/Cooked, once or while the game runs. Shaders: HLSL to SPIR-V, MSL and DXIL for SDL's GPU API, with SDL_shadercross. 3D models: Blender files and C# scripts to glTF, with Blender. Fonts: an atlas of multi-channel signed distance fields (MSDF), with msdf-atlas-gen. Run `dotnet assetyard watch` next to a game for hot reload.</PackageDescription>
     <!-- This package's own readme, not the repository's -->
     <_UseRepositoryPackageReadme>false</_UseRepositoryPackageReadme>
-    <_ShaderCrossDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../../lib/shadercross'))</_ShaderCrossDirectory>
+    <_LibraryDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../../lib'))</_LibraryDirectory>
   </PropertyGroup>
 
   <!-- The format of cooked shaders, which bottlenoselabs.SDL reads with the same file -->
   <ItemGroup>
     <Compile Include="../../GameEngine/SDL/GPU/ShaderFile.cs" Link="ShaderFile.cs" />
+  </ItemGroup>
+
+  <!-- The format of cooked fonts, which bottlenoselabs.SDL.Ttf reads with the same file -->
+  <ItemGroup>
+    <Compile Include="../../GameEngine/SDL.Ttf/FontFile.cs" Link="FontFile.cs" />
   </ItemGroup>
 
   <!-- Shaders in C# are translated to HLSL: Roslyn reads them, with the library that they use, and the analyzers that check them -->
@@ -60,23 +67,25 @@
     <None Update="Licenses/*.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- SDL_shadercross for the platform being built or packed (this computer's for a plain build), in shadercross/ next to the tool.
-       In a target, because the runtime identifier is only known by then -->
-  <Target Name="_AddShaderCross" BeforeTargets="AssignTargetPaths">
+  <!-- SDL_shadercross and msdf-atlas-gen for the runtime identifier being built or packed (this computer's for a plain build), from
+       lib/<runtime identifier>/, in shadercross/ and msdf-atlas-gen/ next to the tool. In a target, because the runtime identifier is
+       only known by then -->
+  <Target Name="_AddTools" BeforeTargets="AssignTargetPaths">
     <PropertyGroup>
-      <_ShaderCrossRuntimeIdentifier>$(RuntimeIdentifier)</_ShaderCrossRuntimeIdentifier>
-      <_ShaderCrossRuntimeIdentifier Condition=" '$(_ShaderCrossRuntimeIdentifier)' == '' ">$(NETCoreSdkRuntimeIdentifier)</_ShaderCrossRuntimeIdentifier>
-      <!-- One universal build for both Mac architectures -->
-      <_ShaderCrossPlatform>$(_ShaderCrossRuntimeIdentifier)</_ShaderCrossPlatform>
-      <_ShaderCrossPlatform Condition=" $(_ShaderCrossRuntimeIdentifier.StartsWith('osx-')) ">osx</_ShaderCrossPlatform>
+      <_ToolsRuntimeIdentifier>$(RuntimeIdentifier)</_ToolsRuntimeIdentifier>
+      <_ToolsRuntimeIdentifier Condition=" '$(_ToolsRuntimeIdentifier)' == '' ">$(NETCoreSdkPortableRuntimeIdentifier)</_ToolsRuntimeIdentifier>
     </PropertyGroup>
     <ItemGroup>
-      <_ShaderCrossFile Include="$(_ShaderCrossDirectory)/$(_ShaderCrossPlatform)/**/*" />
+      <_ShaderCrossFile Include="$(_LibraryDirectory)/$(_ToolsRuntimeIdentifier)/SDL_shadercross/**/*" />
       <None Include="@(_ShaderCrossFile)" Link="shadercross/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+      <_MsdfAtlasGenFile Include="$(_LibraryDirectory)/$(_ToolsRuntimeIdentifier)/msdf-atlas-gen/**/*" />
+      <None Include="@(_MsdfAtlasGenFile)" Link="msdf-atlas-gen/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
-    <!-- Releases set RequireShaderCrossTools, so no platform package goes out without its SDL_shadercross -->
-    <Error Condition=" '@(_ShaderCrossFile)' == '' AND '$(RequireShaderCrossTools)' == 'true' " Text="No SDL_shadercross in lib/shadercross/$(_ShaderCrossPlatform)/ for $(_ShaderCrossRuntimeIdentifier). Build it with ext/build-shadercross.sh $(_ShaderCrossPlatform) on its operating system." />
-    <Message Condition=" '@(_ShaderCrossFile)' == '' " Importance="high" Text="$(MSBuildProjectName): no SDL_shadercross in lib/shadercross/$(_ShaderCrossPlatform)/, so Assetyard for $(_ShaderCrossRuntimeIdentifier) can't compile shaders. Build it with: ext/build-shadercross.sh $(_ShaderCrossPlatform)" />
+    <!-- Releases set RequireShaderCrossTools and RequireMsdfAtlasGenTools, so no platform package goes out without its tools -->
+    <Error Condition=" '@(_ShaderCrossFile)' == '' AND '$(RequireShaderCrossTools)' == 'true' " Text="No SDL_shadercross in lib/$(_ToolsRuntimeIdentifier)/SDL_shadercross/. Build it with ext/build-shadercross.sh $(_ToolsRuntimeIdentifier) on its operating system." />
+    <Error Condition=" '@(_MsdfAtlasGenFile)' == '' AND '$(RequireMsdfAtlasGenTools)' == 'true' " Text="No msdf-atlas-gen in lib/$(_ToolsRuntimeIdentifier)/msdf-atlas-gen/. Build it with ext/build-msdf.sh $(_ToolsRuntimeIdentifier) on its operating system." />
+    <Message Condition=" '@(_ShaderCrossFile)' == '' " Importance="high" Text="$(MSBuildProjectName): no SDL_shadercross in lib/$(_ToolsRuntimeIdentifier)/SDL_shadercross/, so Assetyard for $(_ToolsRuntimeIdentifier) can't compile shaders. Build it with: ext/build-shadercross.sh $(_ToolsRuntimeIdentifier)" />
+    <Message Condition=" '@(_MsdfAtlasGenFile)' == '' " Importance="high" Text="$(MSBuildProjectName): no msdf-atlas-gen in lib/$(_ToolsRuntimeIdentifier)/msdf-atlas-gen/, so Assetyard for $(_ToolsRuntimeIdentifier) can't cook fonts. Build it with: ext/build-msdf.sh $(_ToolsRuntimeIdentifier)" />
   </Target>
 
 </Project>

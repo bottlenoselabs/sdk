@@ -3,8 +3,8 @@
 # in nupkg/, as an app from NuGet would: it compiles HLSL to SPIR-V with SDL_shadercross, and checks that it loaded one SDL.
 #
 # Usage: src/cs/tests/ShaderCrossNative/test.sh
-#   Pack both first: dotnet pack src/cs/production/GameEngine/SDL.Native, then src/cs/production/GameEngine/SDL.ShaderCross.Native. Needs this computer's SDL in lib/ and
-#   SDL_shadercross in lib/shadercross/: ext/build-sdl.sh and ext/build-shadercross.sh (CI downloads them).
+#   Pack both first: dotnet pack src/cs/production/GameEngine/SDL.Native, then src/cs/production/GameEngine/SDL.ShaderCross.Native. Needs this computer's SDL in lib/<runtime identifier>/SDL/ and
+#   SDL_shadercross in lib/<runtime identifier>/SDL_shadercross/: ext/build-sdl.sh and ext/build-shadercross.sh (CI downloads them).
 set -euo pipefail
 cd "$(dirname "$0")"
 root="$(cd ../../../.. && pwd)"

@@ -4,8 +4,8 @@
   Load it with [LibraryImport("SDL3_shadercross")]. It depends on bottlenoselabs.SDL.Native for SDL itself, and loads it by the
   same file name, so an app has one SDL.
 
-  Built by ext/build-shadercross.sh into lib/shadercross/<platform>/, next to the command line tool that Assetyard carries; this
-  package leaves out the tool and SDL. Like SDL.Native, platforms missing from lib/shadercross/ are left out, and
+  Built by ext/build-shadercross.sh into lib/<runtime identifier>/SDL_shadercross/, next to the command line tool that Assetyard
+  carries; this package leaves out the tool and SDL. Like SDL.Native, runtime identifiers missing from lib/ are left out, and
   RequireShaderCrossTools makes that an error, as releases do.
 -->
 <Project Sdk="Microsoft.NET.Sdk">
@@ -25,7 +25,7 @@
     <PackageTags>SDL;SDL3;shaders;HLSL;SPIR-V;MSL;DXIL;shadercross;native</PackageTags>
     <!-- This package's own readme, not the repository's -->
     <_UseRepositoryPackageReadme>false</_UseRepositoryPackageReadme>
-    <_ShaderCrossDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../../lib/shadercross'))</_ShaderCrossDirectory>
+    <_LibraryDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../../lib'))</_LibraryDirectory>
     <IsPackable>true</IsPackable>
     <PackageDescription>The native SDL_shadercross library for Windows, macOS and Linux (x64 and Arm64), with DirectXShaderCompiler and SPIRV-Cross: compile HLSL or SPIR-V shaders to SPIR-V, MSL and DXIL for SDL's GPU API while an app runs. Load it with [LibraryImport("SDL3_shadercross")]; SDL itself comes from bottlenoselabs.SDL.Native. Built from https://github.com/libsdl-org/SDL_shadercross by https://github.com/bottlenoselabs/sdk.</PackageDescription>
   </PropertyGroup>
@@ -35,44 +35,44 @@
     <ProjectReference Include="../SDL.Native/SDL.Native.csproj" />
   </ItemGroup>
 
-  <!-- Each runtime identifier it's packed for: its folder in lib/shadercross/, and its library's file name. The same runtime
-       identifiers as bottlenoselabs.SDL.Native, so both packages' files end up in the same runtimes/<rid>/native/ folder of an
-       app's build output, where SDL_shadercross finds SDL next to itself. The macOS build is universal, so it goes in both -->
+  <!-- Each runtime identifier it's packed for, and its library's file name. The same runtime identifiers as bottlenoselabs.SDL.Native,
+       so both packages' files end up in the same runtimes/<rid>/native/ folder of an app's build output, where SDL_shadercross finds
+       SDL next to itself -->
   <ItemGroup>
-    <ShaderCrossNativePlatform Include="win-x64" Platform="win-x64" LibraryFileName="SDL3_shadercross.dll" />
-    <ShaderCrossNativePlatform Include="win-arm64" Platform="win-arm64" LibraryFileName="SDL3_shadercross.dll" />
-    <ShaderCrossNativePlatform Include="osx-arm64" Platform="osx" LibraryFileName="libSDL3_shadercross.dylib" />
-    <ShaderCrossNativePlatform Include="osx-x64" Platform="osx" LibraryFileName="libSDL3_shadercross.dylib" />
-    <ShaderCrossNativePlatform Include="linux-x64" Platform="linux-x64" LibraryFileName="libSDL3_shadercross.so" />
-    <ShaderCrossNativePlatform Include="linux-arm64" Platform="linux-arm64" LibraryFileName="libSDL3_shadercross.so" />
+    <ShaderCrossNativeLibrary Include="win-x64" LibraryFileName="SDL3_shadercross.dll" />
+    <ShaderCrossNativeLibrary Include="win-arm64" LibraryFileName="SDL3_shadercross.dll" />
+    <ShaderCrossNativeLibrary Include="osx-arm64" LibraryFileName="libSDL3_shadercross.dylib" />
+    <ShaderCrossNativeLibrary Include="osx-x64" LibraryFileName="libSDL3_shadercross.dylib" />
+    <ShaderCrossNativeLibrary Include="linux-x64" LibraryFileName="libSDL3_shadercross.so" />
+    <ShaderCrossNativeLibrary Include="linux-arm64" LibraryFileName="libSDL3_shadercross.so" />
   </ItemGroup>
 
   <ItemGroup>
     <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="README.md" />
   </ItemGroup>
 
-  <!-- Which platforms are built; in a target, because item conditions on file paths aren't allowed during evaluation -->
+  <!-- Which runtime identifiers are built; in a target, because item conditions on file paths aren't allowed during evaluation -->
   <Target Name="_FindShaderCrossNativeLibraries">
     <ItemGroup>
-      <_ShaderCrossNativeLibrary Include="@(ShaderCrossNativePlatform->'$(_ShaderCrossDirectory)/%(Platform)/%(LibraryFileName)')" Platform="%(Platform)" RuntimeIdentifier="%(Identity)" />
+      <_ShaderCrossNativeLibrary Include="@(ShaderCrossNativeLibrary->'$(_LibraryDirectory)/%(Identity)/SDL_shadercross/%(LibraryFileName)')" RuntimeIdentifier="%(Identity)" />
       <_ShaderCrossNativeLibraryFound Include="@(_ShaderCrossNativeLibrary)" Condition=" Exists('%(Identity)') " />
       <_ShaderCrossNativeLibraryMissing Include="@(_ShaderCrossNativeLibrary)" Condition=" !Exists('%(Identity)') " />
     </ItemGroup>
   </Target>
 
   <Target Name="_PackShaderCrossNativeLibraries" BeforeTargets="_GetPackageFiles" DependsOnTargets="_FindShaderCrossNativeLibraries">
-    <Error Condition=" '$(RequireShaderCrossTools)' == 'true' AND '@(_ShaderCrossNativeLibraryMissing)' != '' " Text="Missing SDL_shadercross libraries: @(_ShaderCrossNativeLibraryMissing->'%(RuntimeIdentifier)', ', '). Build each with ext/build-shadercross.sh &lt;platform&gt; on its operating system." />
-    <Message Condition=" '@(_ShaderCrossNativeLibraryMissing)' != '' " Importance="high" Text="$(MSBuildProjectName): packing without @(_ShaderCrossNativeLibraryMissing->'%(RuntimeIdentifier)', ', '), which aren't built in lib/shadercross/" />
+    <Error Condition=" '$(RequireShaderCrossTools)' == 'true' AND '@(_ShaderCrossNativeLibraryMissing)' != '' " Text="Missing SDL_shadercross libraries: @(_ShaderCrossNativeLibraryMissing->'%(RuntimeIdentifier)', ', '). Build each with ext/build-shadercross.sh &lt;runtime identifier&gt; on its operating system." />
+    <Message Condition=" '@(_ShaderCrossNativeLibraryMissing)' != '' " Importance="high" Text="$(MSBuildProjectName): packing without @(_ShaderCrossNativeLibraryMissing->'%(RuntimeIdentifier)', ', '), which aren't built in lib/" />
     <ItemGroup>
-      <!-- Every library in each built platform's folder, but not the command line tool, and not SDL: that's bottlenoselabs.SDL.Native's -->
-      <_ShaderCrossNativeFile Include="$(_ShaderCrossDirectory)/%(_ShaderCrossNativeLibraryFound.Platform)/*" RuntimeIdentifier="%(_ShaderCrossNativeLibraryFound.RuntimeIdentifier)" />
+      <!-- Every library in each built folder, but not the command line tool, and not SDL: that's bottlenoselabs.SDL.Native's -->
+      <_ShaderCrossNativeFile Include="$(_LibraryDirectory)/%(_ShaderCrossNativeLibraryFound.RuntimeIdentifier)/SDL_shadercross/*" RuntimeIdentifier="%(_ShaderCrossNativeLibraryFound.RuntimeIdentifier)" />
       <_ShaderCrossNativeFile Remove="@(_ShaderCrossNativeFile)" Condition=" '%(Filename)%(Extension)' == 'shadercross' OR '%(Filename)%(Extension)' == 'shadercross.exe' OR '%(Filename)%(Extension)' == 'SDL3.dll' OR '%(Filename)%(Extension)' == 'libSDL3.dylib' OR '%(Filename)%(Extension)' == 'libSDL3.so' " />
       <None Include="@(_ShaderCrossNativeFile)" Pack="true" PackagePath="runtimes/%(_ShaderCrossNativeFile.RuntimeIdentifier)/native/" />
     </ItemGroup>
-    <!-- The licenses, once, from the last platform that's built: Linux in releases, which has the most, because DirectXShaderCompiler is
-         built from source there -->
+    <!-- The licenses, once, from the last runtime identifier that's built: Linux in releases, which has the most, because
+         DirectXShaderCompiler is built from source there -->
     <PropertyGroup>
-      <_ShaderCrossLicensesDirectory Condition=" '@(_ShaderCrossNativeLibraryFound)' != '' ">$(_ShaderCrossDirectory)/%(_ShaderCrossNativeLibraryFound.Platform)/licenses</_ShaderCrossLicensesDirectory>
+      <_ShaderCrossLicensesDirectory Condition=" '@(_ShaderCrossNativeLibraryFound)' != '' ">$(_LibraryDirectory)/%(_ShaderCrossNativeLibraryFound.RuntimeIdentifier)/SDL_shadercross/licenses</_ShaderCrossLicensesDirectory>
     </PropertyGroup>
     <ItemGroup Condition=" '$(_ShaderCrossLicensesDirectory)' != '' ">
       <None Include="$(_ShaderCrossLicensesDirectory)/*" Exclude="$(_ShaderCrossLicensesDirectory)/SDL.txt" Pack="true" PackagePath="licenses/" />

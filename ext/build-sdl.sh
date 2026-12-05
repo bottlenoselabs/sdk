@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the SDL native library from the ext/SDL submodule into lib/<runtime identifier>/, with the file name .NET loads:
+# Builds the SDL native library from the ext/SDL submodule into lib/<runtime identifier>/SDL/, with the file name .NET loads:
 #   Windows: SDL3.dll   macOS: libSDL3.dylib   Linux: libSDL3.so
 #
 # Usage: ext/build-sdl.sh [runtime identifier]
@@ -47,8 +47,8 @@ jobs="${BUILD_JOBS:-$(getconf _NPROCESSORS_ONLN 2> /dev/null || echo "${NUMBER_O
 
 build_dir="$root/ext/.build/SDL-$rid"
 install_dir="$build_dir/install"
-output_dir="$root/lib/$rid"
-rm -rf "$build_dir"
+output_dir="$root/lib/$rid/SDL"
+rm -rf "$build_dir" "$output_dir"
 mkdir -p "$output_dir"
 
 echo "Building SDL $(git -C "$source_dir" describe --tags --always 2> /dev/null || echo "(unknown version)") for $rid"

@@ -39,6 +39,9 @@ internal static class CommandLine
                       bottlenoselabs.Assetyard.Models3D.Blender, cooked to <name>.glb (binary glTF). Needs Blender, from PATH, its
                       usual folder, or the ASSETYARD_BLENDER environment variable. Other .cs files can be included with
                       #:include, by a path relative to the script; changing one cooks every script in its Assets/Raw again.
+          Fonts       Fonts named <name>.ttf or <name>.otf, cooked to <name>.font, with the font and its glyphs as multi-channel
+                      signed distance fields. With the characters of Unicode's Basic Latin and Latin-1 Supplement; add more in
+                      <name>.font.json: {"characters": "ĀāĂă"}.
           Any other   Copied as it is.
         """;
 

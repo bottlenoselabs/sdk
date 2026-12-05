@@ -14,3 +14,7 @@
 	path = ext/SDL_ttf
 	url = https://github.com/libsdl-org/SDL_ttf
 	shallow = true
+[submodule "ext/msdf-atlas-gen"]
+	path = ext/msdf-atlas-gen
+	url = https://github.com/Chlumsky/msdf-atlas-gen
+	shallow = true
