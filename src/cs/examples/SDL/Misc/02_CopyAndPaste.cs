@@ -3,7 +3,7 @@
 
 // Changed from examples/misc/02-clipboard of SDL: see README.md
 using System.Globalization;
-using bottlenoselabs.SDL;
+using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Misc;
 

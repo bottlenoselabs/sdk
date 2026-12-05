@@ -1,6 +1,6 @@
 <!--
-  Unit tests for bottlenoselabs.SDL.Ttf, from source. `dotnet test` runs them, from src/cs. They don't need a window or a GPU, but do
-  need this computer's native libraries in lib/ (ext/build-sdl.sh and ext/build-ttf.sh), and are skipped without them.
+  Unit tests for bottlenoselabs.SDL.Ttf, the bindings, from source. `dotnet test` runs them, from src/cs. They don't need a window or a GPU,
+  but do need this computer's native libraries in lib/ (ext/build-sdl.sh and ext/build-ttf.sh), and are skipped without them.
 -->
 <Project Sdk="Microsoft.NET.Sdk">
 
@@ -18,7 +18,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../production/GameEngine/SDL.Ttf/SDL.Ttf.csproj" />
+    <ProjectReference Include="../../production/Bindings/SDL.Ttf/SDL.Ttf.csproj" />
   </ItemGroup>
 
 </Project>

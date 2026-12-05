@@ -1,0 +1,33 @@
+<!--
+  DnaEngine.ImGui: shows Dear ImGui (bottlenoselabs.ImGui) in a game's window, for development tools. Gives it the engine's input and
+  draws it with the engine's GPU API, which it uses the public API of only.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>bottlenoselabs.DnaEngine.ImGui</RootNamespace>
+    <!-- Games publish with NativeAOT: report trimming and NativeAOT problems when this library builds, not when a game publishes -->
+    <IsAotCompatible>true</IsAotCompatible>
+    <!-- Inside the bottlenoselabs.DnaEngine package (../Package), not a package of its own -->
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <!-- Cooked by Assetyard from Assets/Raw, and committed, so neither this project nor a game that uses it has to cook them. See
+       CONTRIBUTING.md -->
+  <ItemGroup>
+    <Compile Remove="Assets/Raw/**/*" />
+    <EmbeddedResource Include="Assets/Cooked/Shaders/*.shader" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../Bindings/ImGui/ImGui.csproj" />
+    <ProjectReference Include="../DnaEngine/DnaEngine.csproj" />
+    <PackageReference Include="JetBrains.Annotations" Version="2026.2.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DnaEngine.ImGui.Tests" />
+  </ItemGroup>
+
+</Project>

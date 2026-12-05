@@ -1,0 +1,52 @@
+// Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
+
+namespace bottlenoselabs.DnaEngine;
+
+#pragma warning disable CA1815
+
+/// <summary>
+///     Defines a rectangle with 32-bit integer components.
+/// </summary>
+[PublicAPI]
+public record struct Rectangle
+{
+    /// <summary>
+    ///     The X coordinate of the rectangle.
+    /// </summary>
+    public int X;
+
+    /// <summary>
+    ///     The Y coordinate of the rectangle.
+    /// </summary>
+    public int Y;
+
+    /// <summary>
+    ///     The width of the rectangle.
+    /// </summary>
+    public int Width;
+
+    /// <summary>
+    ///     The height of the rectangle.
+    /// </summary>
+    public int Height;
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="Rectangle" /> struct.
+    /// </summary>
+    /// <param name="x">The X coordinate of the rectangle.</param>
+    /// <param name="y">The Y coordinate of the rectangle.</param>
+    /// <param name="width">The width of the rectangle.</param>
+    /// <param name="height">The height of the rectangle.</param>
+    public Rectangle(
+        int x,
+        int y,
+        int width,
+        int height)
+    {
+        X = x;
+        Y = y;
+        Width = width;
+        Height = height;
+    }
+}

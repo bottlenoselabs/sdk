@@ -2,7 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 // Changed from Examples/ClearScreenMultiWindow.c of SDL_gpu_examples: see README.md
-using bottlenoselabs.SDL;
+using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu.Examples;
 

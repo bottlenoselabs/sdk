@@ -27,7 +27,8 @@
     <ItemGroup>
       <_DisableRuntimeMarshalling Include="@(AssemblyAttribute)" Condition=" '%(Identity)' == 'System.Runtime.CompilerServices.DisableRuntimeMarshallingAttribute' " />
       <_ExcludeFromCodeCoverage Include="@(AssemblyAttribute)" Condition=" '%(Identity)' == 'System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage' " />
-      <_GameEnginePackageReference Include="@(PackageReference)" Condition=" '%(Identity)' == 'bottlenoselabs.GameEngine' " />
+      <_DnaEnginePackageReference Include="@(PackageReference)" Condition=" '%(Identity)' == 'bottlenoselabs.DnaEngine' " />
+      <_DnaEngineEditorPackageReference Include="@(PackageReference)" Condition=" '%(Identity)' == 'bottlenoselabs.DnaEngine.Editor' " />
       <_XunitPackageReference Include="@(PackageReference)" Condition=" '%(Identity)' == 'xunit.v3' " />
       <_MudBlazorPackageReference Include="@(PackageReference)" Condition=" '%(Identity)' == 'MudBlazor' " />
     </ItemGroup>
@@ -100,10 +101,11 @@
     <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.GameApp' AND '$(CopyOutputSymbolsToPublishDirectory)' != 'false' " Text="Game CopyOutputSymbolsToPublishDirectory is '$(CopyOutputSymbolsToPublishDirectory)', expected 'false'." />
     <Error Condition=" '$(BottlenoseLabsSdkName)' != 'bottlenoselabs.Sdk.GameApp' AND '@(_DisableRuntimeMarshalling)' != '' " Text="Runtime marshalling is disabled outside bottlenoselabs.Sdk.GameApp." />
 
-    <!-- The engine, which brings SDL: every game, with the SDK's own version, and otherwise only the project that asks for it -->
-    <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.GameApp' AND '@(_GameEnginePackageReference->'%(Version)')' != '$(BottlenoseLabsSdkVersion)' " Text="Game references bottlenoselabs.GameEngine '@(_GameEnginePackageReference->'%(Version)')', expected the SDK's version '$(BottlenoseLabsSdkVersion)'." />
+    <!-- The engine, which brings SDL, and its editor: every game, with the SDK's own version, and otherwise only the project that asks for it -->
+    <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.GameApp' AND '@(_DnaEnginePackageReference->'%(Version)')' != '$(BottlenoseLabsSdkVersion)' " Text="Game references bottlenoselabs.DnaEngine '@(_DnaEnginePackageReference->'%(Version)')', expected the SDK's version '$(BottlenoseLabsSdkVersion)'." />
+    <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.GameApp' AND '@(_DnaEngineEditorPackageReference->'%(Version)')' != '$(BottlenoseLabsSdkVersion)' " Text="Game references bottlenoselabs.DnaEngine.Editor '@(_DnaEngineEditorPackageReference->'%(Version)')', expected the SDK's version '$(BottlenoseLabsSdkVersion)'." />
     <Error Condition=" '$(BottlenoseLabsSdkVersion)' == '' " Text="BottlenoseLabsSdkVersion is empty; the packed SDK should set it." />
-    <Error Condition=" '$(BottlenoseLabsSdkName)' != 'bottlenoselabs.Sdk.GameApp' AND '$(MSBuildProjectName)' != 'GameTests' AND '@(_GameEnginePackageReference)' != '' " Text="bottlenoselabs.GameEngine is referenced outside bottlenoselabs.Sdk.GameApp." />
+    <Error Condition=" '$(BottlenoseLabsSdkName)' != 'bottlenoselabs.Sdk.GameApp' AND '$(MSBuildProjectName)' != 'GameTests' AND '@(_DnaEnginePackageReference)@(_DnaEngineEditorPackageReference)' != '' " Text="bottlenoselabs.DnaEngine is referenced outside bottlenoselabs.Sdk.GameApp." />
 
     <Message Importance="high" Text="$(BottlenoseLabsSdkName) checks passed ($(MSBuildProjectName), Configuration='$(Configuration)', IsEnabledCodeCoverage='$(IsEnabledCodeCoverage)')." />
   </Target>

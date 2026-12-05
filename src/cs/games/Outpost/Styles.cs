@@ -1,8 +1,8 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using bottlenoselabs.SDL;
-using bottlenoselabs.SDL.UI;
+using bottlenoselabs.DnaEngine;
+using bottlenoselabs.DnaEngine.UI;
 
 namespace Outpost;
 

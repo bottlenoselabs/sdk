@@ -1,0 +1,32 @@
+<!--
+  DNA Engine's text, drawn with the GPU (GpuFont, GpuText, TextRenderer), from fonts that Assetyard cooks, and laid out by SDL_ttf, through
+  its bindings (bottlenoselabs.SDL.Ttf). Inside the bottlenoselabs.DnaEngine package (../Package), not a package of its own.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>bottlenoselabs.DnaEngine.Text</RootNamespace>
+    <!-- Games publish with NativeAOT: report trimming and NativeAOT problems when this library builds, not when a game publishes -->
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <!-- The text shader, cooked by Assetyard from Assets/Raw, and committed, so neither this project nor a game that uses it has to cook
+       it. See CONTRIBUTING.md -->
+  <ItemGroup>
+    <Compile Remove="Assets/Raw/**/*" />
+    <EmbeddedResource Include="Assets/Cooked/Shaders/*.shader" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../DnaEngine/DnaEngine.csproj" />
+    <ProjectReference Include="../../Bindings/SDL.Ttf/SDL.Ttf.csproj" />
+    <PackageReference Include="JetBrains.Annotations" Version="2026.2.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DnaEngine.Text.Tests" />
+  </ItemGroup>
+
+</Project>

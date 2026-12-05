@@ -3,7 +3,7 @@
 
 // Changed from Examples/UploadStride.c of SDL_gpu_examples: see README.md
 using System.Runtime.InteropServices;
-using bottlenoselabs.SDL;
+using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu.Examples;
 

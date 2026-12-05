@@ -19,7 +19,7 @@ using Diorama;
 using Microsoft.Extensions.Logging;
 
 using var loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
-using var options = new bottlenoselabs.SDL.ApplicationOptions
+using var options = new bottlenoselabs.DnaEngine.ApplicationOptions
 {
     LoggerFactory = loggerFactory
 };

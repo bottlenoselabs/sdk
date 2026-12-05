@@ -16,7 +16,7 @@ int? frameCount = frames == null ? null : int.Parse(frames, CultureInfo.Invarian
 var screenshotFilePath = ArgumentValue("--screenshot");
 
 using var loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
-using var options = new bottlenoselabs.SDL.ApplicationOptions { LoggerFactory = loggerFactory };
+using var options = new bottlenoselabs.DnaEngine.ApplicationOptions { LoggerFactory = loggerFactory };
 using var game = new Game(options, frameCount, screenshotFilePath);
 game.Run();
 

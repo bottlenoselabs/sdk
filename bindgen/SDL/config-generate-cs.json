@@ -1,7 +1,7 @@
 {
   "targetFrameworkMoniker": "net11.0",
   "inputFilePath": "./ffi-x/cross-platform.json",
-  "outputFileDirectory": "./../../src/cs/production/GameEngine/SDL/Interop/Generated",
+  "outputFileDirectory": "./../../src/cs/production/Bindings/SDL/Interop/Generated",
   "namespaceName": "bottlenoselabs.SDL",
   "className": "Interop",
   "libraryName": "SDL3",
@@ -41,14 +41,6 @@
     {
       "source": "Sint64",
       "target": "long"
-    },
-    {
-      "source": "SDL_Color",
-      "target": "Rgba8U"
-    },
-    {
-      "source": "SDL_FColor",
-      "target": "Rgba32F"
     }
   ],
   "isEnabledGeneratingRuntimeCode": true

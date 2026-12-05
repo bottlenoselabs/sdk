@@ -3,7 +3,7 @@
 
 // Changed from examples/demo/04-bytepusher of SDL: see README.md
 using System.Buffers.Binary;
-using bottlenoselabs.SDL;
+using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Demo;
 

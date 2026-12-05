@@ -170,7 +170,7 @@ internal sealed class Item(
     string firstLine,
     string secondLine,
     Icon icon,
-    bottlenoselabs.SDL.Rgba32F color,
+    bottlenoselabs.DnaEngine.Rgba32F color,
     int count)
 {
     public string Name { get; } = name;
@@ -183,7 +183,7 @@ internal sealed class Item(
 
     public Icon Icon { get; } = icon;
 
-    public bottlenoselabs.SDL.Rgba32F Color { get; } = color;
+    public bottlenoselabs.DnaEngine.Rgba32F Color { get; } = color;
 
     public int Count { get; set; } = count;
 }

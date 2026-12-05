@@ -1,6 +1,6 @@
 # Testing games
 
-`bottlenoselabs.SDL.Testing` plays your game from a test or a script. It sends the game input, steps it frame by frame, takes screenshots, and asks it things, and never shows a window. The game needs no changes, and can be a NativeAOT build. It's in the `bottlenoselabs.GameEngine` package.
+`bottlenoselabs.DnaEngine.Testing` plays your game from a test or a script. It sends the game input, steps it frame by frame, takes screenshots, and asks it things, and never shows a window. The game needs no changes, and can be a NativeAOT build. It's in the `bottlenoselabs.DnaEngine` package.
 
 ## A test project
 
@@ -14,7 +14,7 @@ Use `bottlenoselabs.Sdk.Tests`, and pin it in `global.json` with the same versio
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="bottlenoselabs.GameEngine" Version="$(BottlenoseLabsSdkVersion)" />
+    <PackageReference Include="bottlenoselabs.DnaEngine" Version="$(BottlenoseLabsSdkVersion)" />
     <ProjectReference Include="../MyGame/MyGame.csproj" ReferenceOutputAssembly="false" OutputItemType="_GameAssembly" />
   </ItemGroup>
 
@@ -29,8 +29,8 @@ Use `bottlenoselabs.Sdk.Tests`, and pin it in `global.json` with the same versio
 
 ```csharp
 using System.Reflection;
-using bottlenoselabs.SDL;
-using bottlenoselabs.SDL.Testing;
+using bottlenoselabs.DnaEngine;
+using bottlenoselabs.DnaEngine.Testing;
 
 public sealed class GameTests
 {
@@ -63,9 +63,9 @@ protected override string? OnTestCommand(string name, string argument)
 To try something out, or to let an AI agent see what its change does, write a script and run it with `dotnet run play.cs`:
 
 ```csharp
-#:package bottlenoselabs.GameEngine@<version>
-using bottlenoselabs.SDL;
-using bottlenoselabs.SDL.Testing;
+#:package bottlenoselabs.DnaEngine@<version>
+using bottlenoselabs.DnaEngine;
+using bottlenoselabs.DnaEngine.Testing;
 
 using var game = GameDriver.StartProject("src/cs/MyGame");  // Builds it first
 game.KeyDown(KeyboardKey.W);
@@ -108,4 +108,4 @@ In the test:
 
 ## In CI
 
-Set the environment variable `SDL_VIDEODRIVER` to `dummy`: CI runners have no display. Games that draw with a window's `Renderer` run there. Those with SDL's GPU API need a GPU, so skip their tests in CI.
+Set the environment variable `SDL_VIDEODRIVER` to `dummy`: CI runners have no display. Games that draw with a window's `Renderer` run there. Those with the engine's GPU API need a GPU, so skip their tests in CI.

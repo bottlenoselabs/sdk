@@ -4,7 +4,7 @@
 // Changed from examples/demo/03-infinite-monkeys of SDL: see README.md
 using System.Globalization;
 using System.Text;
-using bottlenoselabs.SDL;
+using bottlenoselabs.DnaEngine;
 using Microsoft.Extensions.Logging;
 using static bottlenoselabs.SDL.Interop;
 

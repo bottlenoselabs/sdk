@@ -1,0 +1,38 @@
+<!--
+  Package bottlenoselabs.SDL: C# bindings for SDL 3 ("unsafe" API), 1:1 with SDL's C API, in the bottlenoselabs.SDL.Interop class.
+  Interop/Generated/ is written by bindgen/SDL/bindgen.sh from the ext/SDL headers; don't edit it by hand. Depends on
+  bottlenoselabs.SDL.Native for the native library. DNA Engine (../../DnaEngine) is built on these.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>bottlenoselabs.SDL</RootNamespace>
+    <!-- Games publish with NativeAOT: report trimming and NativeAOT problems when this library builds, not when a game publishes -->
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsPackable>true</IsPackable>
+    <PackageDescription>C# bindings ("unsafe" API) for SDL 3 that match SDL's C API 1:1, generated from SDL's headers with c2cs: windows, input, audio, 2D rendering and the SDL GPU API. Native library: bottlenoselabs.SDL.Native. For a game engine on top of SDL, see bottlenoselabs.DnaEngine.</PackageDescription>
+    <PackageTags>SDL;SDL3;bindings;interop;native</PackageTags>
+  </PropertyGroup>
+
+  <!-- Generated code: written by c2cs, so not held to this repository's code style or documentation rules -->
+  <ItemGroup>
+    <Compile Update="Interop/Generated/**/*.cs">
+      <Link>Interop/Generated/%(RecursiveDir)%(Filename)%(Extension)</Link>
+    </Compile>
+  </ItemGroup>
+
+  <!-- The native library, so the bottlenoselabs.SDL package depends on bottlenoselabs.SDL.Native. A plain reference: NuGet leaves out
+       references with ReferenceOutputAssembly="false" from the dependencies. SDL.Native's own assembly is empty and its package
+       doesn't include it -->
+  <ItemGroup>
+    <ProjectReference Include="../SDL.Native/SDL.Native.csproj" />
+  </ItemGroup>
+
+  <!-- The types that c2cs's bindings share (CBool, CString, ...), in ../Runtime: compiled into this assembly, which every other assembly of
+       bindings references -->
+  <ItemGroup>
+    <Compile Include="../Runtime/**/*.cs" Link="Runtime/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

@@ -2,7 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Reflection;
-using bottlenoselabs.SDL.Testing;
+using bottlenoselabs.DnaEngine.Testing;
 
 namespace GameTests;
 

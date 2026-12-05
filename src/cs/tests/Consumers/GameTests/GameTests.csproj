@@ -1,4 +1,4 @@
-<!-- Tests that play a game, with bottlenoselabs.SDL.Testing from the engine's package -->
+<!-- Tests that play a game, with DnaEngine.Testing from the engine's package -->
 <Project Sdk="bottlenoselabs.Sdk.Tests">
 
   <PropertyGroup>
@@ -6,7 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="bottlenoselabs.GameEngine" Version="$(BottlenoseLabsSdkVersion)" />
+    <PackageReference Include="bottlenoselabs.DnaEngine" Version="$(BottlenoseLabsSdkVersion)" />
   </ItemGroup>
 
   <!-- The game: built with the tests, but not part of them. GameAppTests finds it by this name -->

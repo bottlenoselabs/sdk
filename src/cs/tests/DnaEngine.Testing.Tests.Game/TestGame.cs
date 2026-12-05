@@ -1,0 +1,585 @@
+// Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
+
+using System.Globalization;
+using System.Numerics;
+using System.Runtime.CompilerServices;
+using bottlenoselabs.Bindings.Runtime;
+using static bottlenoselabs.SDL.Interop;
+
+namespace bottlenoselabs.DnaEngine.Testing.Tests.Game;
+
+/// <summary>
+///     Fills its window with blue, or with red while a key or button is down, and writes down its events for the tests.
+/// </summary>
+internal sealed unsafe class TestGame(string drawing, bool isFailing) : Application
+{
+    private readonly List<string> _events = [];
+    private Window _window = null!;
+    private GpuDevice? _device;
+    private TimeSpan _time;
+    private int _updateCount;
+    private bool _isDown;
+    private Camera? _camera;
+    private Gamepad? _gamepad;
+
+    public int ExitCode { get; private set; }
+
+    protected override void OnStart()
+    {
+        if (isFailing)
+        {
+            Console.Error.WriteLine("This game fails to start.");
+            Environment.Exit(5);
+        }
+
+        using var options = new WindowOptions
+        {
+            Title = "Test game",
+            Width = 320,
+            Height = 200,
+            IsResizable = true,
+            IsEnabledCreateRenderer = drawing == "renderer",
+            IsEnabledCreateSurface = drawing == "surface"
+        };
+        _window = CreateWindow(options);
+        if (drawing == "gpu")
+        {
+            _device = CreateGpuDevice();
+            if (!_device.TryClaimWindow(_window))
+            {
+                throw new InvalidOperationException("The GPU device couldn't use the window.");
+            }
+        }
+    }
+
+    protected override void OnKeyDown(in KeyboardEvent e)
+    {
+        _isDown = true;
+        Add($"key down {e.Key}{(e.IsRepeat ? " repeat" : string.Empty)}{FormatId("keyboard", e.KeyboardId)}");
+        if (e.Modifiers != KeyboardModifiers.None)
+        {
+            Add($"{e.Button} with {e.Modifiers}");
+        }
+    }
+
+    protected override void OnKeyUp(in KeyboardEvent e)
+    {
+        _isDown = false;
+        Add($"key up {e.Key}{FormatId("keyboard", e.KeyboardId)}");
+    }
+
+    protected override void OnKeyboardConnected(int keyboardId)
+    {
+        Add($"added{FormatId("keyboard", keyboardId)}");
+    }
+
+    protected override void OnKeyboardDisconnected(int keyboardId)
+    {
+        Add($"removed{FormatId("keyboard", keyboardId)}");
+    }
+
+    protected override void OnMouseConnected(int mouseId)
+    {
+        Add($"added{FormatId("mouse", mouseId)}");
+    }
+
+    protected override void OnMouseDisconnected(int mouseId)
+    {
+        Add($"removed{FormatId("mouse", mouseId)}");
+    }
+
+    protected override void OnFileDropped(in FileDropEvent e)
+    {
+        Add($"dropped {e.Path} {Format(e.Position)} {e.Window == _window}");
+    }
+
+    protected override void OnMouseMove(in MouseMoveEvent e)
+    {
+        Add($"mouse move {Format(e.Position)} by {Format(e.PositionDelta)}{FormatId("mouse", e.MouseId)}");
+    }
+
+    protected override void OnMouseDown(in MouseButtonEvent e)
+    {
+        _isDown = true;
+        Add($"mouse down {e.MouseButton} {Format(e.Position)}{FormatId("mouse", e.MouseId)}");
+    }
+
+    protected override void OnMouseUp(in MouseButtonEvent e)
+    {
+        _isDown = false;
+        Add($"mouse up {e.MouseButton} {Format(e.Position)}{FormatId("mouse", e.MouseId)}");
+    }
+
+    protected override void OnMouseWheel(in MouseWheelEvent e)
+    {
+        Add($"wheel {Format(e.Amount)} at {Format(e.Position)}{FormatId("mouse", e.MouseId)}{(e.Window == _window ? string.Empty : " in another window")}");
+    }
+
+    protected override void OnJoystickConnected(Joystick joystick)
+    {
+        if (!joystick.IsGamepad)
+        {
+            Add($"joystick added {joystick.Name} {joystick.AxesCount} {joystick.ButtonsCount} {joystick.HatsCount}");
+        }
+    }
+
+    protected override void OnJoystickDisconnected(Joystick joystick)
+    {
+        if (!joystick.IsGamepad)
+        {
+            Add($"joystick removed {joystick.Name} {joystick.GetAxis(0)} {joystick.IsButtonDown(0)} {Joysticks.Count}");
+        }
+    }
+
+    protected override void OnJoystickButtonDown(in JoystickButtonEvent e)
+    {
+        if (!e.Joystick.IsGamepad)
+        {
+            Add($"joystick {e.Button} down {e.Joystick.IsButtonDown(e.Button)}");
+        }
+    }
+
+    protected override void OnJoystickButtonUp(in JoystickButtonEvent e)
+    {
+        if (!e.Joystick.IsGamepad)
+        {
+            Add($"joystick {e.Button} up {e.Joystick.IsButtonDown(e.Button)}");
+        }
+    }
+
+    protected override void OnJoystickAxisMove(in JoystickAxisEvent e)
+    {
+        if (!e.Joystick.IsGamepad)
+        {
+            Add(string.Create(CultureInfo.InvariantCulture, $"joystick axis {e.Axis} {e.Value:0.##} {e.RawValue} {e.Joystick.GetAxis(e.Axis):0.##}"));
+        }
+    }
+
+    protected override void OnJoystickHatMove(in JoystickHatEvent e)
+    {
+        Add($"joystick hat {e.Hat} {e.Value} {e.Joystick.GetHat(e.Hat)}");
+    }
+
+    protected override void OnJoystickBallMove(in JoystickBallEvent e)
+    {
+        Add($"joystick ball {e.Ball} {Format(e.PositionDelta)}");
+    }
+
+    protected override void OnJoystickBatteryChanged(in JoystickBatteryEvent e)
+    {
+        Add($"joystick battery {e.State} {e.Percent?.ToString(CultureInfo.InvariantCulture) ?? "unknown"}");
+    }
+
+    protected override void OnGamepadConnected(Gamepad gamepad)
+    {
+        _gamepad = gamepad;
+        Add($"gamepad added {gamepad.Name} {Gamepads.Count} {Joysticks.Count}");
+    }
+
+    protected override void OnGamepadDisconnected(Gamepad gamepad)
+    {
+        Add($"gamepad removed {gamepad.Name} {Format(gamepad.LeftStick)} {gamepad.IsButtonDown(GamepadButton.South)} {Gamepads.Count}");
+    }
+
+    protected override void OnGamepadButtonDown(in GamepadButtonEvent e)
+    {
+        Add($"gamepad {Gamepad.GetMappingName(e.Button)} {e.Button} down {e.Gamepad.IsButtonDown(e.Button)}");
+    }
+
+    protected override void OnGamepadButtonUp(in GamepadButtonEvent e)
+    {
+        Add($"gamepad {e.Button} up {e.Gamepad.IsButtonDown(e.Button)}");
+    }
+
+    protected override void OnGamepadAxisMove(in GamepadAxisEvent e)
+    {
+        Add(string.Create(CultureInfo.InvariantCulture, $"gamepad {Gamepad.GetMappingName(e.Axis)} {e.Axis} {e.Value:0.##} {e.RawValue} {e.Gamepad.GetAxis(e.Axis):0.##}"));
+    }
+
+    protected override void OnCameraApproved(Camera camera)
+    {
+        Add($"camera approved {camera.Permission} {camera == _camera}");
+    }
+
+    protected override void OnCameraDenied(Camera camera)
+    {
+        Add($"camera denied {camera.Permission} {camera == _camera}");
+    }
+
+    protected override void OnPenMove(in PenMoveEvent e)
+    {
+        Add($"pen move {Format(e.Position)} {e.IsDown}");
+    }
+
+    protected override void OnPenAxisChanged(in PenAxisEvent e)
+    {
+        Add(string.Create(CultureInfo.InvariantCulture, $"pen {e.Axis} {e.Value}"));
+    }
+
+    protected override void OnTextInput(in TextInputEvent e)
+    {
+        Add($"text {e.Text} {e.Window == _window}");
+    }
+
+    protected override void OnTouchDown(in TouchEvent e)
+    {
+        Add($"finger {Format(e)} down");
+    }
+
+    protected override void OnTouchMove(in TouchEvent e)
+    {
+        Add($"finger {Format(e)} move by {Format(e.PositionDelta)}");
+    }
+
+    protected override void OnTouchUp(in TouchEvent e)
+    {
+        Add($"finger {Format(e)} up{(e.IsCanceled ? " canceled" : string.Empty)}");
+    }
+
+    protected override void OnEvent(in SDL_Event e)
+    {
+        switch ((SDL_EventType)e.type)
+        {
+            case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN when e.button.clicks > 1:
+                Add($"click {e.button.clicks}");
+                break;
+            case SDL_EventType.SDL_EVENT_WINDOW_RESIZED:
+                Add($"resized {_window.Size.Width} {_window.Size.Height}");
+                break;
+        }
+    }
+
+    protected override void OnUpdate(TimeSpan deltaTime)
+    {
+        _time += deltaTime;
+        _updateCount++;
+    }
+
+    protected override void OnDraw(TimeSpan deltaTime)
+    {
+        var color = _isDown ? Rgba8U.Red : Rgba8U.Blue;
+        if (_window.Renderer != null)
+        {
+            _window.Renderer.DrawColor = color;
+            _window.Renderer.Clear();
+            _window.Renderer.Present();
+        }
+        else if (_window.Surface != null)
+        {
+            // A new one when the window's size changes
+            var surface = SDL_GetWindowSurface(_window.HandleTyped);
+            SDL_FillSurfaceRect(surface, null, SDL_MapSurfaceRGB(surface, color.R, color.G, color.B));
+            _window.Present();
+        }
+        else
+        {
+            DrawWithGpu(_window, color);
+        }
+    }
+
+    protected override string? OnTestCommand(string name, string argument)
+    {
+        switch (name)
+        {
+            // What happened since the last time
+            case "events":
+                var events = string.Join('\n', _events);
+                _events.Clear();
+                return events;
+            case "time":
+                return string.Create(CultureInfo.InvariantCulture, $"{_updateCount} {_time.TotalSeconds:0.###}");
+            case "echo":
+                return argument;
+            case "refuse":
+                throw new InvalidOperationException("Not now.");
+            case "start text":
+                return $"{_window.IsTextInputActive} {_window.TryStartTextInput(new Rectangle(10, 20, 1, 16))} {_window.IsTextInputActive}";
+            case "stop text":
+                _window.StopTextInput();
+                return $"{_window.IsTextInputActive}";
+            case "rumble":
+                return TestRumble(argument);
+            case "ball and battery":
+                SendBallAndBattery(Joysticks[0]);
+                return string.Empty;
+            case "is button down":
+                return $"{Keyboard.IsButtonDown(Enum.Parse<KeyboardButton>(argument))}";
+            case "keyboard":
+                return TestKeyboard();
+            case "relative mouse":
+                var isChanged = _window.TrySetRelativeMouseMode(argument == "on");
+                return $"{isChanged} {_window.IsRelativeMouseMode}";
+            case "cursor":
+                return TestCursor();
+            case "display":
+                return _window.TryGetUsableDisplayBounds(out var bounds) ? $"{bounds.Width} {bounds.Height}" : "unknown";
+            case "palette":
+                return TestPalette(_window.Renderer!);
+            case "sound":
+                return TestSound();
+            case "open camera":
+                _camera?.Dispose();
+                return TryOpenCamera(GetCameras().FirstOrDefault(), out _camera) ? _camera.Info.ToString() : "no camera";
+            case "files":
+                return TestFiles();
+            case "open and close window":
+                OpenAndCloseWindow();
+
+                // Finalizers run for what the window left behind
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                return string.Empty;
+            case "exit":
+                ExitCode = int.Parse(argument, CultureInfo.InvariantCulture);
+                Exit();
+                return string.Empty;
+            case "hang":
+                Thread.Sleep(Timeout.Infinite);
+                return string.Empty;
+            case "crash":
+                Console.Error.WriteLine("This game crashes.");
+                Environment.Exit(7);
+                return string.Empty;
+            default:
+                return null;
+        }
+    }
+
+    protected override void OnExit()
+    {
+        _camera?.Dispose();
+        _device?.ReleaseWindow(_window);
+        _device?.Dispose();
+        _window.Dispose();
+    }
+
+    // Not inlined, so that nothing keeps the window from the garbage collector
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void SendBallAndBattery(Joystick joystick)
+    {
+        var e = default(SDL_Event);
+        e.jball.type = SDL_EventType.SDL_EVENT_JOYSTICK_BALL_MOTION;
+        e.jball.which.Data = (uint)joystick.Id;
+        e.jball.ball = 1;
+        e.jball.xrel = 5;
+        e.jball.yrel = -7;
+        SDL_PushEvent(&e);
+
+        e = default;
+        e.jbattery.type = SDL_EventType.SDL_EVENT_JOYSTICK_BATTERY_UPDATED;
+        e.jbattery.which.Data = (uint)joystick.Id;
+        e.jbattery.state = SDL_PowerState.SDL_POWERSTATE_CHARGING;
+        e.jbattery.percent = 80;
+        SDL_PushEvent(&e);
+
+        e.jbattery.state = SDL_PowerState.SDL_POWERSTATE_ERROR;
+        e.jbattery.percent = -1;
+        SDL_PushEvent(&e);
+    }
+
+    // What, how strong twice, and for how many milliseconds
+    private string TestRumble(string argument)
+    {
+        var parts = argument.Split(' ');
+        var values = parts[1..].Select(part => float.Parse(part, CultureInfo.InvariantCulture)).ToArray();
+        var duration = TimeSpan.FromMilliseconds(values[2]);
+        var gamepad = _gamepad!;
+        var isRumbling = parts[0] == "triggers"
+            ? gamepad.TryRumbleTriggers(values[0], values[1], duration)
+            : gamepad.TryRumble(values[0], values[1], duration);
+        return $"{isRumbling} {gamepad.CanRumble} {gamepad.CanRumbleTriggers}";
+    }
+
+    private static string TestKeyboard()
+    {
+        // Where the digits and letters are depends on the layout, but enter doesn't
+        var isFound = Keyboard.TryGetButton(KeyboardKey.Return, out var button, out var modifiers);
+        var lines = new List<string> { $"{isFound} {button} {modifiers} {Keyboard.GetKey(button)}" };
+        isFound = Keyboard.TryGetButton((KeyboardKey)0x1F600, out button, out modifiers);
+        lines.Add($"{isFound} {button} {modifiers}");
+        lines.Add($"{Keyboard.TryGetButton(KeyboardKey.A, out button, out _)} {(char)Keyboard.GetKey(button, KeyboardModifiers.Shift)}");
+        Keyboard.IsToldApartOnWindows = true;
+        lines.Add($"{Keyboard.IsToldApartOnWindows}");
+        Keyboard.IsToldApartOnWindows = false;
+        lines.Add($"{Keyboard.IsToldApartOnWindows}");
+        return string.Join('\n', lines);
+    }
+
+    private static string TestPalette(Renderer2D renderer)
+    {
+        using var palette = new Palette([Rgba8U.Red, Rgba8U.Blue]);
+        using var texture = renderer.CreateTexture(2, 1, TextureAccess.Static, PixelFormat.Index8);
+        var lines = new List<string> { $"{palette.Count} {texture.Palette == null} {texture.ScaleMode}" };
+        texture.Palette = palette;
+        texture.ScaleMode = ScaleMode.Nearest;
+        texture.Update([0, 1], 2);
+        lines.Add($"{texture.Palette == palette} {texture.ScaleMode} {ReadPixels(renderer, texture)}");
+        palette.SetColors([Rgba8U.White], 1);
+        lines.Add(ReadPixels(renderer, texture));
+        lines.Add(GetError(() => palette.SetColors([Rgba8U.White], 2)));
+        lines.Add(GetError(() => palette.SetColors([Rgba8U.White], -1)));
+        lines.Add(GetError(() => _ = new Palette([])));
+
+        // The texture keeps the colors
+        palette.Dispose();
+        lines.Add(ReadPixels(renderer, texture));
+        return string.Join('\n', lines);
+    }
+
+    // The texture fills the window. Two pixels next to each other, in its center
+    private static string ReadPixels(Renderer2D renderer, Texture texture)
+    {
+        renderer.RenderTexture(texture);
+        using var surface = renderer.ReadPixels(new Rectangle(159, 100, 2, 1)).ConvertTo(PixelFormat.Abgr8888);
+        return Convert.ToHexString(surface.Pixels[..8]);
+    }
+
+    private string TestSound()
+    {
+        var spec = new AudioSpec(AudioFormat.Signed16, 2, 48000);
+        if (!TryOpenAudioStream(spec, out var stream))
+        {
+            return "no sound";
+        }
+
+        using (stream)
+        {
+            // It's paused, so nothing is played
+            var lines = new List<string> { CString.ToString(SDL_GetCurrentAudioDriver()), $"frame {spec.FrameSize}" };
+            stream.Put<short>([1, 2, 3, 4]);
+            lines.Add($"put {stream.QueuedSize}");
+            stream.PutChannels(new byte[6], default);
+            lines.Add($"put channels {stream.QueuedSize}");
+            stream.Clear();
+            lines.Add($"clear {stream.QueuedSize}");
+            stream.Gain = 0.5f;
+            lines.Add(string.Create(CultureInfo.InvariantCulture, $"gain {stream.Gain}"));
+            lines.Add(GetError(() => stream.PutChannels(new byte[6])));
+            lines.Add(GetError(() => stream.PutChannels(new byte[6], new byte[4])));
+            lines.Add(GetError(() => stream.PutChannels(new byte[5], default)));
+            lines.Add(GetError(() => stream.PutChannels(default, default)));
+            lines.Add(GetError(() => stream.Put<short>([1, 2, 3])));
+            return string.Join('\n', lines);
+        }
+    }
+
+    // From what the window shows: an image, and a larger one for displays at 200%
+    private string TestCursor()
+    {
+        var renderer = _window.Renderer!;
+        using var image = renderer.ReadPixels(new Rectangle(0, 0, 16, 16));
+        using var largerImage = renderer.ReadPixels(new Rectangle(0, 0, 32, 32));
+        var lines = new List<string> { $"hot spot outside {Cursor.TryCreate(image, 16, 0, out _)}" };
+        if (!Cursor.TryCreate(image, 15, 15, out var cursor, largerImage))
+        {
+            return "not created";
+        }
+
+        using (cursor)
+        {
+            Cursor = cursor;
+            lines.Add($"set {Cursor == cursor}");
+        }
+
+        lines.Add($"disposed {Cursor == null}");
+        Cursor = null;
+        lines.Add($"usual {Cursor == null}");
+        return string.Join('\n', lines);
+    }
+
+    private string TestFiles()
+    {
+        using var queue = FileSystem.CreateQueue();
+        var lines = new List<string> { $"missing {queue.TryLoad("Missing.txt")} {queue.Count}" };
+        const string name = "DnaEngine.Testing.Tests.Game.dll";
+        lines.Add($"loading {queue.TryLoad(name)} {queue.TryLoad(name)} {queue.Count}");
+        for (var i = 0; i < 2; i++)
+        {
+            var path = string.Empty;
+            NativeFile? file = null;
+            SpinWait.SpinUntil(() => queue.TryTake(out path, out file), TimeSpan.FromSeconds(20));
+            if (file == null)
+            {
+                return "not loaded";
+            }
+
+            using (file)
+            {
+                var isSame = file.Bytes.SequenceEqual(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, name)));
+                lines.Add($"loaded {path == name} {isSame} {queue.Count} {FileSystem.TryLoadImage(file, out _)}");
+            }
+        }
+
+        // It waits for this one
+        queue.TryLoad(name);
+        return string.Join('\n', lines);
+    }
+
+    private static string GetError(Action action)
+    {
+        try
+        {
+            action();
+            return "no error";
+        }
+        catch (Exception e) when (e is ArgumentException or NativeFunctionFailedException)
+        {
+            return e.GetType().Name;
+        }
+    }
+
+    private void OpenAndCloseWindow()
+    {
+        using var options = new WindowOptions { Title = "Other window", Width = 160, Height = 100, IsStartingHidden = true };
+        using var window = CreateWindow(options);
+        if (!_device!.TryClaimWindow(window))
+        {
+            throw new InvalidOperationException("The GPU device couldn't use the other window.");
+        }
+
+        DrawWithGpu(window, Rgba8U.Blue);
+        _device.ReleaseWindow(window);
+    }
+
+    private void DrawWithGpu(Window window, Rgba8U color)
+    {
+        var commandBuffer = _device!.GetCommandBuffer();
+        if (commandBuffer.TryGetSwapchainTexture(window, out var texture))
+        {
+            commandBuffer.BeginRenderPass(
+                null,
+                new GpuRenderTargetInfoColor
+                {
+                    Texture = texture,
+                    ClearColor = new Rgba32F(color.R / 255f, color.G / 255f, color.B / 255f, 1),
+                    LoadOperation = GpuRenderTargetLoadOperation.Clear,
+                    StoreOp = GpuRenderTargetStoreOp.Store
+                }).End();
+        }
+
+        commandBuffer.Submit();
+    }
+
+    private void Add(string text)
+    {
+        _events.Add(text);
+    }
+
+    private static string FormatId(string device, int id)
+    {
+        return id == 0 ? string.Empty : $" {device} {id}";
+    }
+
+    private string Format(in TouchEvent e)
+    {
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"{e.FingerId} {Format(e.Position)} {e.Pressure}{(e.Window == _window ? string.Empty : " in another window")}");
+    }
+
+    private static string Format(Vector2 value)
+    {
+        return string.Create(CultureInfo.InvariantCulture, $"{value.X:0.##},{value.Y:0.##}");
+    }
+}

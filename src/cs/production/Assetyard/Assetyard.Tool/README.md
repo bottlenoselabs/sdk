@@ -123,11 +123,11 @@ A script that fails prints the error with its file and line, and keeps its previ
 
 Assetyard doesn't include Blender. It looks for it in `PATH`, then in the usual folder on macOS and Windows; set the `ASSETYARD_BLENDER` environment variable to the path of another one. Only cooking models needs it, and that includes CI: install Blender there before assets are cooked.
 
-To load a cooked model in a game that uses SDL, use [`bottlenoselabs.SDL.Models3D.Gltf`](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/GameEngine/SDL.Models3D.Gltf/README.md), from the [bottlenoselabs.GameEngine](https://www.nuget.org/packages/bottlenoselabs.GameEngine) package.
+To load a cooked model in a game, use [`DnaEngine.Models3D.Gltf`](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/README.md), from the [bottlenoselabs.DnaEngine](https://www.nuget.org/packages/bottlenoselabs.DnaEngine) package.
 
 ## Fonts
 
-Put `.ttf` and `.otf` fonts in `Assets/Raw`, so `Fonts/Title.ttf` becomes `Fonts/Title.font`. A cooked font has the font itself, and its glyphs as multi-channel signed distance fields ([MSDF](https://github.com/Chlumsky/msdfgen)): images that stay sharp at any size, also on surfaces in 3D. Games draw them with [`bottlenoselabs.SDL.Ttf`](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/GameEngine/SDL.Ttf/README.md): use Assetyard and it in the same version.
+Put `.ttf` and `.otf` fonts in `Assets/Raw`, so `Fonts/Title.ttf` becomes `Fonts/Title.font`. A cooked font has the font itself, and its glyphs as multi-channel signed distance fields ([MSDF](https://github.com/Chlumsky/msdfgen)): images that stay sharp at any size, also on surfaces in 3D. Games draw them with [`DnaEngine.Text`](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/DnaEngine/DnaEngine.Text/README.md): use Assetyard and it in the same version.
 
 It has the glyphs of English and most languages of Western Europe: Unicode's Basic Latin and Latin-1 Supplement, those that the font has. To add more, put them in a file named after the font with `.json` added, here `Fonts/Title.ttf.json`:
 

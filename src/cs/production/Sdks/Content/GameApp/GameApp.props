@@ -32,11 +32,13 @@
     <IsEnabledPublishLicenses>true</IsEnabledPublishLicenses>
   </PropertyGroup>
 
-  <!-- Every game references the bottlenoselabs.GameEngine package: 3D models, development tools and tests. It brings bottlenoselabs.SDL, with
-       SDL (https://github.com/libsdl-org/SDL) for windows, input, audio, 2D rendering and the GPU, and its native library for every
-       platform. Its version is the SDK's own, since they're released together; set `GameEnginePackageVersion` to use another -->
+  <!-- Every game references DNA Engine, in the bottlenoselabs.DnaEngine package: windows, input, audio, the GPU, text, user interfaces, 3D
+       models and tests. It brings SDL's bindings (bottlenoselabs.SDL and bottlenoselabs.SDL.Ttf), with SDL
+       (https://github.com/libsdl-org/SDL) and SDL_ttf (https://github.com/libsdl-org/SDL_ttf) and their native libraries for every
+       platform. And the editor, in bottlenoselabs.DnaEngine.Editor. Their version is the SDK's own, since they're released together; set
+       `DnaEnginePackageVersion` to use another -->
   <PropertyGroup>
-    <GameEnginePackageVersion>$(BottlenoseLabsSdkVersion)</GameEnginePackageVersion>
+    <DnaEnginePackageVersion>$(BottlenoseLabsSdkVersion)</DnaEnginePackageVersion>
   </PropertyGroup>
 
 </Project>

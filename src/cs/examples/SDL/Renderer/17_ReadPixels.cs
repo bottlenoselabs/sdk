@@ -3,7 +3,7 @@
 
 // Changed from examples/renderer/17-read-pixels of SDL: see README.md
 using System.Runtime.InteropServices;
-using bottlenoselabs.SDL;
+using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Renderer;
 

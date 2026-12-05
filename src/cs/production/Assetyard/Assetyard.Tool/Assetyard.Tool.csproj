@@ -37,14 +37,14 @@
     <_LibraryDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../../lib'))</_LibraryDirectory>
   </PropertyGroup>
 
-  <!-- The format of cooked shaders, which bottlenoselabs.SDL reads with the same file -->
+  <!-- The format of cooked shaders, which DNA Engine reads with the same file -->
   <ItemGroup>
-    <Compile Include="../../GameEngine/SDL/GPU/ShaderFile.cs" Link="ShaderFile.cs" />
+    <Compile Include="../../DnaEngine/DnaEngine/GPU/ShaderFile.cs" Link="ShaderFile.cs" />
   </ItemGroup>
 
-  <!-- The format of cooked fonts, which bottlenoselabs.SDL.Ttf reads with the same file -->
+  <!-- The format of cooked fonts, which DNA Engine reads with the same file -->
   <ItemGroup>
-    <Compile Include="../../GameEngine/SDL.Ttf/FontFile.cs" Link="FontFile.cs" />
+    <Compile Include="../../DnaEngine/DnaEngine.Text/FontFile.cs" Link="FontFile.cs" />
   </ItemGroup>
 
   <!-- Shaders in C# are translated to HLSL: Roslyn reads them, with the library that they use, and the analyzers that check them -->

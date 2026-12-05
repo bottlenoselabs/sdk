@@ -2,7 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 // Changed from examples/camera/01-read-and-draw of SDL: see README.md
-using bottlenoselabs.SDL;
+using bottlenoselabs.DnaEngine;
 using Microsoft.Extensions.Logging;
 
 namespace Examples.SDL.Cameras;

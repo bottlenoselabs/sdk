@@ -1,0 +1,36 @@
+<!--
+  DNA Engine's core: windows, input, audio, 2D rendering, the GPU and assets, in the bottlenoselabs.DnaEngine namespace. Built on SDL 3,
+  through its bindings (bottlenoselabs.SDL). Inside the bottlenoselabs.DnaEngine package (../Package), not a package of its own.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>bottlenoselabs.DnaEngine</RootNamespace>
+    <!-- Games publish with NativeAOT: report trimming and NativeAOT problems when this library builds, not when a game publishes -->
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsPackable>false</IsPackable>
+    <!-- Not packed: bottlenoselabs.DnaEngine is ../Package's ID, and NuGet tells projects apart by their package IDs -->
+    <PackageId>bottlenoselabs.DnaEngine.Core</PackageId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../Bindings/SDL/SDL.csproj" />
+    <PackageReference Include="JetBrains.Annotations" Version="2026.2.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- The other side of Testing/ -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="DnaEngine.Testing" />
+    <InternalsVisibleTo Include="DnaEngine.Tests" />
+  </ItemGroup>
+
+  <!-- Partial types split across files -->
+  <ItemGroup>
+    <Compile Update="Application.Static.cs" DependentUpon="Application.cs" />
+    <Compile Update="Colors/Rgba8U.Colors.cs" DependentUpon="Rgba8U.cs" />
+    <Compile Update="Colors/Rgba32F.Colors.cs" DependentUpon="Rgba32F.cs" />
+    <Compile Update="Colors/Rgb8U.Colors.cs" DependentUpon="Rgb8U.cs" />
+  </ItemGroup>
+
+</Project>

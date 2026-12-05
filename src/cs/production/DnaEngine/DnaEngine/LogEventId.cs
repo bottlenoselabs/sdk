@@ -1,0 +1,24 @@
+// Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
+
+namespace bottlenoselabs.DnaEngine;
+
+internal static class LogEventId
+{
+    public const int NativeFunctionFailed = 0;
+    public const int NativeLog = 1;
+
+    public const int AssetsWatching = 20;
+    public const int AssetsWatchFailed = 21;
+    public const int ShaderReloaded = 22;
+    public const int ShaderReloadFailed = 23;
+    public const int PipelineRebuildFailed = 24;
+    public const int ShaderLoadFailed = 25;
+    public const int UniformSizeWrong = 26;
+
+    public const int PoolDisposed = 10;
+    public const int PoolObjectCreated = 11;
+    public const int PoolObjectLeased = 12;
+    public const int PoolObjectReturned = 13;
+    public const int PoolObjectLeaked = 14;
+}

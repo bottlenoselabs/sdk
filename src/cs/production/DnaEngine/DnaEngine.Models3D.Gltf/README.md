@@ -1,0 +1,134 @@
+# DnaEngine.Models3D.Gltf
+
+Load 3D models from `.glb` files (binary glTF), and draw and animate them with DNA Engine's GPU API, in the `bottlenoselabs.DnaEngine.Models3D.Gltf` namespace. It's in the [bottlenoselabs.DnaEngine](https://www.nuget.org/packages/bottlenoselabs.DnaEngine) package, which games that use `bottlenoselabs.Sdk.GameApp` already have. The files can come from any tool that exports glTF. [Assetyard](https://www.nuget.org/packages/bottlenoselabs.Assetyard) cooks them from Blender files, or from C# scripts that use [bottlenoselabs.Assetyard.Models3D.Blender](https://www.nuget.org/packages/bottlenoselabs.Assetyard.Models3D.Blender).
+
+Load a model by its path in the cooked assets, and draw its parts:
+
+```csharp
+using bottlenoselabs.DnaEngine;
+using bottlenoselabs.DnaEngine.Models3D.Gltf;
+
+device.TryLoadModel("Models/Crate.glb", out var model);
+
+// The pipeline reads the model's vertices: position, normal, UV, color, joints, weights and morph vertex, as
+// TEXCOORD0 to TEXCOORD6 in HLSL. A shader can leave out those it doesn't use
+pipelineOptions.SetVertexAttributes<GpuModelVertex>();
+pipelineOptions.SetVertexBufferDescription<GpuModelVertex>();
+pipelineOptions.RasterizerState.FrontFace = GpuGraphicsPipelineFrontFace.CounterClockwise;
+
+// Each frame
+renderPass.BindPipeline(pipeline);
+renderPass.BindModel(model);
+foreach (var part in model.Parts)
+{
+    // Your own uniforms, for example from part.Transform and part.Material.BaseColor
+    commandBuffer.PushVertexShaderUniformData(new VertexUniforms(part.Transform * viewProjection));
+    renderPass.DrawModelPart(part);
+}
+```
+
+A part is one material of one object in the model. The shaders and the lighting are yours. Y is up, as in glTF.
+
+## Materials and textures
+
+`part.Material` has the values and textures of glTF's materials: base color, metallic and roughness, emissive, normal map and occlusion. Use those your shader needs:
+
+```csharp
+renderPass.BindModelTexture(part.Material.BaseColorTexture, 0);
+```
+
+```hlsl
+Texture2D BaseColorTexture : register(t0, space2);
+SamplerState BaseColorSampler : register(s0, space2);
+
+// In main. BaseColor is the material's, from a uniform, and color is the vertex's
+float4 baseColor = BaseColor * color * BaseColorTexture.Sample(BaseColorSampler, texCoord);
+```
+
+- Every material has every texture. Where the model has none, it's a plain one that changes nothing, so one shader can draw all materials.
+- Textures have mipmaps, and repeat and filter as set in the file: in Blender, the image's Linear or Closest.
+- Base color and emissive textures have an sRGB format, so shaders read them as linear, like the material's values.
+- `Material.AlphaMode` says whether the opacity cuts holes (use `discard` below `AlphaCutoff`), blends, or means nothing.
+- Vertices have no tangents. A shader that uses normal maps can get them from `ddx` and `ddy` of the position and UV, as [Diorama's shader](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/games/Diorama/Assets/Raw/Shaders/Model.shader.cs) does. It uses all of the textures.
+
+## Skeletons and animations
+
+A pose is how one character or object stands at a moment. Create one for each character; they share the model:
+
+```csharp
+var pose = model.CreatePose();
+
+// Each frame, before the render pass
+pose.TrySetAnimation("Walk", time);                       // The time since it started; it loops, unless isLooping is false
+pose.TryBlendAnimation("Run", time, 0.3f);                // Optional: 30% of the way from walking to running
+pose.TryUpload(commandBuffer);
+
+// In the render pass, after BindModel
+renderPass.BindModelPose(pose);
+foreach (var part in model.Parts)
+{
+    // The pose already has part.Transform, so leave it out. The shader needs part.FirstJoint
+    commandBuffer.PushVertexShaderUniformData(new VertexUniforms(worldViewProjection, part.FirstJoint));
+    renderPass.DrawModelPart(part);
+}
+```
+
+`model.Animations` has their names and durations. The vertex shader moves each vertex with up to four joints, which is what glTF calls bones:
+
+```hlsl
+// The register comes after those of the vertex shader's textures, if it has any
+ByteAddressBuffer Joints : register(t0, space0);
+
+// FirstJoint is the part's, from a uniform
+float3x4 LoadJoint(uint index)
+{
+    uint address = (FirstJoint + index) * 48;
+    return float3x4(asfloat(Joints.Load4(address)), asfloat(Joints.Load4(address + 16)), asfloat(Joints.Load4(address + 32)));
+}
+
+// In main, with uint4 Joints : TEXCOORD4 and float4 Weights : TEXCOORD5 in the input
+float3x4 joint = LoadJoint(input.Joints.x) * input.Weights.x + LoadJoint(input.Joints.y) * input.Weights.y +
+                 LoadJoint(input.Joints.z) * input.Weights.z + LoadJoint(input.Joints.w) * input.Weights.w;
+float3 position = mul(joint, float4(input.Position, 1.0f));
+```
+
+Objects without a skeleton have one joint, themselves, so the same shader draws characters and everything else, animated or not. [Diorama's shader](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/games/Diorama/Assets/Raw/Shaders/Model.shader.cs) does this, and moves the normals too.
+
+## Morph targets
+
+Morph targets, which Blender calls shape keys, are other shapes that an object can change into, such as a smile. A pose has those too. Animations that have them play with `TrySetAnimation`, and the game can also set them itself, by the names in `model.MorphTargets`:
+
+```csharp
+pose.TrySetMorphTarget("Smile", 0.5f);                    // After TrySetAnimation, which sets all of them
+
+// In the render pass, after BindModelPose. The shader also needs part.FirstMorphVertex
+renderPass.BindModelMorphTargets(pose);
+```
+
+The pose adds them up, so the vertex shader only adds one offset, before it moves the vertex with the joints:
+
+```hlsl
+ByteAddressBuffer MorphOffsets : register(t1, space0);
+
+// In main, with uint MorphVertex : TEXCOORD6 in the input. FirstMorphVertex is the part's, from a uniform
+uint address = (FirstMorphVertex + input.MorphVertex) * 24;
+input.Position += asfloat(MorphOffsets.Load3(address));
+input.Normal += asfloat(MorphOffsets.Load3(address + 12));
+```
+
+Objects without morph targets have an offset of 0, so the same shader draws them too. Without a pose, a model is drawn without its morph targets.
+
+## Hot reload
+
+With [hot reload](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#hot-reload) on, a model cooked again while the game runs is replaced in the same `GpuModel`, so read `model.Parts` each frame instead of keeping the parts. Poses follow the new model, even when it has other bones. If the new file can't be loaded, the previous model stays in use and the error is logged.
+
+## What isn't loaded
+
+- More than four bones for a vertex, and morph targets that change colors or UVs.
+- Textures that aren't PNG or JPEG, that use a second UV map, or that their material moves or scales (Blender's Mapping node).
+
+The rest of such a model is loaded, and a warning is logged. These fail to load, and the reason is logged:
+
+- Files that need glTF extensions, such as compressed meshes (Draco, meshopt), and files with data or images in separate files.
+
+Part of [bottlenoselabs/sdk](https://github.com/bottlenoselabs/sdk).

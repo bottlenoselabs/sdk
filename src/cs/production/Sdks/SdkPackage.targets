@@ -34,7 +34,7 @@
     </ItemGroup>
   </Target>
 
-  <!-- The package's own version, for packages the SDK references implicitly (bottlenoselabs.GameEngine for games): they're
+  <!-- The package's own version, for packages the SDK references implicitly (bottlenoselabs.DnaEngine and bottlenoselabs.DnaEngine.Editor for games): they're
        released together with the same version. Written when packing, so the version given to `dotnet pack` is used -->
   <Target Name="_PackSdkVersionFile" BeforeTargets="_GetPackageFiles">
     <PropertyGroup>

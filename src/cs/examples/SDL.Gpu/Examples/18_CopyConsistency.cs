@@ -4,7 +4,7 @@
 // Changed from Examples/CopyConsistency.c of SDL_gpu_examples: see README.md
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using bottlenoselabs.SDL;
+using bottlenoselabs.DnaEngine;
 using static bottlenoselabs.SDL.Interop;
 
 namespace Examples.SDL.Gpu.Examples;

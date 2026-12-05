@@ -3,7 +3,7 @@
 
 using System.Numerics;
 using System.Runtime.InteropServices;
-using bottlenoselabs.SDL;
+using bottlenoselabs.DnaEngine;
 
 namespace Outpost;
 

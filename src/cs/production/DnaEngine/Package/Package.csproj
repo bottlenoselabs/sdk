@@ -1,0 +1,97 @@
+<!--
+  Package bottlenoselabs.DnaEngine: DNA Engine, what games are made of, on top of SDL's bindings (bottlenoselabs.SDL and
+  bottlenoselabs.SDL.Ttf), which it depends on. It has no code of its own: it holds the assemblies of the projects in Package.props, which
+  are always released together, the source generators, and the native ImGui library for every platform, at
+  runtimes/<runtime identifier>/native/. That's built by ext/build-imgui.sh into lib/<runtime identifier>/imgui/.
+
+  Libraries missing from lib/ are left out, as in SDL.Native. Set RequireImGuiNativeLibraries to true, as releases do, to fail unless all
+  six are there.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <Import Project="Package.props" />
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <!-- The assembly itself is empty, and not in the package -->
+    <AssemblyName>DnaEngine.Package</AssemblyName>
+    <PackageId>bottlenoselabs.DnaEngine</PackageId>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <DebugType>none</DebugType>
+    <IsPackable>true</IsPackable>
+    <PackageDescription>DNA Engine: what games are made of, on top of SDL 3. Windows, input, audio and the GPU; 3D models from .glb files (binary glTF) with animations; text, sharp at any size and angle; user interfaces on the screen or in the world; tools shown over the game while it runs (Dear ImGui); and tests that play the game without showing a window.</PackageDescription>
+    <PackageTags>SDL;SDL3;game;engine;gpu;3D;models;glTF;glb;text;UI;ImGui;testing</PackageTags>
+    <!-- This package's own readme, not the repository's -->
+    <_UseRepositoryPackageReadme>false</_UseRepositoryPackageReadme>
+    <_LibraryDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../../lib'))</_LibraryDirectory>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ImGuiNativeLibrary Include="win-x64" LibraryFileName="dcimgui.dll" />
+    <ImGuiNativeLibrary Include="win-arm64" LibraryFileName="dcimgui.dll" />
+    <ImGuiNativeLibrary Include="osx-x64" LibraryFileName="libdcimgui.dylib" />
+    <ImGuiNativeLibrary Include="osx-arm64" LibraryFileName="libdcimgui.dylib" />
+    <ImGuiNativeLibrary Include="linux-x64" LibraryFileName="libdcimgui.so" />
+    <ImGuiNativeLibrary Include="linux-arm64" LibraryFileName="libdcimgui.so" />
+  </ItemGroup>
+
+  <!-- PrivateAssets: the engine's projects are inside the package, so it doesn't depend on packages for them. It depends on the
+       bindings, with everything in them -->
+  <ItemGroup>
+    <ProjectReference Include="@(EngineProject)" PrivateAssets="all" />
+    <ProjectReference Include="../../Bindings/SDL/SDL.csproj" PrivateAssets="none" />
+    <ProjectReference Include="../../Bindings/SDL.Ttf/SDL.Ttf.csproj" PrivateAssets="none" />
+  </ItemGroup>
+
+  <!-- The source generators, inside this package at analyzers/dotnet/cs, so projects that use the engine get them: [GpuVertex]. Built
+       first, but not referenced: the package doesn't depend on them -->
+  <ItemGroup>
+    <ProjectReference Include="../DnaEngine.SourceGenerators/DnaEngine.SourceGenerators.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
+  <Target Name="_PackSourceGenerators" BeforeTargets="_GetPackageFiles">
+    <MSBuild Projects="../DnaEngine.SourceGenerators/DnaEngine.SourceGenerators.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_SourceGeneratorsAssembly" />
+    </MSBuild>
+    <ItemGroup>
+      <None Include="@(_SourceGeneratorsAssembly)" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="README.md" />
+    <None Include="buildTransitive/bottlenoselabs.DnaEngine.targets" Pack="true" PackagePath="buildTransitive/" />
+    <!-- Dear ImGui's and dear_bindings': both have the same -->
+    <None Include="../../../../../ext/dcimgui/LICENSE.txt" Pack="true" PackagePath="ImGui-LICENSE.txt" Visible="false" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);_PackEngineAssemblies</TargetsForTfmSpecificContentInPackage>
+  </PropertyGroup>
+
+  <!-- The assemblies, with the documentation that IDEs show -->
+  <Target Name="_PackEngineAssemblies">
+    <MSBuild Projects="@(EngineProject)" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_EngineAssembly" />
+    </MSBuild>
+    <ItemGroup>
+      <TfmSpecificPackageFile Include="@(_EngineAssembly);@(_EngineAssembly->'%(RootDir)%(Directory)%(Filename).xml')" PackagePath="lib/$(TargetFramework)/" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Which libraries are built; in a target, because item conditions on file paths aren't allowed during evaluation -->
+  <Target Name="_PackImGuiNativeLibraries" BeforeTargets="_GetPackageFiles">
+    <ItemGroup>
+      <_ImGuiNativeLibraryFile Include="@(ImGuiNativeLibrary->'$(_LibraryDirectory)/%(Identity)/imgui/%(LibraryFileName)')" RuntimeIdentifier="%(Identity)" />
+      <_ImGuiNativeLibraryFileFound Include="@(_ImGuiNativeLibraryFile)" Condition=" Exists('%(Identity)') " />
+      <_ImGuiNativeLibraryFileMissing Include="@(_ImGuiNativeLibraryFile)" Condition=" !Exists('%(Identity)') " />
+    </ItemGroup>
+    <Error Condition=" '$(RequireImGuiNativeLibraries)' == 'true' AND '@(_ImGuiNativeLibraryFileMissing)' != '' " Text="Missing native ImGui libraries: @(_ImGuiNativeLibraryFileMissing->'%(RuntimeIdentifier)', ', '). Build each with ext/build-imgui.sh &lt;runtime identifier&gt; on its operating system." />
+    <Message Condition=" '@(_ImGuiNativeLibraryFileMissing)' != '' " Importance="high" Text="$(MSBuildProjectName): packing without ImGui for @(_ImGuiNativeLibraryFileMissing->'%(RuntimeIdentifier)', ', '), which aren't built in lib/" />
+    <ItemGroup>
+      <None Include="@(_ImGuiNativeLibraryFileFound)" Pack="true" PackagePath="runtimes/%(_ImGuiNativeLibraryFileFound.RuntimeIdentifier)/native/" />
+    </ItemGroup>
+  </Target>
+
+</Project>
