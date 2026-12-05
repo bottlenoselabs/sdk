@@ -213,6 +213,14 @@ dotnet publish ./src/cs/MyGame --runtime linux-x64    # on Linux
 
 Publishing compiles the game to native code with NativeAOT, optimized for speed. NativeAOT can only build for the operating system it runs on, so a Windows build needs a Windows machine, and so on. Use the [`cs-game-publish.yml`](workflows.md#cs-game-publishyml) workflow to build all of them in CI.
 
+To build for another operating system from yours, such as to send a Windows build to someone from a Mac, publish without NativeAOT:
+
+```bash
+dotnet publish ./src/cs/MyGame --runtime win-x64 -p:PublishAot=false
+```
+
+The game is then one executable with the .NET runtime and all its .NET code in it, so the player installs nothing, and the native libraries are next to it, as with NativeAOT. It's larger, because the .NET runtime is in it, and starts slower, because the code is compiled as it runs. The native libraries for the other operating system must be there: the packages bring all of them.
+
 The output in `artifacts/publish/MyGame/release_<runtime>/` is in the platform's own app format:
 
 | Platform | You get |
