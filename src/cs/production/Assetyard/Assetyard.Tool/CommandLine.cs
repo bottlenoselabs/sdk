@@ -41,7 +41,7 @@ internal static class CommandLine
                       #:include, by a path relative to the script; changing one cooks every script in its Assets/Raw again.
           Fonts       Fonts named <name>.ttf or <name>.otf, cooked to <name>.font, with the font and its glyphs as multi-channel
                       signed distance fields. With the characters of Unicode's Basic Latin and Latin-1 Supplement; add more in
-                      <name>.font.json: {"characters": "ĀāĂă"}.
+                      <name>.ttf.json or <name>.otf.json: {"characters": "ĀāĂă"}.
           Any other   Copied as it is.
         """;
 

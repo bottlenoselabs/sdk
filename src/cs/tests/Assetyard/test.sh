@@ -22,7 +22,7 @@ cp -R Assets "$work/"
 # A font, with settings that add a character, from the tests of SDL_ttf: KenVector Future by Kenney (www.kenney.nl), under CC0
 mkdir "$work/Assets/Raw/Fonts"
 cp ../SDL.Ttf.Tests/Assets/KenVectorFuture.ttf "$work/Assets/Raw/Fonts/"
-printf '{ "characters": "€" }\n' > "$work/Assets/Raw/Fonts/KenVectorFuture.font.json"
+printf '{ "characters": "€" }\n' > "$work/Assets/Raw/Fonts/KenVectorFuture.ttf.json"
 models="$(pwd)/Models"
 # NuGet's cache for this test: always the same folder, emptied first. The .NET CLI remembers, per user, the first path it saw
 # for each local tool version, so a temporary folder would leave it pointing at a deleted one on the next run

@@ -129,7 +129,7 @@ To load a cooked model in a game that uses SDL, use [`bottlenoselabs.SDL.Models3
 
 Put `.ttf` and `.otf` fonts in `Assets/Raw`, so `Fonts/Title.ttf` becomes `Fonts/Title.font`. A cooked font has the font itself, and its glyphs as multi-channel signed distance fields ([MSDF](https://github.com/Chlumsky/msdfgen)): images that stay sharp at any size, also on surfaces in 3D. The game engine will draw them; that's coming in a later version.
 
-It has the glyphs of English and most languages of Western Europe: Unicode's Basic Latin and Latin-1 Supplement, those that the font has. To add more, put them in a `.font.json` file with the same name, here `Fonts/Title.font.json`:
+It has the glyphs of English and most languages of Western Europe: Unicode's Basic Latin and Latin-1 Supplement, those that the font has. To add more, put them in a file named after the font with `.json` added, here `Fonts/Title.ttf.json`:
 
 ```json
 { "characters": "ĀāĂăĄą€→" }

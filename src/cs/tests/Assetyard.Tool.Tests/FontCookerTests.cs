@@ -36,6 +36,16 @@ public sealed class FontCookerTests
     }
 
     [Fact]
+    public void SettingsAreNamedAfterTheWholeFontFile()
+    {
+        Assert.True(FontCooker.IsSettings(Path.Combine("Fonts", "Title.ttf.json")));
+        Assert.True(FontCooker.IsSettings(Path.Combine("Fonts", "Title.otf.json")));
+        Assert.False(FontCooker.IsSettings(Path.Combine("Fonts", "Title.json")));
+        Assert.False(FontCooker.IsSettings(Path.Combine("Fonts", "Title.font.json")));
+        Assert.Equal(FontPath, FontCooker.GetFontOfSettings(FontPath + ".json"));
+    }
+
+    [Fact]
     public void FontFileReadsWhatItWrites()
     {
         var pixels = Enumerable.Range(0, 4 * 2 * 4).Select(value => (byte)value).ToArray();
@@ -94,7 +104,7 @@ public sealed class FontCookerTests
             var rawPath = Path.Combine(folder.FullName, "Assets", "Raw", "Fonts", "Future.ttf");
             Directory.CreateDirectory(Path.GetDirectoryName(rawPath)!);
             File.Copy(FontPath, rawPath);
-            File.WriteAllText(Path.ChangeExtension(rawPath, ".font.json"), """{ "characters": "€\nĀ" }""");
+            File.WriteAllText(rawPath + ".json", """{ "characters": "€\nĀ" }""");
             var project = Assert.Single(AssetProject.FindAll(folder.FullName));
 
             Assert.True(FontCooker.Cook(project, rawPath));

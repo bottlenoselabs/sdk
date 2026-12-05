@@ -12,11 +12,13 @@ namespace bottlenoselabs.Assetyard;
 /// <summary>
 ///     Cooks fonts: <c>&lt;name&gt;.ttf</c> or <c>&lt;name&gt;.otf</c> to <c>&lt;name&gt;.font</c>, a <see cref="FontFile" /> with the
 ///     font and an atlas of its glyphs as multi-channel signed distance fields, drawn by msdf-atlas-gen. It has the glyphs of the
-///     characters in <see cref="DefaultCharacters" />, and of those in <c>&lt;name&gt;.font.json</c>, if there's one.
+///     characters in <see cref="DefaultCharacters" />, and of those in its settings, <c>&lt;name&gt;.ttf.json</c> or
+///     <c>&lt;name&gt;.otf.json</c>, if there's one.
 /// </summary>
 internal static class FontCooker
 {
-    private const string SettingsExtension = ".font.json";
+    // A font's settings are named after the whole file, extension too, as raw assets keep theirs: Title.ttf.json
+    private const string SettingsExtension = ".json";
 
     // How many pixels of the atlas an em is, and how many pixels the distance goes from 0 to 1 over. With 16, the distance changes by
     // 16 of 255 for each pixel, as in the single-channel signed distance fields that SDL_ttf draws (TTF_SetFontSDF) for characters
@@ -44,11 +46,12 @@ internal static class FontCooker
     }
 
     /// <summary>
-    ///     Gets whether <paramref name="path" /> is the settings of a font, <c>&lt;name&gt;.font.json</c>, so it isn't cooked itself.
+    ///     Gets whether <paramref name="path" /> is the settings of a font, <c>&lt;name&gt;.ttf.json</c> or <c>&lt;name&gt;.otf.json</c>,
+    ///     so it isn't cooked itself.
     /// </summary>
     public static bool IsSettings(string path)
     {
-        return !AssetProject.IsHidden(path) && path.EndsWith(SettingsExtension, StringComparison.OrdinalIgnoreCase);
+        return path.EndsWith(SettingsExtension, StringComparison.OrdinalIgnoreCase) && IsFont(path[..^SettingsExtension.Length]);
     }
 
     /// <summary>
@@ -56,8 +59,8 @@ internal static class FontCooker
     /// </summary>
     public static string? GetFontOfSettings(string settingsPath)
     {
-        var rawBase = settingsPath[..^SettingsExtension.Length];
-        return FontExtensions.Select(extension => rawBase + extension).FirstOrDefault(File.Exists);
+        var font = settingsPath[..^SettingsExtension.Length];
+        return File.Exists(font) ? font : null;
     }
 
     /// <summary>
@@ -90,7 +93,7 @@ internal static class FontCooker
         try
         {
             glyphsOfCharacters = CharacterMap.Read(font);
-            characters = ReadCharacters(rawBase + SettingsExtension);
+            characters = ReadCharacters(rawPath + SettingsExtension);
         }
         catch (InvalidDataException exception)
         {
@@ -102,7 +105,7 @@ internal static class FontCooker
         var missing = characters.Where(character => !glyphsOfCharacters.ContainsKey(character)).ToList();
         if (missing.Count > 0)
         {
-            warnings.Add($"  The font has no glyph for {Describe(missing)}, from {project.Relative(rawBase + SettingsExtension)}");
+            warnings.Add($"  The font has no glyph for {Describe(missing)}, from {project.Relative(rawPath + SettingsExtension)}");
         }
 
         // Glyph 0 too: it's what SDL_ttf shows for a character that the font doesn't have
