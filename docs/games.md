@@ -8,60 +8,50 @@ A game project can be a single line:
 <Project Sdk="bottlenoselabs.Sdk.GameApp" />
 ```
 
-The SDK picks the output type, the target framework (the .NET version of the SDK in `global.json`), the assets folder, the icon and the platform packaging, and adds [the engine](#the-engine), with [SDL](#sdl). Every setting below can be changed in the project file.
+The SDK picks the output type, the target framework (the .NET version of the SDK in `global.json`), the assets folder, the icon and the platform packaging, and adds [the engine](#the-engine). Every setting below can be changed in the project file.
 
 ## The engine
 
-Every game gets the `bottlenoselabs.GameEngine` package, which has:
+Every game gets DNA Engine, in the `bottlenoselabs.DnaEngine` package. It's built on [SDL 3](https://github.com/libsdl-org/SDL), and has:
 
-- [SDL](#sdl), from the `bottlenoselabs.SDL` package it depends on;
-- [3D models](#3d-models) from `.glb` files;
-- [tools](game-tools.md) shown over the game while it runs;
-- [tests](testing-games.md) that play the game, without showing a window.
+- windows, input, audio, 2D rendering and the GPU, in the `bottlenoselabs.DnaEngine` namespace;
+- [text](../src/cs/production/DnaEngine/DnaEngine.Text/README.md), drawn with the GPU, sharp at any size and angle (`bottlenoselabs.DnaEngine.Text`);
+- [user interfaces](../src/cs/production/DnaEngine/DnaEngine.UI/README.md) such as menus and HUDs, on the screen or in the world (`bottlenoselabs.DnaEngine.UI`);
+- [3D models](#3d-models) from `.glb` files (`bottlenoselabs.DnaEngine.Models3D.Gltf`);
+- [tools](game-tools.md) shown over the game while it runs, and an editor, in the `bottlenoselabs.DnaEngine.Editor` package;
+- [tests](testing-games.md) that play the game, without showing a window (`bottlenoselabs.DnaEngine.Testing`).
 
-A published game only has the C# it uses. The engine's version is the SDK's own, since they're released together. To use another, set `GameEnginePackageVersion`.
+The engine depends on SDL's bindings, in the `bottlenoselabs.SDL` and `bottlenoselabs.SDL.Ttf` packages. They bring SDL's and SDL_ttf's native libraries for Windows, macOS and Linux (x64 and Arm64), and publishing puts the right ones next to the game.
 
-## SDL
+A published game only has the C# it uses. The engine's version is the SDK's own, since they're released together. To use another, set `DnaEnginePackageVersion`.
 
-Every game gets [SDL 3](https://github.com/libsdl-org/SDL), for windows, input, audio, 2D rendering and the GPU, through the `bottlenoselabs.SDL` package. It brings SDL's native library for Windows, macOS and Linux (x64 and Arm64), and publishing puts the right one next to the game.
+Derive from `Application` and override `OnStart`, `OnUpdate`, `OnDraw` and the input methods:
 
-`bottlenoselabs.SDL` has two layers:
+```csharp
+using bottlenoselabs.DnaEngine;
 
-- **An idiomatic C# API** in the `bottlenoselabs.SDL` namespace. Derive from `Application` and override `OnStart`, `OnUpdate`, `OnDraw` and the input methods:
+using var game = new Game();
+game.Run();
 
-  ```csharp
-  using bottlenoselabs.SDL;
+sealed class Game : Application
+{
+    private Window _window = null!;
 
-  using var game = new Game();
-  game.Run();
+    protected override void OnStart()
+    {
+        using var options = new WindowOptions { Title = "My game", IsEnabledCreateRenderer = true };
+        _window = CreateWindow(options);
+    }
 
-  sealed class Game : Application
-  {
-      private Window _window = null!;
-
-      protected override void OnStart()
-      {
-          using var options = new WindowOptions { Title = "My game", IsEnabledCreateRenderer = true };
-          _window = CreateWindow(options);
-      }
-
-      protected override void OnDraw(TimeSpan deltaTime)
-      {
-          var renderer = _window.Renderer!;
-          renderer.DrawColor = Rgba8U.CornflowerBlue;
-          renderer.Clear();
-          renderer.Present();
-      }
-  }
-  ```
-
-- **The bindings**, 1:1 with SDL's C API, for anything the idiomatic API doesn't cover. They're the static class `bottlenoselabs.SDL.Interop`, so use them with `using static`:
-
-  ```csharp
-  using static bottlenoselabs.SDL.Interop;
-
-  var version = SDL_GetVersion();
-  ```
+    protected override void OnDraw(TimeSpan deltaTime)
+    {
+        var renderer = _window.Renderer!;
+        renderer.DrawColor = Rgba8U.CornflowerBlue;
+        renderer.Clear();
+        renderer.Present();
+    }
+}
+```
 
 Nothing is logged unless you give `ApplicationOptions` a `LoggerFactory`. The [`bl-game` template](getting-started.md) logs to the console with the `Microsoft.Extensions.Logging.Console` package.
 
@@ -107,6 +97,18 @@ To run a game without a display, for example in CI, set the environment variable
 
 On macOS, a game run from a terminal (`dotnet run`) is brought to the front when it starts, so its window has the keyboard instead of the terminal. Published `.app` bundles don't need this: macOS brings them to the front itself. To turn it off, set the environment variable `SDL_MAC_BACKGROUND_APP` to `1`.
 
+## SDL
+
+For anything the engine doesn't cover, use SDL's bindings, 1:1 with its C API. They're the static class `bottlenoselabs.SDL.Interop`, so use them with `using static`:
+
+```csharp
+using static bottlenoselabs.SDL.Interop;
+
+var version = SDL_GetVersion();
+```
+
+The bindings use SDL's own types, such as `SDL_Color` and `SDL_FColor`, not the engine's `Rgba8U` and `Rgba32F`, and the types that C strings and booleans need, such as `CString` and `CBool`, from `bottlenoselabs.Bindings.Runtime`. SDL_ttf's bindings are the static class `bottlenoselabs.SDL.Ttf.Interop`.
+
 ## Assets
 
 Put the files you edit, such as shaders, images and sounds, in `Assets/Raw` next to the project file. [Assetyard](../src/cs/production/Assetyard/Assetyard.Tool/README.md) cooks them into `Assets/Cooked`, with the same folders and names: HLSL shaders into `.shader` files with the code for each GPU driver, 3D models made with Blender (`.blend` files, or `.model.cs` scripts in C#) into `.glb` files, and anything else copied as it is. [Models](../src/cs/production/Assetyard/Assetyard.Tool/README.md#models) need Blender installed.
@@ -143,7 +145,7 @@ var path = Assets.GetFullPath("Textures/player.png");
 
 ### 3D models
 
-Use [`bottlenoselabs.SDL.Models3D.Gltf`](../src/cs/production/GameEngine/SDL.Models3D.Gltf/README.md) to load and draw `.glb` files:
+Use [`bottlenoselabs.DnaEngine.Models3D.Gltf`](../src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/README.md) to load and draw `.glb` files:
 
 ```csharp
 device.TryLoadModel("Models/Crate.glb", out var model);
@@ -153,7 +155,7 @@ It loads meshes, objects, materials, textures, skeletons, morph targets (Blender
 
 ### Hot reload
 
-In Debug, the game loads its assets straight from the project's `Assets/Cooked`, and watches it. Run `dotnet assetyard watch` next to the game: when you save a shader, it's cooked again, and at the start of the next frame the game reloads it and creates the pipelines that use it again. Your code keeps the same `GpuGraphicsPipeline` objects. A shader that doesn't compile keeps the old one, and Assetyard shows the error. Models loaded with `bottlenoselabs.SDL.Models3D.Gltf` are reloaded the same way, into the same `GpuModel`. For other assets, override `OnAssetChanged(string path)` in your `Application`.
+In Debug, the game loads its assets straight from the project's `Assets/Cooked`, and watches it. Run `dotnet assetyard watch` next to the game: when you save a shader, it's cooked again, and at the start of the next frame the game reloads it and creates the pipelines that use it again. Your code keeps the same `GpuGraphicsPipeline` objects. A shader that doesn't compile keeps the old one, and Assetyard shows the error. Models loaded with `bottlenoselabs.DnaEngine.Models3D.Gltf` are reloaded the same way, into the same `GpuModel`. For other assets, override `OnAssetChanged(string path)` in your `Application`.
 
 Release builds load the copy next to the executable, and never watch. To turn hot reload off in Debug, set `ApplicationOptions.IsEnabledAssetHotReload` to `false`.
 
@@ -175,7 +177,7 @@ pipelineOptions.SetVertexBufferDescription<Vertex>();
 
 Fields can be `float`, `int`, `uint`, `Vector2`, `Vector3`, `Vector4`, `Rgba8U` or `Rgba32F`. Other field types, auto-properties and structs that aren't `partial` are compile errors (`BLDNA0001` to `BLDNA0005`).
 
-`src/cs/games/Lava` (a shader), `src/cs/games/Diorama` (a 3D model) and `src/cs/games/Outpost` (user interfaces, with `bottlenoselabs.SDL.UI`) in this repository are small games to try it with.
+`src/cs/games/Lava` (a shader), `src/cs/games/Diorama` (a 3D model) and `src/cs/games/Outpost` (user interfaces, with `bottlenoselabs.DnaEngine.UI`) in this repository are small games to try it with.
 
 To see how to use SDL's GPU API, from a triangle to compute shaders, look at the [SDL GPU examples](../src/cs/examples/SDL.Gpu/README.md).
 

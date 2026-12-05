@@ -1,6 +1,6 @@
-# bottlenoselabs.SDL.Ttf
+# DnaEngine.Text
 
-Text for games: drawn with the GPU API of [bottlenoselabs.SDL](https://www.nuget.org/packages/bottlenoselabs.SDL), sharp at any size and angle, on the screen or in a 3D world. [SDL_ttf 3](https://github.com/libsdl-org/SDL_ttf) lays it out, with kerning and writing such as Arabic. This package also has C# bindings for all of SDL_ttf, and its native library, and needs no other setup.
+Text for games: drawn with DNA Engine's GPU API, sharp at any size and angle, on the screen or in a 3D world, in the `bottlenoselabs.DnaEngine.Text` namespace. [SDL_ttf 3](https://github.com/libsdl-org/SDL_ttf) lays it out, with kerning and writing such as Arabic, through its bindings in [bottlenoselabs.SDL.Ttf](https://www.nuget.org/packages/bottlenoselabs.SDL.Ttf). It's in the [bottlenoselabs.DnaEngine](https://www.nuget.org/packages/bottlenoselabs.DnaEngine) package, which games that use `bottlenoselabs.Sdk.GameApp` already have, and needs no other setup.
 
 ## Text with the GPU
 
@@ -8,8 +8,8 @@ Put a `.ttf` or `.otf` font in `Assets/Raw/`, and [Assetyard](https://www.nuget.
 
 ```csharp
 using System.Numerics;
-using bottlenoselabs.SDL;
-using bottlenoselabs.SDL.Ttf;
+using bottlenoselabs.DnaEngine;
+using bottlenoselabs.DnaEngine.Text;
 
 // Once
 device.TryLoadFont("Fonts/Title.font", out var font);
@@ -61,33 +61,8 @@ The outline and the shadow's edge reach at most a sixth of an em out of the glyp
 
 Characters that the font doesn't have are drawn as its box for missing characters. Glyphs that it has but that aren't in the cooked atlas are left out, with a warning in the log: add their characters to the font's settings. That's also the case for glyphs that SDL_ttf puts in place of characters, such as ligatures like "fi", in fonts that have them.
 
-## Bindings
-
-The static class `bottlenoselabs.SDL.Ttf.Interop` has SDL_ttf's C API, 1:1, generated from its header. It uses the types of `bottlenoselabs.SDL`, such as `SDL_Surface`:
-
-```csharp
-using bottlenoselabs.SDL;
-using static bottlenoselabs.SDL.Ttf.Interop;
-
-if (!TryInitialize() || !TTF_Init())
-{
-    // The native library isn't next to the app, or SDL_ttf can't start
-}
-
-var font = TTF_OpenFont("Assets/Fonts/MyFont.ttf"u8, 24);
-var surface = TTF_RenderText_Blended(font, "Hello"u8, 0, Rgba8U.White); // 0: until the end of the text
-```
-
-`TryInitialize` loads the native library, so call it before anything else. Text with the GPU calls it itself.
-
-| Platform | File |
-| --- | --- |
-| Windows x64, Arm64 | `runtimes/win-x64/native/SDL3_ttf.dll`, `runtimes/win-arm64/native/SDL3_ttf.dll` |
-| macOS x64, Arm64 (macOS 15 or later) | `runtimes/osx-x64/native/libSDL3_ttf.dylib`, `runtimes/osx-arm64/native/libSDL3_ttf.dylib` |
-| Linux x64, Arm64 (glibc 2.35 or later) | `runtimes/linux-x64/native/libSDL3_ttf.so`, `runtimes/linux-arm64/native/libSDL3_ttf.so` |
-
 ## Licenses
 
-This repository's code is under the MIT license, in `LICENSE`. The native library has SDL_ttf (zlib), [FreeType](https://freetype.org) (the FreeType License), [HarfBuzz](https://github.com/harfbuzz/harfbuzz), [PlutoSVG](https://github.com/sammycage/plutosvg) and [PlutoVG](https://github.com/sammycage/plutovg) (all MIT, HarfBuzz an older form of it), with their texts in `licenses/`. FreeType asks to be named in your game's documentation. The texts do that, and `bottlenoselabs.Sdk.GameApp` puts them in the published game. Fonts have licenses of their own.
+SDL_ttf, and FreeType and HarfBuzz in it, come from the [bottlenoselabs.SDL.Ttf](https://www.nuget.org/packages/bottlenoselabs.SDL.Ttf) package, with their licenses. FreeType asks to be named in your game's documentation: `bottlenoselabs.Sdk.GameApp` puts the texts in the published game. Fonts have licenses of their own.
 
 Part of [bottlenoselabs/sdk](https://github.com/bottlenoselabs/sdk).

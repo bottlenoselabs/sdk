@@ -1,12 +1,12 @@
-# bottlenoselabs.SDL.Models3D.Gltf
+# DnaEngine.Models3D.Gltf
 
-Load 3D models from `.glb` files (binary glTF), and draw and animate them with the GPU API of [bottlenoselabs.SDL](https://www.nuget.org/packages/bottlenoselabs.SDL). It's in the [bottlenoselabs.GameEngine](https://www.nuget.org/packages/bottlenoselabs.GameEngine) package, which games that use `bottlenoselabs.Sdk.GameApp` already have. The files can come from any tool that exports glTF. [Assetyard](https://www.nuget.org/packages/bottlenoselabs.Assetyard) cooks them from Blender files, or from C# scripts that use [bottlenoselabs.Assetyard.Models3D.Blender](https://www.nuget.org/packages/bottlenoselabs.Assetyard.Models3D.Blender).
+Load 3D models from `.glb` files (binary glTF), and draw and animate them with DNA Engine's GPU API, in the `bottlenoselabs.DnaEngine.Models3D.Gltf` namespace. It's in the [bottlenoselabs.DnaEngine](https://www.nuget.org/packages/bottlenoselabs.DnaEngine) package, which games that use `bottlenoselabs.Sdk.GameApp` already have. The files can come from any tool that exports glTF. [Assetyard](https://www.nuget.org/packages/bottlenoselabs.Assetyard) cooks them from Blender files, or from C# scripts that use [bottlenoselabs.Assetyard.Models3D.Blender](https://www.nuget.org/packages/bottlenoselabs.Assetyard.Models3D.Blender).
 
 Load a model by its path in the cooked assets, and draw its parts:
 
 ```csharp
-using bottlenoselabs.SDL;
-using bottlenoselabs.SDL.Models3D.Gltf;
+using bottlenoselabs.DnaEngine;
+using bottlenoselabs.DnaEngine.Models3D.Gltf;
 
 device.TryLoadModel("Models/Crate.glb", out var model);
 

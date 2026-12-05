@@ -1,6 +1,6 @@
-# bottlenoselabs.SDL.UI
+# DnaEngine.UI
 
-Menus, HUDs and other user interfaces for games, drawn with the GPU API of [bottlenoselabs.SDL](https://www.nuget.org/packages/bottlenoselabs.SDL). A panel can be on the screen, or anywhere in a 3D world, such as a hologram in front of the player, and is sharp at any size and angle. Text is drawn with [bottlenoselabs.SDL.Ttf](https://www.nuget.org/packages/bottlenoselabs.SDL.Ttf). For tools that only you see while you make the game, use ImGui instead.
+Menus, HUDs and other user interfaces for games, drawn with DNA Engine's GPU API, in the `bottlenoselabs.DnaEngine.UI` namespace. It's in the [bottlenoselabs.DnaEngine](https://www.nuget.org/packages/bottlenoselabs.DnaEngine) package, which games that use `bottlenoselabs.Sdk.GameApp` already have. A panel can be on the screen, or anywhere in a 3D world, such as a hologram in front of the player, and is sharp at any size and angle. Text is drawn with the engine's [text](../DnaEngine.Text/README.md). For tools that only you see while you make the game, use ImGui instead.
 
 It does each of the four types of game UI that Erik Fagerholt and Magnus Lorentzon named in "Beyond the HUD" (2009). They differ in whether the player's character knows of the UI, and whether it's in the world or on the screen:
 
@@ -19,9 +19,9 @@ The user interface is described again each frame, from what the game is now, in 
 
 ```csharp
 using System.Numerics;
-using bottlenoselabs.SDL;
-using bottlenoselabs.SDL.Ttf;
-using bottlenoselabs.SDL.UI;
+using bottlenoselabs.DnaEngine;
+using bottlenoselabs.DnaEngine.Text;
+using bottlenoselabs.DnaEngine.UI;
 
 // Once, with the depth texture's format if the render pass has one
 device.TryLoadFont("Fonts/Title.font", out var font);

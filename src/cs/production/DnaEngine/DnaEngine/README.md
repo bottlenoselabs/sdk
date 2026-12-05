@@ -1,19 +1,16 @@
-# bottlenoselabs.SDL
+# DNA Engine
 
-C# for [SDL 3](https://github.com/libsdl-org/SDL), in two layers:
+The core of DNA Engine, in the `bottlenoselabs.DnaEngine` namespace: windows, input, audio, 2D rendering, the GPU and assets, on top of [SDL 3](https://github.com/libsdl-org/SDL). It's in the [bottlenoselabs.DnaEngine](https://www.nuget.org/packages/bottlenoselabs.DnaEngine) package, which games that use `bottlenoselabs.Sdk.GameApp` already have.
 
-- **The idiomatic API ("safe" API)** in the `bottlenoselabs.SDL` namespace: windows, input, 2D rendering, and the SDL GPU API.
-- **The bindings ("unsafe" API)** in the static class `bottlenoselabs.SDL.Interop`, 1:1 with SDL's C API and generated from SDL's headers. Use them for anything the idiomatic API doesn't cover:
+For anything the engine doesn't cover, use SDL's bindings ("unsafe" API) in the [bottlenoselabs.SDL](https://www.nuget.org/packages/bottlenoselabs.SDL) package, which the engine depends on. They're the static class `bottlenoselabs.SDL.Interop`, 1:1 with SDL's C API and generated from SDL's headers:
 
-  ```csharp
-  using static bottlenoselabs.SDL.Interop;
+```csharp
+using static bottlenoselabs.SDL.Interop;
 
-  SDL_Init(SDL_INIT_VIDEO);
-  ```
+SDL_Init(SDL_INIT_VIDEO);
+```
 
-  `Interop` is a class, not a namespace, so it needs `using static`. The helper types the bindings use, such as `CBool` and `CString`, are in the namespace `bottlenoselabs.SDL.Runtime`.
-
-The native SDL library comes from the `bottlenoselabs.SDL.Native` package, which this package depends on.
+`Interop` is a class, not a namespace, so it needs `using static`. The bindings have SDL's own types, such as `SDL_Color`, and the helper types that C needs, such as `CBool` and `CString`, in the namespace `bottlenoselabs.Bindings.Runtime`. The native SDL library comes from the `bottlenoselabs.SDL.Native` package, which the bindings depend on.
 
 ## Shaders from cooked assets, with hot reload
 
@@ -24,7 +21,7 @@ device.TryLoadGraphicsShader("Shaders/Sprite", GpuGraphicsShaderStage.Vertex, ou
 device.TryLoadGraphicsShader("Shaders/Sprite", GpuGraphicsShaderStage.Fragment, out var fragmentShader);
 ```
 
-The file has the code for Vulkan, Metal and Direct3D 12, and the resource counts SDL needs. `TryLoadComputeShader` does the same for compute shaders. Use Assetyard in the same version as this package.
+The file has the code for Vulkan, Metal and Direct3D 12, and the resource counts SDL needs. `TryLoadComputeShader` does the same for compute shaders. Use Assetyard in the same version as the engine.
 
 When the uniform data that the game pushes doesn't have the size of the shader's `cbuffer`, an error says which one, at the first draw. It only compares sizes: two fields in the wrong order aren't found.
 
@@ -32,7 +29,7 @@ A library that has its `.shader` files in its assembly can give their contents t
 
 The cooked assets are in `Application.Assets.Directory`: the `Assets` folder next to the game, or `ApplicationOptions.AssetsDirectory`. With hot reload on (`ApplicationOptions.IsEnabledAssetHotReload`, or by default when a Debug build of a game reads the project's `Assets/Cooked` folder), a shader cooked again while the game runs, for example by `assetyard watch`, is reloaded at the start of the next frame, all its stages together, and the pipelines created with it are created again. Code that holds a `GpuGraphicsPipeline` keeps the same object and draws with the new shader. If the new shader or pipeline fails, the old one stays in use and the error is logged. Override `Application.OnAssetChanged` to reload other kinds of assets, or handle `Assets.Changed` in a library that loads them.
 
-For 3D models, use [bottlenoselabs.SDL.Models3D.Gltf](https://www.nuget.org/packages/bottlenoselabs.SDL.Models3D.Gltf).
+For 3D models, use [DnaEngine.Models3D.Gltf](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/README.md).
 
 ## Vertex types
 

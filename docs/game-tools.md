@@ -1,18 +1,18 @@
 # Game tools
 
-Tools shown over your game while it runs, for making it: an editor for its assets and models, and your own with [Dear ImGui](https://github.com/ocornut/imgui). They're in the `bottlenoselabs.GameEngine` package, which every game has.
+Tools shown over your game while it runs, for making it: an editor for its assets and models, and your own with [Dear ImGui](https://github.com/ocornut/imgui). They're in the `bottlenoselabs.DnaEngine` and `bottlenoselabs.DnaEngine.Editor` packages, which every game has.
 
-They need a game that draws with SDL's GPU API, not with a window's `Renderer`.
+They need a game that draws with the engine's GPU API, not with a window's `Renderer`.
 
 ## The editor
 
-`bottlenoselabs.GameEngine.Editor` has two tools so far:
+`bottlenoselabs.DnaEngine.Editor` has two tools so far:
 
 - **Assets:** which are cooking, the errors of those that can't be cooked, and a button to cook one again.
 - **Models:** any of the game's cooked models, to turn with the mouse and zoom with its wheel, with its animations and shape keys. It has its own copy of the model and its own shaders, so it doesn't change the game.
 
 ```csharp
-using bottlenoselabs.GameEngine.Editor;
+using bottlenoselabs.DnaEngine.Editor;
 
 GameEditor.TryCreate(device, window, out var editor);  // Once, after the device claims the window
 
@@ -30,7 +30,7 @@ With the editor, add them between its `BeginFrame` and `Draw`. Without it, use `
 
 ```csharp
 using bottlenoselabs.ImGui;
-using bottlenoselabs.SDL.ImGui;
+using bottlenoselabs.DnaEngine.ImGui;
 
 // Once, after the device claims the window. The path is optional: where to save the positions of the tools' windows
 ImGuiOverlay.TryCreate(device, window, out var overlay, settingsPath);
