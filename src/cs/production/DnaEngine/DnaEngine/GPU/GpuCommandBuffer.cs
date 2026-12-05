@@ -192,7 +192,7 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
             destination.texture = (SDL_GPUTexture*)(source.Texture?.Handle ?? IntPtr.Zero);
             destination.mip_level = (uint)source.MipMapLevel;
             destination.layer_or_depth_plane = (uint)source.LayerOrDepthPlane;
-            destination.clear_color = source.ClearColor;
+            destination.clear_color = source.ClearColor.ToSdl();
             destination.load_op = (SDL_GPULoadOp)source.LoadOperation;
             destination.store_op = (SDL_GPUStoreOp)source.StoreOp;
             destination.resolve_texture = (SDL_GPUTexture*)(source.ResolveTexture?.Handle ?? IntPtr.Zero);
@@ -478,7 +478,7 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
         blitInfo.destination.w = (uint)info.Destination.Bounds.Width;
         blitInfo.destination.h = (uint)info.Destination.Bounds.Height;
         blitInfo.load_op = (SDL_GPULoadOp)info.LoadOperation;
-        blitInfo.clear_color = info.ClearColor;
+        blitInfo.clear_color = info.ClearColor.ToSdl();
         blitInfo.flip_mode = (SDL_FlipMode)info.FlipMode;
         blitInfo.filter = (SDL_GPUFilter)info.FilterMode;
         blitInfo.cycle = info.IsDestinationTextureCycled;

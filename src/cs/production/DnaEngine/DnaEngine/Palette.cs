@@ -39,7 +39,8 @@ public sealed unsafe class Palette : NativeHandleTyped<SDL_Palette>
     {
         ArgumentOutOfRangeException.ThrowIfNegative(firstIndex);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(firstIndex, Count - colors.Length);
-        fixed (Rgba8U* pointer = colors)
+        // The same bytes as SDL's colors, without copying them
+        fixed (SDL_Color* pointer = MemoryMarshal.Cast<Rgba8U, SDL_Color>(colors))
         {
             if (!SDL_SetPaletteColors(HandleTyped, pointer, firstIndex, colors.Length))
             {

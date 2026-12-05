@@ -274,4 +274,14 @@ public partial struct Rgba32F : IEquatable<Rgba32F>
     {
         return obj is Rgba32F other && Equals(other);
     }
+
+    /// <summary>
+    ///     Gets the same color as SDL's type. Both are four floats in the same order, so this only reads the same bytes as the other type:
+    ///     compiled, it costs nothing.
+    /// </summary>
+    /// <returns>The color, as SDL's type.</returns>
+    internal readonly SDL_FColor ToSdl()
+    {
+        return Unsafe.BitCast<Rgba32F, SDL_FColor>(this);
+    }
 }

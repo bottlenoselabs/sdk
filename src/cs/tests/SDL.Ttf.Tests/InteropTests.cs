@@ -78,7 +78,8 @@ public sealed unsafe class InteropTests : IDisposable
     [Fact]
     public void TextIsDrawnInItsColor()
     {
-        var surface = TTF_RenderText_Blended(_font, "Hello"u8, 0, Rgba8U.Red);
+        var color = new SDL_Color { r = 255, a = 255 };
+        var surface = TTF_RenderText_Blended(_font, "Hello"u8, 0, color);
         Assert.True(surface != null, CString.ToString(SDL_GetError()));
 
         var solidPixels = 0;

@@ -212,7 +212,7 @@ public sealed unsafe class TextTests
         SDL_Surface* surface;
         fixed (byte* pointer = bytes)
         {
-            surface = TTF_RenderText_Blended(font, pointer, (ulong)bytes.Length, Rgba8U.White);
+            surface = TTF_RenderText_Blended(font, pointer, (ulong)bytes.Length, new SDL_Color { r = 255, g = 255, b = 255, a = 255 });
         }
 
         Assert.True(surface != null, CString.ToString(SDL_GetError()));

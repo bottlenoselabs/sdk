@@ -28,6 +28,9 @@
   <!-- Partial types split across files -->
   <ItemGroup>
     <Compile Update="Application.Static.cs" DependentUpon="Application.cs" />
+    <Compile Update="Colors/Rgba8U.Colors.cs" DependentUpon="Rgba8U.cs" />
+    <Compile Update="Colors/Rgba32F.Colors.cs" DependentUpon="Rgba32F.cs" />
+    <Compile Update="Colors/Rgb8U.Colors.cs" DependentUpon="Rgb8U.cs" />
   </ItemGroup>
 
 </Project>
