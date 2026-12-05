@@ -6,7 +6,7 @@ Run these in the repository's root folder:
 
 ```bash
 ext/build-sdl.sh                                                        # Once: the native SDL library, in lib/
-ext/build-shadercross.sh                                                # Once: SDL_shadercross, in lib/shadercross/
+ext/build-shadercross.sh                                                # Once: SDL_shadercross, in lib/
 dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/examples/SDL.Gpu
 dotnet run --project src/cs/examples/SDL.Gpu
 ```

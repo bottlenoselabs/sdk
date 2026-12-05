@@ -4,7 +4,7 @@
   it by hand. Apart from bottlenoselabs.SDL, so that only games with text have the native library.
 
   It also holds that library for every platform, at runtimes/<runtime identifier>/native/, and the licenses of what's in it. Both are built
-  by ext/build-ttf.sh into lib/<runtime identifier>/. Libraries missing from lib/ are left out, as in SDL.Native. Set
+  by ext/build-ttf.sh into lib/<runtime identifier>/SDL_ttf/. Libraries missing from lib/ are left out, as in SDL.Native. Set
   RequireTtfNativeLibraries to true, as releases do, to fail unless all six are there.
 -->
 <Project Sdk="Microsoft.NET.Sdk">
@@ -44,7 +44,7 @@
   <!-- Which libraries are built; in a target, because item conditions on file paths aren't allowed during evaluation -->
   <Target Name="_PackTtfNativeLibraries" BeforeTargets="_GetPackageFiles">
     <ItemGroup>
-      <_TtfNativeLibraryFile Include="@(TtfNativeLibrary->'$(_LibraryDirectory)/%(Identity)/%(LibraryFileName)')" RuntimeIdentifier="%(Identity)" />
+      <_TtfNativeLibraryFile Include="@(TtfNativeLibrary->'$(_LibraryDirectory)/%(Identity)/SDL_ttf/%(LibraryFileName)')" RuntimeIdentifier="%(Identity)" />
       <_TtfNativeLibraryFileFound Include="@(_TtfNativeLibraryFile)" Condition=" Exists('%(Identity)') " />
       <_TtfNativeLibraryFileMissing Include="@(_TtfNativeLibraryFile)" Condition=" !Exists('%(Identity)') " />
     </ItemGroup>
@@ -52,7 +52,7 @@
     <Message Condition=" '@(_TtfNativeLibraryFileMissing)' != '' " Importance="high" Text="$(MSBuildProjectName): packing without @(_TtfNativeLibraryFileMissing->'%(RuntimeIdentifier)', ', '), which aren't built in lib/" />
     <!-- The licenses, once: they're the same for every platform -->
     <PropertyGroup Condition=" '@(_TtfNativeLibraryFileFound)' != '' ">
-      <_TtfLicensesDirectory>$(_LibraryDirectory)/%(_TtfNativeLibraryFileFound.RuntimeIdentifier)/licenses/SDL_ttf</_TtfLicensesDirectory>
+      <_TtfLicensesDirectory>$(_LibraryDirectory)/%(_TtfNativeLibraryFileFound.RuntimeIdentifier)/SDL_ttf/licenses</_TtfLicensesDirectory>
     </PropertyGroup>
     <ItemGroup Condition=" '$(_TtfLicensesDirectory)' != '' ">
       <None Include="@(_TtfNativeLibraryFileFound)" Pack="true" PackagePath="runtimes/%(_TtfNativeLibraryFileFound.RuntimeIdentifier)/native/" />

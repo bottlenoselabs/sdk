@@ -198,10 +198,19 @@ internal static class Watcher
                     // Any model script in the project can include it
                     Cooker.CookModelScripts(project);
                 }
+                else if (FontCooker.IsSettings(path))
+                {
+                    CookFontOfSettings(project, path, shaderCross);
+                }
                 else
                 {
                     Cooker.Cook(project, path, shaderCross);
                 }
+            }
+            else if (FontCooker.IsSettings(path))
+            {
+                // Without its settings, the font has only the characters every font has
+                CookFontOfSettings(project, path, shaderCross);
             }
             else
             {
@@ -213,6 +222,18 @@ internal static class Watcher
             {
                 ModelCooker.Cook(project, script);
             }
+        }
+    }
+
+    private static void CookFontOfSettings(
+        AssetProject project,
+        string settingsPath,
+        ShaderCross shaderCross)
+    {
+        var font = FontCooker.GetFontOfSettings(settingsPath);
+        if (font != null)
+        {
+            Cooker.Cook(project, font, shaderCross);
         }
     }
 

@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Installs Assetyard from the packages in nupkg/ (packed with `dotnet pack src/cs`), the way a game repository does, then cooks
-# Assets/Raw into Assets/Cooked and checks it: shaders, and a file copied as it is. Also checks that a broken shader fails with
+# Assets/Raw into Assets/Cooked and checks it: shaders, a font, and a file copied as it is. Also checks that a broken shader fails with
 # its file and line. Then the models in Models/, if this computer has Blender; without it, only that their scripts run, and that
 # cooking them fails with an error that says so.
 #
 # Usage: src/cs/tests/Assetyard/test.sh
-#   Needs this computer's SDL_shadercross in lib/shadercross/ when packing: ext/build-shadercross.sh (CI downloads it).
+#   Needs this computer's SDL_shadercross and msdf-atlas-gen in lib/<runtime identifier>/ when packing:
+#   ext/build-shadercross.sh and ext/build-msdf.sh (CI downloads them).
 set -euo pipefail
 cd "$(dirname "$0")"
 root="$(cd ../../../.. && pwd)"
@@ -18,6 +19,10 @@ version="${version#bottlenoselabs.Assetyard.}"
 work="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$work"' EXIT
 cp -R Assets "$work/"
+# A font, with settings that add a character, from the tests of SDL_ttf: KenVector Future by Kenney (www.kenney.nl), under CC0
+mkdir "$work/Assets/Raw/Fonts"
+cp ../SDL.Ttf.Tests/Assets/KenVectorFuture.ttf "$work/Assets/Raw/Fonts/"
+printf '{ "characters": "€" }\n' > "$work/Assets/Raw/Fonts/KenVectorFuture.ttf.json"
 models="$(pwd)/Models"
 # NuGet's cache for this test: always the same folder, emptied first. The .NET CLI remembers, per user, the first path it saw
 # for each local tool version, so a temporary folder would leave it pointing at a deleted one on the next run
@@ -67,6 +72,9 @@ if dotnet assetyard extract Assets/Raw/Data/Level1.json extracted > extract.log 
     echo "Extracting a file that isn't a shader should fail:" >&2; cat extract.log >&2
     exit 1
 fi
+# One cooked font, and its settings aren't copied
+[[ "$(cd "$cooked/Fonts" && echo *)" == "KenVectorFuture.font" ]] || { echo "Unexpected files:" >&2; ls "$cooked/Fonts" >&2; exit 1; }
+[[ "$(head -c 4 "$cooked/Fonts/KenVectorFuture.font")" == "FONT" ]] || { echo "Not a cooked font: $cooked/Fonts/KenVectorFuture.font" >&2; exit 1; }
 # A file with no cooker is copied as it is
 cmp -s Assets/Raw/Data/Level1.json "$cooked/Data/Level1.json" || { echo "Data/Level1.json wasn't copied as it is" >&2; exit 1; }
 if find Assets -name "*.assetyard-tmp" | grep -q .; then

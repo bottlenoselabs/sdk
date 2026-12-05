@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds Dear ImGui from the ext/imgui submodule, with its C API from ext/dcimgui, into lib/<runtime identifier>/, with the file name
+# Builds Dear ImGui from the ext/imgui submodule, with its C API from ext/dcimgui, into lib/<runtime identifier>/imgui/, with the file name
 # .NET loads:
 #   Windows: dcimgui.dll   macOS: libdcimgui.dylib   Linux: libdcimgui.so
 #
@@ -43,8 +43,8 @@ esac
 jobs="${BUILD_JOBS:-$(getconf _NPROCESSORS_ONLN 2> /dev/null || echo "${NUMBER_OF_PROCESSORS:-4}")}"
 
 build_dir="$root/ext/.build/imgui-$rid"
-output_dir="$root/lib/$rid"
-rm -rf "$build_dir"
+output_dir="$root/lib/$rid/imgui"
+rm -rf "$build_dir" "$output_dir"
 mkdir -p "$output_dir"
 
 cmake -S "$root/ext/dcimgui" -B "$build_dir" -D CMAKE_BUILD_TYPE=Release ${platform_flags[@]+"${platform_flags[@]}"}

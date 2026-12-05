@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Builds SDL_ttf from the ext/SDL_ttf submodule into lib/<runtime identifier>/, with the file name .NET loads:
+# Builds SDL_ttf from the ext/SDL_ttf submodule into lib/<runtime identifier>/SDL_ttf/, with the file name .NET loads:
 #   Windows: SDL3_ttf.dll   macOS: libSDL3_ttf.dylib   Linux: libSDL3_ttf.so
-# FreeType, HarfBuzz, PlutoSVG and PlutoVG are compiled into it. SDL isn't: it loads the one next to it, from ext/build-sdl.sh. The
-# licenses of what's in it are in lib/<runtime identifier>/licenses/SDL_ttf/.
+# FreeType, HarfBuzz, PlutoSVG and PlutoVG are compiled into it. SDL isn't: it loads the one next to it in a game's folder, from
+# ext/build-sdl.sh. The licenses of what's in it are in lib/<runtime identifier>/SDL_ttf/licenses/.
 #
 # Usage: ext/build-ttf.sh [runtime identifier]
 #   The runtime identifier defaults to this computer's, for example osx-arm64. Each operating system can only build for itself;
@@ -59,10 +59,10 @@ jobs="${BUILD_JOBS:-$(getconf _NPROCESSORS_ONLN 2> /dev/null || echo "${NUMBER_O
 
 build_dir="$root/ext/.build/SDL_ttf-$rid"
 install_dir="$build_dir/install"
-output_dir="$root/lib/$rid"
-licenses_dir="$output_dir/licenses/SDL_ttf"
-rm -rf "$build_dir" "$licenses_dir"
-mkdir -p "$output_dir" "$licenses_dir"
+output_dir="$root/lib/$rid/SDL_ttf"
+licenses_dir="$output_dir/licenses"
+rm -rf "$build_dir" "$output_dir"
+mkdir -p "$licenses_dir"
 
 # SDL, only to link to. Linux: no video or audio libraries needed
 sdl_flags=(-D SDL_SHARED=ON -D SDL_STATIC=OFF -D SDL_TEST_LIBRARY=OFF -D SDL_TESTS=OFF -D SDL_EXAMPLES=OFF)

@@ -1,7 +1,7 @@
 <!--
   Package bottlenoselabs.GameEngine: what games are made of, on top of bottlenoselabs.SDL, which it depends on. It has no code of its own: it
   holds the assemblies of the projects in Engine.props, which are always released together, and the native ImGui library for every
-  platform, at runtimes/<runtime identifier>/native/. That's built by ext/build-imgui.sh into lib/<runtime identifier>/.
+  platform, at runtimes/<runtime identifier>/native/. That's built by ext/build-imgui.sh into lib/<runtime identifier>/imgui/.
 
   Libraries missing from lib/ are left out, as in SDL.Native. Set RequireImGuiNativeLibraries to true, as releases do, to fail unless all
   six are there.
@@ -66,7 +66,7 @@
   <!-- Which libraries are built; in a target, because item conditions on file paths aren't allowed during evaluation -->
   <Target Name="_PackImGuiNativeLibraries" BeforeTargets="_GetPackageFiles">
     <ItemGroup>
-      <_ImGuiNativeLibraryFile Include="@(ImGuiNativeLibrary->'$(_LibraryDirectory)/%(Identity)/%(LibraryFileName)')" RuntimeIdentifier="%(Identity)" />
+      <_ImGuiNativeLibraryFile Include="@(ImGuiNativeLibrary->'$(_LibraryDirectory)/%(Identity)/imgui/%(LibraryFileName)')" RuntimeIdentifier="%(Identity)" />
       <_ImGuiNativeLibraryFileFound Include="@(_ImGuiNativeLibraryFile)" Condition=" Exists('%(Identity)') " />
       <_ImGuiNativeLibraryFileMissing Include="@(_ImGuiNativeLibraryFile)" Condition=" !Exists('%(Identity)') " />
     </ItemGroup>

@@ -40,7 +40,7 @@ Use one in your `.csproj`:
 
 | Tool | What it is | Install |
 | --- | --- | --- |
-| `bottlenoselabs.Assetyard` | Cooks a game's assets, such as shaders and 3D models, from `Assets/Raw` into `Assets/Cooked`: once, or while the game runs | `dotnet tool install bottlenoselabs.Assetyard` |
+| `bottlenoselabs.Assetyard` | Cooks a game's assets, such as shaders, 3D models and fonts, from `Assets/Raw` into `Assets/Cooked`: once, or while the game runs | `dotnet tool install bottlenoselabs.Assetyard` |
 
 ## Quick start
 

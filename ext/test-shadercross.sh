@@ -1,21 +1,19 @@
 #!/usr/bin/env bash
-# Checks a SDL_shadercross build from ext/build-shadercross.sh: runs the tool from lib/shadercross/<platform>/, with no library
+# Checks a SDL_shadercross build from ext/build-shadercross.sh: runs the tool from lib/<runtime identifier>/SDL_shadercross/, with no library
 # paths set, to compile a vertex and a fragment shader to SPIR-V, MSL, DXIL and JSON. Fails if any output is missing or empty, or
 # if a broken shader doesn't fail.
 #
-# Usage: ext/test-shadercross.sh [platform]   (as for ext/build-shadercross.sh; defaults to this computer's)
+# Usage: ext/test-shadercross.sh [runtime identifier]   (as for ext/build-shadercross.sh; defaults to this computer's)
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=src/bash/host-rid.sh
 source "$root/src/bash/host-rid.sh"
-default_platform="$HOST_RID"
-[[ "$HOST_RID_OS" == "osx" ]] && default_platform="osx"
-platform="${1:-$default_platform}"
+rid="${1:-$HOST_RID}"
 
-tool="$root/lib/shadercross/$platform/shadercross"
-[[ "$platform" == win-* ]] && tool="$tool.exe"
-[[ -f "$tool" ]] || { echo "No tool at $tool; build it with: ext/build-shadercross.sh $platform" >&2; exit 1; }
+tool="$root/lib/$rid/SDL_shadercross/shadercross"
+[[ "$rid" == win-* ]] && tool="$tool.exe"
+[[ -f "$tool" ]] || { echo "No tool at $tool; build it with: ext/build-shadercross.sh $rid" >&2; exit 1; }
 # Artifact downloads lose the executable permission
 chmod +x "$tool"
 
@@ -72,4 +70,4 @@ if "$tool" "$work/Broken.frag.hlsl" --output "$work/Broken.frag.spv" 2> "$work/b
 fi
 grep -q "undeclared identifier 'undefinedThing'" "$work/broken.log" || { echo "Unexpected error output: $(cat "$work/broken.log")" >&2; exit 1; }
 
-echo "SDL_shadercross for $platform works"
+echo "SDL_shadercross for $rid works"

@@ -17,14 +17,17 @@ bindgen/ImGui/           Generates the Dear ImGui C# bindings, the same way
 bindgen/Blender/         Generates the C# classes for Blender's modifiers (bindgen.sh)
 ext/
   SDL/                   SDL's C source, a Git submodule pinned to an SDL release
-  build-sdl.sh           Builds the native SDL library into lib/<runtime identifier>/
+  build-sdl.sh           Builds the native SDL library into lib/<runtime identifier>/SDL/
   SDL_ttf/               SDL_ttf's source, a Git submodule pinned to a release: text with fonts
-  build-ttf.sh           Builds the native SDL_ttf library into lib/<runtime identifier>/
+  build-ttf.sh           Builds the native SDL_ttf library into lib/<runtime identifier>/SDL_ttf/
   SDL_shadercross/       SDL_shadercross's source, a Git submodule: the shader compiler games use when they build
-  build-shadercross.sh   Builds the SDL_shadercross tool into lib/shadercross/<platform>/; test-shadercross.sh checks it
+  build-shadercross.sh   Builds the SDL_shadercross tool into lib/<runtime identifier>/SDL_shadercross/; test-shadercross.sh checks it
   imgui/                 Dear ImGui's C++ source, a Git submodule pinned to a release of its docking branch
   dcimgui/               A C API for ImGui, copied from a dear_bindings release for the same ImGui version
-  build-imgui.sh         Builds both as one native library into lib/<runtime identifier>/
+  build-imgui.sh         Builds both as one native library into lib/<runtime identifier>/imgui/
+  msdf-atlas-gen/        msdf-atlas-gen's source, a Git submodule pinned to a release: Assetyard's font cooker
+  build-msdf.sh          Builds the msdf-atlas-gen tool into lib/<runtime identifier>/msdf-atlas-gen/
+  native-artifacts.sh    Puts what CI built into lib/, from its artifacts
 src/bash/
   host-rid.sh            This computer's .NET runtime identifier (HOST_RID), for other scripts to source
 src/cs/
@@ -215,7 +218,7 @@ Its project file imports `production/Sdks/Sdk.GameApp/Sdk/` by path instead of `
 `src/cs/games/Lava` draws one shader over its window with SDL's GPU API, for trying Assetyard and hot reload. The shader is in C#. It needs a GPU, so CI only builds it and cooks its shaders:
 
 ```bash
-ext/build-shadercross.sh                                                # Once: SDL_shadercross, in lib/shadercross/
+ext/build-shadercross.sh                                                # Once: SDL_shadercross, in lib/
 dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- watch src/cs/games/Lava
 dotnet run --project src/cs/games/Lava                                  # In another terminal; then edit Assets/Raw/Shaders/
 ```
@@ -251,9 +254,9 @@ SDL's C source is in the `ext/SDL` submodule, pinned to an SDL release. You only
 git submodule update --init --depth 1 ext/SDL
 ```
 
-Build the native library for your computer with `ext/build-sdl.sh`. It writes `lib/<runtime identifier>/` (for example `lib/osx-arm64/libSDL3.dylib`), which `SDL.Native` packs as `runtimes/<runtime identifier>/native/`. Platforms you haven't built are left out of a local package. You need CMake and a C compiler; on Linux, also [SDL's development packages](https://wiki.libsdl.org/SDL3/README-linux).
+Build the native library for your computer with `ext/build-sdl.sh`. It writes `lib/<runtime identifier>/SDL/` (for example `lib/osx-arm64/SDL/libSDL3.dylib`), which `SDL.Native` packs as `runtimes/<runtime identifier>/native/`. Platforms you haven't built are left out of a local package. You need CMake and a C compiler; on Linux, also [SDL's development packages](https://wiki.libsdl.org/SDL3/README-linux).
 
-In CI, `.github/workflows/native-library.yml` builds all six platforms of SDL, of [SDL_ttf](#sdl_ttf) and of [ImGui](#imgui), each only when its inputs change: the submodule's commit and the files it's built with. A finished build comes from the store (below), then an Actions cache, and only then a build. Both are read and written on Linux, so a stored or cached platform doesn't wait for a Windows or macOS runner. Jobs that pack SDL or the engine download those builds and put them in `lib/` with `ext/native-artifacts.sh`.
+In CI, `.github/workflows/native-library.yml` builds all six platforms of SDL, of [SDL_ttf](#sdl_ttf), of [ImGui](#imgui) and of [msdf-atlas-gen](#msdf-atlas-gen), each only when its inputs change: the submodule's commit and the files it's built with. A finished build comes from the store (below), then an Actions cache, and only then a build. Both are read and written on Linux, so a stored or cached platform doesn't wait for a Windows or macOS runner. Each build is an artifact named after its folder and runtime identifier, such as `SDL_ttf-native-linux-x64`, and jobs that need one download it and put it back in its folder with `ext/native-artifacts.sh`.
 
 Every game references `bottlenoselabs.GameEngine`, which brings SDL, and the test game also uses SDL_ttf, so `src/cs/tests/Consumers/test.sh` needs your computer's SDL, SDL_ttf and ImGui libraries in `lib/`: run `ext/build-sdl.sh`, `ext/build-ttf.sh` and `ext/build-imgui.sh` once first. The test games run SDL with its dummy video driver, so no window opens.
 
@@ -279,7 +282,7 @@ ext/build-ttf.sh      # On Linux, also needs patchelf
 cd src/cs && dotnet test --project tests/SDL.Ttf.Tests
 ```
 
-The library loads the SDL next to it, by the name `ext/build-sdl.sh` gives it: see [Native libraries](#native-libraries). It has the C++ runtime that HarfBuzz needs inside it on Windows and Linux, because players may not have it. The licenses of everything in it are next to it in `lib/<runtime identifier>/licenses/SDL_ttf/`, and `SDL.Ttf` packs both.
+The library loads the SDL next to it, by the name `ext/build-sdl.sh` gives it: see [Native libraries](#native-libraries). It has the C++ runtime that HarfBuzz needs inside it on Windows and Linux, because players may not have it. The licenses of everything in it are next to it in `lib/<runtime identifier>/SDL_ttf/licenses/`, and `SDL.Ttf` packs both.
 
 `bindgen/SDL_ttf/bindgen.sh` generates the bindings in `src/cs/production/GameEngine/SDL.Ttf/Interop/Generated/` with the same steps as SDL's, and `.github/workflows/ttf-bindgen.yml` checks them on each platform. They leave out SDL's own types and use those of `bottlenoselabs.SDL`.
 
@@ -287,7 +290,9 @@ To upgrade SDL_ttf, check out a newer release tag in the submodule, as for SDL, 
 
 ## Native libraries
 
-The scripts in `ext/` build each native library from its source, then change a few names inside it, so that it works in a game's folder and not only on the computer that built it:
+The scripts in `ext/` build each native library and tool into a folder of its own, `lib/<runtime identifier>/<name>/`, named after its submodule in `ext/`: `SDL`, `SDL_ttf`, `imgui`, `SDL_shadercross` and `msdf-atlas-gen`. The licenses of what's in one are in its `licenses/` folder. A package or a test picks the files it needs from those folders; in a game's folder, the libraries are next to each other.
+
+They build each native library from its source, then change a few names inside it, so that it works in a game's folder and not only on the computer that built it:
 
 - **Its own name**, by which other libraries load it: the file's name, such as `libSDL3.dylib`, without a version number. SDL's on Linux keeps its number, which works, as the table below explains.
 - **The names of the libraries it needs.** SDL_ttf and SDL_shadercross need SDL, and have to ask for it by the name that `bottlenoselabs.SDL.Native` gives it, so that a game has only one SDL.
@@ -312,12 +317,13 @@ What each script changes:
 | `build-ttf.sh` | Its own name, SDL's name, and `@loader_path` | Its own name, SDL's name, and `$ORIGIN`, then checks them with `readelf` |
 | `build-shadercross.sh` | The same for the tool and every library next to it | The same for the tool and every library next to it |
 | `build-imgui.sh` | Nothing: it needs no other library | Nothing |
+| `build-msdf.sh` | Nothing: it's one file, with FreeType inside it | Nothing |
 
 Ubuntu 22.04's `patchelf`, which CI builds Linux with, once mixed up the names when one run changed a library's own name, a needed library's name and where it looks, all at once. So `build-ttf.sh` makes one change per run, and fails if the names aren't right afterwards.
 
-A library also must not need what players may not have. On Linux, that's a newer glibc than Ubuntu 22.04's, which `native-library.yml` checks for SDL, SDL_ttf and ImGui. SDL_ttf has C++ in it, so `build-ttf.sh` also checks that it doesn't need the C++ runtime on Linux, or the Visual C++ runtime on Windows.
+A library also must not need what players may not have. On Linux, that's a newer glibc than Ubuntu 22.04's, which `native-library.yml` checks for SDL, SDL_ttf, ImGui and msdf-atlas-gen. SDL_ttf and msdf-atlas-gen have C++ in them, so `build-ttf.sh` and `build-msdf.sh` also check that they don't need the C++ runtime on Linux, or the Visual C++ runtime on Windows.
 
-To check a library from CI on a Mac, download its artifact from the run: `gh run download <run> --name ttf-native-linux-x64`. LLVM's tools read all three formats: `brew install llvm`, then `$(brew --prefix llvm)/bin/llvm-readelf -d` for Linux and `$(brew --prefix llvm)/bin/llvm-readobj --coff-imports` for Windows. `otool` reads macOS's.
+To check a library from CI on a Mac, download its artifact from the run: `gh run download <run> --name SDL_ttf-native-linux-x64`. LLVM's tools read all three formats: `brew install llvm`, then `$(brew --prefix llvm)/bin/llvm-readelf -d` for Linux and `$(brew --prefix llvm)/bin/llvm-readobj --coff-imports` for Windows. `otool` reads macOS's.
 
 ## Running games without a window
 
@@ -401,18 +407,21 @@ dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/p
 
 `src/cs/production/Assetyard/Assetyard.Tool` is a .NET tool that cooks a game's assets, from `Assets/Raw` into `Assets/Cooked` with the same folders and names: `assetyard cook` once, or `assetyard watch` while the game runs. It compiles shaders with SDL_shadercross (see below), and cooks models by running `Blender/cook_model.py` in the computer's Blender, which isn't in the packages. A C# model script runs first: `Model.Save` writes the model as JSON, and `Blender/model.py` makes it in Blender. When that JSON changes, change `Format` in `Model.cs`, `FORMAT` in `model.py`, and the check in `test.sh`. Files with nothing to cook are copied as they are.
 
+Cooked fonts are `.font` files, from `.ttf` and `.otf` files: the font, for SDL_ttf to lay text out, and an atlas of its glyphs as multi-channel signed distance fields (MSDF), drawn by [msdf-atlas-gen](#msdf-atlas-gen). `FontFile.cs` in `bottlenoselabs.SDL.Ttf` has their format, and Assetyard compiles the same file, as for shaders: change `Version` in it when the format changes. The atlas has glyphs by their numbers in the font, which is what SDL_ttf lays text out with, so `CharacterMap.cs` reads which glyph each character is. Each glyph is drawn twice, in one image: with sharp corners in red, green and blue, and as a plain distance in alpha. Where they disagree by more than a pixel, between the pixels where a GPU blends them, the glyph has outlines that overlap, and the sharp one has flaws there: `FontCooker` then copies alpha into the other three channels for that glyph. The plain distance changes as fast as the one SDL_ttf draws with `TTF_SetFontSDF`, so a game can draw glyphs that aren't in the atlas with SDL_ttf and the same shader.
+
 Cooked shaders are `.shader` files. `ShaderFile.cs` in `bottlenoselabs.SDL` has their format, and Assetyard compiles the same file, so one can't change without the other. When the format changes, change `Version` in it, and cook the committed shaders of `SDL.ImGui` and `Editor` again. `assetyard extract` writes what's in one to files.
 
 Shaders in C# are an experiment. `ShaderSource` compiles one with Roslyn, against the .NET that runs Assetyard and `Assetyard.Shaders`, so no project is built, and it's as fast to cook as HLSL. `ShaderTranslator` then writes HLSL from the compiler's operations, not its syntax, so conversions and overloads are already resolved. Anything that it doesn't know is an error, never a guess. It's in `Assetyard.Shaders.Analyzers`, because `ShaderAnalyzer` runs it too: editors show the errors of the translation itself, not of a copy of its checks. Assetyard runs the analyzer before it cooks, with the `.editorconfig` files that apply to the shader. Errors are for shaders that can't be cooked, and warnings for code that's hard to read (`ShaderReadability`). To add a function, add it to `Shader.cs` with `[Hlsl("...")]`, and with C# that gives the same result, for running shaders in tests. To see the HLSL of a shader, use `assetyard extract Lava.shader.cs`. Matrices have the same rows in HLSL as in .NET, and `A * B` is `mul(A, B)`. `MatrixTests` in `SDL.Testing.Tests` compares what the GPU makes of `Matrices.shader.cs` with the same code on the CPU: add what a shader can do with matrices there too. `TextureTests` does the same for `Textures.shader.cs`, with each kind of sampler, and for `ComputeTextures.shader.cs`, which writes textures for it, and `StorageTests` for `Storage.shader.cs`, and for `Compute.shader.cs`, which writes what that one shows. Storage buffers are a `ByteAddressBuffer` in HLSL, with a function that reads each field from where C# has it: a `StructuredBuffer` would have padding that C# doesn't.
 
 Assetyard's README explains how games use it.
 
-It's packed as one package per platform, plus a small one that points to them, so `dotnet tool install` downloads only the user's platform. Each platform package carries that platform's SDL_shadercross from `lib/shadercross/`, in `shadercross/` next to the tool. The packages are framework-dependent, so all six pack on any computer: a local pack only has SDL_shadercross for the platforms in `lib/shadercross/`, and releases set `RequireShaderCrossTools` to fail unless every package has its own.
+It's packed as one package per platform, plus a small one that points to them, so `dotnet tool install` downloads only the user's platform. Each platform package carries that platform's SDL_shadercross and msdf-atlas-gen from `lib/<runtime identifier>/`, in `shadercross/` and `msdf-atlas-gen/` next to the tool. The packages are framework-dependent, so all six pack on any computer: a local pack only has the tools for the platforms in `lib/`, and releases set `RequireShaderCrossTools` and `RequireMsdfAtlasGenTools` to fail unless every package has its own.
 
 To try it from source, build it and run `dotnet artifacts/bin/Assetyard.Tool/debug/Assetyard.dll cook <folder>`. To try it as users install it, pack it and run `src/cs/tests/Assetyard/test.sh`, which CI also runs for Linux x64. CI has no Blender, so it only runs the model scripts, and skips cooking them: run the script on a computer with Blender after changing that.
 
 ```bash
-ext/build-shadercross.sh                          # Once: SDL_shadercross for this computer, in lib/shadercross/
+ext/build-shadercross.sh                          # Once: SDL_shadercross for this computer, in lib/<runtime identifier>/SDL_shadercross/
+ext/build-msdf.sh                                 # Once: msdf-atlas-gen for this computer, in lib/<runtime identifier>/msdf-atlas-gen/
 dotnet pack src/cs/production/Assetyard/Assetyard.Tool
 dotnet pack src/cs/production/Assetyard/Assetyard.Models3D.Blender
 dotnet pack src/cs/production/Assetyard/Assetyard.Shaders
@@ -436,13 +445,13 @@ To upgrade Blender, run both steps with the new version, then `dotnet test --pro
 
 [SDL_shadercross](https://github.com/libsdl-org/SDL_shadercross) compiles HLSL shaders to the formats SDL's GPU API needs: SPIR-V (Vulkan), MSL (Metal) and DXIL (Direct3D 12). It also writes the resource counts SDL needs to create a shader, as JSON. Assetyard puts them all in one file. It's in the `ext/SDL_shadercross` submodule, pinned to a commit, because it has no releases.
 
-Build its command line tool for your computer with `ext/build-shadercross.sh`, and check it with `ext/test-shadercross.sh`. It writes `lib/shadercross/<platform>/`: the tool and the libraries it loads, set up to find each other in that folder. `osx` is one universal build for Apple Silicon and Intel Macs. You need CMake and a C/C++ compiler; on Linux, also patchelf. The script prints the submodule commands it needs.
+Build its command line tool for your computer with `ext/build-shadercross.sh`, and check it with `ext/test-shadercross.sh`. It writes `lib/<runtime identifier>/SDL_shadercross/`: the tool and the libraries it loads, set up to find each other in that folder, with SDL's own copy. An Intel Mac build on an Apple Silicon Mac needs Rosetta: DXC builds tools that it runs to build itself. You need CMake and a C/C++ compiler; on Linux, also patchelf. The script prints the submodule commands it needs.
 
 The slow part is DirectXShaderCompiler (DXC), which it uses for HLSL. On Windows the script downloads Microsoft's prebuilt DXC. On macOS and Linux it builds DXC from source: more than 10 minutes on a fast computer, and much longer on a CI runner. Microsoft publishes no DXC for macOS or Linux Arm64, and its Linux x64 build needs glibc 2.38, newer than the Ubuntu 22.04 that CI builds Linux on so the tool also runs on older distributions.
 
-The same folder is also packed as `bottlenoselabs.SDL.ShaderCross.Native`, for apps that compile shaders while they run: the libraries, without the tool or SDL, in `runtimes/<rid>/native/`. It depends on `bottlenoselabs.SDL.Native`, and uses the same runtime identifiers, so in an app's output SDL_shadercross finds SDL next to itself and there's one SDL. For that, `ext/build-shadercross.sh` names the libraries as .NET and SDL.Native do: `libSDL3.dylib` and `libSDL3_shadercross.dylib`, not `libSDL3.0.dylib`, and `libSDL3.so`, not `libSDL3.so.0`. The macOS build is universal, so it's packed for both `osx-arm64` and `osx-x64`. To try it, pack `SDL.Native` and `SDL.ShaderCross.Native`, then run `src/cs/tests/ShaderCrossNative/test.sh`.
+The same folder is also packed as `bottlenoselabs.SDL.ShaderCross.Native`, for apps that compile shaders while they run: the libraries, without the tool or SDL, in `runtimes/<rid>/native/`. It depends on `bottlenoselabs.SDL.Native`, and uses the same runtime identifiers, so in an app's output SDL_shadercross finds SDL next to itself and there's one SDL. For that, `ext/build-shadercross.sh` names the libraries as .NET and SDL.Native do: `libSDL3.dylib` and `libSDL3_shadercross.dylib`, not `libSDL3.0.dylib`, and `libSDL3.so`, not `libSDL3.so.0`. To try it, pack `SDL.Native` and `SDL.ShaderCross.Native`, then run `src/cs/tests/ShaderCrossNative/test.sh`.
 
-In CI, `.github/workflows/shadercross-native.yml` builds all five platforms, each only when its inputs change: the SDL_shadercross commit and the build script, but not SDL's commit, so updating SDL doesn't build DXC again. Like SDL, a finished build comes from the store, then an Actions cache, and only then a build; each one that passes is saved, even when another platform fails. The macOS build takes about 40 minutes, so it's worth not repeating.
+In CI, `.github/workflows/shadercross-native.yml` builds all six platforms, each only when its inputs change: the SDL_shadercross commit and the build script, but not SDL's commit, so updating SDL doesn't build DXC again. Like SDL, a finished build comes from the store, then an Actions cache, and only then a build; each one that passes is saved, even when another platform fails. Each macOS build takes about 40 minutes, so it's worth not repeating. It has its own workflow, and not `native-library.yml`'s, because it clones other submodules on Windows than elsewhere, takes longer, and runs `ext/test-shadercross.sh`.
 
 ### The store of native builds
 
@@ -451,6 +460,21 @@ Actions caches are deleted after 7 days unused, and a branch can't read another 
 Only runs on the default branch write to the store, including builds they found only in a cache. Pull requests only read it, so code that wasn't reviewed never puts binaries there. The `native-builds` release isn't a release of this repository; it's marked as a pre-release.
 
 SDL_shadercross has the same policy as SDL: no generative AI in contributions to it. Don't change `ext/SDL_shadercross`, and don't send it changes made with AI tools.
+
+## msdf-atlas-gen
+
+[msdf-atlas-gen](https://github.com/Chlumsky/msdf-atlas-gen) draws a font's glyphs as multi-channel signed distance fields, with [msdfgen](https://github.com/Chlumsky/msdfgen), into one atlas image. Assetyard runs it to cook fonts; games don't have it, only what it cooked. Its source is in the `ext/msdf-atlas-gen` submodule, pinned to a release, with msdfgen as its own submodule. It reads fonts with FreeType, from the `ext/SDL_ttf` submodule. Build it for your computer:
+
+```bash
+git submodule update --init --depth 1 ext/msdf-atlas-gen ext/SDL_ttf
+git -C ext/msdf-atlas-gen submodule update --init --depth 1 msdfgen
+git -C ext/SDL_ttf submodule update --init --depth 1 external/freetype
+ext/build-msdf.sh
+```
+
+It writes `lib/<runtime identifier>/msdf-atlas-gen/`: the tool, with FreeType inside it, and on Windows and Linux the C++ runtime too, and the licenses of what's in it. It's built without vcpkg, Skia, libpng and Artery Font, which it doesn't need for Assetyard. Without Skia, it can't merge overlapping outlines first, which is why Assetyard looks for flaws in what it draws ([Assetyard](#assetyard)). v1.4 only compiles with Clang as C++17. In CI, `native-library.yml` builds it like SDL_ttf, and doesn't build it again when only SDL_ttf changes: it keeps the FreeType it was built with.
+
+To upgrade it, check out a newer release tag in the submodule, update its msdfgen submodule, and run `ext/build-msdf.sh`, then the tests that cook fonts: `src/cs/tests/Assetyard.Tool.Tests` and `src/cs/tests/Assetyard/test.sh`. If its JSON or its RGBA image changed, change `FontCooker.cs`.
 
 ## Releasing
 

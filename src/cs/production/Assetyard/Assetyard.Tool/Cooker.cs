@@ -5,7 +5,7 @@ namespace bottlenoselabs.Assetyard;
 
 /// <summary>
 ///     Cooks assets from Assets/Raw into Assets/Cooked: shaders with <see cref="ShaderCooker" />, models with
-///     <see cref="ModelCooker" />, and every other file copied as it is, so Assets/Cooked always has everything the game loads.
+///     <see cref="ModelCooker" />, fonts with <see cref="FontCooker" />, and every other file copied as it is, so Assets/Cooked always has everything the game loads.
 /// </summary>
 internal static class Cooker
 {
@@ -75,7 +75,7 @@ internal static class Cooker
 
     /// <summary>
     ///     Cooks one raw file. Returns true when it cooked, false when it failed, and null when there was nothing to do: an
-    ///     include, a hidden or leftover file, or a cooked file that's already up to date.
+    ///     include, a font's settings, a hidden or leftover file, or a cooked file that's already up to date.
     /// </summary>
     public static bool? Cook(
         AssetProject project,
@@ -85,7 +85,8 @@ internal static class Cooker
         if (AssetProject.IsHidden(rawPath) ||
             ShaderCooker.IsInclude(rawPath) ||
             ModelCooker.IsInclude(rawPath) ||
-            ModelCooker.IsLeftover(rawPath))
+            ModelCooker.IsLeftover(rawPath) ||
+            FontCooker.IsSettings(rawPath))
         {
             return null;
         }
@@ -98,6 +99,11 @@ internal static class Cooker
         if (ModelCooker.IsModel(rawPath))
         {
             return ModelCooker.Cook(project, rawPath);
+        }
+
+        if (FontCooker.IsFont(rawPath))
+        {
+            return FontCooker.Cook(project, rawPath);
         }
 
         return Copy(project, rawPath) ? true : null;
@@ -122,6 +128,12 @@ internal static class Cooker
         if (ModelCooker.IsModel(rawPath))
         {
             ModelCooker.DeleteCooked(project, rawPath);
+            return;
+        }
+
+        if (FontCooker.IsFont(rawPath))
+        {
+            FontCooker.DeleteCooked(project, rawPath);
             return;
         }
 
