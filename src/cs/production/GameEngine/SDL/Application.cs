@@ -119,6 +119,9 @@ public abstract unsafe partial class Application : Disposable
             _ = SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, (CString)"1"u8);
         }
 
+        // A cursor's larger images are for displays at a larger scale. macOS and Wayland use them anyway
+        _ = SDL_SetHint(SDL_HINT_MOUSE_DPI_SCALE_CURSORS, (CString)"1"u8);
+
         if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD))
         {
             Error.NativeFunctionFailed(nameof(SDL_Init), isExceptionThrown: true);

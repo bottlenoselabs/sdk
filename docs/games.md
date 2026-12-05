@@ -92,6 +92,17 @@ To let someone enter text, such as a name, call `TryStartTextInput` on the windo
 
 A game that looks around with the mouse calls `TrySetRelativeMouseMode` on its window: the mouse is hidden then, and `OnMouseMove` says how far it moves, without an end. `OnFileDropped` is for files that someone drops on the window.
 
+A game can have its own mouse cursor, which the operating system draws, so it moves as soon as the mouse does even when frames are slow. `Cursor.TryCreate` makes one from an image, such as one from `FileSystem.TryLoadImage`, with the pixel that points, and larger images for displays at 150% or 200%, so it's sharp on them. `Cursor.TryCreateSystem` makes one of the operating system's, such as a hand or an I-beam. Set it with the application's `Cursor`, and dispose of it after it's not the cursor anymore:
+
+```csharp
+FileSystem.TryLoadImage(Assets.GetFullPath("Cursors/Pointer.png"), out var image);             // 32 by 32 pixels
+FileSystem.TryLoadImage(Assets.GetFullPath("Cursors/Pointer@2x.png"), out var largerImage);    // 64 by 64
+Cursor.TryCreate(image, 2, 2, out var cursor, largerImage);
+image.Dispose();
+largerImage.Dispose();
+Cursor = cursor;
+```
+
 To run a game without a display, for example in CI, set the environment variable `SDL_VIDEODRIVER` to `dummy`: windows and rendering work, but draw to memory.
 
 On macOS, a game run from a terminal (`dotnet run`) is brought to the front when it starts, so its window has the keyboard instead of the terminal. Published `.app` bundles don't need this: macOS brings them to the front itself. To turn it off, set the environment variable `SDL_MAC_BACKGROUND_APP` to `1`.
@@ -201,6 +212,14 @@ dotnet publish ./src/cs/MyGame --runtime linux-x64    # on Linux
 ```
 
 Publishing compiles the game to native code with NativeAOT, optimized for speed. NativeAOT can only build for the operating system it runs on, so a Windows build needs a Windows machine, and so on. Use the [`cs-game-publish.yml`](workflows.md#cs-game-publishyml) workflow to build all of them in CI.
+
+To build for another operating system from yours, such as to send a Windows build to someone from a Mac, publish without NativeAOT:
+
+```bash
+dotnet publish ./src/cs/MyGame --runtime win-x64 -p:PublishAot=false
+```
+
+The game is then one executable with the .NET runtime and all its .NET code in it, so the player installs nothing, and the native libraries are next to it, as with NativeAOT. It's larger, because the .NET runtime is in it, and starts slower, because the code is compiled as it runs. The native libraries for the other operating system must be there: the packages bring all of them.
 
 The output in `artifacts/publish/MyGame/release_<runtime>/` is in the platform's own app format:
 

@@ -12,4 +12,12 @@
     <OutputType>WinExe</OutputType>
   </PropertyGroup>
 
+  <!-- Without NativeAOT, such as for a quick build from another operating system: one executable with the .NET runtime and all the game's
+       .NET code in it, as NativeAOT makes. So the player installs nothing, and a macOS app bundle has only code in Contents/MacOS, as
+       code signing needs. Native libraries, such as SDL's, stay next to it -->
+  <PropertyGroup Condition=" '$(PublishAot)' == 'false' AND '$(RuntimeIdentifier)' != '' ">
+    <SelfContained Condition=" '$(SelfContained)' == '' ">true</SelfContained>
+    <PublishSingleFile Condition=" '$(PublishSingleFile)' == '' ">true</PublishSingleFile>
+  </PropertyGroup>
+
 </Project>

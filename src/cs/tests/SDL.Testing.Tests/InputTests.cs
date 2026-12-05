@@ -94,6 +94,14 @@ public sealed class InputTests : IDisposable
     }
 
     [Fact]
+    public void ACursorIsMadeFromImages()
+    {
+        Assert.Equal(
+            ["hot spot outside False", "set True", "disposed True", "usual True"],
+            _game.SendCommand("cursor").Split('\n'));
+    }
+
+    [Fact]
     public void FilesCanBeDropped()
     {
         _game.DropFile("Some folder/Größe.txt", 30, 40);
