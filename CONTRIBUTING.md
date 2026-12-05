@@ -12,11 +12,14 @@ Bugs and ideas go in [issues](https://github.com/bottlenoselabs/sdk/issues). For
   actions/cs-release/                           The release action, for other repositories
   workflows/main.yml, release.yml               This repository's own CI, which uses the reusable workflows and the action
 bindgen/SDL/             Generates the SDL C# bindings (bindgen.sh, with c2ffi and c2cs from dotnet-tools.json)
+bindgen/SDL_ttf/         Generates the SDL_ttf C# bindings, the same way
 bindgen/ImGui/           Generates the Dear ImGui C# bindings, the same way
 bindgen/Blender/         Generates the C# classes for Blender's modifiers (bindgen.sh)
 ext/
   SDL/                   SDL's C source, a Git submodule pinned to an SDL release
   build-sdl.sh           Builds the native SDL library into lib/<runtime identifier>/
+  SDL_ttf/               SDL_ttf's source, a Git submodule pinned to a release: text with fonts
+  build-ttf.sh           Builds the native SDL_ttf library into lib/<runtime identifier>/
   SDL_shadercross/       SDL_shadercross's source, a Git submodule: the shader compiler games use when they build
   build-shadercross.sh   Builds the SDL_shadercross tool into lib/shadercross/<platform>/; test-shadercross.sh checks it
   imgui/                 Dear ImGui's C++ source, a Git submodule pinned to a release of its docking branch
@@ -58,6 +61,7 @@ src/cs/
       SDL.Native/          bottlenoselabs.SDL.Native: the native SDL library for every platform
       SDL.ShaderCross.Native/  bottlenoselabs.SDL.ShaderCross.Native: the native SDL_shadercross library for every platform
       SDL.Testing/         bottlenoselabs.SDL.Testing: runs a game from a test or a script, with input and screenshots. In the GameEngine package
+      SDL.Ttf/             bottlenoselabs.SDL.Ttf: SDL_ttf for C#, with its native library; Interop/Generated/ is written by bindgen
       Editor/              bottlenoselabs.GameEngine.Editor: tools for making a game, shown over it while it runs. In the GameEngine package
       ImGui/               bottlenoselabs.ImGui: Dear ImGui for C#: Gui has controls, and Interop the bindings; Interop/Generated/ is written by bindgen. In the GameEngine package
     Assetyard/           Cooks a game's assets, such as shaders and models
@@ -70,6 +74,7 @@ src/cs/
   examples/Shared/       What both have in common: the base class of an example, and the game that goes from one to the next
   games/                 Small games for trying out the GameApp SDK and SDL from source: Paddles, Lava for shader hot reload, and Diorama for 3D models
   tests/SDL.Tests/       Unit tests for SDL and its source generators, from source: `dotnet test` in src/cs
+  tests/SDL.Ttf.Tests/   Unit tests for SDL.Ttf; skipped without the native libraries in lib/
   tests/SDL.Models3D.Gltf.Tests/  Unit tests for SDL.Models3D.Gltf, from source
   tests/SDL.ImGui.Tests/ Unit tests for SDL.ImGui, from source
   tests/SDL.Testing.Tests/  Tests for SDL.Testing, and with it for the games, which they play; skipped without the native library in lib/
@@ -248,9 +253,9 @@ git submodule update --init --depth 1 ext/SDL
 
 Build the native library for your computer with `ext/build-sdl.sh`. It writes `lib/<runtime identifier>/` (for example `lib/osx-arm64/libSDL3.dylib`), which `SDL.Native` packs as `runtimes/<runtime identifier>/native/`. Platforms you haven't built are left out of a local package. You need CMake and a C compiler; on Linux, also [SDL's development packages](https://wiki.libsdl.org/SDL3/README-linux).
 
-In CI, `.github/workflows/native-library.yml` builds all six platforms of SDL and of [ImGui](#imgui), each only when its inputs change: the submodule's commit and the files it's built with. A finished build comes from the store (below), then an Actions cache, and only then a build. Both are read and written on Linux, so a stored or cached platform doesn't wait for a Windows or macOS runner. Jobs that pack SDL or the engine download those builds and put them in `lib/` with `ext/native-artifacts.sh`.
+In CI, `.github/workflows/native-library.yml` builds all six platforms of SDL, of [SDL_ttf](#sdl_ttf) and of [ImGui](#imgui), each only when its inputs change: the submodule's commit and the files it's built with. A finished build comes from the store (below), then an Actions cache, and only then a build. Both are read and written on Linux, so a stored or cached platform doesn't wait for a Windows or macOS runner. Jobs that pack SDL or the engine download those builds and put them in `lib/` with `ext/native-artifacts.sh`.
 
-Every game references `bottlenoselabs.GameEngine`, which brings SDL, so `src/cs/tests/Consumers/test.sh` needs your computer's SDL and ImGui libraries in `lib/`: run `ext/build-sdl.sh` and `ext/build-imgui.sh` once first. The test games run SDL with its dummy video driver, so no window opens.
+Every game references `bottlenoselabs.GameEngine`, which brings SDL, and the test game also uses SDL_ttf, so `src/cs/tests/Consumers/test.sh` needs your computer's SDL, SDL_ttf and ImGui libraries in `lib/`: run `ext/build-sdl.sh`, `ext/build-ttf.sh` and `ext/build-imgui.sh` once first. The test games run SDL with its dummy video driver, so no window opens.
 
 The C# bindings in `src/cs/production/GameEngine/SDL/Interop/Generated/` are generated from the same headers by `bindgen/SDL/bindgen.sh`: `extract` reads SDL's C API with clang for each platform (c2ffi), `merge` combines them, and `generate` writes the C# code (c2cs). Each operating system can only extract its own platforms, so `.github/workflows/sdl-bindgen.yml` does it on Windows, macOS and Linux whenever the bindgen setup or the SDL submodule changes. It fails if the committed bindings differ from what it generates, and uploads the generated files as the `sdl-bindings` artifact; commit those. Don't edit `Generated/` by hand. `config-extract.json` has the headers and names that are left out. The bindings are the static class `bottlenoselabs.SDL.Interop` (callers use `using static bottlenoselabs.SDL.Interop;`), and c2cs's runtime helpers such as `CBool` and `CString` are in the namespace `bottlenoselabs.SDL.Runtime`.
 
@@ -261,6 +266,58 @@ git -C ext/SDL fetch --depth 1 origin tag release-<version>
 git -C ext/SDL checkout release-<version>
 git add ext/SDL
 ```
+
+## SDL_ttf
+
+[SDL_ttf](https://github.com/libsdl-org/SDL_ttf) draws text with fonts. Its source is in the `ext/SDL_ttf` submodule, which has submodules for the libraries in it: FreeType, HarfBuzz, PlutoSVG and PlutoVG. Build the native library, which also needs SDL's source to link to, then run the tests:
+
+```bash
+git submodule update --init --depth 1 ext/SDL
+git submodule update --init --recursive --depth 1 ext/SDL_ttf
+ext/build-sdl.sh
+ext/build-ttf.sh      # On Linux, also needs patchelf
+cd src/cs && dotnet test --project tests/SDL.Ttf.Tests
+```
+
+The library loads the SDL next to it, by the name `ext/build-sdl.sh` gives it: see [Native libraries](#native-libraries). It has the C++ runtime that HarfBuzz needs inside it on Windows and Linux, because players may not have it. The licenses of everything in it are next to it in `lib/<runtime identifier>/licenses/SDL_ttf/`, and `SDL.Ttf` packs both.
+
+`bindgen/SDL_ttf/bindgen.sh` generates the bindings in `src/cs/production/GameEngine/SDL.Ttf/Interop/Generated/` with the same steps as SDL's, and `.github/workflows/ttf-bindgen.yml` checks them on each platform. They leave out SDL's own types and use those of `bottlenoselabs.SDL`.
+
+To upgrade SDL_ttf, check out a newer release tag in the submodule, as for SDL, and commit it with the regenerated bindings from the `ttf-bindings` artifact. If it has other libraries in it, add their licenses to `ext/build-ttf.sh`, the checks in `main.yml`, and [Licenses](docs/licenses.md).
+
+## Native libraries
+
+The scripts in `ext/` build each native library from its source, then change a few names inside it, so that it works in a game's folder and not only on the computer that built it:
+
+- **Its own name**, by which other libraries load it: the file's name, such as `libSDL3.dylib`, without a version number. SDL's on Linux keeps its number, which works, as the table below explains.
+- **The names of the libraries it needs.** SDL_ttf and SDL_shadercross need SDL, and have to ask for it by the name that `bottlenoselabs.SDL.Native` gives it, so that a game has only one SDL.
+- **Where it looks for them**: in its own folder, never in the folders of the computer that built it.
+
+Each operating system has its own format, and its own tools to read and change these names:
+
+| | Windows (PE, `.dll`) | macOS (Mach-O, `.dylib`) | Linux (ELF, `.so`) |
+| --- | --- | --- | --- |
+| Its own name | The file's name | The install name: `@rpath/libSDL3.dylib` | `SONAME`: `libSDL3_ttf.so` |
+| The libraries it needs | `SDL3.dll` | `@rpath/libSDL3.dylib` | `NEEDED`: `libSDL3.so` |
+| Where it looks | Its own folder, when it's loaded by its full path, as .NET does | `LC_RPATH`: `@loader_path` | `RUNPATH`: `$ORIGIN` |
+| Read them | `dumpbin /dependents`, from Visual Studio | `otool -L` (names), `otool -l` (where) | `readelf -d` |
+| Change them | Nothing to change | `install_name_tool`, then `codesign`, because changing a library breaks its signature and macOS won't load it | `patchelf` |
+| See what loads while it runs | Process Monitor | `DYLD_PRINT_LIBRARIES=1` | `LD_DEBUG=libs` |
+
+What each script changes:
+
+| Script | macOS | Linux |
+| --- | --- | --- |
+| `build-sdl.sh` | Copies `libSDL3.0.dylib` as `libSDL3.dylib`, and makes that its own name | Copies `libSDL3.so.0.<version>` as `libSDL3.so`. Its own name stays `libSDL3.so.0`; the others ask for SDL as `libSDL3.so`, and Linux finds that file next to them |
+| `build-ttf.sh` | Its own name, SDL's name, and `@loader_path` | Its own name, SDL's name, and `$ORIGIN`, then checks them with `readelf` |
+| `build-shadercross.sh` | The same for the tool and every library next to it | The same for the tool and every library next to it |
+| `build-imgui.sh` | Nothing: it needs no other library | Nothing |
+
+Ubuntu 22.04's `patchelf`, which CI builds Linux with, once mixed up the names when one run changed a library's own name, a needed library's name and where it looks, all at once. So `build-ttf.sh` makes one change per run, and fails if the names aren't right afterwards.
+
+A library also must not need what players may not have. On Linux, that's a newer glibc than Ubuntu 22.04's, which `native-library.yml` checks for SDL, SDL_ttf and ImGui. SDL_ttf has C++ in it, so `build-ttf.sh` also checks that it doesn't need the C++ runtime on Linux, or the Visual C++ runtime on Windows.
+
+To check a library from CI on a Mac, download its artifact from the run: `gh run download <run> --name ttf-native-linux-x64`. LLVM's tools read all three formats: `brew install llvm`, then `$(brew --prefix llvm)/bin/llvm-readelf -d` for Linux and `$(brew --prefix llvm)/bin/llvm-readobj --coff-imports` for Windows. `otool` reads macOS's.
 
 ## Running games without a window
 

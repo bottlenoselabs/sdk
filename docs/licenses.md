@@ -15,6 +15,7 @@ Every package on NuGet.org has the license texts of what's in it.
 | `bottlenoselabs.SDL` | MIT | Only this repository's work |
 | `bottlenoselabs.GameEngine` | MIT | This repository's work, and [Dear ImGui](https://github.com/ocornut/imgui) with [dear_bindings](https://github.com/dearimgui/dear_bindings) (MIT) |
 | `bottlenoselabs.SDL.Native` | zlib | [SDL](https://github.com/libsdl-org/SDL) |
+| `bottlenoselabs.SDL.Ttf` | MIT, zlib and the FreeType License | This repository's work, and [SDL_ttf](https://github.com/libsdl-org/SDL_ttf) (zlib) with [FreeType](https://freetype.org) (the FreeType License), [HarfBuzz](https://github.com/harfbuzz/harfbuzz), [PlutoSVG](https://github.com/sammycage/plutosvg) and [PlutoVG](https://github.com/sammycage/plutovg) (MIT) |
 | `bottlenoselabs.SDL.ShaderCross.Native` | zlib, Apache 2.0, NCSA and MIT | [SDL_shadercross](https://github.com/libsdl-org/SDL_shadercross) (zlib), [SPIRV-Cross](https://github.com/KhronosGroup/SPIRV-Cross) (Apache 2.0), and [DirectXShaderCompiler](https://github.com/microsoft/DirectXShaderCompiler) (NCSA) with the libraries in it (Apache 2.0 and MIT) |
 | `bottlenoselabs.Assetyard` | MIT, zlib, Apache 2.0 and NCSA | Assetyard (MIT), [Roslyn](https://github.com/dotnet/roslyn) (MIT), and the same as `SDL.ShaderCross.Native` with SDL |
 | `bottlenoselabs.Assetyard.Models3D.Blender` | MIT | Only this repository's work |
@@ -28,6 +29,7 @@ Most licenses ask you to include their text with every copy. With `bottlenoselab
 | --- | --- |
 | `bottlenoselabs.SDL/`, `bottlenoselabs.GameEngine/` | This repository's code, and Dear ImGui, which is only in the game if you set `IsEnabledImGui` to `true` for Release |
 | `bottlenoselabs.SDL.Native/` | SDL |
+| `bottlenoselabs.SDL.Ttf/` | SDL_ttf and what's in it, if you added that package |
 | `dotnet/` | .NET, which NativeAOT compiles into the game |
 | A folder for each other package | What you added with `PackageReference` |
 | The files in your project's own `Licenses` folder | What you added otherwise |

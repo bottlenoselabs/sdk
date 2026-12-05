@@ -27,6 +27,7 @@
     <Project Path="production/GameEngine/SDL.Native/SDL.Native.csproj" />
     <Project Path="production/GameEngine/SDL.ShaderCross.Native/SDL.ShaderCross.Native.csproj" />
     <Project Path="production/GameEngine/SDL.Testing/SDL.Testing.csproj" />
+    <Project Path="production/GameEngine/SDL.Ttf/SDL.Ttf.csproj" />
   </Folder>
   <Folder Name="/production/Sdks/">
     <Project Path="production/Sdks/Sdk.Analyzers/Sdk.Analyzers.csproj" />
@@ -50,5 +51,6 @@
     <Project Path="tests/SDL.Testing.Tests/SDL.Testing.Tests.csproj" />
     <Project Path="tests/SDL.Testing.Tests.Game/SDL.Testing.Tests.Game.csproj" />
     <Project Path="tests/SDL.Tests/SDL.Tests.csproj" />
+    <Project Path="tests/SDL.Ttf.Tests/SDL.Ttf.Tests.csproj" />
   </Folder>
 </Solution>

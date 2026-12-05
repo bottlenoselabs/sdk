@@ -41,7 +41,7 @@
       <None Include="@(_ImGuiNativeLibraryFromSource)" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
     <ItemGroup>
-      <_SdlNativeLibraryFromSource Include="$(_SdlNativeLibraryDirectory)/$(_SdlNativeRuntimeIdentifier)/*SDL3*" />
+      <_SdlNativeLibraryFromSource Include="$(_SdlNativeLibraryDirectory)/$(_SdlNativeRuntimeIdentifier)/*SDL3.*" />
       <None Include="@(_SdlNativeLibraryFromSource)" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
     <!-- A message, not a warning: CI builds before it downloads the native libraries, and warnings are errors -->

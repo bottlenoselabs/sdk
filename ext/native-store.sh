@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CI's store of finished native builds (SDL, ImGui, SDL_shadercross): assets of one GitHub release in this repository, `native-builds`,
+# CI's store of finished native builds (SDL, SDL_ttf, ImGui, SDL_shadercross): assets of one GitHub release in this repository, `native-builds`,
 # one .tar.gz per platform, named after the inputs it was built from. Unlike Actions caches, release assets don't expire after 7
 # days unused and every branch can read them, so a build is never repeated for the same inputs, and macOS runners, which are
 # scarce, are only needed when an input changes. Only pushes to the default branch write to it (see native-library.yml and
@@ -43,7 +43,7 @@ upload() {
     local asset="${1:?}" folder="${2:?}"
     if ! gh release view "$tag" --repo "$repository" > /dev/null 2>&1; then
         gh release create "$tag" --repo "$repository" --prerelease --target "${GITHUB_SHA:?}" --title "Native builds for CI" \
-            --notes "Finished native builds of SDL, ImGui and SDL_shadercross that CI reuses instead of building them again, one .tar.gz per platform, named after the inputs they were built from. Not a release of this repository: see ext/native-store.sh."
+            --notes "Finished native builds of SDL, SDL_ttf, ImGui and SDL_shadercross that CI reuses instead of building them again, one .tar.gz per platform, named after the inputs they were built from. Not a release of this repository: see ext/native-store.sh."
     fi
     local work
     work="$(mktemp -d)"

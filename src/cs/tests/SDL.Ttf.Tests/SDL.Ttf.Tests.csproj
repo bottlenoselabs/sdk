@@ -1,0 +1,24 @@
+<!--
+  Unit tests for bottlenoselabs.SDL.Ttf, from source. `dotnet test` runs them, from src/cs. They don't need a window or a GPU, but do
+  need this computer's native libraries in lib/ (ext/build-sdl.sh and ext/build-ttf.sh), and are skipped without them.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>bottlenoselabs.SDL.Ttf.Tests</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <_NativeLibraryDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../lib/$(NETCoreSdkPortableRuntimeIdentifier)'))</_NativeLibraryDirectory>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="$(_NativeLibraryDirectory)/*SDL3.*;$(_NativeLibraryDirectory)/*SDL3_ttf.*" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <!-- KenVector Future by Kenney (www.kenney.nl), under CC0 -->
+    <None Update="Assets/KenVectorFuture.ttf" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../production/GameEngine/SDL.Ttf/SDL.Ttf.csproj" />
+  </ItemGroup>
+
+</Project>

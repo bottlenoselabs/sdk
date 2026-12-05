@@ -34,6 +34,16 @@ using (var pipelineOptions = new GpuGraphicsPipelineOptions())
 
 Console.WriteLine($"ImGui: {bottlenoselabs.ImGui.Interop.TryInitialize()}");
 
+// The package for text: its native library loads, with SDL from the other package
+if (!bottlenoselabs.SDL.Ttf.Interop.TryInitialize() || !bottlenoselabs.SDL.Ttf.Interop.TTF_Init())
+{
+    Console.Error.WriteLine("SDL_ttf didn't start.");
+    return 1;
+}
+
+Console.WriteLine($"SDL_ttf: {bottlenoselabs.SDL.Ttf.Interop.TTF_Version()}");
+bottlenoselabs.SDL.Ttf.Interop.TTF_Quit();
+
 // Runs SDL, to check that the SDK brought in the bindings and the native library: opens a window, draws a few frames, and exits.
 // Set SDL_VIDEODRIVER=dummy to run without a display, as CI does
 using var game = new TestGame();

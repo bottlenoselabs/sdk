@@ -15,11 +15,11 @@ export CI=true
 # Reused MSBuild nodes cache SDK files in memory, so a re-packed SDK could be ignored
 export MSBUILDDISABLENODEREUSE=1
 
-# Games use SDL, and ImGui in Debug, so the packed bottlenoselabs.SDL.Native and bottlenoselabs.GameEngine need this computer's native
-# libraries in lib/<runtime identifier>/
+# Games use SDL, SDL_ttf for text, and ImGui in Debug, so the packed bottlenoselabs.SDL.Native, bottlenoselabs.SDL.Ttf and
+# bottlenoselabs.GameEngine need this computer's native libraries in lib/<runtime identifier>/
 # shellcheck source=src/bash/host-rid.sh
 source ../../../bash/host-rid.sh
-for pair in SDL3:build-sdl.sh dcimgui:build-imgui.sh; do
+for pair in SDL3:build-sdl.sh SDL3_ttf:build-ttf.sh dcimgui:build-imgui.sh; do
     if ! compgen -G "../../../../lib/$HOST_RID/*${pair%%:*}.*" > /dev/null; then
         echo "No native ${pair%%:*} library for $HOST_RID in lib/$HOST_RID/. Build it with: ext/${pair##*:} (CI downloads it from the Native library workflow)" >&2
         exit 1
@@ -78,7 +78,7 @@ done
 
 # The license texts of what's in the published game: its packages, .NET, and the project's own Licenses folder
 published_licenses="$(find artifacts/publish/GameApp -type d -name Licenses | head -n 1)"
-for file in bottlenoselabs.GameEngine/LICENSE bottlenoselabs.SDL/LICENSE bottlenoselabs.SDL.Native/SDL-LICENSE.txt dotnet/LICENSE.TXT dotnet/THIRD-PARTY-NOTICES.TXT Font.txt; do
+for file in bottlenoselabs.GameEngine/LICENSE bottlenoselabs.SDL/LICENSE bottlenoselabs.SDL.Native/SDL-LICENSE.txt bottlenoselabs.SDL.Ttf/LICENSE bottlenoselabs.SDL.Ttf/FreeType.txt dotnet/LICENSE.TXT dotnet/THIRD-PARTY-NOTICES.TXT Font.txt; do
     # SDL's is only there when its source is, which releases check
     [[ "$file" == *SDL-LICENSE.txt && ! -f ../../../../ext/SDL/LICENSE.txt ]] && continue
     [[ -f "$published_licenses/$file" ]] || { echo "Missing in the published game's licenses: $file" >&2; exit 1; }
@@ -162,6 +162,7 @@ echo "$release_output"
 # Release loads assets from next to the executable, without hot reload
 grep -q "hot reload: False" <<< "$release_output" || { echo "The Release game should not reload assets" >&2; exit 1; }
 grep -q "Hello from a cooked asset." <<< "$release_output" || { echo "The Release game didn't read its cooked asset" >&2; exit 1; }
+grep -q "SDL_ttf: 3" <<< "$release_output" || { echo "The Release game didn't start SDL_ttf" >&2; exit 1; }
 # The package's source generator made the vertex layout, and NativeAOT kept it
 grep -q "Vertex attributes: 2" <<< "$release_output" || { echo "The Release game's vertex layout is wrong" >&2; exit 1; }
 # The engine's package works with NativeAOT, and leaves the native ImGui library, which is for development tools, out of Release
