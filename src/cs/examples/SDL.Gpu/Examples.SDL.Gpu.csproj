@@ -1,0 +1,17 @@
+<!-- bottlenoselabs.Sdk.GameApp from source, imported by path instead of <Project Sdk="bottlenoselabs.Sdk.GameApp">, so changes to the SDK
+     show up without packing it -->
+<Project>
+
+  <Import Project="../../production/Sdks/Sdk.GameApp/Sdk/Sdk.props" />
+
+  <PropertyGroup>
+    <Product>SDL GPU Examples</Product>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Shared/Examples.Shared.csproj" />
+  </ItemGroup>
+
+  <Import Project="../../production/Sdks/Sdk.GameApp/Sdk/Sdk.targets" />
+
+</Project>

@@ -66,7 +66,7 @@ jobs:
         # The tests of ImGui's bindings, and those that play games: they were skipped with the other tests, which run before the native libraries are there. Those for
         # games that need a GPU still are
         dotnet test --project ./src/cs/tests/ImGui.Tests --configuration Release
-        # SDL's source has sounds for its examples (src/cs/examples/SdlExamples)
+        # SDL's source has sounds for its examples (src/cs/examples/SDL)
         git submodule update --init --depth 1 ext/SDL
         SDL_VIDEODRIVER=dummy dotnet test --project ./src/cs/tests/SDL.Testing.Tests --configuration Release
 
@@ -76,7 +76,7 @@ jobs:
         SDL_VIDEODRIVER=dummy dotnet run --project ./src/cs/games/Paddles --configuration Debug -- --frames 600
         dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook ./src/cs/games/Lava
         # The examples of SDL's GPU API: they need a GPU to run too
-        dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook ./src/cs/examples/Gpu
+        dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook ./src/cs/examples/SDL.Gpu
         # A shader with matrices: its test needs a GPU, so here it's only cooked
         dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook ./src/cs/tests/SDL.Testing.Tests.Game
         mkdir -p ./artifacts/diorama-shaders/Assets/Raw

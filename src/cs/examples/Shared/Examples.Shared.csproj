@@ -1,0 +1,25 @@
+<!-- What the examples in the other folders have in common. bottlenoselabs.Sdk.Library from source, imported by path -->
+<Project>
+
+  <Import Project="../../production/Sdks/Sdk.Library/Sdk/Sdk.props" />
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <!-- So that namespaces such as Examples.SDL find it without a using -->
+    <RootNamespace>Examples</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Log to the console; Debug builds keep a console window open next to the game -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="11.0.0" />
+  </ItemGroup>
+
+  <!-- Nothing here is for others, so it is all internal -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Examples.SDL" />
+    <InternalsVisibleTo Include="Examples.SDL.Gpu" />
+  </ItemGroup>
+
+  <Import Project="../../production/Sdks/Sdk.Library/Sdk/Sdk.targets" />
+
+</Project>

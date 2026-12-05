@@ -80,7 +80,7 @@ if (TryOpenAudioDevice(out _speakers) && FileSystem.TryLoadAudio("Assets/Jump.wa
 _jumpStream?.Put(_jump!.Bytes);
 ```
 
-The [SDL examples](https://github.com/bottlenoselabs/sdk/tree/main/src/cs/examples/SdlExamples) have more, also for cameras, and for loading files while the game goes on.
+The [SDL examples](https://github.com/bottlenoselabs/sdk/tree/main/src/cs/examples/SDL) have more, also for cameras, and for loading files while the game goes on.
 
 A game that looks around with the mouse calls `TrySetRelativeMouseMode` on its window: the mouse is hidden then, and `OnMouseMove` says how far it moves, without an end. `OnFileDropped` is for files that someone drops on the window.
 
@@ -158,7 +158,7 @@ Fields can be `float`, `int`, `uint`, `Vector2`, `Vector3`, `Vector4`, `Rgba8U` 
 
 `src/cs/games/Lava` (a shader) and `src/cs/games/Diorama` (a 3D model) in this repository are small games to try it with.
 
-To see how to use SDL's GPU API, from a triangle to compute shaders, look at the [GPU examples](../src/cs/examples/Gpu/README.md).
+To see how to use SDL's GPU API, from a triangle to compute shaders, look at the [SDL GPU examples](../src/cs/examples/SDL.Gpu/README.md).
 
 To use another folder than `Assets`, set `GameAssetsDirectory`:
 

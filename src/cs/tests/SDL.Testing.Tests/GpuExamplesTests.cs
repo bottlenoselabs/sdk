@@ -723,7 +723,7 @@ public sealed class GpuExamplesTests
     private static GameDriver Start(string name)
     {
         Games.SkipWithoutGpu();
-        var path = Games.GetPath("Gpu");
+        var path = Games.GetPath("Examples.SDL.Gpu");
         Games.CookExamples();
         var game = GameDriver.Start(path, new GameDriverOptions { Arguments = [name] });
         game.Step();

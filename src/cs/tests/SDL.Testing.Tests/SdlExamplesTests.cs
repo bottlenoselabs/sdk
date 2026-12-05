@@ -1113,7 +1113,7 @@ public sealed class SdlExamplesTests
     // After the first frame, at 1/60 s
     private static GameDriver Start(params ImmutableArray<string> arguments)
     {
-        var game = GameDriver.Start(Games.GetPath("SdlExamples"), new GameDriverOptions { Arguments = arguments });
+        var game = GameDriver.Start(Games.GetPath("Examples.SDL"), new GameDriverOptions { Arguments = arguments });
         try
         {
             game.Step();
@@ -1137,7 +1137,7 @@ public sealed class SdlExamplesTests
                 Arguments = [name],
                 Environment = { ["SDL_AUDIO_DRIVER"] = "disk", ["SDL_AUDIO_DISK_OUTPUT_FILE"] = path }
             };
-            using (var game = GameDriver.Start(Games.GetPath("SdlExamples"), options))
+            using (var game = GameDriver.Start(Games.GetPath("Examples.SDL"), options))
             {
                 game.Step();
                 start?.Invoke(game);

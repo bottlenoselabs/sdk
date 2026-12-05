@@ -18,7 +18,7 @@ internal static class Games
 
     // Once, as tests that run at the same time would write the same files
     private static readonly Lazy<string> CookedTestShaders = new(() => Cook("src/cs/tests/SDL.Testing.Tests.Game"));
-    private static readonly Lazy<string> CookedExamples = new(() => Cook("src/cs/examples/Gpu"));
+    private static readonly Lazy<string> CookedExamples = new(() => Cook("src/cs/examples/SDL.Gpu"));
 
     private static bool HasDummyDriver => Environment.GetEnvironmentVariable("SDL_VIDEODRIVER") == "dummy";
 
