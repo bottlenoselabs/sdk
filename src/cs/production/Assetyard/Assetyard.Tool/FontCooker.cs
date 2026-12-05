@@ -31,6 +31,9 @@ internal static class FontCooker
 
     private static readonly string[] FontExtensions = [".ttf", ".otf"];
 
+    // Characters that fonts don't have: the last two of each plane of Unicode are never characters
+    private static readonly int[] MissingCharacters = [0x10FFFF, 0x10FFFE, 0xFFFF];
+
     /// <summary>
     ///     Gets the characters every cooked font has, when the font has them: those of English and of most languages of Western
     ///     Europe, the printable characters of Unicode's Basic Latin and Latin-1 Supplement.
@@ -108,8 +111,8 @@ internal static class FontCooker
             warnings.Add($"  The font has no glyph for {Describe(missing)}, from {project.Relative(rawPath + SettingsExtension)}");
         }
 
-        // Glyph 0 too: it's what SDL_ttf shows for a character that the font doesn't have
-        var characterOfGlyph = new Dictionary<int, int> { [0] = 0 };
+        // Glyph 0 too: it's what SDL_ttf shows for a character that the font doesn't have, so it has one of those
+        var characterOfGlyph = new Dictionary<int, int> { [0] = MissingCharacters.First(character => !glyphsOfCharacters.ContainsKey(character)) };
         foreach (var character in DefaultCharacters.Concat(characters))
         {
             if (glyphsOfCharacters.TryGetValue(character, out var glyph))
@@ -151,7 +154,7 @@ internal static class FontCooker
             List<int> flawedGlyphs;
             try
             {
-                cooked = ReadAtlas(font, File.ReadAllBytes(imagePath), File.ReadAllBytes(jsonPath), out flawedGlyphs);
+                cooked = ReadAtlas(font, characterOfGlyph, File.ReadAllBytes(imagePath), File.ReadAllBytes(jsonPath), out flawedGlyphs);
             }
             catch (Exception exception) when (exception is InvalidDataException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
             {
@@ -232,6 +235,7 @@ internal static class FontCooker
 
     private static FontFile ReadAtlas(
         byte[] font,
+        Dictionary<int, int> characterOfGlyph,
         byte[] image,
         byte[] json,
         out List<int> flawedGlyphs)
@@ -251,8 +255,10 @@ internal static class FontCooker
         flawedGlyphs = [];
         foreach (var element in document.RootElement.GetProperty("glyphs").EnumerateArray())
         {
+            var index = element.GetProperty("index").GetInt32();
             var glyph = new FontFile.Glyph(
-                element.GetProperty("index").GetInt32(),
+                index,
+                characterOfGlyph[index],
                 ReadBounds(element, "planeBounds"),
                 ReadBounds(element, "atlasBounds"));
             if (!glyph.AtlasBounds.IsEmpty && HasFlaws(pixels, width, glyph.AtlasBounds, distanceRange))

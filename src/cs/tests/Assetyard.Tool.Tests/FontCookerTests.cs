@@ -51,8 +51,8 @@ public sealed class FontCookerTests
         var pixels = Enumerable.Range(0, 4 * 2 * 4).Select(value => (byte)value).ToArray();
         var glyphs = new[]
         {
-            new FontFile.Glyph(0, default, default),
-            new FontFile.Glyph(36, new FontFile.Bounds(-0.1f, -0.8f, 0.7f, 0.1f), new FontFile.Bounds(0.5f, 0.5f, 3.5f, 1.5f))
+            new FontFile.Glyph(0, 0x10FFFF, default, default),
+            new FontFile.Glyph(36, 'A', new FontFile.Bounds(-0.1f, -0.8f, 0.7f, 0.1f), new FontFile.Bounds(0.5f, 0.5f, 3.5f, 1.5f))
         };
         var written = new FontFile(16, 48, 4, 2, glyphs, new byte[] { 1, 2, 3 }, pixels);
         using var stream = new MemoryStream();
@@ -121,6 +121,9 @@ public sealed class FontCookerTests
             Assert.Contains(0, glyphs.Keys);
             Assert.True(glyphs[CharacterMap.Read(File.ReadAllBytes(FontPath))[' ']].AtlasBounds.IsEmpty);
             var a = glyphs[36];
+            Assert.Equal('A', a.Character);
+            // Glyph 0's character is one the font doesn't have
+            Assert.Equal(0x10FFFF, glyphs[0].Character);
             Assert.False(a.AtlasBounds.IsEmpty);
             Assert.True(a.PlaneBounds.Top < 0 && a.PlaneBounds.Bottom > 0, "A stands on the baseline, with y down");
             Assert.Contains(209, glyphs.Keys);

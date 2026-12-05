@@ -14,7 +14,7 @@ namespace bottlenoselabs.SDL.Ttf;
 /// <remarks>
 ///     <para>
 ///         Little-endian: "FONT", <see cref="Version" />, <see cref="DistanceRange" />, <see cref="Size" />, the atlas's width and
-///         height, the number of glyphs, and each glyph's number and its two bounds. Then the length of the font and its bytes, and the
+///         height, the number of glyphs, and each glyph's number, character and two bounds. Then the length of the font and its bytes, and the
 ///         length of the atlas's pixels, compressed with zlib, and those bytes. Numbers have 4 bytes.
 ///     </para>
 ///     <para>
@@ -48,7 +48,7 @@ internal sealed record FontFile(
     /// <summary>
     ///     Change it when what's in the file changes, so a game says that its fonts must be cooked again instead of misreading them.
     /// </summary>
-    public const int Version = 1;
+    public const int Version = 2;
 
     private const int BytesPerPixel = 4;
     private const int MaximumAtlasSize = 16384;
@@ -83,7 +83,7 @@ internal sealed record FontFile(
             var glyphs = new Glyph[ReadCount(reader, data.Length)];
             for (var i = 0; i < glyphs.Length; i++)
             {
-                glyphs[i] = new Glyph(reader.ReadInt32(), ReadBounds(reader), ReadBounds(reader));
+                glyphs[i] = new Glyph(reader.ReadInt32(), reader.ReadInt32(), ReadBounds(reader), ReadBounds(reader));
             }
 
             var font = ReadBytes(reader, data);
@@ -117,6 +117,7 @@ internal sealed record FontFile(
         foreach (var glyph in Glyphs)
         {
             writer.Write(glyph.Index);
+            writer.Write(glyph.Character);
             WriteBounds(writer, glyph.PlaneBounds);
             WriteBounds(writer, glyph.AtlasBounds);
         }
@@ -171,6 +172,10 @@ internal sealed record FontFile(
     ///     such as a space, have empty bounds.
     /// </summary>
     /// <param name="Index">Its number in the font.</param>
+    /// <param name="Character">
+    ///     A Unicode character that the font draws with it, to get its size from SDL_ttf, which only gives it by character. Glyph 0, for
+    ///     the characters that the font doesn't have, has one of those.
+    /// </param>
     /// <param name="PlaneBounds">
     ///     The rectangle to draw it in, in ems from where it's placed on the baseline, with y down. It's larger than the glyph, by
     ///     half of <see cref="DistanceRange" /> on each side, so the distance can fade out around it.
@@ -178,6 +183,7 @@ internal sealed record FontFile(
     /// <param name="AtlasBounds">Its rectangle in the atlas, in pixels from the top left corner.</param>
     internal sealed record Glyph(
         int Index,
+        int Character,
         Bounds PlaneBounds,
         Bounds AtlasBounds);
 

@@ -19,7 +19,7 @@ public abstract unsafe partial class Application : Disposable
     private readonly ILoggerFactory _loggerFactory;
     private readonly List<GpuDevice> _gpuDevices = [];
     private readonly LogLevel _sdlLogLevel;
-    private readonly bool? _isEnabledPoolLeakTracking;
+    private readonly bool _isEnabledPoolLeakTracking;
 
     private readonly string? _testPipeName;
 

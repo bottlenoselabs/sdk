@@ -44,7 +44,7 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
     internal GpuDevice(
         ILogger<GpuDevice> logger,
         GpuDeviceOptions? options,
-        bool? isEnabledPoolLeakTracking)
+        bool isEnabledPoolLeakTracking)
     {
         ArgumentNullException.ThrowIfNull(logger);
         _logger = logger;
