@@ -1,4 +1,4 @@
-# Builds a native library, SDL or ImGui, for every platform from its submodule in ext/, with its script in ext/, and uploads each as an
+# Builds a native library, SDL, SDL_ttf or ImGui, for every platform from its submodule in ext/, with its script in ext/, and uploads each as an
 # artifact named `<name>-native-<runtime identifier>` holding lib/<runtime identifier>/. Used by this repository's main workflow.
 #
 # Each platform is only built when its inputs change: the submodule's commit and the build files. A finished build comes from, in order:
@@ -17,7 +17,7 @@ on:
   workflow_call:
     inputs:
       name:
-        description: "The library's short name, for artifacts, the store and caches: sdl or imgui"
+        description: "The library's short name, for artifacts, the store and caches: sdl, ttf or imgui"
         type: string
         required: true
       title:
@@ -28,6 +28,10 @@ on:
         description: "The submodule with its source"
         type: string
         required: true
+      other-submodule:
+        description: "Another submodule that it needs to build. It isn't built again when only this one changes"
+        type: string
+        default: ""
       build-script:
         description: "The script that builds it, which takes a runtime identifier"
         type: string
@@ -204,7 +208,8 @@ jobs:
       - name: "Clone ${{ inputs.title }}"
         env:
           SUBMODULE: ${{ inputs.submodule }}
-        run: git submodule update --init --depth 1 "$SUBMODULE"
+          OTHER_SUBMODULE: ${{ inputs.other-submodule }}
+        run: git submodule update --init --recursive --depth 1 "$SUBMODULE" ${OTHER_SUBMODULE:+"$OTHER_SUBMODULE"}
 
       - name: "Build"
         env:
@@ -254,7 +259,8 @@ jobs:
       - name: "Clone ${{ inputs.title }}"
         env:
           SUBMODULE: ${{ inputs.submodule }}
-        run: git submodule update --init --depth 1 "$SUBMODULE"
+          OTHER_SUBMODULE: ${{ inputs.other-submodule }}
+        run: git submodule update --init --recursive --depth 1 "$SUBMODULE" ${OTHER_SUBMODULE:+"$OTHER_SUBMODULE"}
 
       - name: "Install build dependencies"
         env:
