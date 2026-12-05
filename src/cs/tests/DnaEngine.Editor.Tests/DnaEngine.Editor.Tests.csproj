@@ -1,0 +1,13 @@
+<!-- Unit tests for DNA Engine's editor, from source. `dotnet test` runs them, from src/cs. They don't need a GPU or the native libraries -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>bottlenoselabs.DnaEngine.Editor.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../production/DnaEngine/DnaEngine.Editor/DnaEngine.Editor.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,20 @@
+<!-- Unit tests for DNA Engine's core and its source generators, from source. `dotnet test` runs them, from src/cs -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>bottlenoselabs.DnaEngine.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- For compiling snippets with the generator; the generator's own version -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../production/DnaEngine/DnaEngine/DnaEngine.csproj" />
+    <!-- As an analyzer, for this project's own [GpuVertex] structs, and as a reference, for compiling snippets with it -->
+    <ProjectReference Include="../../production/DnaEngine/DnaEngine.SourceGenerators/DnaEngine.SourceGenerators.csproj" OutputItemType="Analyzer" />
+  </ItemGroup>
+
+</Project>

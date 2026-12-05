@@ -1,0 +1,15 @@
+<Project>
+
+  <!-- The projects whose assemblies are in the bottlenoselabs.DnaEngine package. The games in this repository use the same ones from source
+       (games/Directory.Build.targets) -->
+  <ItemGroup>
+    <EngineProject Include="$(MSBuildThisFileDirectory)../DnaEngine/DnaEngine.csproj" />
+    <EngineProject Include="$(MSBuildThisFileDirectory)../DnaEngine.Text/DnaEngine.Text.csproj" />
+    <EngineProject Include="$(MSBuildThisFileDirectory)../DnaEngine.UI/DnaEngine.UI.csproj" />
+    <EngineProject Include="$(MSBuildThisFileDirectory)../DnaEngine.Models3D.Gltf/DnaEngine.Models3D.Gltf.csproj" />
+    <EngineProject Include="$(MSBuildThisFileDirectory)../DnaEngine.ImGui/DnaEngine.ImGui.csproj" />
+    <EngineProject Include="$(MSBuildThisFileDirectory)../../Bindings/ImGui/ImGui.csproj" />
+    <EngineProject Include="$(MSBuildThisFileDirectory)../DnaEngine.Testing/DnaEngine.Testing.csproj" />
+  </ItemGroup>
+
+</Project>

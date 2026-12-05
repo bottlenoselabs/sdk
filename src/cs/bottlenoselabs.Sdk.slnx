@@ -17,19 +17,23 @@
     <Project Path="production/Assetyard/Assetyard.Shaders.Analyzers/Assetyard.Shaders.Analyzers.csproj" />
     <Project Path="production/Assetyard/Assetyard.Tool/Assetyard.Tool.csproj" />
   </Folder>
-  <Folder Name="/production/GameEngine/">
-    <Project Path="production/GameEngine/Editor/Editor.csproj" />
-    <Project Path="production/GameEngine/Engine/Engine.csproj" />
-    <Project Path="production/GameEngine/ImGui/ImGui.csproj" />
-    <Project Path="production/GameEngine/SDL/SDL.csproj" />
-    <Project Path="production/GameEngine/SDL.Generators/SDL.Generators.csproj" />
-    <Project Path="production/GameEngine/SDL.ImGui/SDL.ImGui.csproj" />
-    <Project Path="production/GameEngine/SDL.Models3D.Gltf/SDL.Models3D.Gltf.csproj" />
-    <Project Path="production/GameEngine/SDL.Native/SDL.Native.csproj" />
-    <Project Path="production/GameEngine/SDL.ShaderCross.Native/SDL.ShaderCross.Native.csproj" />
-    <Project Path="production/GameEngine/SDL.Testing/SDL.Testing.csproj" />
-    <Project Path="production/GameEngine/SDL.Ttf/SDL.Ttf.csproj" />
-    <Project Path="production/GameEngine/SDL.UI/SDL.UI.csproj" />
+  <Folder Name="/production/Bindings/">
+    <Project Path="production/Bindings/ImGui/ImGui.csproj" />
+    <Project Path="production/Bindings/SDL/SDL.csproj" />
+    <Project Path="production/Bindings/SDL.Native/SDL.Native.csproj" />
+    <Project Path="production/Bindings/SDL.ShaderCross.Native/SDL.ShaderCross.Native.csproj" />
+    <Project Path="production/Bindings/SDL.Ttf/SDL.Ttf.csproj" />
+  </Folder>
+  <Folder Name="/production/DnaEngine/">
+    <Project Path="production/DnaEngine/DnaEngine/DnaEngine.csproj" />
+    <Project Path="production/DnaEngine/DnaEngine.Editor/DnaEngine.Editor.csproj" />
+    <Project Path="production/DnaEngine/DnaEngine.ImGui/DnaEngine.ImGui.csproj" />
+    <Project Path="production/DnaEngine/DnaEngine.Models3D.Gltf/DnaEngine.Models3D.Gltf.csproj" />
+    <Project Path="production/DnaEngine/DnaEngine.SourceGenerators/DnaEngine.SourceGenerators.csproj" />
+    <Project Path="production/DnaEngine/DnaEngine.Testing/DnaEngine.Testing.csproj" />
+    <Project Path="production/DnaEngine/DnaEngine.Text/DnaEngine.Text.csproj" />
+    <Project Path="production/DnaEngine/DnaEngine.UI/DnaEngine.UI.csproj" />
+    <Project Path="production/DnaEngine/Package/Package.csproj" />
   </Folder>
   <Folder Name="/production/Sdks/">
     <Project Path="production/Sdks/Sdk.Analyzers/Sdk.Analyzers.csproj" />
@@ -45,15 +49,16 @@
   <Folder Name="/tests/">
     <Project Path="tests/Assetyard.Models3D.Blender.Tests/Assetyard.Models3D.Blender.Tests.csproj" />
     <Project Path="tests/Assetyard.Tool.Tests/Assetyard.Tool.Tests.csproj" />
-    <Project Path="tests/Editor.Tests/Editor.Tests.csproj" />
+    <Project Path="tests/DnaEngine.Editor.Tests/DnaEngine.Editor.Tests.csproj" />
+    <Project Path="tests/DnaEngine.ImGui.Tests/DnaEngine.ImGui.Tests.csproj" />
+    <Project Path="tests/DnaEngine.Models3D.Gltf.Tests/DnaEngine.Models3D.Gltf.Tests.csproj" />
+    <Project Path="tests/DnaEngine.Testing.Tests/DnaEngine.Testing.Tests.csproj" />
+    <Project Path="tests/DnaEngine.Testing.Tests.Game/DnaEngine.Testing.Tests.Game.csproj" />
+    <Project Path="tests/DnaEngine.Tests/DnaEngine.Tests.csproj" />
+    <Project Path="tests/DnaEngine.Text.Tests/DnaEngine.Text.Tests.csproj" />
+    <Project Path="tests/DnaEngine.UI.Tests/DnaEngine.UI.Tests.csproj" />
     <Project Path="tests/ImGui.Tests/ImGui.Tests.csproj" />
     <Project Path="tests/Sdk.Analyzers.Tests/Sdk.Analyzers.Tests.csproj" />
-    <Project Path="tests/SDL.ImGui.Tests/SDL.ImGui.Tests.csproj" />
-    <Project Path="tests/SDL.Models3D.Gltf.Tests/SDL.Models3D.Gltf.Tests.csproj" />
-    <Project Path="tests/SDL.Testing.Tests/SDL.Testing.Tests.csproj" />
-    <Project Path="tests/SDL.Testing.Tests.Game/SDL.Testing.Tests.Game.csproj" />
-    <Project Path="tests/SDL.Tests/SDL.Tests.csproj" />
     <Project Path="tests/SDL.Ttf.Tests/SDL.Ttf.Tests.csproj" />
-    <Project Path="tests/SDL.UI.Tests/SDL.UI.Tests.csproj" />
   </Folder>
 </Solution>

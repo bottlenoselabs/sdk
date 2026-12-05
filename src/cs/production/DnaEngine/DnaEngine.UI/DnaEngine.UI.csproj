@@ -1,0 +1,31 @@
+<!--
+  DNA Engine's user interfaces for games, such as menus, an inventory or a HUD, drawn with the GPU on the screen or on panels in a 3D world
+  (GameUI). Not for tools: those are DnaEngine.ImGui's. Inside the bottlenoselabs.DnaEngine package (../Package), not a package of its own.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>bottlenoselabs.DnaEngine.UI</RootNamespace>
+    <!-- Games publish with NativeAOT: report trimming and NativeAOT problems when this library builds, not when a game publishes -->
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <!-- The shader, cooked by Assetyard from Assets/Raw, and committed, so neither this project nor a game that uses it has to cook it. See
+       CONTRIBUTING.md -->
+  <ItemGroup>
+    <Compile Remove="Assets/Raw/**/*" />
+    <EmbeddedResource Include="Assets/Cooked/Shaders/*.shader" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../DnaEngine.Text/DnaEngine.Text.csproj" />
+    <PackageReference Include="JetBrains.Annotations" Version="2026.2.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DnaEngine.UI.Tests" />
+  </ItemGroup>
+
+</Project>

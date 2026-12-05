@@ -1,0 +1,14 @@
+<!-- Unit tests for DnaEngine.UI, from source. `dotnet test` runs them, from src/cs. They don't need a GPU: DnaEngine.Testing.Tests
+     plays Outpost (src/cs/games/Outpost) to test the rest -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>bottlenoselabs.DnaEngine.UI.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../production/DnaEngine/DnaEngine.UI/DnaEngine.UI.csproj" />
+  </ItemGroup>
+
+</Project>

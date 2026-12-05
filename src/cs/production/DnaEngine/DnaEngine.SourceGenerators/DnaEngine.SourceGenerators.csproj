@@ -1,0 +1,29 @@
+<!--
+  Source generators for bottlenoselabs.SDL, shipped inside its package (analyzers/dotnet/cs), not as a package of their own.
+  GpuVertexGenerator: implements IGpuVertex for structs with [GpuVertex], so vertex layouts need no reflection.
+  Targets netstandard2.0, as compilers load analyzers from it; the Roslyn version is the oldest a .NET 11 SDK's compiler loads.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <RootNamespace>bottlenoselabs.DnaEngine.SourceGenerators</RootNamespace>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <IsPackable>false</IsPackable>
+    <!-- Compilers load analyzers into their own process: no NativeAOT, trimming or single file -->
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="4.14.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- The diagnostics' release notes, which Microsoft.CodeAnalysis.Analyzers checks -->
+  <ItemGroup>
+    <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
+    <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
+  </ItemGroup>
+
+</Project>
