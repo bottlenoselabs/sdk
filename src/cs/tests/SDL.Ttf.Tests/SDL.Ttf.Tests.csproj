@@ -13,8 +13,8 @@
 
   <ItemGroup>
     <None Include="$(_NativeLibraryDirectory)/*SDL3.*;$(_NativeLibraryDirectory)/*SDL3_ttf.*" CopyToOutputDirectory="PreserveNewest" Visible="false" />
-    <!-- By Tristan Grimmer, under the MIT license next to it -->
-    <None Update="Assets/ProggyClean.ttf" CopyToOutputDirectory="PreserveNewest" />
+    <!-- KenVector Future by Kenney (www.kenney.nl), under CC0 -->
+    <None Update="Assets/KenVectorFuture.ttf" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

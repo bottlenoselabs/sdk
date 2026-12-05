@@ -21,7 +21,7 @@ public sealed unsafe class InteropTests : IDisposable
         _isInitialized = TTF_Init();
         Assert.True(_isInitialized);
 
-        var path = Marshal.StringToCoTaskMemUTF8(Path.Combine(AppContext.BaseDirectory, "Assets", "ProggyClean.ttf"));
+        var path = Marshal.StringToCoTaskMemUTF8(Path.Combine(AppContext.BaseDirectory, "Assets", "KenVectorFuture.ttf"));
         _font = TTF_OpenFont((CString)path, 16);
         Marshal.FreeCoTaskMem(path);
         Assert.True(_font != null, CString.ToString(SDL_GetError()));
