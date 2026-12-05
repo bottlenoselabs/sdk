@@ -310,6 +310,8 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
             case "relative mouse":
                 var isChanged = _window.TrySetRelativeMouseMode(argument == "on");
                 return $"{isChanged} {_window.IsRelativeMouseMode}";
+            case "cursor":
+                return TestCursor();
             case "display":
                 return _window.TryGetUsableDisplayBounds(out var bounds) ? $"{bounds.Width} {bounds.Height}" : "unknown";
             case "palette":
@@ -460,6 +462,30 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
             lines.Add(GetError(() => stream.Put<short>([1, 2, 3])));
             return string.Join('\n', lines);
         }
+    }
+
+    // From what the window shows: an image, and a larger one for displays at 200%
+    private string TestCursor()
+    {
+        var renderer = _window.Renderer!;
+        using var image = renderer.ReadPixels(new Rectangle(0, 0, 16, 16));
+        using var largerImage = renderer.ReadPixels(new Rectangle(0, 0, 32, 32));
+        var lines = new List<string> { $"hot spot outside {Cursor.TryCreate(image, 16, 0, out _)}" };
+        if (!Cursor.TryCreate(image, 15, 15, out var cursor, largerImage))
+        {
+            return "not created";
+        }
+
+        using (cursor)
+        {
+            Cursor = cursor;
+            lines.Add($"set {Cursor == cursor}");
+        }
+
+        lines.Add($"disposed {Cursor == null}");
+        Cursor = null;
+        lines.Add($"usual {Cursor == null}");
+        return string.Join('\n', lines);
     }
 
     private string TestFiles()

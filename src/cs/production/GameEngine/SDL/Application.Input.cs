@@ -11,6 +11,32 @@ public abstract unsafe partial class Application
 
     // From the events, and not from SDL, so that a test's keys are in it too
     private readonly HashSet<KeyboardButton> _pressedButtons = [];
+    private Cursor? _cursor;
+
+    /// <summary>
+    ///     Gets or sets the mouse's cursor in the application's windows, or <c>null</c> for the operating system's usual one. The
+    ///     application doesn't own it: dispose of it after it's not the cursor anymore, or when the application exits. It's hidden in
+    ///     <see cref="Window.IsRelativeMouseMode">relative mouse mode</see>.
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">The cursor is disposed.</exception>
+    public Cursor? Cursor
+    {
+        get => _cursor is { IsDisposed: false } ? _cursor : null;
+        set
+        {
+            if (value != null)
+            {
+                ObjectDisposedException.ThrowIf(value.IsDisposed, value);
+            }
+
+            if (!SDL_SetCursor(value == null ? SDL_GetDefaultCursor() : value.HandleTyped))
+            {
+                Error.NativeFunctionFailed(nameof(SDL_SetCursor));
+            }
+
+            _cursor = value;
+        }
+    }
 
     /// <summary>
     ///     Gets the joysticks that are connected, the first one first. Gamepads are in it too. It's empty until <see cref="OnStart" /> is done.
