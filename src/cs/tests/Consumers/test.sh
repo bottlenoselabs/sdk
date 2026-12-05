@@ -16,7 +16,7 @@ export CI=true
 export MSBUILDDISABLENODEREUSE=1
 
 # Games use SDL, SDL_ttf for text, and ImGui in Debug, so the packed bottlenoselabs.SDL.Native, bottlenoselabs.SDL.Ttf and
-# bottlenoselabs.GameEngine need this computer's native libraries in lib/<runtime identifier>/<library>/
+# bottlenoselabs.DnaEngine need this computer's native libraries in lib/<runtime identifier>/<library>/
 # shellcheck source=src/bash/host-rid.sh
 source ../../../bash/host-rid.sh
 for library in SDL/SDL3:build-sdl.sh SDL_ttf/SDL3_ttf:build-ttf.sh imgui/dcimgui:build-imgui.sh; do
@@ -79,7 +79,7 @@ done
 
 # The license texts of what's in the published game: its packages, .NET, and the project's own Licenses folder
 published_licenses="$(find artifacts/publish/GameApp -type d -name Licenses | head -n 1)"
-for file in bottlenoselabs.GameEngine/LICENSE bottlenoselabs.SDL/LICENSE bottlenoselabs.SDL.Native/SDL-LICENSE.txt bottlenoselabs.SDL.Ttf/LICENSE bottlenoselabs.SDL.Ttf/FreeType.txt dotnet/LICENSE.TXT dotnet/THIRD-PARTY-NOTICES.TXT Font.txt; do
+for file in bottlenoselabs.DnaEngine/LICENSE bottlenoselabs.DnaEngine/ImGui-LICENSE.txt bottlenoselabs.DnaEngine.Editor/LICENSE bottlenoselabs.SDL/LICENSE bottlenoselabs.SDL.Native/SDL-LICENSE.txt bottlenoselabs.SDL.Ttf/LICENSE bottlenoselabs.SDL.Ttf/FreeType.txt dotnet/LICENSE.TXT dotnet/THIRD-PARTY-NOTICES.TXT Font.txt; do
     # SDL's is only there when its source is, which releases check
     [[ "$file" == *SDL-LICENSE.txt && ! -f ../../../../ext/SDL/LICENSE.txt ]] && continue
     [[ -f "$published_licenses/$file" ]] || { echo "Missing in the published game's licenses: $file" >&2; exit 1; }
@@ -225,9 +225,9 @@ for pair in bl-game:TestGame bl-webapp:TestWebApp bl-lib:TestLibrary; do
 </configuration>
 EOF
 
-    # The new repository must not claim to be Bottlenose Labs' work. It may only name the SDK and SDL packages and this repository
+    # The new repository must not claim to be Bottlenose Labs' work. It may only name the SDK, engine and SDL packages and this repository
     leaks="$(grep -rniE "bottlenose" "$repo" --exclude=nuget.config \
-        | grep -viE "bottlenoselabs\.Sdk|bottlenoselabs\.SDL|bottlenoselabs\.Assetyard|bottlenoselabs/sdk" || true)"
+        | grep -viE "bottlenoselabs\.Sdk|bottlenoselabs\.DnaEngine|bottlenoselabs\.SDL|bottlenoselabs\.Assetyard|bottlenoselabs/sdk" || true)"
     if [[ -n "$leaks" ]]; then
         echo "The $template template generates Bottlenose Labs identity:" >&2
         echo "$leaks" >&2

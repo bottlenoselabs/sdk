@@ -1,4 +1,4 @@
-<!-- bottlenoselabs.Sdk.GameApp sets the output type, the target framework, the Assets folder and SDL; see https://github.com/bottlenoselabs/sdk -->
+<!-- bottlenoselabs.Sdk.GameApp sets the output type, the target framework, the Assets folder and the engine; see https://github.com/bottlenoselabs/sdk -->
 <Project Sdk="bottlenoselabs.Sdk.GameApp">
 
   <ItemGroup>
