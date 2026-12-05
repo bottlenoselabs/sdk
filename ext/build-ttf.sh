@@ -106,10 +106,19 @@ case "$rid" in
     linux-*)
         file="$output_dir/libSDL3_ttf.so"
         cp -fL "$install_dir/lib/libSDL3_ttf.so.0" "$file"
+        # One change for each run of patchelf: older versions, such as Ubuntu 22.04's, mix up the names when they make several at once
+        patchelf --set-soname libSDL3_ttf.so "$file"
+        patchelf --replace-needed libSDL3.so.0 libSDL3.so "$file"
         # shellcheck disable=SC2016 # $ORIGIN is for the dynamic loader, not the shell
-        patchelf --set-soname libSDL3_ttf.so --replace-needed libSDL3.so.0 libSDL3.so --set-rpath '$ORIGIN' "$file"
-        if readelf -d "$file" | grep -E 'NEEDED.*libstdc\+\+'; then
-            echo "$file needs the C++ runtime library, which players may not have" >&2
+        patchelf --set-rpath '$ORIGIN' "$file"
+        dynamic="$(readelf -d "$file")"
+        echo "$dynamic"
+        # shellcheck disable=SC2016 # $ORIGIN is the text that readelf prints
+        for expected in '\(SONAME\).*\[libSDL3_ttf\.so\]' '\(NEEDED\).*\[libSDL3\.so\]' '\((RUNPATH|RPATH)\).*\[\$ORIGIN\]'; do
+            grep -qE "$expected" <<< "$dynamic" || { echo "$file should have $expected" >&2; exit 1; }
+        done
+        if grep -E 'NEEDED.*(libstdc\+\+|libSDL3\.so\.)' <<< "$dynamic"; then
+            echo "$file needs a library that players may not have, or SDL by a name that bottlenoselabs.SDL.Native doesn't have" >&2
             exit 1
         fi
         ;;

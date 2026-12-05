@@ -16,7 +16,12 @@ public sealed unsafe class InteropTests : IDisposable
 
     public InteropTests()
     {
-        Assert.SkipUnless(TryInitialize(), "Needs the native SDL and SDL_ttf libraries: run ext/build-sdl.sh and ext/build-ttf.sh");
+        // Skipped without the library, but a library that doesn't load is a failure
+        var libraryFileName = OperatingSystem.IsWindows() ? "SDL3_ttf.dll" : OperatingSystem.IsMacOS() ? "libSDL3_ttf.dylib" : "libSDL3_ttf.so";
+        Assert.SkipUnless(
+            File.Exists(Path.Combine(AppContext.BaseDirectory, libraryFileName)),
+            "Needs the native SDL and SDL_ttf libraries: run ext/build-sdl.sh and ext/build-ttf.sh");
+        Assert.True(TryInitialize(), $"{libraryFileName} is there, but doesn't load");
 
         _isInitialized = TTF_Init();
         Assert.True(_isInitialized);
