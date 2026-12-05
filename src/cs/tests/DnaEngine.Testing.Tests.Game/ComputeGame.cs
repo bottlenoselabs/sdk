@@ -3,7 +3,7 @@
 
 using System.Numerics;
 
-namespace bottlenoselabs.SDL.Testing.Tests.Game;
+namespace bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
 /// <summary>
 ///     Runs Compute.shader.cs once, and draws what it made with Storage.shader.cs.

@@ -4,7 +4,7 @@
 using System.Numerics;
 using Lava;
 
-namespace bottlenoselabs.SDL.Testing.Tests;
+namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
 /// <summary>
 ///     Lava, whose shader is in C#.

@@ -3,7 +3,7 @@
 
 using System.Diagnostics.CodeAnalysis;
 
-namespace bottlenoselabs.SDL;
+namespace bottlenoselabs.DnaEngine;
 
 /// <summary>
 ///     Shaders loaded from cooked assets, and hot reload.

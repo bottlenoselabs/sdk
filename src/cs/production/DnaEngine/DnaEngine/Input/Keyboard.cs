@@ -1,7 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-namespace bottlenoselabs.SDL;
+namespace bottlenoselabs.DnaEngine;
 
 /// <summary>
 ///     What's the same for all keyboards. When a button is pressed or released, <see cref="Application.OnKeyDown" /> or

@@ -2,11 +2,10 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Numerics;
-using bottlenoselabs.SDL;
-using bottlenoselabs.SDL.Models3D.Gltf;
+using bottlenoselabs.DnaEngine.Models3D.Gltf;
 using static bottlenoselabs.SDL.Interop;
 
-namespace bottlenoselabs.GameEngine.Editor;
+namespace bottlenoselabs.DnaEngine.Editor;
 
 // Draws a model into a texture, for the editor to show. With its own shaders, because the game's can need anything
 internal sealed unsafe class ModelRenderer : IDisposable

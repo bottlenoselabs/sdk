@@ -3,7 +3,7 @@
 
 using System.Numerics;
 
-namespace bottlenoselabs.SDL.Testing.Tests.Game;
+namespace bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
 /// <summary>
 ///     What the storage buffers of Storage.shader.cs have in them.

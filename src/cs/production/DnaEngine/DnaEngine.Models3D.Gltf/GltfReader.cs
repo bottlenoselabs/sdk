@@ -4,7 +4,7 @@
 using System.Buffers.Binary;
 using System.Text.Json;
 
-namespace bottlenoselabs.SDL.Models3D.Gltf;
+namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
 /// <summary>
 ///     Reads the meshes, objects, materials, textures, skeletons, morph targets and animations of a .glb file: binary

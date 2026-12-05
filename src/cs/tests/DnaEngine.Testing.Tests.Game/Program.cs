@@ -4,8 +4,8 @@
 // Arguments: how to draw ("renderer", "surface" or "gpu"), and optionally "fail" to fail while starting. Or "matrices", "textures",
 // "storage", "fragments", "compute" or "compute-textures", and the path of the cooked shader with that name. Or "text", and the folder
 // with the cooked font
-using bottlenoselabs.SDL;
-using bottlenoselabs.SDL.Testing.Tests.Game;
+using bottlenoselabs.DnaEngine;
+using bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
 if (args is ["text", var assetsDirectory])
 {

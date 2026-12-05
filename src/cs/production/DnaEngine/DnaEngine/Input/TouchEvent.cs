@@ -1,7 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-namespace bottlenoselabs.SDL;
+namespace bottlenoselabs.DnaEngine;
 
 /// <summary>
 ///     A finger touched a touch screen, moved on it, or was lifted from it.
@@ -10,7 +10,7 @@ namespace bottlenoselabs.SDL;
 public readonly record struct TouchEvent
 {
     /// <summary>
-    ///     The <see cref="bottlenoselabs.SDL.Window" /> associated with the event.
+    ///     The <see cref="bottlenoselabs.DnaEngine.Window" /> associated with the event.
     /// </summary>
     public readonly Window Window;
 
@@ -20,7 +20,7 @@ public readonly record struct TouchEvent
     public readonly long FingerId;
 
     /// <summary>
-    ///     The position of the finger relative to the <see cref="Window" />, in the units of <see cref="bottlenoselabs.SDL.Window.Size" />.
+    ///     The position of the finger relative to the <see cref="Window" />, in the units of <see cref="bottlenoselabs.DnaEngine.Window.Size" />.
     /// </summary>
     public readonly Vector2 Position;
 

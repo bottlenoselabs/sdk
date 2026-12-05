@@ -3,7 +3,7 @@
 
 using System.Runtime.InteropServices.Marshalling;
 
-namespace bottlenoselabs.SDL;
+namespace bottlenoselabs.DnaEngine;
 
 /// <summary>
 ///     Represents a context for rendering 2D graphics.
@@ -97,7 +97,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
     public string Name => CString.ToString(SDL_GetRendererName(HandleTyped));
 
     /// <summary>
-    ///     Gets the current <see cref="bottlenoselabs.SDL.VSyncMode" />.
+    ///     Gets the current <see cref="bottlenoselabs.DnaEngine.VSyncMode" />.
     /// </summary>
     public VSyncMode VSyncMode => GetVSyncMode();
 
@@ -638,7 +638,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
     }
 
     /// <summary>
-    ///     Attempts to set the current <see cref="bottlenoselabs.SDL.VSyncMode" />.
+    ///     Attempts to set the current <see cref="bottlenoselabs.DnaEngine.VSyncMode" />.
     /// </summary>
     /// <param name="value">The vertical sync mode.</param>
     /// <returns>

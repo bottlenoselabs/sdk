@@ -50,7 +50,7 @@ pipelineOptions.SetVertexAttributes<Vertex>();
 pipelineOptions.SetVertexBufferDescription<Vertex>();
 ```
 
-Fields can be `float`, `int`, `uint`, `Vector2`, `Vector3`, `Vector4`, `Rgba8U` or `Rgba32F`. Other field types, auto-properties and structs that aren't `partial` are compile errors (`BLSDL0001` to `BLSDL0005`).
+Fields can be `float`, `int`, `uint`, `Vector2`, `Vector3`, `Vector4`, `Rgba8U` or `Rgba32F`. Other field types, auto-properties and structs that aren't `partial` are compile errors (`BLDNA0001` to `BLDNA0005`).
 
 ## Logging
 

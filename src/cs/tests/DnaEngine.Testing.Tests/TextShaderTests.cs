@@ -3,9 +3,9 @@
 
 using System.Numerics;
 using bottlenoselabs.Assetyard.Shaders;
-using bottlenoselabs.SDL.Ttf;
+using bottlenoselabs.DnaEngine.Text;
 
-namespace bottlenoselabs.SDL.Testing.Tests;
+namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
 /// <summary>
 ///     The shader that draws texts, on the CPU: from the distances in a font's atlas to the colors of pixels.

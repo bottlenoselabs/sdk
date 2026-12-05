@@ -3,7 +3,7 @@
 
 using System.Numerics;
 
-namespace bottlenoselabs.SDL.Models3D.Gltf.Tests;
+namespace bottlenoselabs.DnaEngine.Models3D.Gltf.Tests;
 
 /// <summary>
 ///     Animating models, without a GPU: the vertices are moved here the way the vertex shader does it.

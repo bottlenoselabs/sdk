@@ -2,9 +2,9 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Numerics;
-using bottlenoselabs.SDL.Testing.Tests.Game;
+using bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
-namespace bottlenoselabs.SDL.Testing.Tests;
+namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
 /// <summary>
 ///     Matrices in C# shaders: the GPU calculates the same as System.Numerics, for each thing that a shader can do with them.
@@ -15,7 +15,7 @@ public sealed class MatrixTests
     public void TheGpuCalculatesTheSameAsTheCpu()
     {
         Games.SkipWithoutGpu();
-        var path = Games.GetPath("SDL.Testing.Tests.Game");
+        var path = Games.GetPath("DnaEngine.Testing.Tests.Game");
         using var game = GameDriver.Start(path, new GameDriverOptions { Arguments = ["matrices", Games.CookTestShader("Matrices")] });
         game.Step(2);
         var screenshot = game.TakeScreenshot();

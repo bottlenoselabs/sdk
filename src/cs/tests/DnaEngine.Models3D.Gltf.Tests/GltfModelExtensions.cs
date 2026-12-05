@@ -3,7 +3,7 @@
 
 using System.Runtime.CompilerServices;
 
-namespace bottlenoselabs.SDL.Models3D.Gltf.Tests;
+namespace bottlenoselabs.DnaEngine.Models3D.Gltf.Tests;
 
 /// <summary>
 ///     A model's vertices and indices each in one array, as they are on the GPU.

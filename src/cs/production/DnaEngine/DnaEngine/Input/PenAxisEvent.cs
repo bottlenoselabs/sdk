@@ -1,7 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-namespace bottlenoselabs.SDL;
+namespace bottlenoselabs.DnaEngine;
 
 /// <summary>
 ///     The pressure, the tilt, or something else that a pen measures changed.
@@ -10,7 +10,7 @@ namespace bottlenoselabs.SDL;
 public readonly record struct PenAxisEvent
 {
     /// <summary>
-    ///     The <see cref="bottlenoselabs.SDL.Window" /> associated with the event.
+    ///     The <see cref="bottlenoselabs.DnaEngine.Window" /> associated with the event.
     /// </summary>
     public readonly Window Window;
 

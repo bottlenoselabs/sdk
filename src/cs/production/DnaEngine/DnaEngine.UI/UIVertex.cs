@@ -4,7 +4,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 
-namespace bottlenoselabs.SDL.UI;
+namespace bottlenoselabs.DnaEngine.UI;
 
 /// <summary>
 ///     A corner of the rectangle a box is drawn in, with what the shader needs to draw the box's shape in it. Sizes are in the panel's

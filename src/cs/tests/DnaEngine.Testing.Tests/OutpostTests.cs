@@ -4,7 +4,7 @@
 using System.Globalization;
 using System.Numerics;
 
-namespace bottlenoselabs.SDL.Testing.Tests;
+namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
 /// <summary>
 ///     Outpost, whose user interface has each of the four types of game UI: the terminal's screen in the world, the HUD on the screen,

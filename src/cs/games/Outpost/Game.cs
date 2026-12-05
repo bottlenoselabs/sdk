@@ -4,9 +4,9 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Numerics;
-using bottlenoselabs.SDL;
-using bottlenoselabs.SDL.Ttf;
-using bottlenoselabs.SDL.UI;
+using bottlenoselabs.DnaEngine;
+using bottlenoselabs.DnaEngine.Text;
+using bottlenoselabs.DnaEngine.UI;
 using Microsoft.Extensions.Logging;
 using static bottlenoselabs.SDL.Interop;
 
@@ -227,7 +227,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         commandBuffer.Submit();
     }
 
-    // For the tests in tests/SDL.Testing.Tests
+    // For the tests in tests/DnaEngine.Testing.Tests
     protected override string? OnTestCommand(string name, string argument)
     {
         return name switch

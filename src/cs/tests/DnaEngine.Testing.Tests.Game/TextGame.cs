@@ -3,9 +3,9 @@
 
 using System.Globalization;
 using System.Numerics;
-using bottlenoselabs.SDL.Ttf;
+using bottlenoselabs.DnaEngine.Text;
 
-namespace bottlenoselabs.SDL.Testing.Tests.Game;
+namespace bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
 /// <summary>
 ///     Draws texts with a cooked font, white on black, as <see cref="TextScene" /> says: one plainly, one with an outline and a shadow,
@@ -60,7 +60,7 @@ internal sealed class TextGame(ApplicationOptions options) : Application(options
         commandBuffer.Submit();
     }
 
-    // For the tests in tests/SDL.Testing.Tests
+    // For the tests in tests/DnaEngine.Testing.Tests
     protected override string? OnTestCommand(string name, string argument)
     {
         return name switch

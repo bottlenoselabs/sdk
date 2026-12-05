@@ -4,7 +4,7 @@
 // Changed from examples/pen/01-drawing-lines of SDL: see README.md
 using System.Globalization;
 using System.Numerics;
-using bottlenoselabs.SDL;
+using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Pen;
 

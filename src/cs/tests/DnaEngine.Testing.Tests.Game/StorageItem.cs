@@ -3,7 +3,7 @@
 
 using System.Numerics;
 
-namespace bottlenoselabs.SDL.Testing.Tests.Game;
+namespace bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
 /// <summary>
 ///     What's in a storage buffer of Storage.shader.cs. Its fields, and the items, are where HLSL would put padding before them.

@@ -3,7 +3,7 @@
 
 using System.Globalization;
 
-namespace bottlenoselabs.SDL.Testing.Tests;
+namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
 public sealed class PaddlesTests
 {

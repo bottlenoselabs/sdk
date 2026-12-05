@@ -8,7 +8,7 @@
 
 using System.Numerics;
 using bottlenoselabs.Assetyard.Shaders;
-using bottlenoselabs.SDL.Testing.Tests.Game;
+using bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
 internal sealed class MatricesShader([VertexUniforms] MatrixUniforms vertexUniforms, [FragmentUniforms] MatrixUniforms uniforms) : Shader
 {

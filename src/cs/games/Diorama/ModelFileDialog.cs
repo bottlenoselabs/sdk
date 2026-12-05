@@ -3,8 +3,9 @@
 
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using bottlenoselabs.SDL;
 using bottlenoselabs.Bindings.Runtime;
+using bottlenoselabs.DnaEngine;
+using bottlenoselabs.SDL;
 using Microsoft.Extensions.Logging;
 
 namespace Diorama;

@@ -5,7 +5,7 @@ using System.Numerics;
 using bottlenoselabs.Assetyard.Shaders;
 using static bottlenoselabs.Assetyard.Shaders.Shader;
 
-namespace bottlenoselabs.GameEngine.Editor;
+namespace bottlenoselabs.DnaEngine.Editor;
 
 /// <summary>
 ///     How a joint of a pose moves vertices: the first 3 columns of a <see cref="Matrix4x4" />, as the last one is always the same. Each has

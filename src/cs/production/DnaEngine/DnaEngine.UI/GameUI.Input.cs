@@ -4,7 +4,7 @@
 using System.Numerics;
 using static bottlenoselabs.SDL.Interop;
 
-namespace bottlenoselabs.SDL.UI;
+namespace bottlenoselabs.DnaEngine.UI;
 
 // Buttons, and the focus that the keyboard and gamepads move between them. Events come between frames, so they find buttons where the
 // last frame put them, and a press shows in the next frame

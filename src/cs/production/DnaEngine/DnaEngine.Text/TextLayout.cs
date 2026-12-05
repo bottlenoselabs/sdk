@@ -4,7 +4,7 @@
 using System.Numerics;
 using static bottlenoselabs.SDL.Ttf.Interop;
 
-namespace bottlenoselabs.SDL.Ttf;
+namespace bottlenoselabs.DnaEngine.Text;
 
 /// <summary>
 ///     Lays texts out with SDL_ttf, and places the glyphs of a font's atlas where it puts them.

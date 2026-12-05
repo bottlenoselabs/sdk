@@ -4,11 +4,11 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using bottlenoselabs.Bindings.Runtime;
-using bottlenoselabs.SDL.Ttf;
+using bottlenoselabs.DnaEngine.Text;
 using JetBrains.Annotations;
 using static bottlenoselabs.SDL.Interop;
 
-namespace bottlenoselabs.SDL.UI;
+namespace bottlenoselabs.DnaEngine.UI;
 
 /// <summary>
 ///     The user interface of a game, such as its HUD, menus, inventory, and markers in its world: described again each frame, in panels of

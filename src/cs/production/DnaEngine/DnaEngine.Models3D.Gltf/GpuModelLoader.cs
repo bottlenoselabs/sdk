@@ -3,7 +3,7 @@
 
 using System.Diagnostics.CodeAnalysis;
 
-namespace bottlenoselabs.SDL.Models3D.Gltf;
+namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
 // Disposing: the rules don't see that GpuModelResources owns what's added to it, and that the loaded model owns that
 #pragma warning disable CA1001, CA2000

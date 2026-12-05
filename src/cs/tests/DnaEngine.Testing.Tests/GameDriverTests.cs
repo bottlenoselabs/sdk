@@ -1,7 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-namespace bottlenoselabs.SDL.Testing.Tests;
+namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
 public sealed class GameDriverTests
 {
@@ -130,7 +130,7 @@ public sealed class GameDriverTests
     [Fact]
     public void AGameThatFailsToStartSaysWhy()
     {
-        var path = Games.GetPath("SDL.Testing.Tests.Game");
+        var path = Games.GetPath("DnaEngine.Testing.Tests.Game");
         var exception = Assert.Throws<InvalidOperationException>(() => GameDriver.Start(path, new GameDriverOptions { Arguments = ["renderer", "fail"] }));
         Assert.Contains("exit code 5", exception.Message, StringComparison.Ordinal);
         Assert.Contains("This game fails to start.", exception.Message, StringComparison.Ordinal);

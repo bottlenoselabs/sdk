@@ -3,7 +3,7 @@
 
 using System.Runtime.InteropServices;
 
-namespace bottlenoselabs.SDL.Testing.Tests.Game;
+namespace bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
 /// <summary>
 ///     Draws a shader, cooked to the file at a path, over its window.

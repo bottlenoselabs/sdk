@@ -3,7 +3,7 @@
 
 using System.IO.Pipes;
 
-namespace bottlenoselabs.SDL;
+namespace bottlenoselabs.DnaEngine;
 
 /// <summary>
 ///     The game's side of a test that runs it: does what the test says, instead of the usual loop. See <see cref="TestProtocol" />.

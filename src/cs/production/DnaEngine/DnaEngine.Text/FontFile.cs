@@ -4,11 +4,11 @@
 using System.IO.Compression;
 using System.Text;
 
-namespace bottlenoselabs.SDL.Ttf;
+namespace bottlenoselabs.DnaEngine.Text;
 
 /// <summary>
 ///     A cooked font, a <c>.font</c> file: the font itself, for SDL_ttf to lay text out with, and an atlas of its glyphs as
-///     multi-channel signed distance fields (MSDF), to draw them sharp at any size. Assetyard writes them and bottlenoselabs.SDL.Ttf
+///     multi-channel signed distance fields (MSDF), to draw them sharp at any size. Assetyard writes them and DNA Engine
 ///     reads them, both with this source file, so it uses nothing else of either.
 /// </summary>
 /// <remarks>

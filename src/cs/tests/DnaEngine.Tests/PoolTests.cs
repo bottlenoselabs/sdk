@@ -5,7 +5,7 @@ using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
 
-namespace bottlenoselabs.SDL.Tests;
+namespace bottlenoselabs.DnaEngine.Tests;
 
 /// <summary>
 ///     Logging what was leased from a pool and never came back.

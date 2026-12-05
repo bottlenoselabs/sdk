@@ -10,7 +10,7 @@
 using System.Numerics;
 using bottlenoselabs.Assetyard.Shaders;
 
-namespace bottlenoselabs.SDL.ImGui;
+namespace bottlenoselabs.DnaEngine.ImGui;
 
 // Text, shapes and images all come from a texture; shapes use a white pixel
 internal sealed class ImGuiShader(

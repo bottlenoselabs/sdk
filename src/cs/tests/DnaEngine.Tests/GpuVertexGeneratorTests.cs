@@ -2,11 +2,11 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Collections.Immutable;
-using bottlenoselabs.SDL.Generators;
+using bottlenoselabs.DnaEngine.SourceGenerators;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
-namespace bottlenoselabs.SDL.Tests;
+namespace bottlenoselabs.DnaEngine.Tests;
 
 /// <summary>
 ///     Snippets compiled with <see cref="GpuVertexGenerator" />: its compile errors, and code that compiles.
@@ -39,7 +39,7 @@ public sealed class GpuVertexGeneratorTests
         Assert.Empty(diagnostics);
         var generatedSource = Assert.Single(generatedSources);
         Assert.Contains("namespace Game.Rendering;", generatedSource, StringComparison.Ordinal);
-        Assert.Contains("partial struct Vertex : global::bottlenoselabs.SDL.IGpuVertex", generatedSource, StringComparison.Ordinal);
+        Assert.Contains("partial struct Vertex : global::bottlenoselabs.DnaEngine.IGpuVertex", generatedSource, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -64,50 +64,50 @@ public sealed class GpuVertexGeneratorTests
     [Fact]
     public void VertexTypeNotPartialIsAnError()
     {
-        AssertError("BLSDL0001", "[GpuVertex] internal struct Vertex { public Vector3 Position; }");
+        AssertError("BLDNA0001", "[GpuVertex] internal struct Vertex { public Vector3 Position; }");
     }
 
     [Fact]
     public void VertexTypeInANonPartialTypeIsAnError()
     {
-        AssertError("BLSDL0001", "internal class Mesh { [GpuVertex] internal partial struct Vertex { public Vector3 Position; } }");
+        AssertError("BLDNA0001", "internal class Mesh { [GpuVertex] internal partial struct Vertex { public Vector3 Position; } }");
     }
 
     [Fact]
     public void FieldOfAnUnsupportedTypeIsAnError()
     {
-        AssertError("BLSDL0002", "[GpuVertex] internal partial struct Vertex { public Vector3 Position; public double Weight; }");
+        AssertError("BLDNA0002", "[GpuVertex] internal partial struct Vertex { public Vector3 Position; public double Weight; }");
     }
 
     [Fact]
     public void AutoPropertyIsAnError()
     {
-        AssertError("BLSDL0003", "[GpuVertex] internal partial struct Vertex { public Vector3 Position { get; set; } }");
+        AssertError("BLDNA0003", "[GpuVertex] internal partial struct Vertex { public Vector3 Position { get; set; } }");
     }
 
     [Fact]
     public void PositionalRecordStructIsAnError()
     {
-        AssertError("BLSDL0003", "[GpuVertex] internal partial record struct Vertex(Vector3 Position);");
+        AssertError("BLDNA0003", "[GpuVertex] internal partial record struct Vertex(Vector3 Position);");
     }
 
     [Fact]
     public void VertexTypeWithNoFieldsIsAnError()
     {
-        AssertError("BLSDL0004", "[GpuVertex] internal partial struct Vertex { public static Vector3 Origin; }");
+        AssertError("BLDNA0004", "[GpuVertex] internal partial struct Vertex { public static Vector3 Origin; }");
     }
 
     [Fact]
     public void GenericVertexTypeIsAnError()
     {
-        AssertError("BLSDL0005", "[GpuVertex] internal partial struct Vertex<T> { public Vector3 Position; }");
+        AssertError("BLDNA0005", "[GpuVertex] internal partial struct Vertex<T> { public Vector3 Position; }");
     }
 
     private static void AssertError(string id, string source)
     {
         var (diagnostics, generatedSources) = Compile(source);
 
-        var diagnostic = Assert.Single(diagnostics, x => x.Id.StartsWith("BLSDL", StringComparison.Ordinal));
+        var diagnostic = Assert.Single(diagnostics, x => x.Id.StartsWith("BLDNA", StringComparison.Ordinal));
         Assert.Equal(id, diagnostic.Id);
         Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
         Assert.NotEqual(Location.None, diagnostic.Location);
@@ -122,7 +122,7 @@ public sealed class GpuVertexGeneratorTests
     {
         const string usings = """
                               using System.Numerics;
-                              using bottlenoselabs.SDL;
+                              using bottlenoselabs.DnaEngine;
 
                               """;
         var compilation = CSharpCompilation.Create(

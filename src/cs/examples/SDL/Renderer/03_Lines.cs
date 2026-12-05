@@ -3,7 +3,7 @@
 
 // Changed from examples/renderer/03-lines of SDL: see README.md
 using System.Numerics;
-using bottlenoselabs.SDL;
+using bottlenoselabs.DnaEngine;
 using static bottlenoselabs.SDL.Interop;
 
 namespace Examples.SDL.Renderer;

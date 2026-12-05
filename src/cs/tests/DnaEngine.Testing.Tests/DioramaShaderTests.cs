@@ -5,7 +5,7 @@ using System.Numerics;
 using bottlenoselabs.Assetyard.Shaders;
 using Diorama;
 
-namespace bottlenoselabs.SDL.Testing.Tests;
+namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
 /// <summary>
 ///     Parts of Diorama's shader, on the CPU. Its FragmentMain compares pixels with those next to them, which only a GPU can do.

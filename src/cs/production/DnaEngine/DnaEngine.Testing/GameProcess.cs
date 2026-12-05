@@ -3,7 +3,7 @@
 
 using System.Diagnostics;
 
-namespace bottlenoselabs.SDL.Testing;
+namespace bottlenoselabs.DnaEngine.Testing;
 
 /// <summary>
 ///     Starts the process of a game, and keeps what it logs.

@@ -3,10 +3,10 @@
 
 using System.Collections.Immutable;
 using System.Numerics;
+using bottlenoselabs.DnaEngine;
+using bottlenoselabs.DnaEngine.ImGui;
+using bottlenoselabs.DnaEngine.Models3D.Gltf;
 using bottlenoselabs.ImGui;
-using bottlenoselabs.SDL;
-using bottlenoselabs.SDL.ImGui;
-using bottlenoselabs.SDL.Models3D.Gltf;
 
 namespace Diorama;
 

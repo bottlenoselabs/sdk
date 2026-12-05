@@ -4,7 +4,7 @@
 using System.Globalization;
 using System.Numerics;
 
-namespace bottlenoselabs.SDL.Testing.Tests;
+namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
 /// <summary>
 ///     Diorama, with the editor over it. Its windows are always in the same places in a test, so these know where to click: take a screenshot

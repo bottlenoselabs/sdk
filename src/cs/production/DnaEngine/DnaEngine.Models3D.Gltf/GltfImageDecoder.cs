@@ -4,7 +4,7 @@
 using System.Buffers.Binary;
 using static bottlenoselabs.SDL.Interop;
 
-namespace bottlenoselabs.SDL.Models3D.Gltf;
+namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
 /// <summary>
 ///     Decodes PNG and JPEG files with SDL, to 4 bytes for each pixel: red, green, blue and opacity.

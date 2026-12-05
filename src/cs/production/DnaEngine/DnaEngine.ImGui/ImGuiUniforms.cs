@@ -3,7 +3,7 @@
 
 using System.Numerics;
 
-namespace bottlenoselabs.SDL.ImGui;
+namespace bottlenoselabs.DnaEngine.ImGui;
 
 /// <summary>
 ///     What the vertex shader is given: how to get from ImGui's coordinates to the GPU's. ImGui.shader.cs includes this file, so it's the same

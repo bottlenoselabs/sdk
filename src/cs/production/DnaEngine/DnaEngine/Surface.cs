@@ -1,7 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-namespace bottlenoselabs.SDL;
+namespace bottlenoselabs.DnaEngine;
 
 /// <summary>
 ///     Represents a two-dimensional array of pixels.
@@ -38,7 +38,7 @@ public sealed unsafe class Surface : NativeHandleTyped<SDL_Surface>
 
     /// <summary>
     ///     Gets the bytes of the pixels, row by row, with <see cref="Pitch" /> bytes for each row. Don't use them after the surface is
-    ///     disposed. In formats that store the brightness and the color apart, such as <see cref="bottlenoselabs.SDL.PixelFormat.Nv12" />, it's
+    ///     disposed. In formats that store the brightness and the color apart, such as <see cref="bottlenoselabs.DnaEngine.PixelFormat.Nv12" />, it's
     ///     only the brightness.
     /// </summary>
     public Span<byte> Pixels => HandleTyped == null ? default : new Span<byte>(HandleTyped->pixels, HandleTyped->pitch * HandleTyped->h);

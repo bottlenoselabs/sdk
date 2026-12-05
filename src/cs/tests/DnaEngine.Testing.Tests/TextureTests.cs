@@ -3,9 +3,9 @@
 
 using System.Numerics;
 using bottlenoselabs.Assetyard.Shaders;
-using bottlenoselabs.SDL.Testing.Tests.Game;
+using bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
-namespace bottlenoselabs.SDL.Testing.Tests;
+namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
 /// <summary>
 ///     Textures in C# shaders: the GPU reads and writes the same colors as the CPU, with each kind of sampler, and in the right slots.
@@ -83,7 +83,7 @@ public sealed class TextureTests
         TexturesShader shader)
     {
         Games.SkipWithoutGpu();
-        var path = Games.GetPath("SDL.Testing.Tests.Game");
+        var path = Games.GetPath("DnaEngine.Testing.Tests.Game");
         using var game = GameDriver.Start(path, new GameDriverOptions { Arguments = [argument, Games.CookTestShader(shaderName)] });
         game.Step(2);
         var screenshot = game.TakeScreenshot();

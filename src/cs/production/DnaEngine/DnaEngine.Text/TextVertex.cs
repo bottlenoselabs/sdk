@@ -4,7 +4,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 
-namespace bottlenoselabs.SDL.Ttf;
+namespace bottlenoselabs.DnaEngine.Text;
 
 /// <summary>
 ///     A corner of a glyph: where it is in the text, in ems, and where it is in the atlas.

@@ -3,7 +3,7 @@
 
 using System.Diagnostics.CodeAnalysis;
 
-namespace bottlenoselabs.SDL;
+namespace bottlenoselabs.DnaEngine;
 
 /// <summary>
 ///     A mouse cursor, which the operating system draws: so it moves as soon as the mouse does, even when the game's frames are slow. Set

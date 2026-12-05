@@ -3,9 +3,9 @@
 
 using System.Numerics;
 using bottlenoselabs.Assetyard.Shaders;
-using EditorShaders = bottlenoselabs.GameEngine.Editor;
+using EditorShaders = bottlenoselabs.DnaEngine.Editor;
 
-namespace bottlenoselabs.SDL.Testing.Tests;
+namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
 /// <summary>
 ///     The shader of the editor's model viewer, on the CPU. Its FragmentMain compares pixels with those next to them, which only a GPU can do.

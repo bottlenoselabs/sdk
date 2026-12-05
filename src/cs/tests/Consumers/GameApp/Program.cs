@@ -2,9 +2,9 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Globalization;
-using bottlenoselabs.SDL;
-using bottlenoselabs.SDL.Models3D.Gltf;
 using bottlenoselabs.Bindings.Runtime;
+using bottlenoselabs.DnaEngine;
+using bottlenoselabs.DnaEngine.Models3D.Gltf;
 using static bottlenoselabs.SDL.Interop;
 
 // Reads an asset from next to the executable, to check that the SDK copied the Assets folder

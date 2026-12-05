@@ -3,7 +3,7 @@
 
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace bottlenoselabs.SDL;
+namespace bottlenoselabs.DnaEngine;
 
 /// <summary>
 ///     Sends SDL's own log messages to <see cref="ILogger" />, one logger per SDL log category: <c>SDL.Video</c>,

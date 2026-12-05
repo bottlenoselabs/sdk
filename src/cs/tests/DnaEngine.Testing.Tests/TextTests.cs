@@ -6,11 +6,11 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text;
 using bottlenoselabs.Bindings.Runtime;
-using bottlenoselabs.SDL.Testing.Tests.Game;
+using bottlenoselabs.DnaEngine.Testing.Tests.Game;
 using static bottlenoselabs.SDL.Interop;
 using static bottlenoselabs.SDL.Ttf.Interop;
 
-namespace bottlenoselabs.SDL.Testing.Tests;
+namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
 /// <summary>
 ///     Text drawn with the GPU, by the test game: where SDL_ttf would draw it, and with its outline and shadow.
@@ -193,7 +193,7 @@ public sealed unsafe class TextTests
     {
         Games.SkipWithoutGpu();
         var assetsDirectory = Games.CookFont();
-        var path = Games.GetPath("SDL.Testing.Tests.Game");
+        var path = Games.GetPath("DnaEngine.Testing.Tests.Game");
         return GameDriver.Start(path, new GameDriverOptions { Arguments = ["text", assetsDirectory] });
     }
 

@@ -1,7 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-namespace bottlenoselabs.SDL.Models3D.Gltf;
+namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
 /// <summary>
 ///     The morph targets of a part, which a pose mixes by the weights of the part's node.

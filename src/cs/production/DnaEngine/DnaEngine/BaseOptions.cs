@@ -3,7 +3,7 @@
 
 using System.ComponentModel;
 
-namespace bottlenoselabs.SDL;
+namespace bottlenoselabs.DnaEngine;
 
 /// <summary>
 ///     Parameters for creating an object.

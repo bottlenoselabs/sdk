@@ -6,7 +6,7 @@ using bottlenoselabs.Bindings.Runtime;
 using JetBrains.Annotations;
 using Microsoft.Extensions.Logging;
 
-namespace bottlenoselabs.SDL.Ttf;
+namespace bottlenoselabs.DnaEngine.Text;
 
 /// <summary>
 ///     A font loaded from a cooked <c>.font</c> file with <see cref="GpuFontExtensions.TryLoadFont" />: its glyphs on the GPU, and the font itself, for SDL_ttf to

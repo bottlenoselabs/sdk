@@ -3,7 +3,7 @@
 
 // Changed from examples/renderer/15-cliprect of SDL: see README.md
 using System.Numerics;
-using bottlenoselabs.SDL;
+using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Renderer;
 

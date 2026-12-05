@@ -5,7 +5,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO.Pipes;
 
-namespace bottlenoselabs.SDL.Testing;
+namespace bottlenoselabs.DnaEngine.Testing;
 
 /// <summary>
 ///     Runs a game for a test or a script: sends it input, steps it frame by frame, and looks at it. The game is a process of its own, and its
@@ -928,7 +928,7 @@ public sealed class GameDriver : IDisposable
         {
             _process.Kill();
             throw new TimeoutException(WithOutput(
-                $"The game didn't run its Application in {_timeout.TotalSeconds:0.##} s, or its version of bottlenoselabs.SDL can't be tested."));
+                $"The game didn't run its Application in {_timeout.TotalSeconds:0.##} s, or its version of DNA Engine can't be tested."));
         }
 
         var version = 0;
@@ -937,7 +937,7 @@ public sealed class GameDriver : IDisposable
         {
             _process.Kill();
             throw new InvalidOperationException(
-                $"The game has another version of bottlenoselabs.SDL than this test: their protocols are {version} and {TestProtocol.Version}.");
+                $"The game has another version of DNA Engine than this test: their protocols are {version} and {TestProtocol.Version}.");
         }
     }
 

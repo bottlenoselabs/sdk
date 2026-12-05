@@ -2,8 +2,8 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Runtime.CompilerServices;
-using bottlenoselabs.SDL;
-using bottlenoselabs.SDL.Models3D.Gltf;
+using bottlenoselabs.DnaEngine;
+using bottlenoselabs.DnaEngine.Models3D.Gltf;
 
 namespace Diorama;
 

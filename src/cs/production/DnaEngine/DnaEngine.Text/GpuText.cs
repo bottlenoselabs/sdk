@@ -9,7 +9,7 @@ using bottlenoselabs.Bindings.Runtime;
 using JetBrains.Annotations;
 using static bottlenoselabs.SDL.Ttf.Interop;
 
-namespace bottlenoselabs.SDL.Ttf;
+namespace bottlenoselabs.DnaEngine.Text;
 
 /// <summary>
 ///     A text in a font, made with <see cref="GpuFont.CreateText" />, and drawn with a <see cref="TextRenderer" />. It's laid out again only

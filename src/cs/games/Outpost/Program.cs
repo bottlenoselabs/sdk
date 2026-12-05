@@ -1,7 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Outpost: a room of a science fiction outpost, with each of the four types of game UI that bottlenoselabs.SDL.UI draws, as Erik
+// Outpost: a room of a science fiction outpost, with each of the four types of game UI that bottlenoselabs.DnaEngine.UI draws, as Erik
 // Fagerholt and Magnus Lorentzon named them in "Beyond the HUD" (2009): whether the player's character knows of it, and whether it's
 // in the world or on the screen.
 //
@@ -31,7 +31,7 @@ using Microsoft.Extensions.Logging;
 using Outpost;
 
 using var loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
-using var options = new bottlenoselabs.SDL.ApplicationOptions { LoggerFactory = loggerFactory };
+using var options = new bottlenoselabs.DnaEngine.ApplicationOptions { LoggerFactory = loggerFactory };
 using var game = new Game(options);
 game.Run();
 return game.ExitCode;

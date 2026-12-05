@@ -3,9 +3,9 @@
 
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using bottlenoselabs.SDL.Ttf;
+using bottlenoselabs.DnaEngine.Text;
 
-namespace bottlenoselabs.SDL.UI;
+namespace bottlenoselabs.DnaEngine.UI;
 
 // Panels, and the containers in them that lay out what's in them. Each container is begun where its parent would put what's next, and
 // ended when its size is known: then it moves what's in it to where its parent puts it, such as the middle of a grid's cell

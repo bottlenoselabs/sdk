@@ -3,9 +3,9 @@
 
 using System.Numerics;
 using System.Runtime.InteropServices;
-using bottlenoselabs.SDL.Models3D.Gltf;
+using bottlenoselabs.DnaEngine.Models3D.Gltf;
 
-namespace bottlenoselabs.SDL.Testing.Tests.Game;
+namespace bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
 /// <summary>
 ///     A vertex of Fragments.shader.cs, where it has the same fields as in the shader, but smaller whole numbers.

@@ -5,8 +5,8 @@
 
 Rule ID | Category | Severity | Notes
 --------|----------|----------|-------
-BLSDL0001 | bottlenoselabs.SDL | Error | GpuVertexGenerator: a vertex type, and any type it's nested in, must be partial
-BLSDL0002 | bottlenoselabs.SDL | Error | GpuVertexGenerator: unsupported vertex field type
-BLSDL0003 | bottlenoselabs.SDL | Error | GpuVertexGenerator: vertex data in an auto-property instead of a field
-BLSDL0004 | bottlenoselabs.SDL | Error | GpuVertexGenerator: vertex type has no fields
-BLSDL0005 | bottlenoselabs.SDL | Error | GpuVertexGenerator: generic vertex type
+BLDNA0001 | bottlenoselabs.DnaEngine | Error | GpuVertexGenerator: a vertex type, and any type it's nested in, must be partial
+BLDNA0002 | bottlenoselabs.DnaEngine | Error | GpuVertexGenerator: unsupported vertex field type
+BLDNA0003 | bottlenoselabs.DnaEngine | Error | GpuVertexGenerator: vertex data in an auto-property instead of a field
+BLDNA0004 | bottlenoselabs.DnaEngine | Error | GpuVertexGenerator: vertex type has no fields
+BLDNA0005 | bottlenoselabs.DnaEngine | Error | GpuVertexGenerator: generic vertex type

@@ -1,7 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-namespace bottlenoselabs.SDL;
+namespace bottlenoselabs.DnaEngine;
 
 /// <summary>
 ///     What a test and the game it runs agree on. The test makes a named pipe and starts the game with its name in an environment variable.
@@ -19,5 +19,5 @@ internal static class TestProtocol
     /// <summary>
     ///     The environment variable with the pipe's name.
     /// </summary>
-    public const string PipeNameVariable = "BOTTLENOSELABS_SDL_TEST_PIPE";
+    public const string PipeNameVariable = "BOTTLENOSELABS_DNAENGINE_TEST_PIPE";
 }

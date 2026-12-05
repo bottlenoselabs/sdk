@@ -1,7 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-namespace bottlenoselabs.SDL.ImGui;
+namespace bottlenoselabs.DnaEngine.ImGui;
 
 // What ImGui calls to use the clipboard and to type. It calls these with the overlay's context as the current one
 internal static unsafe class ImGuiPlatform

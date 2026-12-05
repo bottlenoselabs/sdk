@@ -10,7 +10,7 @@
 using System.Numerics;
 using bottlenoselabs.Assetyard.Shaders;
 
-namespace bottlenoselabs.SDL.UI;
+namespace bottlenoselabs.DnaEngine.UI;
 
 // Each box is drawn in a rectangle a little bigger than itself, for its glow and its smooth edge. The shape is a signed distance from
 // the box's edge, in the panel's units, which is negative inside it, so it's sharp at any size and angle

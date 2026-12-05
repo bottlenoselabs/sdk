@@ -2,7 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Globalization;
-using bottlenoselabs.SDL;
+using bottlenoselabs.DnaEngine;
 
 namespace Paddles;
 
@@ -175,7 +175,7 @@ internal sealed class Game(
         renderer.Present();
     }
 
-    // For the tests in tests/SDL.Testing.Tests
+    // For the tests in tests/DnaEngine.Testing.Tests
     protected override string? OnTestCommand(string name, string argument)
     {
         return name switch

@@ -3,7 +3,7 @@
 
 using System.Numerics;
 
-namespace bottlenoselabs.SDL.ImGui;
+namespace bottlenoselabs.DnaEngine.ImGui;
 
 // The same as ImDrawVert, with what the GPU needs to know about it
 [StructLayout(LayoutKind.Sequential)]

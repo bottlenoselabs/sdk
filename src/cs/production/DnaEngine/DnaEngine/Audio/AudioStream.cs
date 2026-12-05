@@ -3,7 +3,7 @@
 
 using System.Buffers;
 
-namespace bottlenoselabs.SDL;
+namespace bottlenoselabs.DnaEngine;
 
 /// <summary>
 ///     Sound that's played as it's put in, one after the other. It's changed into what the device wants, so it can be made of anything.

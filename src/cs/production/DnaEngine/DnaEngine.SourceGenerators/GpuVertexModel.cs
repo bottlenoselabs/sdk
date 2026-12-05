@@ -4,7 +4,7 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
 
-namespace bottlenoselabs.SDL.Generators;
+namespace bottlenoselabs.DnaEngine.SourceGenerators;
 
 /// <summary>
 ///     What <see cref="GpuVertexGenerator" /> needs from one <c>[GpuVertex]</c> struct: no symbols or syntax, so it compares by
@@ -53,7 +53,7 @@ internal sealed record DiagnosticModel(
 
     public Diagnostic ToDiagnostic()
     {
-        var descriptor = Generators.Diagnostics.All.First(x => x.Id == Id);
+        var descriptor = SourceGenerators.Diagnostics.All.First(x => x.Id == Id);
         var location = string.IsNullOrEmpty(FilePath) ? Location.None : Location.Create(FilePath, Span, LineSpan);
         return Diagnostic.Create(descriptor, location, [.. Arguments.Items]);
     }

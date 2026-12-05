@@ -12,7 +12,7 @@
 using System.Numerics;
 using bottlenoselabs.Assetyard.Shaders;
 
-namespace bottlenoselabs.GameEngine.Editor;
+namespace bottlenoselabs.DnaEngine.Editor;
 
 internal sealed class ModelShader(
     [VertexUniforms] ModelVertexUniforms part,

@@ -3,7 +3,7 @@
 
 using System.Numerics;
 
-namespace bottlenoselabs.SDL.UI.Tests;
+namespace bottlenoselabs.DnaEngine.UI.Tests;
 
 /// <summary>
 ///     Where panels are, for each type of game UI: on the screen, over a place in the world, in the world, on an object, and facing the

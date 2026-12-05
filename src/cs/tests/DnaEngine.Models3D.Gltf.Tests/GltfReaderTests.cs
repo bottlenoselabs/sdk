@@ -5,7 +5,7 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace bottlenoselabs.SDL.Models3D.Gltf.Tests;
+namespace bottlenoselabs.DnaEngine.Models3D.Gltf.Tests;
 
 /// <summary>
 ///     Reading .glb files: two that Assetyard cooked from src/cs/tests/Assetyard/Models, and small ones made here.

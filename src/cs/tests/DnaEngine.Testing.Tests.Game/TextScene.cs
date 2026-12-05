@@ -2,12 +2,12 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Numerics;
-using bottlenoselabs.SDL.Ttf;
+using bottlenoselabs.DnaEngine.Text;
 
-namespace bottlenoselabs.SDL.Testing.Tests.Game;
+namespace bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
 /// <summary>
-///     What the test game draws in TextGame, which SDL.Testing.Tests checks.
+///     What the test game draws in TextGame, which DnaEngine.Testing.Tests checks.
 /// </summary>
 internal static class TextScene
 {

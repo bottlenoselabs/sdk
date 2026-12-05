@@ -1,7 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-namespace bottlenoselabs.SDL;
+namespace bottlenoselabs.DnaEngine;
 
 /// <summary>
 ///     Represents an application using SDL.
@@ -34,7 +34,7 @@ public abstract unsafe partial class Application : Disposable
     public ILogger<Application> Logger { get; }
 
     /// <summary>
-    ///     Gets the <see cref="bottlenoselabs.SDL.Platform" /> of the application.
+    ///     Gets the <see cref="bottlenoselabs.DnaEngine.Platform" /> of the application.
     /// </summary>
     public Platform Platform { get; internal set; }
 
@@ -55,7 +55,7 @@ public abstract unsafe partial class Application : Disposable
     public bool IsHidden { get; }
 
     /// <summary>
-    ///     Gets a value indicating whether a test runs the application, with <c>bottlenoselabs.SDL.Testing</c>. It's hidden then, and only
+    ///     Gets a value indicating whether a test runs the application, with <c>bottlenoselabs.DnaEngine.Testing</c>. It's hidden then, and only
     ///     updates and draws when the test says so. Games can use it to leave a player's saved games and settings alone.
     /// </summary>
     public bool IsTesting => _testPipeName != null;
@@ -296,11 +296,11 @@ public abstract unsafe partial class Application : Disposable
     }
 
     /// <summary>
-    ///     Called at the start of a frame for each cooked asset file that changed, when <see cref="SDL.Assets.IsHotReloadEnabled" />
+    ///     Called at the start of a frame for each cooked asset file that changed, when <see cref="DnaEngine.Assets.IsHotReloadEnabled" />
     ///     is on, after shaders loaded from assets were reloaded. Override it to reload other assets.
     /// </summary>
     /// <param name="path">
-    ///     The file's path relative to <see cref="SDL.Assets.Directory" />, with forward slashes, such as
+    ///     The file's path relative to <see cref="DnaEngine.Assets.Directory" />, with forward slashes, such as
     ///     <c>Textures/Player.png</c>.
     /// </param>
     protected virtual void OnAssetChanged(string path)

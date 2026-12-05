@@ -3,7 +3,7 @@
 
 using JetBrains.Annotations;
 
-namespace bottlenoselabs.SDL.UI;
+namespace bottlenoselabs.DnaEngine.UI;
 
 /// <summary>
 ///     How a <see cref="GameUI" /> looks: its text, spacing, panels and buttons. Sizes are in the panels' units.

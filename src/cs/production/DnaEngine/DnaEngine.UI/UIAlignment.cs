@@ -3,7 +3,7 @@
 
 using JetBrains.Annotations;
 
-namespace bottlenoselabs.SDL.UI;
+namespace bottlenoselabs.DnaEngine.UI;
 
 /// <summary>
 ///     Where what's in a column, a box or a button is across it, or what's in a row is up and down it, when it's smaller.

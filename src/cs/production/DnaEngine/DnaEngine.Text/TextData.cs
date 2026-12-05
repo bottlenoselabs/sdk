@@ -6,7 +6,7 @@ using static bottlenoselabs.SDL.Interop;
 using static bottlenoselabs.SDL.Ttf.Interop;
 
 // ReSharper disable InconsistentNaming
-namespace bottlenoselabs.SDL.Ttf;
+namespace bottlenoselabs.DnaEngine.Text;
 
 // What SDL_textengine.h has of TTF_Text: where SDL_ttf put each glyph. The bindings leave it out, because c2ffi takes these structs from
 // SDL_ttf.h, which only names them. These are the fields that text uses, with the offsets that SDL_textengine.h gives them on every

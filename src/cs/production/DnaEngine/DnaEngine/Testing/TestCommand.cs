@@ -1,7 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-namespace bottlenoselabs.SDL;
+namespace bottlenoselabs.DnaEngine;
 
 /// <summary>
 ///     The commands a test can send. Input waits in SDL's queue until the next <see cref="Step" />. A window is its ID in SDL, or 0 for the
@@ -69,13 +69,13 @@ internal enum TestCommand : byte
     /// <summary>Joystick or gamepad (int), axis (int), value (short).</summary>
     JoystickAxis,
 
-    /// <summary>Joystick (int), hat (int), <see cref="SDL.JoystickHat" /> (byte).</summary>
+    /// <summary>Joystick (int), hat (int), <see cref="DnaEngine.JoystickHat" /> (byte).</summary>
     JoystickHat,
 
     /// <summary>Window (int), position (2 floats).</summary>
     PenMove,
 
-    /// <summary>Window (int), <see cref="SDL.PenAxis" /> (byte), value (float).</summary>
+    /// <summary>Window (int), <see cref="DnaEngine.PenAxis" /> (byte), value (float).</summary>
     PenAxis,
 
     /// <summary>Answer: the text of the test's clipboard (string).</summary>

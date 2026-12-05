@@ -3,7 +3,7 @@
 
 using System.Diagnostics.CodeAnalysis;
 
-namespace bottlenoselabs.SDL.Models3D.Gltf;
+namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
 // Disposing on all paths: the rule doesn't see that a model owns its buffers, and that they're only created when loading succeeds
 #pragma warning disable CA2000

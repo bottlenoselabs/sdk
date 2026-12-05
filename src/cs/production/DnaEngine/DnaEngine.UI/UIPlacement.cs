@@ -2,10 +2,10 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Numerics;
-using bottlenoselabs.SDL.Ttf;
+using bottlenoselabs.DnaEngine.Text;
 using JetBrains.Annotations;
 
-namespace bottlenoselabs.SDL.UI;
+namespace bottlenoselabs.DnaEngine.UI;
 
 /// <summary>
 ///     Where a panel of a <see cref="GameUI" /> is, for each of the four types of game UI: on an object in the world (diegetic), on the

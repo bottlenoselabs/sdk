@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 using static bottlenoselabs.SDL.Interop;
 using static bottlenoselabs.SDL.Ttf.Interop;
 
-namespace bottlenoselabs.SDL.Ttf;
+namespace bottlenoselabs.DnaEngine.Text;
 
 /// <summary>
 ///     What a <see cref="GpuFont" /> loaded from its cooked file: the font, for SDL_ttf to lay text out with, and the atlas of its glyphs on
@@ -86,7 +86,7 @@ internal sealed unsafe partial class GpuFontResources : IDisposable
 
         if (!TryInitialize())
         {
-            LogLoadFailed(logger, path, "The native SDL_ttf library isn't next to the game. It's in the bottlenoselabs.SDL.Ttf package.");
+            LogLoadFailed(logger, path, "The native SDL_ttf library isn't next to the game. It's in the bottlenoselabs.SDL.Ttf package, which bottlenoselabs.DnaEngine depends on.");
             return false;
         }
 

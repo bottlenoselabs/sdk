@@ -3,7 +3,7 @@
 
 // Changed from examples/input/03-gamepad-polling of SDL: see README.md
 using System.Numerics;
-using bottlenoselabs.SDL;
+using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Input;
 

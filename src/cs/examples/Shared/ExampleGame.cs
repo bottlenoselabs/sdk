@@ -2,7 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Collections.Immutable;
-using bottlenoselabs.SDL;
+using bottlenoselabs.DnaEngine;
 using Microsoft.Extensions.Logging;
 
 namespace Examples;

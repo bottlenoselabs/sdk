@@ -4,10 +4,10 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using bottlenoselabs.SDL.Ttf;
+using bottlenoselabs.DnaEngine.Text;
 using static bottlenoselabs.SDL.Interop;
 
-namespace bottlenoselabs.SDL.UI;
+namespace bottlenoselabs.DnaEngine.UI;
 
 // Each box is two triangles, and each panel draws its boxes, a batch for each image in a row, then its texts over them
 public sealed partial class GameUI

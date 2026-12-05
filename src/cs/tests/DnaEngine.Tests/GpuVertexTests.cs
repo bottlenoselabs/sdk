@@ -5,7 +5,7 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using static bottlenoselabs.SDL.Interop;
 
-namespace bottlenoselabs.SDL.Tests;
+namespace bottlenoselabs.DnaEngine.Tests;
 
 /// <summary>
 ///     Vertex types with <see cref="GpuVertexAttribute" />, compiled with the generator, as a game's are.

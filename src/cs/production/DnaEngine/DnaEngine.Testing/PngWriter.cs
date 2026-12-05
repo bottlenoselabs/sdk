@@ -4,7 +4,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 
-namespace bottlenoselabs.SDL.Testing;
+namespace bottlenoselabs.DnaEngine.Testing;
 
 /// <summary>
 ///     Writes PNG files, so that tests don't need a library for them, or the native SDL library.

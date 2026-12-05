@@ -2,10 +2,10 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Numerics;
-using bottlenoselabs.ImGui;
 using bottlenoselabs.Bindings.Runtime;
+using bottlenoselabs.ImGui;
 
-namespace bottlenoselabs.SDL.ImGui;
+namespace bottlenoselabs.DnaEngine.ImGui;
 
 /// <summary>
 ///     Shows Dear ImGui over a game, for development tools. Make the tools with <see cref="Gui" />, between <see cref="BeginFrame" /> and

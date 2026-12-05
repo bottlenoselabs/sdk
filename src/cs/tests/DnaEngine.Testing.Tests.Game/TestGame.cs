@@ -7,7 +7,7 @@ using System.Runtime.CompilerServices;
 using bottlenoselabs.Bindings.Runtime;
 using static bottlenoselabs.SDL.Interop;
 
-namespace bottlenoselabs.SDL.Testing.Tests.Game;
+namespace bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
 /// <summary>
 ///     Fills its window with blue, or with red while a key or button is down, and writes down its events for the tests.
@@ -492,7 +492,7 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
     {
         using var queue = FileSystem.CreateQueue();
         var lines = new List<string> { $"missing {queue.TryLoad("Missing.txt")} {queue.Count}" };
-        const string name = "SDL.Testing.Tests.Game.dll";
+        const string name = "DnaEngine.Testing.Tests.Game.dll";
         lines.Add($"loading {queue.TryLoad(name)} {queue.TryLoad(name)} {queue.Count}");
         for (var i = 0; i < 2; i++)
         {

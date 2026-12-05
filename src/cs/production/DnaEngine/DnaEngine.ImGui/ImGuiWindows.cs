@@ -3,7 +3,7 @@
 
 using System.Numerics;
 
-namespace bottlenoselabs.SDL.ImGui;
+namespace bottlenoselabs.DnaEngine.ImGui;
 
 // The desktop windows that ImGui's windows are in: the game's, and one for each that's dragged out of it. ImGui calls them viewports,
 // and asks for them with the callbacks here, from ImGui_UpdatePlatformWindows. Positions are on the desktop, not in the game's window

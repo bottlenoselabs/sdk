@@ -10,7 +10,7 @@
 using System.Numerics;
 using bottlenoselabs.Assetyard.Shaders;
 
-namespace bottlenoselabs.SDL.Ttf;
+namespace bottlenoselabs.DnaEngine.Text;
 
 // Each pixel of the atlas has two distances to the glyph's edge: the median of red, green and blue, which keeps corners sharp, and
 // alpha, which rounds them but is right farther from the edge. Both are 0.5 on the edge

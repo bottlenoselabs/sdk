@@ -12,7 +12,7 @@ using Lava;
 using Microsoft.Extensions.Logging;
 
 using var loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
-using var options = new bottlenoselabs.SDL.ApplicationOptions { LoggerFactory = loggerFactory };
+using var options = new bottlenoselabs.DnaEngine.ApplicationOptions { LoggerFactory = loggerFactory };
 using var game = new Game(options);
 game.Run();
 return game.ExitCode;

@@ -8,7 +8,7 @@ using bottlenoselabs.Bindings.Runtime;
 using static bottlenoselabs.SDL.Interop;
 using static bottlenoselabs.SDL.Ttf.Interop;
 
-namespace bottlenoselabs.SDL.Ttf.Tests;
+namespace bottlenoselabs.DnaEngine.Text.Tests;
 
 /// <summary>
 ///     Where texts put the glyphs of a font's atlas: where SDL_ttf lays them out.

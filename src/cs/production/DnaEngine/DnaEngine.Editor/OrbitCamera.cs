@@ -3,7 +3,7 @@
 
 using System.Numerics;
 
-namespace bottlenoselabs.GameEngine.Editor;
+namespace bottlenoselabs.DnaEngine.Editor;
 
 // Looks at the middle of a model from around it, as near as makes all of it visible until the user zooms
 internal sealed class OrbitCamera

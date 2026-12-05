@@ -2,9 +2,9 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Numerics;
-using bottlenoselabs.SDL.Models3D.Gltf;
+using bottlenoselabs.DnaEngine.Models3D.Gltf;
 
-namespace bottlenoselabs.SDL.Testing.Tests.Game;
+namespace bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
 /// <summary>
 ///     Draws Fragments.shader.cs: 2 triangles for each of its columns.

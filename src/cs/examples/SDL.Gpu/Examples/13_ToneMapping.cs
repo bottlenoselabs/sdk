@@ -3,7 +3,7 @@
 
 // Changed from Examples/ToneMapping.c of SDL_gpu_examples: see README.md
 using System.Diagnostics.CodeAnalysis;
-using bottlenoselabs.SDL;
+using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu.Examples;
 

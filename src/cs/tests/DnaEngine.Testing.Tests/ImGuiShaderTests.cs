@@ -3,9 +3,9 @@
 
 using System.Numerics;
 using bottlenoselabs.Assetyard.Shaders;
-using bottlenoselabs.SDL.ImGui;
+using bottlenoselabs.DnaEngine.ImGui;
 
-namespace bottlenoselabs.SDL.Testing.Tests;
+namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
 /// <summary>
 ///     The shader that draws ImGui, on the CPU.

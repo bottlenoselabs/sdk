@@ -6,7 +6,7 @@ using System.Text.Json.Serialization;
 namespace bottlenoselabs.Assetyard;
 
 /// <summary>
-///     One line of <c>watch --json</c>. bottlenoselabs.GameEngine.Editor reads them: change its AssetyardEvent with this.
+///     One line of <c>watch --json</c>. bottlenoselabs.DnaEngine.Editor reads them: change its AssetyardEvent with this.
 /// </summary>
 /// <param name="Type">What happened: cooking, cooked, unchanged, failed, deleted, ready or message.</param>
 /// <param name="Path">The raw file's full path; null for ready and message.</param>

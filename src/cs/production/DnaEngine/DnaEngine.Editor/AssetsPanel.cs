@@ -4,7 +4,7 @@
 using System.Numerics;
 using bottlenoselabs.ImGui;
 
-namespace bottlenoselabs.GameEngine.Editor;
+namespace bottlenoselabs.DnaEngine.Editor;
 
 // The game's assets: which are cooking or couldn't be cooked, and why
 internal sealed class AssetsPanel : IDisposable

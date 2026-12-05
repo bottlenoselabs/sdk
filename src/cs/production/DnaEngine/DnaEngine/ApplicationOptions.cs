@@ -3,7 +3,7 @@
 
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace bottlenoselabs.SDL;
+namespace bottlenoselabs.DnaEngine;
 
 #pragma warning disable CA1815
 
@@ -44,10 +44,10 @@ public sealed class ApplicationOptions : BaseOptions
     /// <summary>
     ///     Gets or sets a value indicating whether the application runs without showing any window or coming to the front, such as to test
     ///     it or take screenshots while someone uses the computer. Everything else works as usual: it updates, draws, and takes the events
-    ///     that are pushed to it. Defaults to <c>true</c> if the <c>BOTTLENOSELABS_SDL_HIDDEN</c> environment variable is <c>1</c>, and
+    ///     that are pushed to it. Defaults to <c>true</c> if the <c>BOTTLENOSELABS_DNAENGINE_HIDDEN</c> environment variable is <c>1</c>, and
     ///     otherwise to <c>false</c>.
     /// </summary>
-    public bool IsHidden { get; set; } = Environment.GetEnvironmentVariable("BOTTLENOSELABS_SDL_HIDDEN") == "1";
+    public bool IsHidden { get; set; } = Environment.GetEnvironmentVariable("BOTTLENOSELABS_DNAENGINE_HIDDEN") == "1";
 
     /// <summary>
     ///     Gets or sets the least severe of SDL's own log messages to log, through loggers named <c>SDL.&lt;category&gt;</c>,

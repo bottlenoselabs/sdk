@@ -2,7 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Collections.Immutable;
-using bottlenoselabs.SDL;
+using bottlenoselabs.DnaEngine;
 using Examples.SDL.Gpu.Examples;
 using static bottlenoselabs.SDL.Interop;
 

@@ -6,10 +6,11 @@ using System.Globalization;
 using System.Numerics;
 using System.Reflection;
 using System.Text;
-using bottlenoselabs.GameEngine.Editor;
-using bottlenoselabs.SDL;
-using bottlenoselabs.SDL.Models3D.Gltf;
 using bottlenoselabs.Bindings.Runtime;
+using bottlenoselabs.DnaEngine;
+using bottlenoselabs.DnaEngine.Editor;
+using bottlenoselabs.DnaEngine.Models3D.Gltf;
+using bottlenoselabs.SDL;
 using Microsoft.Extensions.Logging;
 
 namespace Diorama;
@@ -281,7 +282,7 @@ internal sealed partial class Game(
     // The tools have the mouse while it's over them, or drags something in them
     private bool IsMouseOnTools => _editor is { Overlay.IsMouseCaptured: true };
 
-    // For the tests in tests/SDL.Testing.Tests
+    // For the tests in tests/DnaEngine.Testing.Tests
     protected override string? OnTestCommand(string name, string argument)
     {
         return name switch

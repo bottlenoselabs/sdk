@@ -4,7 +4,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 
-namespace bottlenoselabs.SDL.UI;
+namespace bottlenoselabs.DnaEngine.UI;
 
 /// <summary>
 ///     Where a panel's boxes are drawn: from the panel's units to clip space.

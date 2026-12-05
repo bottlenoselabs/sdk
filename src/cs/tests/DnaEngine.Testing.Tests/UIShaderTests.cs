@@ -3,9 +3,9 @@
 
 using System.Numerics;
 using bottlenoselabs.Assetyard.Shaders;
-using bottlenoselabs.SDL.UI;
+using bottlenoselabs.DnaEngine.UI;
 
-namespace bottlenoselabs.SDL.Testing.Tests;
+namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
 /// <summary>
 ///     The shader that draws the boxes of game UIs, on the CPU: from a place in a box to the color of its pixel.

@@ -9,7 +9,7 @@
 
 using System.Numerics;
 using bottlenoselabs.Assetyard.Shaders;
-using bottlenoselabs.SDL.Testing.Tests.Game;
+using bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
 // The unused one is here to test that those after it still have the right slots
 #pragma warning disable CS9113

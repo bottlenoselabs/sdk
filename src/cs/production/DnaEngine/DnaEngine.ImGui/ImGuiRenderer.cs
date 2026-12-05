@@ -3,7 +3,7 @@
 
 using System.Numerics;
 
-namespace bottlenoselabs.SDL.ImGui;
+namespace bottlenoselabs.DnaEngine.ImGui;
 
 // Draws what ImGui made of a frame, with the GPU API
 internal sealed unsafe class ImGuiRenderer : IDisposable

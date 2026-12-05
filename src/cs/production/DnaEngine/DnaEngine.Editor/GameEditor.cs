@@ -1,11 +1,11 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using bottlenoselabs.SDL;
-using bottlenoselabs.SDL.ImGui;
 using bottlenoselabs.Bindings.Runtime;
+using bottlenoselabs.DnaEngine.ImGui;
+using bottlenoselabs.SDL;
 
-namespace bottlenoselabs.GameEngine.Editor;
+namespace bottlenoselabs.DnaEngine.Editor;
 
 /// <summary>
 ///     Tools for making a game, shown over it while it runs: its assets, which Assetyard cooks again when they're saved, the errors of those

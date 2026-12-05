@@ -4,7 +4,7 @@
 using System.Numerics;
 using JetBrains.Annotations;
 
-namespace bottlenoselabs.SDL.Ttf;
+namespace bottlenoselabs.DnaEngine.Text;
 
 /// <summary>
 ///     How <see cref="TextRenderer" /> draws a text: its color, an outline around its glyphs, and a shadow under them. Widths and offsets

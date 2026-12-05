@@ -3,9 +3,9 @@
 
 using System.Numerics;
 using bottlenoselabs.Assetyard.Shaders;
-using bottlenoselabs.SDL.Testing.Tests.Game;
+using bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
-namespace bottlenoselabs.SDL.Testing.Tests;
+namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
 /// <summary>
 ///     Storage buffers in C# shaders: the GPU reads and writes the same values as the CPU, where C# has them in memory.
@@ -53,7 +53,7 @@ public sealed class StorageTests
         Vector3[] colors)
     {
         Games.SkipWithoutGpu();
-        var path = Games.GetPath("SDL.Testing.Tests.Game");
+        var path = Games.GetPath("DnaEngine.Testing.Tests.Game");
         using var game = GameDriver.Start(path, new GameDriverOptions { Arguments = [argument, Games.CookTestShader(shaderName)] });
         game.Step(2);
         var screenshot = game.TakeScreenshot();

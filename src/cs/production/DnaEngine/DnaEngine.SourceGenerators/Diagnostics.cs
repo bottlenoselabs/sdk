@@ -4,17 +4,17 @@
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 
-namespace bottlenoselabs.SDL.Generators;
+namespace bottlenoselabs.DnaEngine.SourceGenerators;
 
 /// <summary>
-///     The diagnostics of bottlenoselabs.SDL's source generators.
+///     The diagnostics of DNA Engine's source generators.
 /// </summary>
 internal static class Diagnostics
 {
-    private const string Category = "bottlenoselabs.SDL";
+    private const string Category = "bottlenoselabs.DnaEngine";
 
     public static readonly DiagnosticDescriptor VertexTypeNotPartial = new(
-        "BLSDL0001",
+        "BLDNA0001",
         "Vertex type must be partial",
         "'{0}' must be partial: [GpuVertex] adds its vertex layout to it at compile time",
         Category,
@@ -22,7 +22,7 @@ internal static class Diagnostics
         isEnabledByDefault: true);
 
     public static readonly DiagnosticDescriptor UnsupportedFieldType = new(
-        "BLSDL0002",
+        "BLDNA0002",
         "Unsupported vertex field type",
         "Vertex field '{0}' has type '{1}', which has no vertex format: use float, int, uint, Vector2, Vector3, Vector4, Rgba8U or Rgba32F",
         Category,
@@ -30,7 +30,7 @@ internal static class Diagnostics
         isEnabledByDefault: true);
 
     public static readonly DiagnosticDescriptor AutoProperty = new(
-        "BLSDL0003",
+        "BLDNA0003",
         "Vertex data in an auto-property",
         "Vertex type '{0}' keeps '{1}' in an auto-property: use a field instead",
         Category,
@@ -38,7 +38,7 @@ internal static class Diagnostics
         isEnabledByDefault: true);
 
     public static readonly DiagnosticDescriptor NoFields = new(
-        "BLSDL0004",
+        "BLDNA0004",
         "Vertex type has no fields",
         "Vertex type '{0}' has no instance fields: add one per vertex element, such as a position",
         Category,
@@ -46,7 +46,7 @@ internal static class Diagnostics
         isEnabledByDefault: true);
 
     public static readonly DiagnosticDescriptor GenericVertexType = new(
-        "BLSDL0005",
+        "BLDNA0005",
         "Generic vertex type",
         "Vertex type '{0}' is generic, which [GpuVertex] doesn't support",
         Category,

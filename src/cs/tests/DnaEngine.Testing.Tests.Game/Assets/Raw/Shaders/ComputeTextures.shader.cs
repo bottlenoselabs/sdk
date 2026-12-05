@@ -8,7 +8,7 @@
 
 using System.Numerics;
 using bottlenoselabs.Assetyard.Shaders;
-using bottlenoselabs.SDL.Testing.Tests.Game;
+using bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
 // The unused ones are here to test that the storage buffers still have the right registers
 #pragma warning disable CS9113

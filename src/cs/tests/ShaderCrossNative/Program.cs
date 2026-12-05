@@ -1,5 +1,5 @@
-// An app that compiles a shader while it runs, with the bottlenoselabs.SDL.ShaderCross.Native package: HLSL to SPIR-V through
-// SDL_shadercross's C API. Checks the SPIR-V, and that the process loaded one SDL library: bottlenoselabs.SDL.Native's.
+// An app that compiles a shader while it runs, with the bottlenoselabs.DnaEngine.ShaderCross.Native package: HLSL to SPIR-V through
+// SDL_shadercross's C API. Checks the SPIR-V, and that the process loaded one SDL library: bottlenoselabs.DnaEngine.Native's.
 using System.Runtime.InteropServices;
 
 if (!Native.SDL_ShaderCross_Init())
@@ -40,7 +40,7 @@ if (OperatingSystem.IsMacOS() || OperatingSystem.IsLinux())
     }
 }
 
-Console.WriteLine("SDL_shadercross works from bottlenoselabs.SDL.ShaderCross.Native");
+Console.WriteLine("SDL_shadercross works from bottlenoselabs.DnaEngine.ShaderCross.Native");
 return 0;
 
 static int Fail(string message)

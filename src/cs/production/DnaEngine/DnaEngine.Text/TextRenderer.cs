@@ -9,7 +9,7 @@ using bottlenoselabs.Bindings.Runtime;
 using JetBrains.Annotations;
 using static bottlenoselabs.SDL.Interop;
 
-namespace bottlenoselabs.SDL.Ttf;
+namespace bottlenoselabs.DnaEngine.Text;
 
 /// <summary>
 ///     Draws texts with the GPU, sharp at any size and angle: on the screen, or in a 3D world. It has its own shader.

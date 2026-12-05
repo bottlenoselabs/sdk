@@ -3,11 +3,11 @@
 
 using System.Text;
 
-namespace bottlenoselabs.SDL;
+namespace bottlenoselabs.DnaEngine;
 
 /// <summary>
 ///     A cooked shader, a <c>.shader</c> file: its stages, each with its code for every GPU driver and the resource counts SDL needs.
-///     Assetyard writes them and bottlenoselabs.SDL reads them, both with this source file, so it uses nothing else of either.
+///     Assetyard writes them and DNA Engine reads them, both with this source file, so it uses nothing else of either.
 /// </summary>
 /// <remarks>
 ///     Little-endian: "SHDR", <see cref="Version" />, and the number of stages. Each stage has its <see cref="ShaderFileStage" />, entry

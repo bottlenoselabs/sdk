@@ -351,10 +351,10 @@ To check a library from CI on a Mac, download its artifact from the run: `gh run
 
 ## Running games without a window
 
-To try a game without a window in front of what you're doing, such as from a script, set `BOTTLENOSELABS_SDL_HIDDEN=1`, or `ApplicationOptions.IsHidden` in code. The game updates and draws as usual, but never shows a window or comes to the front. It still needs a GPU:
+To try a game without a window in front of what you're doing, such as from a script, set `BOTTLENOSELABS_DNAENGINE_HIDDEN=1`, or `ApplicationOptions.IsHidden` in code. The game updates and draws as usual, but never shows a window or comes to the front. It still needs a GPU:
 
 ```bash
-BOTTLENOSELABS_SDL_HIDDEN=1 dotnet run --project src/cs/games/Diorama   # Runs until Ctrl+C
+BOTTLENOSELABS_DNAENGINE_HIDDEN=1 dotnet run --project src/cs/games/Diorama   # Runs until Ctrl+C
 dotnet run --project src/cs/games/Diorama -- --screenshot diorama.bmp   # Always hidden; saves one frame and quits
 ```
 
@@ -385,7 +385,7 @@ dotnet test --project tests/SDL.Testing.Tests
 SDL_VIDEODRIVER=dummy dotnet test --project tests/SDL.Testing.Tests     # As in CI, without a GPU
 ```
 
-The test and the game talk over a named pipe, whose name is in the environment variable `BOTTLENOSELABS_SDL_TEST_PIPE`. The game's side is `src/cs/production/GameEngine/SDL/Testing`. When the commands change, change `TestProtocol.Version`.
+The test and the game talk over a named pipe, whose name is in the environment variable `BOTTLENOSELABS_DNAENGINE_TEST_PIPE`. The game's side is `src/cs/production/GameEngine/SDL/Testing`. When the commands change, change `TestProtocol.Version`.
 
 ## ImGui
 

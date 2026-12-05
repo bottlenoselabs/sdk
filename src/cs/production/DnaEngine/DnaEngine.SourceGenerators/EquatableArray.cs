@@ -4,7 +4,7 @@
 using System.Collections;
 using System.Collections.Immutable;
 
-namespace bottlenoselabs.SDL.Generators;
+namespace bottlenoselabs.DnaEngine.SourceGenerators;
 
 /// <summary>
 ///     An immutable array that compares by its items, so incremental generators can tell when their models are unchanged.

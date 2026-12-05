@@ -4,7 +4,7 @@
 // Changed from Examples/CopyAndReadback.c of SDL_gpu_examples: see README.md
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
-using bottlenoselabs.SDL;
+using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu.Examples;
 

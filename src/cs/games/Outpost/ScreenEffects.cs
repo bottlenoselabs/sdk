@@ -2,8 +2,8 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Numerics;
-using bottlenoselabs.SDL;
-using bottlenoselabs.SDL.UI;
+using bottlenoselabs.DnaEngine;
+using bottlenoselabs.DnaEngine.UI;
 
 namespace Outpost;
 

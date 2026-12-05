@@ -4,7 +4,7 @@
 using static bottlenoselabs.ImGui.Interop;
 using static bottlenoselabs.SDL.Interop;
 
-namespace bottlenoselabs.SDL.ImGui.Tests;
+namespace bottlenoselabs.DnaEngine.ImGui.Tests;
 
 public sealed class ImGuiKeysTests
 {

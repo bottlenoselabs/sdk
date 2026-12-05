@@ -4,7 +4,7 @@
 using System.Numerics;
 using static bottlenoselabs.Assetyard.Shaders.Shader;
 
-namespace bottlenoselabs.GameEngine.Editor;
+namespace bottlenoselabs.DnaEngine.Editor;
 
 /// <summary>
 ///     What a pixel of a model is made of, and how light looks on it.

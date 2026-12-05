@@ -4,7 +4,7 @@
 using System.Collections.Concurrent;
 using ObjectDisposedException = System.ObjectDisposedException;
 
-namespace bottlenoselabs.SDL;
+namespace bottlenoselabs.DnaEngine;
 
 /// <summary>
 ///     Delegate that attempts to return an object instance back it's associated pool.

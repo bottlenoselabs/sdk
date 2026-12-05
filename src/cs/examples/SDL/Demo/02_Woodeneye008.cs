@@ -5,7 +5,7 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Numerics;
-using bottlenoselabs.SDL;
+using bottlenoselabs.DnaEngine;
 using static bottlenoselabs.SDL.Interop;
 
 namespace Examples.SDL.Demo;

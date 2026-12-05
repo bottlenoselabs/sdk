@@ -4,7 +4,7 @@
 using System.Diagnostics;
 using System.Reflection;
 
-namespace bottlenoselabs.SDL.Testing.Tests;
+namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
 /// <summary>
 ///     Starts the games that are built with the tests, or skips the test if they can't run here.
@@ -17,7 +17,7 @@ internal static class Games
     public static string RepositoryPath { get; } = FindRepository();
 
     // Once, as tests that run at the same time would write the same files
-    private static readonly Lazy<string> CookedTestShaders = new(() => Cook("src/cs/tests/SDL.Testing.Tests.Game"));
+    private static readonly Lazy<string> CookedTestShaders = new(() => Cook("src/cs/tests/DnaEngine.Testing.Tests.Game"));
     private static readonly Lazy<string> CookedExamples = new(() => Cook("src/cs/examples/SDL.Gpu"));
     private static readonly Lazy<string> CookedFont = new(CookFontProject);
     private static readonly Lazy<string> CookedOutpost = new(() => Cook("src/cs/games/Outpost"));
@@ -35,7 +35,7 @@ internal static class Games
         }
 
         var options = new GameDriverOptions { Arguments = [drawing], Timeout = timeout ?? TimeSpan.FromMinutes(1) };
-        return GameDriver.Start(GetPath("SDL.Testing.Tests.Game"), options);
+        return GameDriver.Start(GetPath("DnaEngine.Testing.Tests.Game"), options);
     }
 
     public static string GetPath(string name)

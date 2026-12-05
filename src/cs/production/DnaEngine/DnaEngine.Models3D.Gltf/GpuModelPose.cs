@@ -3,7 +3,7 @@
 
 using System.Runtime.CompilerServices;
 
-namespace bottlenoselabs.SDL.Models3D.Gltf;
+namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
 /// <summary>
 ///     How one character or object that uses a <see cref="GpuModel" /> stands at a moment, such as halfway through a step or a smile. Create one for

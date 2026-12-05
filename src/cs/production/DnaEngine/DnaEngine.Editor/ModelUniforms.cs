@@ -4,7 +4,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 
-namespace bottlenoselabs.GameEngine.Editor;
+namespace bottlenoselabs.DnaEngine.Editor;
 
 /// <summary>
 ///     What the vertex shader is given for each part. Model.shader.cs includes this file, so it's the same struct there.

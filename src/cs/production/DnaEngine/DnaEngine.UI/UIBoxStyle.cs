@@ -3,7 +3,7 @@
 
 using JetBrains.Annotations;
 
-namespace bottlenoselabs.SDL.UI;
+namespace bottlenoselabs.DnaEngine.UI;
 
 /// <summary>
 ///     How a box of a <see cref="GameUI" /> looks, such as a panel, a button or a bar: its color, its border and its corners. Sizes are in the

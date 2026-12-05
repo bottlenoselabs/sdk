@@ -3,7 +3,7 @@
 
 using System.Numerics;
 
-namespace bottlenoselabs.SDL.Testing.Tests.Game;
+namespace bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
 /// <summary>
 ///     Runs ComputeTextures.shader.cs twice, the second time with what the first one wrote, and draws the result with Textures.shader.cs.

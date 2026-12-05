@@ -4,7 +4,7 @@
 using System.Numerics;
 using bottlenoselabs.Assetyard.Shaders;
 
-namespace bottlenoselabs.SDL.Testing.Tests;
+namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
 /// <summary>
 ///     What only the fragment stage of C# shaders can do, and whole numbers in vertices.
@@ -15,7 +15,7 @@ public sealed class FragmentTests
     public void TheGpuGivesWhatItShould()
     {
         Games.SkipWithoutGpu();
-        var path = Games.GetPath("SDL.Testing.Tests.Game");
+        var path = Games.GetPath("DnaEngine.Testing.Tests.Game");
         using var game = GameDriver.Start(path, new GameDriverOptions { Arguments = ["fragments", Games.CookTestShader("Fragments")] });
         game.Step(2);
         var screenshot = game.TakeScreenshot();
