@@ -55,7 +55,7 @@ jobs:
       - name: "Clone SDL and SDL_ttf"
         run: git submodule update --init --depth 1 ext/SDL ext/SDL_ttf
 
-      - name: "Setup .NET"
+      - name: "Set up .NET"
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
@@ -94,7 +94,7 @@ jobs:
         # To check that every function in its header is in the bindings
         run: git submodule update --init --depth 1 ext/SDL_ttf
 
-      - name: "Setup .NET"
+      - name: "Set up .NET"
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json

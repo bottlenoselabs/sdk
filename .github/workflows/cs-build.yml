@@ -33,10 +33,22 @@ on:
         description: "Run `dotnet test` after the build"
         type: boolean
         default: true
+      before-build-script:
+        description: "Optional Bash commands to run before cooking assets and building, from the repository root, such as putting native libraries in place. To set environment variables for the build and tests, write them to $GITHUB_ENV"
+        type: string
+        default: ""
+      before-build-script-name:
+        description: "The name of the `before-build-script` step"
+        type: string
+        default: "Before the build"
       script:
         description: "Optional Bash commands to run after the build and tests, from the repository root"
         type: string
         default: ""
+      script-name:
+        description: "The name of the `script` step"
+        type: string
+        default: "After the tests"
       download-artifacts:
         description: "Optional name pattern of artifacts from earlier jobs of the same workflow run to download first, for example native libraries; each goes in its own folder under `download-path`"
         type: string
@@ -52,7 +64,7 @@ permissions:
 jobs:
 
   build-job:
-    name: "Build: ${{ matrix.os }}"
+    name: "${{ inputs.test && 'Build and test' || 'Build' }}: ${{ matrix.os }}"
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -67,7 +79,7 @@ jobs:
       - name: "Clone Git repository"
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: "Setup .NET"
+      - name: "Set up .NET"
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: ${{ inputs.global-json-file }}
@@ -78,6 +90,12 @@ jobs:
         with:
           pattern: ${{ inputs.download-artifacts }}
           path: ${{ inputs.download-path }}
+
+      - name: "${{ inputs.before-build-script-name }}"
+        if: ${{ inputs.before-build-script != '' }}
+        env:
+          SCRIPT: ${{ inputs.before-build-script }}
+        run: bash -euo pipefail -c "$SCRIPT"
 
       - name: "Cook assets"
         # Repositories with Assetyard in their tool manifest: cook every Assets/Raw into Assets/Cooked, which the build copies into
@@ -90,20 +108,20 @@ jobs:
             echo "No Assetyard in .config/dotnet-tools.json: nothing to cook"
           fi
 
-      - name: ".NET build"
+      - name: "Build"
         env:
           BUILD_PATH: ${{ inputs.path }}
           CONFIGURATION: ${{ inputs.configuration }}
         run: dotnet build "$BUILD_PATH" --nologo --verbosity minimal --configuration "$CONFIGURATION"
 
-      - name: ".NET test"
+      - name: "Test"
         if: ${{ inputs.test }}
         env:
           BUILD_PATH: ${{ inputs.path }}
           CONFIGURATION: ${{ inputs.configuration }}
         run: dotnet test "$BUILD_PATH" --nologo --verbosity minimal --configuration "$CONFIGURATION" --no-build
 
-      - name: "Run script"
+      - name: "${{ inputs.script-name }}"
         if: ${{ inputs.script != '' }}
         env:
           SCRIPT: ${{ inputs.script }}

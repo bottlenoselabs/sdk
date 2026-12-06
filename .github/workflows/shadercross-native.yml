@@ -8,9 +8,11 @@
 #   1. the store: an asset of the `native-builds` release (ext/native-store.sh), which never expires and every branch can read;
 #   2. an Actions cache, which GitHub deletes after 7 days unused;
 #   3. a build, which is slow: DirectXShaderCompiler is built from source for macOS (about 40 minutes each) and Linux.
-# Every build is saved to the cache, each platform on its own, even if another platform fails. Runs on the default branch also put
-# builds into the store, including ones they found only in the cache. Pull requests only read the store, so code that wasn't
-# reviewed never puts binaries there.
+# The job that looks them up downloads the stored platforms, all together, and uploads them as one artifact,
+# `SDL_shadercross-native-stored`, with a `<runtime identifier>/` folder each; ext/native-artifacts.sh puts both kinds back. Every build
+# is saved to the cache, each platform on its own, even if another platform fails. Runs on the default branch also put builds into the
+# store, including ones they found only in the cache. Pull requests only read the store, so code that wasn't reviewed never puts
+# binaries there.
 #
 # The store and caches are only read and written on Linux runners: a stored or cached platform needs no Windows or macOS runner.
 
@@ -24,18 +26,18 @@ permissions:
 
 jobs:
 
-  # Which platforms are cached, and the build matrices for the ones that aren't
-  lookup-job:
-    name: "SDL_shadercross: look up the store and cache"
+  # Which platforms are stored or cached, and the build matrices for the others. The stored ones are downloaded here, all together
+  find-job:
+    name: "Find stored builds"
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: read
       actions: read # List the repository's caches
     outputs:
       keys: ${{ steps.lookup.outputs.KEYS }}
       assets: ${{ steps.lookup.outputs.ASSETS }}
-      found: ${{ steps.lookup.outputs.FOUND }}
+      cached: ${{ steps.lookup.outputs.CACHED }}
       missing: ${{ steps.lookup.outputs.MISSING }}
       build: ${{ steps.lookup.outputs.BUILD }}
       linux-build: ${{ steps.lookup.outputs.LINUX_BUILD }}
@@ -47,7 +49,7 @@ jobs:
       - name: "Clone Git repository"
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: "Look up"
+      - name: "Look up, and download the stored builds"
         id: lookup
         env:
           GH_TOKEN: ${{ github.token }}
@@ -60,7 +62,7 @@ jobs:
           # which SDL 3's stable binary interface allows
           SHADERCROSS_COMMIT="$(git ls-tree HEAD ext/SDL_shadercross | awk '{ print $3 }')"
 
-          keys='{}'; assets='{}'; found='[]'; missing='[]'; build='[]'; linux_build='[]'
+          keys='{}'; assets='{}'; cached='[]'; missing='[]'; build='[]'; linux_build='[]'
           for rid in win-x64 win-arm64 osx-x64 osx-arm64 linux-x64 linux-arm64; do
             key="SDL_shadercross-native-$rid-ubuntu22.04-$SHADERCROSS_COMMIT-$BUILD_SCRIPT_HASH"
             asset="$(./ext/native-store.sh asset-name SDL_shadercross-native "$rid" "$key")"
@@ -78,9 +80,12 @@ jobs:
                 fi
               done
             fi
-            if [[ -n "$source" ]]; then
-              echo "$rid: from the $source ($asset, $key)"
-              found="$(jq -c --arg p "$rid" --arg s "$source" '. + [{rid: $p, source: $s}]' <<< "$found")"
+            if [[ "$source" == store ]]; then
+              echo "$rid: from the store ($asset, $key)"
+              ./ext/native-store.sh download "$asset" "$RUNNER_TEMP/stored/$rid"
+            elif [[ "$source" == cache ]]; then
+              echo "$rid: from the cache ($key)"
+              cached="$(jq -c --arg p "$rid" '. + [$p]' <<< "$cached")"
             else
               echo "$rid: not cached, will build ($key)"
               missing="$(jq -c --arg p "$rid" '. + [$p]' <<< "$missing")"
@@ -103,17 +108,28 @@ jobs:
           {
             echo "KEYS=$keys"
             echo "ASSETS=$assets"
-            echo "FOUND=$found"
+            echo "CACHED=$cached"
             echo "MISSING=$missing"
             echo "BUILD=$build"
             echo "LINUX_BUILD=$linux_build"
+            echo "STORED=$([[ -d "$RUNNER_TEMP/stored" ]] && echo true || echo false)"
           } >> "$GITHUB_OUTPUT"
 
-  # Platforms found in the store or the cache: to an artifact, and, on the default branch, from the cache into the store
-  found-job:
-    name: "SDL_shadercross: stored or cached"
-    needs: [lookup-job]
-    if: ${{ needs.lookup-job.outputs.found != '[]' }}
+      - name: "Upload the stored builds"
+        if: ${{ steps.lookup.outputs.STORED == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: "SDL_shadercross-native-stored"
+          path: "${{ runner.temp }}/stored"
+          if-no-files-found: error
+
+  # Platforms found only in a cache, such as ones an earlier run of this pull request built: to an artifact each, and, on the default
+  # branch, into the store
+  cached-job:
+    # No matrix values in the name, so a skipped job reads well
+    name: "From the cache"
+    needs: [find-job]
+    if: ${{ needs.find-job.outputs.cached != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -121,29 +137,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.lookup-job.outputs.found) }}
+        rid: ${{ fromJSON(needs.find-job.outputs.cached) }}
     defaults:
       run:
         shell: bash
-    env:
-      GH_TOKEN: ${{ github.token }}
-      RID: ${{ matrix.rid }}
-      ASSET: ${{ fromJSON(needs.lookup-job.outputs.assets)[matrix.rid] }}
     steps:
 
       - name: "Clone Git repository"
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: "From the store"
-        if: ${{ matrix.source == 'store' }}
-        run: ./ext/native-store.sh download "$ASSET" "lib/$RID/SDL_shadercross"
-
-      - name: "From the cache"
-        if: ${{ matrix.source == 'cache' }}
+      - name: "Restore"
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: "lib/${{ matrix.rid }}/SDL_shadercross"
-          key: ${{ fromJSON(needs.lookup-job.outputs.keys)[matrix.rid] }}
+          key: ${{ fromJSON(needs.find-job.outputs.keys)[matrix.rid] }}
           fail-on-cache-miss: true
 
       - name: "Upload"
@@ -153,26 +160,30 @@ jobs:
           path: "lib/${{ matrix.rid }}/SDL_shadercross"
           if-no-files-found: error
 
-      - name: "Into the store"
+      - name: "Put into the store"
         # Only on the default branch: pull requests don't write to the store. The cache was saved from an artifact, and artifacts
         # lose the executable permission; the store's .tar.gz keeps it
-        if: ${{ matrix.source == 'cache' && github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+        if: ${{ github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RID: ${{ matrix.rid }}
+          ASSET: ${{ fromJSON(needs.find-job.outputs.assets)[matrix.rid] }}
         run: |
           [[ -f "lib/$RID/SDL_shadercross/shadercross" ]] && chmod +x "lib/$RID/SDL_shadercross/shadercross"
           ./ext/native-store.sh upload "$ASSET" "lib/$RID/SDL_shadercross"
 
   # Windows and macOS platforms that aren't stored or cached; Linux is built in linux-build-job
   build-job:
-    name: "SDL_shadercross: build"
-    needs: [lookup-job]
-    if: ${{ needs.lookup-job.outputs.build != '[]' }}
+    name: "Build"
+    needs: [find-job]
+    if: ${{ needs.find-job.outputs.build != '[]' }}
     runs-on: ${{ matrix.os }}
     # macOS builds DirectXShaderCompiler from source
     timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.lookup-job.outputs.build) }}
+        include: ${{ fromJSON(needs.find-job.outputs.build) }}
     defaults:
       run:
         shell: bash
@@ -216,9 +227,9 @@ jobs:
 
   # Linux platforms that aren't stored or cached
   linux-build-job:
-    name: "SDL_shadercross: build on Linux"
-    needs: [lookup-job]
-    if: ${{ needs.lookup-job.outputs.linux-build != '[]' }}
+    name: "Build on Linux"
+    needs: [find-job]
+    if: ${{ needs.find-job.outputs.linux-build != '[]' }}
     runs-on: ${{ matrix.os }}
     # Built on an old distribution so the tool runs on newer ones, like native-library.yml
     container: "ubuntu:22.04"
@@ -227,7 +238,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.lookup-job.outputs.linux-build) }}
+        include: ${{ fromJSON(needs.find-job.outputs.linux-build) }}
     defaults:
       run:
         shell: bash
@@ -285,9 +296,9 @@ jobs:
   # Each platform that was built and passed, saved on its own, from Linux, even if another platform failed: to the cache, and on
   # the default branch to the store
   save-job:
-    name: "SDL_shadercross: save"
-    needs: [lookup-job, build-job, linux-build-job]
-    if: ${{ always() && needs.lookup-job.result == 'success' && needs.lookup-job.outputs.missing != '[]' }}
+    name: "Save the builds"
+    needs: [find-job, build-job, linux-build-job]
+    if: ${{ always() && needs.find-job.result == 'success' && needs.find-job.outputs.missing != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -295,7 +306,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        rid: ${{ fromJSON(needs.lookup-job.outputs.missing) }}
+        rid: ${{ fromJSON(needs.find-job.outputs.missing) }}
     steps:
 
       - name: "Clone Git repository"
@@ -315,7 +326,7 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: "lib/${{ matrix.rid }}/SDL_shadercross"
-          key: ${{ fromJSON(needs.lookup-job.outputs.keys)[matrix.rid] }}
+          key: ${{ fromJSON(needs.find-job.outputs.keys)[matrix.rid] }}
 
       - name: "Into the store"
         # Only on the default branch: pull requests don't write to the store. Artifact downloads lose the executable permission
@@ -324,7 +335,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RID: ${{ matrix.rid }}
-          ASSET: ${{ fromJSON(needs.lookup-job.outputs.assets)[matrix.rid] }}
+          ASSET: ${{ fromJSON(needs.find-job.outputs.assets)[matrix.rid] }}
         run: |
           [[ -f "lib/$RID/SDL_shadercross/shadercross" ]] && chmod +x "lib/$RID/SDL_shadercross/shadercross"
           ./ext/native-store.sh upload "$ASSET" "lib/$RID/SDL_shadercross"

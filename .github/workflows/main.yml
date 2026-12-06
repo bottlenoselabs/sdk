@@ -21,9 +21,10 @@ concurrency:
 
 jobs:
 
+  # The solution in src/cs: built from source, with its tests, on each operating system
   build-job:
-    name: "Build"
-    # The consumer games run SDL, so they need the native libraries
+    name: "Solution"
+    # Its tests play games and use the bindings, so they need the native libraries
     needs: [sdl-native-job, ttf-native-job, imgui-native-job, shadercross-native-job, msdf-native-job]
     uses: "./.github/workflows/cs-build.yml"
     with:
@@ -31,53 +32,26 @@ jobs:
       # macOS runners are scarce on GitHub's free plan and can wait for a long time, so pull requests build on Windows and Linux.
       # Pushes to main build on macOS too
       runs-on: ${{ github.event_name == 'pull_request' && '["windows-latest", "ubuntu-latest"]' || '["windows-latest", "ubuntu-latest", "macos-latest"]' }}
-      # Unit tests (src/cs/tests/*.Tests); the consumer script then packs the SDK and checks it
       test: true
       # SDL, SDL_ttf and ImGui for the games, and SDL_shadercross and msdf-atlas-gen for Assetyard
       download-artifacts: "*-native-*"
-      script: |
+      before-build-script-name: "Put the native libraries in lib/, and clone SDL"
+      before-build-script: |
+        # Before the build, which copies them next to the tests and games, so no test is skipped for want of one. Only the tests that
+        # need a GPU are
         ./ext/native-artifacts.sh ./artifacts-download
-
-        # Windows and macOS only run what depends on the operating system: the console, web API and game consumers (NativeAOT,
-        # platform packaging, native libraries). The web app and the templates are the same everywhere, so only Linux runs them
-        if [[ "$RUNNER_OS" == Linux ]]; then export TEST_SCOPE=all; else export TEST_SCOPE=platform; fi
-        ./src/cs/tests/Consumers/test.sh
-
-        # The classes for Blender's modifiers match bindgen/Blender/rna.json. The same everywhere, so only on Linux
-        if [[ "$RUNNER_OS" == Linux ]]; then
-          ./bindgen/Blender/bindgen.sh generate
-          changes="$(git status --porcelain -- src/cs/production/Assetyard/Assetyard.Models3D.Blender/Generated)"
-          [[ -z "$changes" ]] || { echo "Run bindgen/Blender/bindgen.sh generate and commit the result:" >&2; echo "$changes" >&2; exit 1; }
-        fi
-
-        # The engine's cooked shaders, which are committed, match their source. Windows has another build of the shader compiler, so only on Linux
-        if [[ "$RUNNER_OS" == Linux ]]; then
-          for project in DnaEngine.ImGui DnaEngine.Text DnaEngine.UI DnaEngine.Editor; do
-            dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook "./src/cs/production/DnaEngine/$project"
-          done
-          changes="$(git status --porcelain -- src/cs/production/DnaEngine)"
-          [[ -z "$changes" ]] || { echo "Cook the engine's shaders again and commit the result, as CONTRIBUTING.md says:" >&2; echo "$changes" >&2; exit 1; }
-        fi
-
-        # Assetyard as users install it, with this operating system's SDL_shadercross and msdf-atlas-gen
-        ./src/cs/tests/Assetyard/test.sh
-
-        # Cooking a font with msdf-atlas-gen: skipped with the other tests, which run before it's there
-        dotnet test --project ./src/cs/tests/Assetyard.Tool.Tests --configuration Release
-
-        # The tests of ImGui's and SDL_ttf's bindings, of the engine's text, and those that play games: they were skipped with the other tests,
-        # which run before the native libraries are there. Those for games that need a GPU still are
-        dotnet test --project ./src/cs/tests/ImGui.Tests --configuration Release
-        dotnet test --project ./src/cs/tests/SDL.Ttf.Tests --configuration Release
-        dotnet test --project ./src/cs/tests/DnaEngine.Text.Tests --configuration Release
-        # SDL's source has sounds for its examples (src/cs/examples/SDL)
+        # SDL's source has sounds for its examples (src/cs/examples/SDL), which the tests that play games use
         git submodule update --init --depth 1 ext/SDL
-        SDL_VIDEODRIVER=dummy dotnet test --project ./src/cs/tests/DnaEngine.Testing.Tests --configuration Release
+        # The tests and games run SDL without a display
+        echo "SDL_VIDEODRIVER=dummy" >> "$GITHUB_ENV"
+      script-name: "Run Paddles, cook the games' shaders, and check the generated files"
+      script: |
+        # Paddles (src/cs/games) for 600 frames with SDL from source
+        dotnet run --project ./src/cs/games/Paddles --configuration Debug -- --frames 600
 
-        # Paddles (src/cs/games) for 600 frames with SDL from source, without a display, and the games' shaders cooked with Assetyard
-        # from source (the GPU games, Lava, Outpost and Diorama, need a GPU to run). Diorama's model needs Blender, which isn't installed here,
-        # so its shaders are cooked from a copy without the model. They include the uniforms from the game's code
-        SDL_VIDEODRIVER=dummy dotnet run --project ./src/cs/games/Paddles --configuration Debug -- --frames 600
+        # The games' shaders, cooked with Assetyard from source (the GPU games, Lava, Outpost and Diorama, need a GPU to run). Diorama's
+        # model needs Blender, which isn't installed here, so its shaders are cooked from a copy without the model. They include the
+        # uniforms from the game's code
         dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook ./src/cs/games/Lava
         dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook ./src/cs/games/Outpost
         # The examples of SDL's GPU API: they need a GPU to run too
@@ -89,8 +63,121 @@ jobs:
         cp ./src/cs/games/Diorama/ModelUniforms.cs ./artifacts/diorama-shaders/
         dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook ./artifacts/diorama-shaders
 
+        # The rest is the same everywhere, so only on Linux
+        [[ "$RUNNER_OS" == Linux ]] || exit 0
+
+        # The classes for Blender's modifiers match bindgen/Blender/rna.json
+        ./bindgen/Blender/bindgen.sh generate
+        changes="$(git status --porcelain -- src/cs/production/Assetyard/Assetyard.Models3D.Blender/Generated)"
+        [[ -z "$changes" ]] || { echo "Run bindgen/Blender/bindgen.sh generate and commit the result:" >&2; echo "$changes" >&2; exit 1; }
+
+        # The engine's cooked shaders, which are committed, match their source. Windows has another build of the shader compiler
+        for project in DnaEngine.ImGui DnaEngine.Text DnaEngine.UI DnaEngine.Editor; do
+          dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook "./src/cs/production/DnaEngine/$project"
+        done
+        changes="$(git status --porcelain -- src/cs/production/DnaEngine)"
+        [[ -z "$changes" ]] || { echo "Cook the engine's shaders again and commit the result, as CONTRIBUTING.md says:" >&2; echo "$changes" >&2; exit 1; }
+
+  # The SDKs, templates, engine and Assetyard as packages, used the way a project from NuGet uses them, on each operating system. Apart
+  # from the solution's job, so the two run at the same time
+  consumer-tests-job:
+    name: "Consumer tests: ${{ matrix.os }}"
+    needs: [sdl-native-job, ttf-native-job, imgui-native-job, shadercross-native-job, msdf-native-job]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Like the solution's job: macOS only for pushes to main
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-latest", "ubuntu-latest"]' || '["windows-latest", "ubuntu-latest", "macos-latest"]') }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+
+      - name: "Clone Git repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: "Set up .NET"
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: "Download the native libraries"
+        # SDL, SDL_ttf and ImGui for the games, and SDL_shadercross and msdf-atlas-gen for Assetyard
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "*-native-*"
+          path: "./artifacts-download"
+
+      - name: "Put the native libraries in lib/"
+        run: ./ext/native-artifacts.sh ./artifacts-download
+
+      - name: "Pack, and test the SDKs, templates and engine as packages"
+        run: |
+          # Windows and macOS only run what depends on the operating system: the tool, web API and game consumers (NativeAOT, platform
+          # packaging, native libraries). The web app and the templates are the same everywhere, so only Linux runs them
+          if [[ "$RUNNER_OS" == Linux ]]; then export TEST_SCOPE=all; else export TEST_SCOPE=platform; fi
+          ./src/cs/tests/Consumers/test.sh
+
+      - name: "Install Assetyard from its package, and cook"
+        # With this operating system's SDL_shadercross and msdf-atlas-gen, from the packages the step before packed
+        run: ./src/cs/tests/Assetyard/test.sh
+
+  # Every package packed as a release packs it, with every platform's native libraries and tools, and checked
+  packages-job:
+    name: "Packages"
+    needs: [sdl-native-job, ttf-native-job, imgui-native-job, shadercross-native-job, msdf-native-job]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+
+      - name: "Clone Git repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: "Test how the release action finds the next version"
+        run: ./.github/actions/cs-release/version-test.sh
+
+      - name: "Clone SDL"
+        # For its license and version, which are in the bottlenoselabs.SDL.Native package
+        run: git submodule update --init --depth 1 ext/SDL
+
+      - name: "Download the native libraries"
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "*-native-*"
+          path: "./artifacts-download"
+
+      - name: "Put the native libraries in lib/"
+        run: ./ext/native-artifacts.sh ./artifacts-download
+
+      - name: "Pack with the release action, without pushing"
+        id: release
+        uses: "./.github/actions/cs-release"
+        env:
+          # As release.yml: fail without one of the native libraries or tools
+          RequireSdlNativeLibraries: "true"
+          RequireTtfNativeLibraries: "true"
+          RequireImGuiNativeLibraries: "true"
+          RequireShaderCrossTools: "true"
+          RequireMsdfAtlasGenTools: "true"
+        with:
+          path: "./src/cs"
+          push: "false"
+
+      - name: "Check the packages"
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: ./src/cs/tests/Packages/check.sh "$VERSION"
+
+      - name: "Compile a shader in an app with bottlenoselabs.SDL.ShaderCross.Native"
+        run: ./src/cs/tests/ShaderCrossNative/test.sh
+
   game-publish-job:
-    name: "Game publish"
+    name: "Publish the consumer game"
     needs: [sdl-native-job, ttf-native-job]
     uses: "./.github/workflows/cs-game-publish.yml"
     with:
@@ -105,7 +192,7 @@ jobs:
       retention-days: 1
 
   game-publish-check-job:
-    name: "Game publish: run the Linux AppImage"
+    name: "Run the published game (Linux AppImage)"
     needs: [game-publish-job]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -127,144 +214,6 @@ jobs:
           ls -la game
           # No FUSE on runners, so extract and run
           ./game/GameApp.AppImage --appimage-extract-and-run
-
-  release-dry-run-job:
-    name: "Release (dry run)"
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-
-      - name: "Clone Git repository"
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: "Test how the release action finds the next version"
-        run: ./.github/actions/cs-release/version-test.sh
-
-      - name: "Pack with the release action, without pushing"
-        id: release
-        uses: "./.github/actions/cs-release"
-        with:
-          path: "./src/cs"
-          push: "false"
-
-      - name: "Check the packages"
-        shell: bash
-        env:
-          VERSION: ${{ steps.release.outputs.version }}
-        run: |
-          for id in bottlenoselabs.Sdk.Library bottlenoselabs.Sdk.Tool bottlenoselabs.Sdk.Tests bottlenoselabs.Sdk.WebApi bottlenoselabs.Sdk.WebApp bottlenoselabs.Sdk.GameApp bottlenoselabs.Templates bottlenoselabs.DnaEngine bottlenoselabs.DnaEngine.Editor bottlenoselabs.SDL bottlenoselabs.SDL.Native bottlenoselabs.SDL.ShaderCross.Native bottlenoselabs.SDL.Ttf bottlenoselabs.Assetyard bottlenoselabs.Assetyard.linux-x64 bottlenoselabs.Assetyard.Models3D.Blender bottlenoselabs.Assetyard.Shaders; do
-            test -f "./nupkg/$id.$VERSION.nupkg" || { echo "Missing ./nupkg/$id.$VERSION.nupkg" >&2; exit 1; }
-            # The native packages only have code from others, with those licenses
-            [[ "$id" == *.Native ]] || unzip -Z1 "./nupkg/$id.$VERSION.nupkg" | grep -qx "LICENSE" || { echo "$id is missing LICENSE" >&2; exit 1; }
-          done
-
-  assetyard-job:
-    name: "Assetyard"
-    needs: [shadercross-native-job, msdf-native-job]
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-
-      - name: "Clone Git repository"
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: "Setup .NET"
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          global-json-file: global.json
-
-      - name: "Download SDL_shadercross and msdf-atlas-gen"
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: "{SDL_shadercross,msdf-atlas-gen}-native-*"
-          path: "./lib-download"
-
-      - name: "Pack and check"
-        shell: bash
-        run: |
-          ./ext/native-artifacts.sh ./lib-download
-          # Every platform package, each with its own SDL_shadercross and msdf-atlas-gen, as a release packs them
-          dotnet pack src/cs/production/Assetyard/Assetyard.Tool --nologo --verbosity minimal --configuration Release -p:RequireShaderCrossTools=true -p:RequireMsdfAtlasGenTools=true
-          # The library that model scripts use
-          dotnet pack src/cs/production/Assetyard/Assetyard.Models3D.Blender --nologo --verbosity minimal --configuration Release
-          # The library that shaders in C# use
-          dotnet pack src/cs/production/Assetyard/Assetyard.Shaders --nologo --verbosity minimal --configuration Release
-          unzip -Z1 nupkg/bottlenoselabs.Assetyard.Shaders.*.nupkg | grep -qx "analyzers/dotnet/cs/Assetyard.Shaders.Analyzers.dll" || { echo "bottlenoselabs.Assetyard.Shaders is missing its analyzer" >&2; exit 1; }
-          for rid in win-x64 win-arm64 osx-x64 osx-arm64 linux-x64 linux-arm64; do
-            package="$(ls nupkg/bottlenoselabs.Assetyard."$rid".*.nupkg)"
-            tool=shadercross; [[ "$rid" == win-* ]] && tool=shadercross.exe
-            unzip -Z1 "$package" | grep -qx "tools/net11.0/$rid/shadercross/$tool" || { echo "$package is missing shadercross/$tool" >&2; exit 1; }
-            licenses="DirectXShaderCompiler SDL SDL_shadercross SPIRV-Cross"
-            # Not on Windows: DirectXShaderCompiler is Microsoft's build there, with one license
-            [[ "$rid" == win-* ]] || licenses+=" SPIRV-Tools SPIRV-Headers DirectX-Headers"
-            for license in $licenses; do
-              unzip -Z1 "$package" | grep -qx "tools/net11.0/$rid/shadercross/licenses/$license.txt" || { echo "$package is missing the license of $license" >&2; exit 1; }
-            done
-            tool=msdf-atlas-gen; [[ "$rid" == win-* ]] && tool=msdf-atlas-gen.exe
-            unzip -Z1 "$package" | grep -qx "tools/net11.0/$rid/msdf-atlas-gen/$tool" || { echo "$package is missing msdf-atlas-gen/$tool" >&2; exit 1; }
-            for license in msdf-atlas-gen msdfgen FreeType; do
-              unzip -Z1 "$package" | grep -qx "tools/net11.0/$rid/msdf-atlas-gen/licenses/$license.txt" || { echo "$package is missing the license of $license" >&2; exit 1; }
-            done
-            unzip -Z1 "$package" | grep -qx "tools/net11.0/$rid/Licenses/Roslyn.txt" || { echo "$package is missing the license of Roslyn" >&2; exit 1; }
-            unzip -Z1 "$package" | grep -qx "LICENSE" || { echo "$package is missing LICENSE" >&2; exit 1; }
-            echo "$package: $(du -h "$package" | cut -f1)"
-          done
-
-      - name: "Install, cook shaders and fonts, and run model scripts"
-        shell: bash
-        run: ./src/cs/tests/Assetyard/test.sh
-
-  shadercross-native-package-job:
-    name: "SDL_shadercross native package"
-    needs: [sdl-native-job, shadercross-native-job]
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-
-      - name: "Clone Git repository"
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: "Setup .NET"
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          global-json-file: global.json
-
-      - name: "Clone SDL"
-        # For its license and version, which are in the bottlenoselabs.SDL.Native package
-        run: git submodule update --init --depth 1 ext/SDL
-
-      - name: "Download SDL and SDL_shadercross"
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: "{SDL,SDL_shadercross}-native-*"
-          path: "./native-download"
-
-      - name: "Pack and check"
-        shell: bash
-        run: |
-          ./ext/native-artifacts.sh ./native-download
-          dotnet pack src/cs/production/Bindings/SDL.Native --nologo --verbosity minimal --configuration Release -p:RequireSdlNativeLibraries=true
-          dotnet pack src/cs/production/Bindings/SDL.ShaderCross.Native --nologo --verbosity minimal --configuration Release -p:RequireShaderCrossTools=true
-          package="$(ls nupkg/bottlenoselabs.SDL.ShaderCross.Native.*.nupkg)"
-          files="$(unzip -Z1 "$package")"
-          for pair in win-x64:SDL3_shadercross.dll:SDL3.dll win-arm64:SDL3_shadercross.dll:SDL3.dll \
-            osx-x64:libSDL3_shadercross.dylib:libSDL3.dylib osx-arm64:libSDL3_shadercross.dylib:libSDL3.dylib \
-            linux-x64:libSDL3_shadercross.so:libSDL3.so linux-arm64:libSDL3_shadercross.so:libSDL3.so; do
-            IFS=: read -r rid library sdl <<< "$pair"
-            grep -qx "runtimes/$rid/native/$library" <<< "$files" || { echo "$package is missing runtimes/$rid/native/$library" >&2; exit 1; }
-            # SDL comes from bottlenoselabs.SDL.Native, so an app has one
-            ! grep -qx "runtimes/$rid/native/$sdl" <<< "$files" || { echo "$package should not have runtimes/$rid/native/$sdl" >&2; exit 1; }
-            echo "$package: runtimes/$rid/native/$library"
-          done
-          unzip -p "$package" "*.nuspec" | grep -q '<dependency id="bottlenoselabs.SDL.Native"' || { echo "$package should depend on bottlenoselabs.SDL.Native" >&2; exit 1; }
-          for license in DirectXShaderCompiler SDL_shadercross SPIRV-Cross SPIRV-Tools SPIRV-Headers DirectX-Headers; do
-            grep -qx "licenses/$license.txt" <<< "$files" || { echo "$package is missing the license of $license" >&2; exit 1; }
-          done
-          echo "Size: $(du -h "$package" | cut -f1)"
-
-      - name: "Compile a shader in an app"
-        shell: bash
-        run: ./src/cs/tests/ShaderCrossNative/test.sh
 
   sdl-native-job:
     name: "SDL native"
@@ -349,90 +298,3 @@ jobs:
     permissions:
       contents: write # On the default branch, it puts finished builds into the native-builds release (ext/native-store.sh)
       actions: read # It lists the repository's caches, to build only the platforms that aren't stored or cached
-
-  library-packages-job:
-    name: "SDL, SDL_ttf and DnaEngine packages"
-    needs: [sdl-native-job, ttf-native-job, imgui-native-job]
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-
-      - name: "Clone Git repository"
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: "Setup .NET"
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          global-json-file: global.json
-
-      - name: "Clone SDL"
-        # For its license and version, which are in the bottlenoselabs.SDL.Native package
-        run: git submodule update --init --depth 1 ext/SDL
-
-      - name: "Download SDL, SDL_ttf and ImGui native libraries"
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: "{SDL,SDL_ttf,imgui}-native-*"
-          path: "./lib-download"
-
-      - name: "Pack and check"
-        shell: bash
-        run: |
-          ./ext/native-artifacts.sh ./lib-download
-          dotnet pack src/cs/production/Bindings/SDL.Native --nologo --verbosity minimal --configuration Release -p:RequireSdlNativeLibraries=true
-          package="$(ls nupkg/bottlenoselabs.SDL.Native.*.nupkg)"
-          for pair in win-x64:SDL3.dll win-arm64:SDL3.dll osx-x64:libSDL3.dylib osx-arm64:libSDL3.dylib linux-x64:libSDL3.so linux-arm64:libSDL3.so; do
-            rid="${pair%%:*}"
-            file="${pair##*:}"
-            unzip -l "$package" | grep -q " runtimes/$rid/native/$file$" || { echo "$package is missing runtimes/$rid/native/$file" >&2; exit 1; }
-            echo "$package: runtimes/$rid/native/$file"
-          done
-          unzip -p "$package" "*.nuspec" | grep -q '<license type="expression">Zlib</license>' || { echo "$package should have the Zlib license" >&2; exit 1; }
-          unzip -Z1 "$package" | grep -qx "SDL-LICENSE.txt" || { echo "$package is missing SDL-LICENSE.txt" >&2; exit 1; }
-          unzip -p "$package" "*.nuspec" | grep -qE "The native SDL [0-9]+\.[0-9]+\.[0-9]+ library" || { echo "$package should have SDL's version in its description" >&2; exit 1; }
-
-          dotnet pack src/cs/production/Bindings/SDL.Ttf --nologo --verbosity minimal --configuration Release -p:RequireTtfNativeLibraries=true
-          package="$(ls nupkg/bottlenoselabs.SDL.Ttf.*.nupkg)"
-          files="$(unzip -Z1 "$package")"
-          for file in win-x64/native/SDL3_ttf.dll win-arm64/native/SDL3_ttf.dll osx-x64/native/libSDL3_ttf.dylib osx-arm64/native/libSDL3_ttf.dylib linux-x64/native/libSDL3_ttf.so linux-arm64/native/libSDL3_ttf.so; do
-            grep -qx "runtimes/$file" <<< "$files" || { echo "$package is missing runtimes/$file" >&2; exit 1; }
-            echo "$package: runtimes/$file"
-          done
-          for file in LICENSE licenses/SDL_ttf.txt licenses/FreeType.txt licenses/HarfBuzz.txt licenses/PlutoSVG.txt licenses/PlutoVG.txt; do
-            grep -qx "$file" <<< "$files" || { echo "$package is missing $file" >&2; exit 1; }
-          done
-          [[ "$(unzip -p "$package" "*.nuspec" | grep -o '<dependency id="[^"]*"')" == '<dependency id="bottlenoselabs.SDL"' ]] || { echo "$package should depend on bottlenoselabs.SDL only" >&2; exit 1; }
-
-          dotnet pack src/cs/production/Bindings/SDL --nologo --verbosity minimal --configuration Release
-          package="$(ls nupkg/bottlenoselabs.SDL.[0-9]*.nupkg)"
-          files="$(unzip -Z1 "$package")"
-          # Only the bindings, with the types that all bindings share
-          [[ "$(grep "^lib/.*\.dll$" <<< "$files")" == "lib/net11.0/SDL.dll" ]] || { echo "$package should only have SDL.dll" >&2; exit 1; }
-          [[ "$(unzip -p "$package" "*.nuspec" | grep -o '<dependency id="[^"]*"')" == '<dependency id="bottlenoselabs.SDL.Native"' ]] || { echo "$package should depend on bottlenoselabs.SDL.Native only" >&2; exit 1; }
-
-          dotnet pack src/cs/production/DnaEngine/Package --nologo --verbosity minimal --configuration Release -p:RequireImGuiNativeLibraries=true
-          package="$(ls nupkg/bottlenoselabs.DnaEngine.[0-9]*.nupkg)"
-          files="$(unzip -Z1 "$package")"
-          for file in win-x64/native/dcimgui.dll win-arm64/native/dcimgui.dll osx-x64/native/libdcimgui.dylib osx-arm64/native/libdcimgui.dylib linux-x64/native/libdcimgui.so linux-arm64/native/libdcimgui.so; do
-            grep -qx "runtimes/$file" <<< "$files" || { echo "$package is missing runtimes/$file" >&2; exit 1; }
-            echo "$package: runtimes/$file"
-          done
-          for assembly in DnaEngine DnaEngine.Text DnaEngine.UI DnaEngine.ImGui DnaEngine.Models3D.Gltf DnaEngine.Testing ImGui; do
-            for file in "lib/net11.0/$assembly.dll" "lib/net11.0/$assembly.xml"; do
-              grep -qxF "$file" <<< "$files" || { echo "$package is missing $file" >&2; exit 1; }
-            done
-          done
-          # The bindings of SDL and SDL_ttf are packages of their own, and the only ones it depends on
-          [[ "$(grep -c "^lib/.*\.dll$" <<< "$files")" == "7" ]] || { echo "$package should have 7 assemblies" >&2; exit 1; }
-          [[ "$(unzip -p "$package" "*.nuspec" | grep -o '<dependency id="[^"]*"' | sort | tr '\n' ' ')" == '<dependency id="bottlenoselabs.SDL" <dependency id="bottlenoselabs.SDL.Ttf" ' ]] || { echo "$package should depend on bottlenoselabs.SDL and bottlenoselabs.SDL.Ttf only" >&2; exit 1; }
-          # The source generators, for [GpuVertex]
-          grep -qx "analyzers/dotnet/cs/DnaEngine.SourceGenerators.dll" <<< "$files" || { echo "$package is missing its source generators" >&2; exit 1; }
-          for license in LICENSE ImGui-LICENSE.txt; do
-            grep -qx "$license" <<< "$files" || { echo "$package is missing $license" >&2; exit 1; }
-          done
-
-          dotnet pack src/cs/production/DnaEngine/DnaEngine.Editor --nologo --verbosity minimal --configuration Release
-          package="$(ls nupkg/bottlenoselabs.DnaEngine.Editor.*.nupkg)"
-          files="$(unzip -Z1 "$package")"
-          [[ "$(grep "^lib/.*\.dll$" <<< "$files")" == "lib/net11.0/DnaEngine.Editor.dll" ]] || { echo "$package should only have DnaEngine.Editor.dll" >&2; exit 1; }
-          [[ "$(unzip -p "$package" "*.nuspec" | grep -o '<dependency id="[^"]*"')" == '<dependency id="bottlenoselabs.DnaEngine"' ]] || { echo "$package should depend on bottlenoselabs.DnaEngine only" >&2; exit 1; }

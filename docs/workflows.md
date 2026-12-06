@@ -40,7 +40,12 @@ jobs:
 | `runs-on` | `["windows-latest", "ubuntu-latest", "macos-latest"]` | JSON array of runner labels; one job runs on each |
 | `global-json-file` | `global.json` | The `global.json` that pins the .NET SDK version |
 | `test` | `true` | Run `dotnet test` after the build. Set to `false` while the solution has no test projects |
+| `download-artifacts` | | Name pattern of artifacts from earlier jobs of the same workflow run to download first, such as native libraries; each goes in its own folder under `download-path` |
+| `download-path` | `./artifacts-download` | Folder to download them into, from the repository root |
+| `before-build-script` | | Bash commands to run before cooking assets and building, from the repository root, such as putting native libraries in place. To set environment variables for the build and tests, write them to `$GITHUB_ENV` |
+| `before-build-script-name` | `Before the build` | The name of its step |
 | `script` | | Bash commands to run after the build and tests, from the repository root |
+| `script-name` | `After the tests` | The name of its step |
 
 ## cs-game-publish.yml
 
