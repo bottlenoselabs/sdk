@@ -96,6 +96,7 @@ src/cs/
   tests/Consumers/       Test projects that use the packed SDKs, and test.sh
   tests/Assetyard/       Raw assets for Assetyard to cook, and test.sh, which installs the packed tool and runs it
   tests/ShaderCrossNative/  An app that compiles a shader with the packed SDL.ShaderCross.Native, and test.sh
+  tests/Packages/        check.sh, which checks that the packages have what a release needs
 docs/                    Documentation
 ```
 
@@ -202,7 +203,13 @@ When you add or change a setting, add a check for it to `Directory.Build.targets
 
 Unit tests, for SDL, its source generators and the 3D model libraries, run with `dotnet test` from `src/cs`. CI runs them after the build. They also play the games, without showing a window: see [Testing games](#testing-games).
 
-CI runs the script on Windows and Linux for every pull request, and on macOS too after a merge to `main`: macOS runners are scarce on GitHub's free plan and pull requests could wait for one for a long time. Windows and macOS run it with `TEST_SCOPE=platform`, which only runs what depends on the operating system (the tool, web API and game consumers: NativeAOT, platform packaging and native libraries); the web app and the templates are the same on every operating system, so only Linux runs them. Every operating system also runs `src/cs/tests/Assetyard/test.sh`, with its own SDL_shadercross. CI publishes the game consumer with `cs-game-publish.yml` on Linux and runs the AppImage it produces. Pull requests that only change docs (`*.md`, `docs/`) skip CI. If a macOS job on `main` is cancelled because no runner picked it up, rerun the failed jobs later.
+CI (`.github/workflows/main.yml`) runs on Windows and Linux for every pull request, and on macOS too after a merge to `main`: macOS runners are scarce on GitHub's free plan and pull requests could wait for one for a long time. Pull requests that only change docs (`*.md`, `docs/`) skip it. If a macOS job on `main` is cancelled because no runner picked it up, rerun the failed jobs later. Its jobs:
+
+- **Solution**: builds `src/cs` and runs its tests, with the native libraries in `lib/` first, so only the tests that need a GPU are skipped. Then it runs Paddles and cooks the games' shaders, and on Linux checks that the generated files and the engine's cooked shaders are up to date.
+- **Consumer tests**: runs the script above, then `src/cs/tests/Assetyard/test.sh`, with this operating system's SDL_shadercross. Windows and macOS run the script with `TEST_SCOPE=platform`, which only runs what depends on the operating system (the tool, web API and game consumers: NativeAOT, platform packaging and native libraries); the web app and the templates are the same on every operating system, so only Linux runs them.
+- **Packages**: packs every package with the release action, as a release does, with every platform's native libraries and tools, then checks them with `src/cs/tests/Packages/check.sh` and runs `src/cs/tests/ShaderCrossNative/test.sh`.
+- **Publish the consumer game**: publishes the game consumer with `cs-game-publish.yml` on Linux, and runs the AppImage it produces.
+- **SDL native** and the other native libraries: see [SDL](#sdl).
 
 To lint workflows, use [actionlint](https://github.com/rhysd/actionlint).
 
@@ -262,7 +269,7 @@ git submodule update --init --depth 1 ext/SDL
 
 Build the native library for your computer with `ext/build-sdl.sh`. It writes `lib/<runtime identifier>/SDL/` (for example `lib/osx-arm64/SDL/libSDL3.dylib`), which `SDL.Native` packs as `runtimes/<runtime identifier>/native/`. Platforms you haven't built are left out of a local package. You need CMake and a C compiler; on Linux, also [SDL's development packages](https://wiki.libsdl.org/SDL3/README-linux).
 
-In CI, `.github/workflows/native-library.yml` builds all six platforms of SDL, of [SDL_ttf](#sdl_ttf), of [ImGui](#imgui) and of [msdf-atlas-gen](#msdf-atlas-gen), each only when its inputs change: the submodule's commit and the files it's built with. A finished build comes from the store (below), then an Actions cache, and only then a build. Both are read and written on Linux, so a stored or cached platform doesn't wait for a Windows or macOS runner. Each build is an artifact named after its folder and runtime identifier, such as `SDL_ttf-native-linux-x64`, and jobs that need one download it and put it back in its folder with `ext/native-artifacts.sh`.
+In CI, `.github/workflows/native-library.yml` builds all six platforms of SDL, of [SDL_ttf](#sdl_ttf), of [ImGui](#imgui) and of [msdf-atlas-gen](#msdf-atlas-gen), each only when its inputs change: the submodule's commit and the files it's built with. A finished build comes from the store (below), then an Actions cache, and only then a build. Both are read and written on Linux, so a stored or cached platform doesn't wait for a Windows or macOS runner. Each build is an artifact named after its folder and runtime identifier, such as `SDL_ttf-native-linux-x64`; the platforms that came from the store are downloaded together, into one artifact such as `SDL_ttf-native-stored`. Jobs that need them download them and put them back in their folders with `ext/native-artifacts.sh`.
 
 Every game references `bottlenoselabs.DnaEngine`, which brings SDL, and the test game also uses SDL_ttf, so `src/cs/tests/Consumers/test.sh` needs your computer's SDL, SDL_ttf and ImGui libraries in `lib/`: run `ext/build-sdl.sh`, `ext/build-ttf.sh` and `ext/build-imgui.sh` once first. The test games run SDL with its dummy video driver, so no window opens.
 
@@ -448,7 +455,7 @@ Assetyard's README explains how games use it.
 
 It's packed as one package per platform, plus a small one that points to them, so `dotnet tool install` downloads only the user's platform. Each platform package carries that platform's SDL_shadercross and msdf-atlas-gen from `lib/<runtime identifier>/`, in `shadercross/` and `msdf-atlas-gen/` next to the tool. The packages are framework-dependent, so all six pack on any computer: a local pack only has the tools for the platforms in `lib/`, and releases set `RequireShaderCrossTools` and `RequireMsdfAtlasGenTools` to fail unless every package has its own.
 
-To try it from source, build it and run `dotnet artifacts/bin/Assetyard.Tool/debug/Assetyard.dll cook <folder>`. To try it as users install it, pack it and run `src/cs/tests/Assetyard/test.sh`, which CI also runs for Linux x64. CI has no Blender, so it only runs the model scripts, and skips cooking them: run the script on a computer with Blender after changing that.
+To try it from source, build it and run `dotnet artifacts/bin/Assetyard.Tool/debug/Assetyard.dll cook <folder>`. To try it as users install it, pack it and run `src/cs/tests/Assetyard/test.sh`, which CI also runs on each operating system. CI has no Blender, so it only runs the model scripts, and skips cooking them: run the script on a computer with Blender after changing that.
 
 ```bash
 ext/build-shadercross.sh                          # Once: SDL_shadercross for this computer, in lib/<runtime identifier>/SDL_shadercross/
