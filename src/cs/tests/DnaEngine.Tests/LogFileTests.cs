@@ -1,0 +1,425 @@
+// Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
+
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.Logging;
+
+namespace bottlenoselabs.DnaEngine.Tests;
+
+/// <summary>
+///     The file that an application writes what it logs to.
+/// </summary>
+public sealed partial class LogFileTests : IDisposable
+{
+    private readonly string _directory = Path.Combine(Path.GetTempPath(), $"dnaengine-logs-{Guid.NewGuid():N}");
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_directory))
+        {
+            Directory.Delete(_directory, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(LogLevel.Trace, "trce")]
+    [InlineData(LogLevel.Debug, "dbug")]
+    [InlineData(LogLevel.Information, "info")]
+    [InlineData(LogLevel.Warning, "warn")]
+    [InlineData(LogLevel.Error, "fail")]
+    [InlineData(LogLevel.Critical, "crit")]
+    public void AMessageHasItsTimeLevelAndCategory(LogLevel level, string levelName)
+    {
+        using var file = LogFile.Create(_directory, "Game");
+        file.Write(level, "Game.Level", "The door is stuck.");
+
+        Assert.Matches(@"^Game_\d{4}-\d\d-\d\d_\d\d-\d\d-\d\dZ_\d+\.log$", Path.GetFileName(file.FilePath));
+        Assert.Matches($@"^\d\d:\d\d:\d\d\.\d\d\d {levelName} Game\.Level: The door is stuck\.$", Assert.Single(ReadLines(file)));
+    }
+
+    [Fact]
+    public void LinesAfterTheFirstAreIndented()
+    {
+        // As those of a stack trace, so that every line that starts with a time is a message
+        using var file = LogFile.Create(_directory, "Game");
+        file.Write(LogLevel.Error, "Game", "It failed:\r\nfirst\n\nsecond\n", new InvalidOperationException("Why."));
+
+        // An empty line stays empty
+        var lines = ReadLines(file);
+        Assert.EndsWith(" fail Game: It failed:", lines[0], StringComparison.Ordinal);
+        Assert.Equal(["    first", string.Empty, "    second", "    System.InvalidOperationException: Why."], lines[1..]);
+    }
+
+    [Fact]
+    public void TheHeaderIsFirstWithoutATime()
+    {
+        using var file = LogFile.Create(_directory, "Game");
+        file.WriteHeader("Application: Game 1.0\nMemory: 1 MB");
+        file.Write(LogLevel.Information, "Game", "Started.");
+
+        var lines = ReadLines(file);
+        Assert.Equal(["Application: Game 1.0", "Memory: 1 MB", string.Empty], lines[..3]);
+        Assert.EndsWith(" info Game: Started.", lines[3], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TextThatIsNotLatinIsWrittenAsItIs()
+    {
+        // More than fits in what's written at once, so that it's also right where one part ends
+        var message = string.Concat(Enumerable.Repeat("Żółć 日本語 🎮.", 1000));
+        using var file = LogFile.Create(_directory, "Game");
+        file.Write(LogLevel.Information, "Game", message);
+
+        // Not Assert.EndsWith: what it shows of a long text that's different can end in half of a character
+        var line = Assert.Single(ReadLines(file));
+        Assert.True(line.EndsWith($" info Game: {message}", StringComparison.Ordinal), "The text isn't as it was written.");
+    }
+
+    [Fact]
+    public void TheFolderKeepsTheNewestFilesOfTheApplication()
+    {
+        Directory.CreateDirectory(_directory);
+        var old = Enumerable.Range(1, 12).Select(day => $"Game_2020-01-{day:D2}_00-00-00Z_1.log").ToArray();
+
+        // Not the application's: a note, and logs of applications whose names start with or have its name
+        string[] others = ["Game_notes.log", "Game_Two_2020-01-01_00-00-00Z_1.log", "Other_Game_2020-01-01_00-00-00Z_1.log", "Game.sav"];
+        foreach (var name in old.Concat(others))
+        {
+            File.WriteAllText(Path.Combine(_directory, name), "Old.");
+        }
+
+        using var file = LogFile.Create(_directory, "Game");
+
+        // 10 with the new one
+        var kept = Directory.EnumerateFiles(_directory).Select(Path.GetFileName).Order(StringComparer.Ordinal).ToArray();
+        string?[] expected = [.. old[3..], Path.GetFileName(file.FilePath), .. others];
+        Assert.Equal(expected.Order(StringComparer.Ordinal), kept);
+    }
+
+    [Fact]
+    public void TwoInOneSecondHaveTheirOwnFiles()
+    {
+        using var first = LogFile.Create(_directory, "Game");
+        using var second = LogFile.Create(_directory, "Game");
+        first.Write(LogLevel.Information, "Game", "First.");
+        second.Write(LogLevel.Information, "Game", "Second.");
+
+        Assert.NotEqual(first.FilePath, second.FilePath);
+        Assert.EndsWith("First.", Assert.Single(ReadLines(first)), StringComparison.Ordinal);
+        Assert.EndsWith("Second.", Assert.Single(ReadLines(second)), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AFullFileOnlyGetsAnUnhandledException()
+    {
+        // An application that logs in every frame doesn't fill the disk of who plays it
+        using var file = LogFile.Create(_directory, "Game", maximumSize: 500);
+        for (var i = 0; i < 100; i++)
+        {
+            file.Write(LogLevel.Warning, "Game", "The same thing in every frame.");
+        }
+
+        var lines = ReadLines(file);
+        Assert.False(file.IsOpen);
+        Assert.InRange(lines.Length, 2, 20);
+        Assert.EndsWith(" warn Game: The same thing in every frame.", lines[^2], StringComparison.Ordinal);
+        Assert.Contains(" warn DnaEngine: The log file is full.", lines[^1], StringComparison.Ordinal);
+
+        file.WriteUnhandledException(new InvalidOperationException("Why it ended."));
+        var linesAfter = ReadLines(file);
+        Assert.Equal(lines.Length + 2, linesAfter.Length);
+        Assert.EndsWith(" crit DnaEngine: Unhandled exception. The application ends.", linesAfter[^2], StringComparison.Ordinal);
+        Assert.Equal("    System.InvalidOperationException: Why it ended.", linesAfter[^1]);
+    }
+
+    [Fact]
+    public void TheLastLineSaysThatTheApplicationExited()
+    {
+        var file = LogFile.Create(_directory, "Game");
+        file.Write(LogLevel.Information, "Game", "Playing.");
+        file.Dispose();
+
+        Assert.EndsWith(" info DnaEngine: The application exited.", ReadLines(file)[^1], StringComparison.Ordinal);
+
+        // Twice, as by the application and by the logger factory that the file was added to. And nothing is written after it
+        file.Dispose();
+        file.Write(LogLevel.Information, "Game", "Too late.");
+        file.WriteUnhandledException(new InvalidOperationException("Too late."));
+        Assert.Equal(2, ReadLines(file).Length);
+    }
+
+    [Fact]
+    public void AnApplicationThatAnExceptionEndedDidNotExit()
+    {
+        var file = LogFile.Create(_directory, "Game");
+        file.WriteUnhandledException(Throw());
+        file.Dispose();
+
+        var lines = ReadLines(file);
+        Assert.EndsWith(" crit DnaEngine: Unhandled exception. The application ends.", lines[0], StringComparison.Ordinal);
+        Assert.Equal("    System.InvalidOperationException: Why it ended.", lines[1]);
+        Assert.Contains(lines, line => line.StartsWith("       at ", StringComparison.Ordinal) && line.Contains(nameof(Throw), StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, line => line.Contains("exited", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void MessagesMakeNoGarbage(bool isThroughMicrosoftsFactory)
+    {
+        // A message in a frame only costs its own string, which is the logger's. Also with Microsoft's logger factory, as a game has it
+        using var file = LogFile.Create(_directory, "Game");
+        using var factory = LoggerFactory.Create(static _ => { });
+        factory.AddProvider(file);
+        var logger = isThroughMicrosoftsFactory ? factory.CreateLogger("Game") : file.CreateLogger("Game");
+        const string Message = "A message of a frame, with more than Latin: 日本語.";
+
+        // Once for what .NET makes the first times
+        WriteMany(logger, Message);
+        var start = GC.GetAllocatedBytesForCurrentThread();
+        WriteMany(logger, Message);
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - start);
+        Assert.Equal(2000, ReadLines(file).Length);
+    }
+
+    [Fact]
+    public void ThreadsDontMixTheirMessages()
+    {
+        // SDL logs from any thread
+        using var file = LogFile.Create(_directory, "Game");
+        var threads = Enumerable.Range(0, 8).Select(thread => new Thread(() =>
+        {
+            for (var i = 0; i < 250; i++)
+            {
+                file.Write(LogLevel.Information, "Game", string.Create(CultureInfo.InvariantCulture, $"Thread {thread} says {i}."));
+            }
+        })).ToArray();
+        Array.ForEach(threads, static thread => thread.Start());
+        Array.ForEach(threads, static thread => thread.Join());
+
+        var messages = ReadLines(file).Select(line => MessageOfAThread().Match(line)).ToArray();
+        Assert.All(messages, static message => Assert.True(message.Success));
+        Assert.Equal(2000, messages.Select(static message => message.Value).Distinct().Count());
+    }
+
+    [Fact]
+    public void TheLoggerOfMicrosoftsFactoryWritesWhatTheFactoryLetsThrough()
+    {
+        // As a game does: the factory has the console, and the engine adds the file
+        using var factory = LoggerFactory.Create(static _ => { });
+        var before = factory.CreateLogger("Before");
+        using var file = LogFile.Create(_directory, "Game");
+        factory.AddProvider(file);
+        var after = factory.CreateLogger("After");
+
+        Log(before, LogLevel.Information, "From a logger that was there already.");
+        Log(after, LogLevel.Debug, "Not this, unless the factory says so.");
+        Log(after, LogLevel.Error, "From a new logger.", new InvalidOperationException("Why."));
+
+        var lines = ReadLines(file);
+        Assert.Equal(3, lines.Length);
+        Assert.EndsWith(" info Before: From a logger that was there already.", lines[0], StringComparison.Ordinal);
+        Assert.EndsWith(" fail After: From a new logger.", lines[1], StringComparison.Ordinal);
+        Assert.Equal("    System.InvalidOperationException: Why.", lines[2]);
+
+        // The factory closes what was added to it
+        factory.Dispose();
+        Assert.False(file.IsOpen);
+    }
+
+    [Fact]
+    public void TheFilesOwnFactoryWritesInformationAndMoreSevere()
+    {
+        // For an application without a logger factory
+        using var file = LogFile.Create(_directory, "Game");
+        var logger = file.LoggerFactory.CreateLogger("Game");
+        Log(logger, LogLevel.Debug, "Not this.");
+        Log(logger, LogLevel.Information, "This.");
+        Log(logger, LogLevel.None, "Not this either.");
+
+        Assert.False(logger.IsEnabled(LogLevel.Debug));
+        Assert.EndsWith(" info Game: This.", Assert.Single(ReadLines(file)), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnApplicationWritesWhatItRunsOnAndWhatItLogs()
+    {
+        using var options = new ApplicationOptions { IsEnabledLogFile = true, LogDirectory = _directory };
+        var game = new Game(options);
+        Log(game.Logger, LogLevel.Warning, "The door is stuck.");
+        Log(game.Logger, LogLevel.Debug, "Not this.");
+        var path = game.LogFilePath;
+        game.Dispose();
+
+        // Named after the project, which is this one for a test
+        Assert.Equal(_directory, Path.GetDirectoryName(path));
+        Assert.StartsWith("DnaEngine.Tests_", Path.GetFileName(path), StringComparison.Ordinal);
+        var lines = File.ReadAllLines(path!);
+        string[] header = ["Application: DnaEngine.Tests ", "Started: ", "Engine: DNA Engine ", "Operating system: ", "Processor: ", "Memory: "];
+        Assert.All(header.Zip(lines), static pair => Assert.StartsWith(pair.First, pair.Second, StringComparison.Ordinal));
+        Assert.Equal(string.Empty, lines[header.Length]);
+        Assert.EndsWith(" warn bottlenoselabs.DnaEngine.Application: The door is stuck.", lines[header.Length + 1], StringComparison.Ordinal);
+        Assert.EndsWith(" info DnaEngine: The application exited.", lines[header.Length + 2], StringComparison.Ordinal);
+        Assert.Equal(header.Length + 3, lines.Length);
+    }
+
+    [Fact]
+    public void AnApplicationAddsTheFileToItsLoggerFactory()
+    {
+        // So that the file also has what the game logs with loggers of its own
+        using var factory = new ListLoggerFactory();
+        using var options = new ApplicationOptions { LoggerFactory = factory, IsEnabledLogFile = true, LogDirectory = _directory };
+        using var game = new Game(options);
+
+        var file = Assert.IsType<LogFile>(Assert.Single(factory.Providers));
+        Assert.Equal(game.LogFilePath, file.FilePath);
+        Assert.Empty(factory.Messages);
+    }
+
+    [Fact]
+    public void AnApplicationHasNoFileWhenItsOff()
+    {
+        using var options = new ApplicationOptions { IsEnabledLogFile = false, LogDirectory = _directory };
+        using var game = new Game(options);
+
+        Assert.Null(game.LogFilePath);
+        Assert.False(Directory.Exists(_directory));
+    }
+
+    [Fact]
+    public void AnApplicationGoesOnWithoutAFileThatCantBeCreated()
+    {
+        // Such as on a disk that's read-only: here, a folder inside a file
+        Directory.CreateDirectory(_directory);
+        var notAFolder = Path.Combine(_directory, "File");
+        File.WriteAllText(notAFolder, "Not a folder.");
+        using var factory = new ListLoggerFactory();
+        using var options = new ApplicationOptions { LoggerFactory = factory, IsEnabledLogFile = true, LogDirectory = Path.Combine(notAFolder, "Logs") };
+        using var game = new Game(options);
+
+        Assert.Null(game.LogFilePath);
+        Assert.Empty(factory.Providers);
+        Assert.StartsWith("The log file couldn't be created.", Assert.Single(factory.Messages), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheUsersFolderIsWhereTheOperatingSystemHasIt()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        string root;
+        if (OperatingSystem.IsWindows())
+        {
+            root = Environment.GetEnvironmentVariable("APPDATA")!;
+        }
+        else if (OperatingSystem.IsMacOS())
+        {
+            root = Path.Combine(home, "Library", "Application Support");
+        }
+        else
+        {
+            root = Environment.GetEnvironmentVariable("XDG_DATA_HOME") is { Length: > 0 } data ? data : Path.Combine(home, ".local", "share");
+        }
+
+        Assert.Equal(Path.Combine(root, "Studio", "Game"), Application.GetUserDirectory("Studio", "Game"));
+        Assert.Equal(Path.Combine(root, "Game"), Application.GetUserDirectory(null, "Game"));
+    }
+
+    [Theory]
+    [InlineData("My Game", "My Game")]
+    [InlineData(" Game: Part 2? ", "Game_ Part 2_")]
+    [InlineData("A/B\\C", "A_B_C")]
+    [InlineData("Studio Inc.", "Studio Inc")]
+    [InlineData("...", "Application")]
+    public void NamesOfFoldersAndFilesAreTheSameOnEveryOperatingSystem(string name, string fileName)
+    {
+        Assert.Equal(fileName, Application.ToFileName(name));
+    }
+
+    // While the file is open, as someone who looks at it while the game runs
+    private static string[] ReadLines(LogFile file)
+    {
+        using var stream = new FileStream(file.FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd().Split('\n', StringSplitOptions.None)[..^1];
+    }
+
+    private static void WriteMany(ILogger logger, string message)
+    {
+        for (var i = 0; i < 1000; i++)
+        {
+            logger.Log(LogLevel.Warning, default, message, null, static (state, _) => state);
+        }
+    }
+
+    private static void Log(
+        ILogger logger,
+        LogLevel level,
+        string message,
+        Exception? exception = null)
+    {
+        logger.Log(level, default, message, exception, static (state, _) => state);
+    }
+
+    // Thrown, so that it has a stack trace
+    private static InvalidOperationException Throw()
+    {
+        try
+        {
+            throw new InvalidOperationException("Why it ended.");
+        }
+        catch (InvalidOperationException e)
+        {
+            return e;
+        }
+    }
+
+    [GeneratedRegex(@"^\d\d:\d\d:\d\d\.\d\d\d info Game: Thread \d says \d+\.$")]
+    private static partial Regex MessageOfAThread();
+
+    private sealed class Game(ApplicationOptions options) : Application(options);
+
+    private sealed class ListLoggerFactory : ILoggerFactory, ILogger
+    {
+        public List<ILoggerProvider> Providers { get; } = [];
+
+        public ConcurrentQueue<string> Messages { get; } = [];
+
+        public ILogger CreateLogger(string categoryName)
+        {
+            return this;
+        }
+
+        public void AddProvider(ILoggerProvider provider)
+        {
+            Providers.Add(provider);
+        }
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull
+        {
+            return null;
+        }
+
+        public bool IsEnabled(LogLevel logLevel)
+        {
+            return true;
+        }
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            Messages.Enqueue(formatter(state, exception));
+        }
+
+        public void Dispose()
+        {
+        }
+    }
+}

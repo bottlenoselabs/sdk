@@ -60,7 +60,53 @@ if (game.FramesDrawn != TestGame.FramesToDraw)
     return 1;
 }
 
+// The engine's log file is closed with the game. GameTests runs the game too, and a game that a test runs has none
+var isTesting = game.IsTesting;
+var logFilePath = game.LogFilePath;
+game.Dispose();
+if (isTesting ? logFilePath != null : !IsLogFileRight(logFilePath))
+{
+    Console.Error.WriteLine($"The game's log file is wrong: {logFilePath ?? "none"}.");
+    return 1;
+}
+
 return 0;
+
+// The log file of this run is in Logs, in the folder for whoever runs the game that's named after the project, and says what ran and
+// that it exited. It's deleted, with the two folders if they're empty, so that nothing is left behind on the computer of who runs this
+static bool IsLogFileRight(string? path)
+{
+    if (path == null)
+    {
+        Console.Error.WriteLine("The game has no log file.");
+        return false;
+    }
+
+    var directory = Path.GetDirectoryName(path)!;
+    var gameDirectory = Path.GetDirectoryName(directory)!;
+    var text = File.ReadAllText(path);
+    File.Delete(path);
+    foreach (var folder in new[] { directory, gameDirectory })
+    {
+        if (!Directory.EnumerateFileSystemEntries(folder).Any())
+        {
+            Directory.Delete(folder);
+        }
+    }
+
+    var isInTheGamesFolder = Path.GetFileName(directory) == "Logs" && Path.GetFileName(gameDirectory) == "GameApp";
+    var hasTheRun = text.StartsWith("Application: GameApp ", StringComparison.Ordinal) &&
+                    text.Contains(" info DnaEngine: 2D renderer: ", StringComparison.Ordinal) &&
+                    text.TrimEnd().EndsWith(" info DnaEngine: The application exited.", StringComparison.Ordinal);
+    if (!isInTheGamesFolder || !hasTheRun)
+    {
+        Console.Error.WriteLine($"The log file {path} isn't where or what it should be:\n{text}");
+        return false;
+    }
+
+    Console.WriteLine($"Log file: {Path.Combine("GameApp", "Logs", Path.GetFileName(path))}");
+    return true;
+}
 
 /// <summary>
 ///     Opens a window, draws <see cref="FramesToDraw" /> frames, and exits.

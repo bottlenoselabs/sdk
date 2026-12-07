@@ -99,7 +99,7 @@ The same input gives the same game, as long as the game only depends on its inpu
   ```
 
 - **Other threads:** what they finish arrives in another frame each time. In tests, wait for it, such as for a level that's loaded in the background.
-- **Saved games and settings:** check `Application.IsTesting` to leave those of whoever runs the test alone.
+- **Saved games and settings:** check `Application.IsTesting` to leave those of whoever runs the test alone. The engine does so for its [log file](games.md#log-files): a game that a test runs has none.
 
 In the test:
 

@@ -53,7 +53,7 @@ sealed class Game : Application
 }
 ```
 
-Nothing is logged unless you give `ApplicationOptions` a `LoggerFactory`. The [`bl-game` template](getting-started.md) logs to the console with the `Microsoft.Extensions.Logging.Console` package.
+What the game and the engine log goes to a [log file](#log-files). To see it while the game runs too, give `ApplicationOptions` a `LoggerFactory`. The [`bl-game` template](getting-started.md) logs to the console with the `Microsoft.Extensions.Logging.Console` package.
 
 SDL's own messages go to the same loggers, named after SDL's log categories: `SDL.Video`, `SDL.Render`, `SDL.Input`, and so on. By default only its warnings and errors are logged. To see more, such as which video and render backends SDL chose, set `SdlLogLevel` on `ApplicationOptions` (for example to `LogLevel.Debug`) and let your logger show that level too. SDL's `SDL_LOGGING` environment variable, for example `SDL_LOGGING='*=info'`, wins over `SdlLogLevel` when set.
 
@@ -204,6 +204,73 @@ In Debug, the game runs on the JIT with a console window, so `Console.WriteLine`
 ```bash
 dotnet run --project ./src/cs/MyGame
 ```
+
+## Log files
+
+Each time a game runs, it writes a log file, so that you can find out what happened on someone else's computer, such as in a play test. The file has:
+
+- **What the game runs on:** its version, the operating system, the processor, the memory, the displays and the GPU.
+- **What the game and the engine log,** with the time since the game started. That's what's `Information` and more severe, unless the game's `LoggerFactory` says otherwise.
+- **How it ended:** the exception that ended the game, with its stack trace, or that the game exited. A file without either is of a game that crashed in native code, or that was stopped.
+
+```text
+Application: MyGame 1.2.0
+Started: 2026-12-07 22:35:11 UTC, which is 2026-12-07 17:35:11 -05:00 where it runs
+Engine: DNA Engine 26.12.1, on .NET 11.0.0 (NativeAOT)
+Operating system: macOS 26.6.1 (osx-arm64)
+Processor: 10 logical cores, Arm64
+Memory: 32768 MB
+
+00:00:00.078 info DnaEngine: SDL 3.4.20, with the video driver "cocoa"
+00:00:00.078 info DnaEngine: Display 1: Built-in Retina Display, 1470 by 956 at 60 Hz, with pixel density 2 and content scale 1
+00:00:00.113 info DnaEngine: GPU device: Apple M4, with Metal
+00:02:41.530 warn MyGame.Level: The door of room 4 has no key.
+00:04:12.139 crit DnaEngine: Unhandled exception. The application ends.
+    System.NotSupportedException: This level has no exit.
+       at MyGame.Level.FindExit()
+       at MyGame.Game.OnUpdate(TimeSpan)
+```
+
+The files are in the `Logs` folder of the game's folder for the player:
+
+| Platform | Folder |
+| --- | --- |
+| Windows | `%APPDATA%\<Company>\<Product>\Logs` |
+| macOS | `~/Library/Application Support/<Company>/<Product>/Logs` |
+| Linux | `~/.local/share/<Company>/<Product>/Logs` |
+
+`Company` and `Product` are the project's properties. A project without a `Company` has no folder for it, and `Product` is the project's name unless you set it.
+
+A file is named after the game and when it started, in UTC, such as `MyGame_2026-12-07_22-35-11Z_79570.log`. The folder keeps those of the last 10 runs. `Application.LogFilePath` is the file of this run: a game can show it, or open its folder, for a player who wants to send it.
+
+- **Nothing is lost in a crash.** Each message goes to the operating system as it's logged. That also holds for a game that can't start, such as one whose native library is missing.
+- **Writing a message makes no garbage,** so one that's logged in a frame only costs its own string.
+- **A file stops at 16 MB,** so a game that logs in every frame doesn't fill the player's disk. The exception that ends the game is still written.
+- **A published game's stack traces have no line numbers,** only the names of the methods.
+- **A log can have the player's own things in it,** such as the names of folders in an exception's message. Say so when you ask for one.
+
+To use another folder, set `ApplicationOptions.LogDirectory`. To have no log file, set `IsEnabledLogFile` to `false`. A game that a [test](testing-games.md) runs has none, unless it sets `IsEnabledLogFile` to `true`.
+
+### When an exception ends the game
+
+A dialog tells the player that the game has to close, with the error, and a **Show log file** button that opens the log file's folder, so that a play tester can send the file:
+
+```text
+MyGame has to close because of an error.
+
+NotSupportedException: This level has no exit.
+
+Its log file has what happened:
+/Users/player/Library/Application Support/MyGame/Logs/MyGame_2026-12-07_22-35-11Z_79570.log
+```
+
+After the player closes it, the game ends with exit code 70 instead of crashing, so that the operating system doesn't also say that it crashed. Handlers of `AppDomain.UnhandledException` that the game adds after it creates its `Application` don't run then: add them before.
+
+- **Only for an exception on the game's own thread,** the one that runs it. One on another thread ends the game without the dialog: on macOS, the dialog has to be on the game's thread, which could be waiting for the other one. The log file still has the exception.
+- **Not for a crash in native code,** such as in a GPU driver, which ends the game at once. The log file then ends without saying how.
+- **Never while the game is hidden,** as when a test runs it, or with SDL's dummy video driver.
+
+To have no dialog, set `ApplicationOptions.IsEnabledCrashDialog` to `false`.
 
 ## Publishing
 

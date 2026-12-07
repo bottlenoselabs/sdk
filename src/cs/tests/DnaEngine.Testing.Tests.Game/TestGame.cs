@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using bottlenoselabs.Bindings.Runtime;
+using Microsoft.Extensions.Logging;
 using static bottlenoselabs.SDL.Interop;
 
 namespace bottlenoselabs.DnaEngine.Testing.Tests.Game;
@@ -12,7 +13,10 @@ namespace bottlenoselabs.DnaEngine.Testing.Tests.Game;
 /// <summary>
 ///     Fills its window with blue, or with red while a key or button is down, and writes down its events for the tests.
 /// </summary>
-internal sealed unsafe class TestGame(string drawing, bool isFailing) : Application
+internal sealed unsafe class TestGame(
+    string drawing,
+    bool isFailing,
+    ApplicationOptions options) : Application(options)
 {
     private readonly List<string> _events = [];
     private Window _window = null!;
@@ -20,6 +24,8 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
     private TimeSpan _time;
     private int _updateCount;
     private bool _isDown;
+    private bool _isThrowing;
+    private bool _isLoggingEachFrame;
     private Camera? _camera;
     private Gamepad? _gamepad;
 
@@ -252,6 +258,17 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
 
     protected override void OnUpdate(TimeSpan deltaTime)
     {
+        if (_isThrowing)
+        {
+            throw new NotSupportedException("This game throws.");
+        }
+
+        // The same text each time, so that the message itself is no garbage
+        if (_isLoggingEachFrame && Logger.IsEnabled(LogLevel.Information))
+        {
+            Logger.Log(LogLevel.Information, default, "A message of a frame.", null, static (message, _) => message);
+        }
+
         _time += deltaTime;
         _updateCount++;
     }
@@ -341,6 +358,25 @@ internal sealed unsafe class TestGame(string drawing, bool isFailing) : Applicat
                 Console.Error.WriteLine("This game crashes.");
                 Environment.Exit(7);
                 return string.Empty;
+            case "log file":
+                return LogFilePath ?? "none";
+            case "log":
+                var level = Enum.Parse<LogLevel>(argument);
+                if (Logger.IsEnabled(level))
+                {
+                    Logger.Log(level, default, $"A message that's {argument}.", null, static (message, _) => message);
+                }
+
+                return string.Empty;
+            case "throw":
+                // In the next frame, as an exception of a command is the test's
+                _isThrowing = true;
+                return string.Empty;
+            case "log each frame":
+                _isLoggingEachFrame = true;
+                return string.Empty;
+            case "allocated":
+                return GC.GetTotalAllocatedBytes(true).ToString(CultureInfo.InvariantCulture);
             default:
                 return null;
         }

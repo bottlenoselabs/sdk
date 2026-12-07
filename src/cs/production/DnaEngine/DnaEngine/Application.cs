@@ -1,6 +1,8 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using Microsoft.Extensions.Logging.Abstractions;
+
 namespace bottlenoselabs.DnaEngine;
 
 /// <summary>
@@ -79,16 +81,51 @@ public abstract unsafe partial class Application : Disposable
         // Default options are only read here, so dispose them (and their native allocator) when done
         using var defaultOptions = options == null ? new ApplicationOptions() : null;
         options ??= defaultOptions!;
-        _loggerFactory = options.LoggerFactory!;
         _sdlLogLevel = options.SdlLogLevel;
         _isEnabledPoolLeakTracking = options.IsEnabledPoolLeakTracking;
         _testPipeName = Environment.GetEnvironmentVariable(TestProtocol.PipeNameVariable) is { Length: > 0 } pipeName ? pipeName : null;
         IsHidden = options.IsHidden || IsTesting;
 
+        // A test leaves the files of whoever runs it alone
+        string? logFileError = null;
+        var loggerFactory = options.LoggerFactory ?? NullLoggerFactory.Instance;
+        (_product, var company, var version) = GetIdentity();
+        if (options.IsEnabledLogFile ?? !IsTesting)
+        {
+            _logFile = TryCreateLogFile(options, _product, company, version, out logFileError);
+        }
+
+        if (_logFile != null)
+        {
+            // The application's own loggers write to the file too, with the levels that its factory has for them
+            if (loggerFactory is NullLoggerFactory)
+            {
+                loggerFactory = _logFile.LoggerFactory;
+            }
+            else
+            {
+                loggerFactory.AddProvider(_logFile);
+            }
+        }
+
+        // A hidden application shows no windows, also no dialog
+        _isEnabledCrashDialog = options.IsEnabledCrashDialog && !IsHidden;
+        _mainThreadId = Environment.CurrentManagedThreadId;
+        if (_logFile != null || _isEnabledCrashDialog)
+        {
+            AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
+            _isHandlingUnhandledExceptions = true;
+        }
+
+        _loggerFactory = loggerFactory;
         Logger = _loggerFactory.CreateLogger<Application>();
         Error.LoggerNativeFunction = _loggerFactory.CreateLogger("Interop");
         FileSystem = new NativeFileSystem(_loggerFactory.CreateLogger<NativeFileSystem>(), options.IsEnabledPoolLeakTracking);
         Assets = new Assets(_loggerFactory.CreateLogger<Assets>(), options);
+        if (logFileError != null)
+        {
+            LogLogFileFailed(Logger, logFileError);
+        }
     }
 
     /// <summary>
@@ -98,6 +135,7 @@ public abstract unsafe partial class Application : Disposable
     public void Run()
     {
         Initialize(this);
+        _mainThreadId = Environment.CurrentManagedThreadId;
 
         // On macOS 14 and later, SDL doesn't bring the app to the front when it starts. macOS does that itself for an .app bundle
         // opened from Finder or the Dock, but not for a plain executable run from a terminal, as `dotnet run` runs a Debug game: its
@@ -134,6 +172,7 @@ public abstract unsafe partial class Application : Disposable
             return;
         }
 
+        WriteDisplaysToLogFile();
         if (_testPipeName != null)
         {
             RunTest(_testPipeName);
@@ -172,7 +211,13 @@ public abstract unsafe partial class Application : Disposable
     /// <exception cref="NativeFunctionFailedException">Native function failed.</exception>
     public Window CreateWindow(WindowOptions options)
     {
-        return new Window(options);
+        var window = new Window(options);
+        if (window.Renderer != null)
+        {
+            WriteToLogFile($"2D renderer: \"{window.Renderer.Name}\"");
+        }
+
+        return window;
     }
 
     /// <summary>
@@ -189,6 +234,7 @@ public abstract unsafe partial class Application : Disposable
         var device = new GpuDevice(logger, options, _isEnabledPoolLeakTracking);
         // Tracked for hot reload: shaders loaded from assets are reloaded on each device
         _gpuDevices.Add(device);
+        WriteGpuDeviceToLogFile(device);
         return device;
     }
 
@@ -214,6 +260,12 @@ public abstract unsafe partial class Application : Disposable
     {
         Exit();
         Assets.Dispose();
+        if (_isHandlingUnhandledExceptions)
+        {
+            AppDomain.CurrentDomain.UnhandledException -= OnUnhandledException;
+        }
+
+        _logFile?.Dispose();
     }
 
     /// <summary>
