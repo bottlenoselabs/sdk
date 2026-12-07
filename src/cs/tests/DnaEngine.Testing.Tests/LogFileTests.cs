@@ -42,7 +42,9 @@ public sealed class LogFileTests : IDisposable
         Assert.Contains(lines, static line => IsMessage(line, @"info DnaEngine: Display 1: .*\d+ by \d+ at [\d.]+ Hz"));
         Assert.Single(lines, static line => IsMessage(line, @"info DnaEngine: 2D renderer: "".+"""));
         Assert.Single(lines, static line => IsMessage(line, @"warn bottlenoselabs\.DnaEngine\.Application: A message that's Warning\."));
-        Assert.DoesNotContain(lines, static line => line.Contains("Debug", StringComparison.Ordinal));
+
+        // Not what's less severe than Information. SDL's own warnings are there too, such as one on Windows about debugging
+        Assert.DoesNotContain(lines, static line => line.Contains("A message that's Debug.", StringComparison.Ordinal));
         Assert.True(IsMessage(lines[^1], @"info DnaEngine: The application exited\."), lines[^1]);
     }
 
