@@ -25,6 +25,7 @@ internal sealed unsafe class TestGame(
     private int _updateCount;
     private bool _isDown;
     private bool _isThrowing;
+    private bool _isLoggingEachFrame;
     private Camera? _camera;
     private Gamepad? _gamepad;
 
@@ -262,6 +263,12 @@ internal sealed unsafe class TestGame(
             throw new NotSupportedException("This game throws.");
         }
 
+        // The same text each time, so that the message itself is no garbage
+        if (_isLoggingEachFrame && Logger.IsEnabled(LogLevel.Information))
+        {
+            Logger.Log(LogLevel.Information, default, "A message of a frame.", null, static (message, _) => message);
+        }
+
         _time += deltaTime;
         _updateCount++;
     }
@@ -365,6 +372,11 @@ internal sealed unsafe class TestGame(
                 // In the next frame, as an exception of a command is the test's
                 _isThrowing = true;
                 return string.Empty;
+            case "log each frame":
+                _isLoggingEachFrame = true;
+                return string.Empty;
+            case "allocated":
+                return GC.GetTotalAllocatedBytes(true).ToString(CultureInfo.InvariantCulture);
             default:
                 return null;
         }

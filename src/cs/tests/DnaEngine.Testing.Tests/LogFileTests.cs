@@ -1,6 +1,8 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Globalization;
+
 namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
 /// <summary>
@@ -75,11 +77,30 @@ public sealed class LogFileTests : IDisposable
         using var game = Start("gpu");
         var path = game.SendCommand("log file");
 
-        // While the game runs
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        using var reader = new StreamReader(stream);
-        var lines = reader.ReadToEnd().Split('\n');
-        Assert.Single(lines, static line => IsMessage(line, "info DnaEngine: GPU device: .+, with (Metal|Vulkan|DirectX12)"));
+        Assert.Single(ReadLines(path), static line => IsMessage(line, "info DnaEngine: GPU device: .+, with (Metal|Vulkan|DirectX12)"));
+    }
+
+    [Fact]
+    public void FramesMakeNoGarbageWithALogFile()
+    {
+        // As a player runs a game: with its log file, here with a message in each frame
+        using var game = Start("renderer");
+        var path = game.SendCommand("log file");
+        game.SendCommand("log each frame");
+
+        // With .NET's own once, such as for what it compiles while the game runs: that's over at some point, and garbage of each frame isn't
+        var sizes = new List<long>();
+        do
+        {
+            var start = long.Parse(game.SendCommand("allocated"), CultureInfo.InvariantCulture);
+            game.Step(100);
+            sizes.Add(long.Parse(game.SendCommand("allocated"), CultureInfo.InvariantCulture) - start);
+        }
+        while (sizes[^1] >= 100 && sizes.Count < 60);
+
+        // Less than a byte a frame: what's left is of the commands that ask for it
+        Assert.True(sizes[^1] < 100, $"Bytes for each 100 frames: {string.Join(", ", sizes)}");
+        Assert.True(ReadLines(path).Count(static line => line.EndsWith(" info bottlenoselabs.DnaEngine.Application: A message of a frame.", StringComparison.Ordinal)) >= 100 * sizes.Count);
     }
 
     [Fact]
@@ -88,6 +109,14 @@ public sealed class LogFileTests : IDisposable
         // The folder of whoever runs the tests is left alone
         using var game = Games.StartTestGame();
         Assert.Equal("none", game.SendCommand("log file"));
+    }
+
+    // While the game runs
+    private static string[] ReadLines(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd().Split('\n');
     }
 
     private static bool IsMessage(string line, string pattern)

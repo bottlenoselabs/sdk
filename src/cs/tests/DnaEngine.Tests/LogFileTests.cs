@@ -164,12 +164,16 @@ public sealed partial class LogFileTests : IDisposable
         Assert.DoesNotContain(lines, line => line.Contains("exited", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public void MessagesMakeNoGarbage()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void MessagesMakeNoGarbage(bool isThroughMicrosoftsFactory)
     {
-        // A message in a frame only costs its own string, which is the logger's
+        // A message in a frame only costs its own string, which is the logger's. Also with Microsoft's logger factory, as a game has it
         using var file = LogFile.Create(_directory, "Game");
-        var logger = file.CreateLogger("Game");
+        using var factory = LoggerFactory.Create(static _ => { });
+        factory.AddProvider(file);
+        var logger = isThroughMicrosoftsFactory ? factory.CreateLogger("Game") : file.CreateLogger("Game");
         const string Message = "A message of a frame, with more than Latin: 日本語.";
 
         // Once for what .NET makes the first times
