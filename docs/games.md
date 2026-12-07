@@ -251,6 +251,27 @@ A file is named after the game and when it started, in UTC, such as `MyGame_2026
 
 To use another folder, set `ApplicationOptions.LogDirectory`. To have no log file, set `IsEnabledLogFile` to `false`. A game that a [test](testing-games.md) runs has none, unless it sets `IsEnabledLogFile` to `true`.
 
+### When an exception ends the game
+
+A dialog tells the player that the game has to close, with the error, and a **Show log file** button that opens the log file's folder, so that a play tester can send the file:
+
+```text
+MyGame has to close because of an error.
+
+NotSupportedException: This level has no exit.
+
+Its log file has what happened:
+/Users/player/Library/Application Support/MyGame/Logs/MyGame_2026-12-07_22-35-11Z_79570.log
+```
+
+After the player closes it, the game ends with exit code 70 instead of crashing, so that the operating system doesn't also say that it crashed. Handlers of `AppDomain.UnhandledException` that the game adds after it creates its `Application` don't run then: add them before.
+
+- **Only for an exception on the game's own thread,** the one that runs it. One on another thread ends the game without the dialog: on macOS, the dialog has to be on the game's thread, which could be waiting for the other one. The log file still has the exception.
+- **Not for a crash in native code,** such as in a GPU driver, which ends the game at once. The log file then ends without saying how.
+- **Never while the game is hidden,** as when a test runs it, or with SDL's dummy video driver.
+
+To have no dialog, set `ApplicationOptions.IsEnabledCrashDialog` to `false`.
+
 ## Publishing
 
 ```bash

@@ -13,6 +13,9 @@ public unsafe partial class Application
 
     private readonly LogFile? _logFile;
 
+    // As its project has it, for the log file and the crash dialog
+    private readonly string _product;
+
     /// <summary>
     ///     Gets the full path of the file that the application writes what it logs to, or <c>null</c> if it has none. See
     ///     <see cref="ApplicationOptions.IsEnabledLogFile" />. A game can show it, or open its folder, for a player who wants to send the
@@ -22,9 +25,13 @@ public unsafe partial class Application
 
     // Without anything of SDL, so that the file is there before the first native call, and has why an application couldn't start, such as a
     // native library that's missing
-    private static LogFile? TryCreateLogFile(ApplicationOptions options, out string? error)
+    private static LogFile? TryCreateLogFile(
+        ApplicationOptions options,
+        string product,
+        string? company,
+        string? version,
+        out string? error)
     {
-        var (product, company, version) = GetIdentity();
         var name = ToFileName(product);
         var directory = options.LogDirectory;
         if (directory == null)
@@ -125,15 +132,6 @@ public unsafe partial class Application
         ];
 
         return string.Join('\n', lines);
-    }
-
-    // On the thread of the exception, before .NET ends the process
-    private void OnUnhandledException(object sender, UnhandledExceptionEventArgs e)
-    {
-        if (e.ExceptionObject is Exception exception)
-        {
-            _logFile?.WriteUnhandledException(exception);
-        }
     }
 
     // What the engine says itself is only in the file, so that it's not in the way on a console

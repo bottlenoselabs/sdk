@@ -35,6 +35,20 @@ public sealed class ApplicationOptions : BaseOptions
     public bool? IsEnabledLogFile { get; set; }
 
     /// <summary>
+    ///     Gets or sets whether a dialog tells the player that the application has to close, when an exception that nothing catches ends it,
+    ///     with the error and a button that shows the folder of the log file. Defaults to <c>true</c>. It's never shown while the application is
+    ///     hidden, as when a test runs it, or with SDL's dummy video driver.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         It's only shown for an exception on the application's own thread, the one that runs it. After the player closes it, the
+    ///         application ends with exit code 70, so that the operating system doesn't also say that it crashed. Handlers of
+    ///         <see cref="AppDomain.UnhandledException" /> that were added after the application was created don't run then: add them before.
+    ///     </para>
+    /// </remarks>
+    public bool IsEnabledCrashDialog { get; set; } = true;
+
+    /// <summary>
     ///     Gets or sets the folder for the log files. If <c>null</c>: <c>Logs</c> in the application's folder for the user who runs it, which
     ///     is named after the project's <c>Company</c>, if it has one, and its <c>Product</c>. That's in <c>%APPDATA%</c> on Windows,
     ///     <c>~/Library/Application Support</c> on macOS, and <c>~/.local/share</c> on Linux.

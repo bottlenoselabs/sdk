@@ -89,9 +89,10 @@ public abstract unsafe partial class Application : Disposable
         // A test leaves the files of whoever runs it alone
         string? logFileError = null;
         var loggerFactory = options.LoggerFactory ?? NullLoggerFactory.Instance;
+        (_product, var company, var version) = GetIdentity();
         if (options.IsEnabledLogFile ?? !IsTesting)
         {
-            _logFile = TryCreateLogFile(options, out logFileError);
+            _logFile = TryCreateLogFile(options, _product, company, version, out logFileError);
         }
 
         if (_logFile != null)
@@ -105,8 +106,15 @@ public abstract unsafe partial class Application : Disposable
             {
                 loggerFactory.AddProvider(_logFile);
             }
+        }
 
+        // A hidden application shows no windows, also no dialog
+        _isEnabledCrashDialog = options.IsEnabledCrashDialog && !IsHidden;
+        _mainThreadId = Environment.CurrentManagedThreadId;
+        if (_logFile != null || _isEnabledCrashDialog)
+        {
             AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
+            _isHandlingUnhandledExceptions = true;
         }
 
         _loggerFactory = loggerFactory;
@@ -127,6 +135,7 @@ public abstract unsafe partial class Application : Disposable
     public void Run()
     {
         Initialize(this);
+        _mainThreadId = Environment.CurrentManagedThreadId;
 
         // On macOS 14 and later, SDL doesn't bring the app to the front when it starts. macOS does that itself for an .app bundle
         // opened from Finder or the Dock, but not for a plain executable run from a terminal, as `dotnet run` runs a Debug game: its
@@ -251,11 +260,12 @@ public abstract unsafe partial class Application : Disposable
     {
         Exit();
         Assets.Dispose();
-        if (_logFile != null)
+        if (_isHandlingUnhandledExceptions)
         {
             AppDomain.CurrentDomain.UnhandledException -= OnUnhandledException;
-            _logFile.Dispose();
         }
+
+        _logFile?.Dispose();
     }
 
     /// <summary>
