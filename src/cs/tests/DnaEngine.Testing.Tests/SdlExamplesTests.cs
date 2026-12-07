@@ -515,21 +515,31 @@ public sealed class SdlExamplesTests
     {
         var samples = MemoryMarshal.Cast<byte, float>(Record(name));
 
-        // It goes up through 0 at the start of each wave. Two channels are the same, at 44100 Hz
-        var start = samples.IndexOfAnyExcept(0f);
+        // There's silence before the tone. There's also silence in it when the computer is too busy to run the game's frames in time,
+        // because the device then has nothing to play until the next one. The tone goes on where it was, so it's whole without the silence
         const int Frames = 44100 / 5;
+        var tone = new List<float>(Frames);
+        for (var i = 0; i < samples.Length - 1 && tone.Count < Frames; i += 2)
+        {
+            // Two channels are the same, at 44100 Hz
+            Assert.Equal(samples[i], samples[i + 1]);
+            if (samples[i] != 0)
+            {
+                tone.Add(samples[i]);
+            }
+        }
+
+        Assert.Equal(Frames, tone.Count);
+
+        // It goes up through 0 at the start of each wave
         var waveCount = 0;
-        var peak = 0f;
         for (var i = 1; i < Frames; i++)
         {
-            var (previous, sample) = (samples[start + ((i - 1) * 2)], samples[start + (i * 2)]);
-            Assert.Equal(sample, samples[start + (i * 2) + 1]);
-            waveCount += previous <= 0 && sample > 0 ? 1 : 0;
-            peak = Math.Max(peak, sample);
+            waveCount += tone[i - 1] <= 0 && tone[i] > 0 ? 1 : 0;
         }
 
         Assert.InRange(waveCount, (440 / 5) - 1, (440 / 5) + 1);
-        Assert.InRange(peak, 0.99f, 1.01f);
+        Assert.InRange(tone.Max(), 0.99f, 1.01f);
     }
 
     [Fact]

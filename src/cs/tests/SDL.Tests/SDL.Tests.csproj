@@ -1,0 +1,21 @@
+<!--
+  Unit tests for bottlenoselabs.SDL, the bindings, from source. `dotnet test` runs them, from src/cs. They don't need a window or a GPU,
+  but do need this computer's native library in lib/ (ext/build-sdl.sh), and are skipped without it.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>bottlenoselabs.SDL.Tests</RootNamespace>
+    <_NativeLibraryDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../lib/$(NETCoreSdkPortableRuntimeIdentifier)'))</_NativeLibraryDirectory>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="$(_NativeLibraryDirectory)/SDL/*SDL3.*" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../production/Bindings/SDL/SDL.csproj" />
+  </ItemGroup>
+
+</Project>

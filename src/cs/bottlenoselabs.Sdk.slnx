@@ -59,6 +59,7 @@
     <Project Path="tests/DnaEngine.UI.Tests/DnaEngine.UI.Tests.csproj" />
     <Project Path="tests/ImGui.Tests/ImGui.Tests.csproj" />
     <Project Path="tests/Sdk.Analyzers.Tests/Sdk.Analyzers.Tests.csproj" />
+    <Project Path="tests/SDL.Tests/SDL.Tests.csproj" />
     <Project Path="tests/SDL.Ttf.Tests/SDL.Ttf.Tests.csproj" />
   </Folder>
 </Solution>

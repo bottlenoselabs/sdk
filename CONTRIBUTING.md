@@ -88,6 +88,7 @@ src/cs/
   tests/DnaEngine.Testing.Tests/  Tests for DnaEngine.Testing, and with it for the games, which they play; skipped without the native library in lib/
   tests/DnaEngine.Testing.Tests.Game/  A game for them that writes down the events it gets, or draws a shader that tests matrices, textures, storage buffers or the fragment stage
   tests/DnaEngine.Editor.Tests/  Unit tests for the editor, from source
+  tests/SDL.Tests/       Unit tests for SDL's bindings; skipped without the native library in lib/
   tests/SDL.Ttf.Tests/   Unit tests for SDL_ttf's bindings; skipped without the native libraries in lib/
   tests/ImGui.Tests/     Unit tests for ImGui and its bindings; skipped without the native library in lib/
   tests/Assetyard.Models3D.Blender.Tests/  Unit tests for Assetyard.Models3D.Blender; some need Blender, and are skipped without it
@@ -282,6 +283,10 @@ git -C ext/SDL fetch --depth 1 origin tag release-<version>
 git -C ext/SDL checkout release-<version>
 git add ext/SDL
 ```
+
+`InteropTests` in `SDL.Tests` checks that the native library in `lib/` has the version of the bindings, and every function that they have: `cd src/cs && dotnet test --project tests/SDL.Tests`.
+
+c2cs removes "Const" from the middle of the names of functions and types, such as `SDL_SetGPUBlendConstants`. `bindgen/SDL/bindgen.sh` works around it, and fails when the bindings don't have every function of the C API by its own name.
 
 ## SDL_ttf
 

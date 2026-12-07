@@ -930,6 +930,12 @@ public sealed class GameDriver : IDisposable
             throw new TimeoutException(WithOutput(
                 $"The game didn't run its Application in {_timeout.TotalSeconds:0.##} s, or its version of DNA Engine can't be tested."));
         }
+        catch (AggregateException e) when (e.InnerException is IOException)
+        {
+            // On Windows, a game that connected and exited before this started to wait is an error of the pipe ("The pipe is being closed")
+            _isExiting = true;
+            throw Exited("The game exited while it started");
+        }
 
         var version = 0;
         Receive(reader => version = reader.ReadInt32(), "The game exited while it started");
