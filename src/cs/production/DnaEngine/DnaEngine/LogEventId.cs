@@ -7,6 +7,7 @@ internal static class LogEventId
 {
     public const int NativeFunctionFailed = 0;
     public const int NativeLog = 1;
+    public const int LogFileFailed = 2;
 
     public const int AssetsWatching = 20;
     public const int AssetsWatchFailed = 21;

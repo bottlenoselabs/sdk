@@ -51,6 +51,6 @@ Fields can be `float`, `int`, `uint`, `Vector2`, `Vector3`, `Vector4`, `Rgba8U` 
 
 ## Logging
 
-Logging goes through `Microsoft.Extensions.Logging`. Nothing is logged unless you set `ApplicationOptions.LoggerFactory`, for example to a console logger from the `Microsoft.Extensions.Logging.Console` package.
+Logging goes through `Microsoft.Extensions.Logging`. What's logged goes to a [log file](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#log-files) for each run, with what the application runs on and the exception that ends it. To see it while the application runs too, set `ApplicationOptions.LoggerFactory`, for example to a console logger from the `Microsoft.Extensions.Logging.Console` package.
 
 Part of [bottlenoselabs/sdk](https://github.com/bottlenoselabs/sdk).

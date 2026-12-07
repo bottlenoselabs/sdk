@@ -169,6 +169,8 @@ grep -q "Vertex attributes: 2" <<< "$release_output" || { echo "The Release game
 # The engine's package works with NativeAOT, and leaves the native ImGui library, which is for development tools, out of Release
 grep -q "Model vertex attributes: 7" <<< "$release_output" || { echo "The Release game's model vertex layout is wrong" >&2; exit 1; }
 grep -q "ImGui: False" <<< "$release_output" || { echo "The Release game should not have ImGui" >&2; exit 1; }
+# The engine's log file, which the game checks and deletes
+grep -qE 'Log file: GameApp[/\\]Logs[/\\]GameApp_' <<< "$release_output" || { echo "The Release game didn't write its log file" >&2; exit 1; }
 for folder in artifacts/publish/GameApp artifacts/bin/GameApp/release*; do
     [[ -z "$(find "$folder" -name "*dcimgui*")" ]] || { echo "$folder should not have the native ImGui library" >&2; exit 1; }
 done

@@ -14,11 +14,32 @@ namespace bottlenoselabs.DnaEngine;
 public sealed class ApplicationOptions : BaseOptions
 {
     /// <summary>
-    ///     Gets or sets the <see cref="ILoggerFactory" /> instance used for creating loggers. If <c>null</c>, nothing is
-    ///     logged: pass a factory with a logging provider, such as the console one from the
-    ///     <c>Microsoft.Extensions.Logging.Console</c> package, to see SDL's warnings and errors.
+    ///     Gets or sets the <see cref="ILoggerFactory" /> instance used for creating loggers. If <c>null</c>, what's logged is only in the
+    ///     log file: pass a factory with a logging provider, such as the console one from the
+    ///     <c>Microsoft.Extensions.Logging.Console</c> package, to see SDL's warnings and errors while the application runs. The log file
+    ///     is added to it, so it has what the factory's own loggers log too. See <see cref="IsEnabledLogFile" />.
     /// </summary>
     public ILoggerFactory? LoggerFactory { get; set; }
+
+    /// <summary>
+    ///     Gets or sets whether the application writes what it logs to a file, one for each time it runs, with what it runs on at the start
+    ///     and the exception that ends it, if one does. It's for finding out what happened on someone else's computer, such as in a play
+    ///     test. If <c>null</c>: on, except while a test runs the application. <see cref="Application.LogFilePath" /> is the file.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         The file has what <see cref="LoggerFactory" /> lets through, so by default what's <see cref="LogLevel.Information" /> and more
+    ///         severe, also without one. The folder keeps the files of the last 10 runs.
+    ///     </para>
+    /// </remarks>
+    public bool? IsEnabledLogFile { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the folder for the log files. If <c>null</c>: <c>Logs</c> in the application's folder for the user who runs it, which
+    ///     is named after the project's <c>Company</c>, if it has one, and its <c>Product</c>. That's in <c>%APPDATA%</c> on Windows,
+    ///     <c>~/Library/Application Support</c> on macOS, and <c>~/.local/share</c> on Linux.
+    /// </summary>
+    public string? LogDirectory { get; set; }
 
     /// <summary>
     ///     Gets or sets the folder with the cooked assets. If <c>null</c>: the project's <c>Assets/Cooked</c> folder in Debug
