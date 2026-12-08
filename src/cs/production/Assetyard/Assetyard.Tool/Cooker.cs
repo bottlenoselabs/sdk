@@ -5,7 +5,8 @@ namespace bottlenoselabs.Assetyard;
 
 /// <summary>
 ///     Cooks assets from Assets/Raw into Assets/Cooked: shaders with <see cref="ShaderCooker" />, models with
-///     <see cref="ModelCooker" />, fonts with <see cref="FontCooker" />, and every other file copied as it is, so Assets/Cooked always has everything the game loads.
+///     <see cref="ModelCooker" />, fonts with <see cref="FontCooker" />, images with settings with <see cref="TextureCooker" />, and every
+///     other file copied as it is, so Assets/Cooked always has everything the game loads.
 /// </summary>
 internal static class Cooker
 {
@@ -75,7 +76,7 @@ internal static class Cooker
 
     /// <summary>
     ///     Cooks one raw file. Returns true when it cooked, false when it failed, and null when there was nothing to do: an
-    ///     include, a font's settings, a hidden or leftover file, or a cooked file that's already up to date.
+    ///     include, a font's or image's settings, a hidden or leftover file, or a cooked file that's already up to date.
     /// </summary>
     public static bool? Cook(
         AssetProject project,
@@ -86,7 +87,8 @@ internal static class Cooker
             ShaderCooker.IsInclude(rawPath) ||
             ModelCooker.IsInclude(rawPath) ||
             ModelCooker.IsLeftover(rawPath) ||
-            FontCooker.IsSettings(rawPath))
+            FontCooker.IsSettings(rawPath) ||
+            TextureCooker.IsSettings(rawPath))
         {
             return null;
         }
@@ -106,7 +108,14 @@ internal static class Cooker
             return FontCooker.Cook(project, rawPath);
         }
 
-        return Copy(project, rawPath) ? true : null;
+        if (TextureCooker.HasSettings(rawPath))
+        {
+            return TextureCooker.Cook(project, rawPath);
+        }
+
+        // An image whose settings were deleted is copied again, in place of its texture
+        var isTextureDeleted = TextureCooker.DeleteTexture(project, rawPath);
+        return Copy(project, rawPath) || isTextureDeleted ? true : null;
     }
 
     /// <summary>
@@ -134,6 +143,12 @@ internal static class Cooker
         if (FontCooker.IsFont(rawPath))
         {
             FontCooker.DeleteCooked(project, rawPath);
+            return;
+        }
+
+        if (TextureCooker.IsImage(rawPath))
+        {
+            TextureCooker.DeleteCooked(project, rawPath);
             return;
         }
 

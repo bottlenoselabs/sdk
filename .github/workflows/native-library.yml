@@ -1,4 +1,4 @@
-# Builds a native library or tool, SDL, SDL_ttf, ImGui or msdf-atlas-gen, for every platform from its submodule in ext/, with its script in
+# Builds a native library or tool, SDL, SDL_ttf, ImGui, msdf-atlas-gen or bc7enc, for every platform from its submodule in ext/, with its script in
 # ext/, which writes it into lib/<runtime identifier>/<name>/, and uploads each as an artifact named `<name>-native-<runtime identifier>`
 # holding that folder. ext/native-artifacts.sh puts the artifacts back there. Used by this repository's main workflow.
 #
@@ -19,7 +19,7 @@ on:
   workflow_call:
     inputs:
       name:
-        description: "The library's folder in lib/<runtime identifier>/, also the name of its artifacts, store assets and caches: SDL, SDL_ttf, imgui or msdf-atlas-gen"
+        description: "The library's folder in lib/<runtime identifier>/, also the name of its artifacts, store assets and caches: SDL, SDL_ttf, imgui, msdf-atlas-gen or bc7enc"
         type: string
         required: true
       title:

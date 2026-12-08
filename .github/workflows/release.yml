@@ -59,7 +59,7 @@ jobs:
 
       - name: "Download native libraries and tools"
         # The ones the Main workflow tested: SDL, SDL_ttf and ImGui for the engine's packages, SDL_shadercross for its own and for
-        # Assetyard's platform packages, and msdf-atlas-gen for those too
+        # Assetyard's platform packages, and msdf-atlas-gen and bc7enc for those too
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: "*-native-*"
@@ -75,12 +75,13 @@ jobs:
         uses: "./.github/actions/cs-release"
         env:
           # Fail instead of releasing without one of the native SDL, SDL_ttf or ImGui libraries, or an Assetyard package without its
-          # SDL_shadercross or msdf-atlas-gen
+          # SDL_shadercross, msdf-atlas-gen or bc7enc
           RequireSdlNativeLibraries: "true"
           RequireTtfNativeLibraries: "true"
           RequireImGuiNativeLibraries: "true"
           RequireShaderCrossTools: "true"
           RequireMsdfAtlasGenTools: "true"
+          RequireBc7EncTools: "true"
         with:
           path: "./src/cs"
           pre-release: ${{ inputs.pre-release }}

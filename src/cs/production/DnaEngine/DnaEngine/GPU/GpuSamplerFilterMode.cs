@@ -23,7 +23,7 @@ namespace bottlenoselabs.DnaEngine;
 ///             </item>
 ///         </list>
 ///         Magnification and minification can be set for a <see cref="GpuTexture" /> in the
-///         <see cref="GpuTextureOptions" /> when calling <see cref="GpuDevice.TryCreateTexture" />.
+///         <see cref="GpuTextureOptions" /> when calling <see cref="GpuDevice.TryCreateTexture(GpuTextureOptions, out GpuTexture?)" />.
 ///     </para>
 /// </remarks>
 [PublicAPI]

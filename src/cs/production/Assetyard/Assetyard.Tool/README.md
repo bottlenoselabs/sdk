@@ -1,6 +1,6 @@
 # bottlenoselabs.Assetyard
 
-Cooks a game's assets: from the files you edit, in `Assets/Raw`, to the files the game loads, in `Assets/Cooked`. Once, or each time you save one while the game runs. It cooks shaders, 3D models and fonts; files with nothing to cook are copied as they are.
+Cooks a game's assets: from the files you edit, in `Assets/Raw`, to the files the game loads, in `Assets/Cooked`. Once, or each time you save one while the game runs. It cooks shaders, 3D models, fonts and textures; files with nothing to cook are copied as they are.
 
 ## Install
 
@@ -107,7 +107,7 @@ model.Save();
 Scripts can share code: put it in other `.cs` files, which aren't cooked themselves, and include them with `#:include Palette.cs`, by a path relative to the script. Changing one while watching cooks every script in its `Assets/Raw` again. [The scripts Assetyard is tested with](https://github.com/bottlenoselabs/sdk/tree/main/src/cs/tests/Assetyard/Models) make a crate, textured props, a see-through jelly that changes shape, a house on a hilly ground, a tree and an animated character.
 
 - `bottlenoselabs.Sdk.GameApp` leaves the C# in `Assets/Raw` out of the game. With another SDK, add `<Compile Remove="Assets/Raw/**/*" />` to the project.
-- Scripts can put `.png` and `.jpg` images on a model, by a path relative to the script. The `.glb` file contains the images it uses. Saving one while watching cooks the scripts that use it again.
+- Scripts can put `.png` and `.jpg` images on a model, by a path relative to the script. The `.glb` file contains the images it uses, as [textures](#textures): each compressed for what its materials use it for, except those that a material shows sharp, with the nearest pixel, as compression blurs pixel art. Saving one while watching cooks the scripts that use it again.
 - Modifiers are applied, also when there are shape keys.
 - Scripts run with your permissions, so only cook those you trust. Python inside `.blend` files that needs Blender's "Auto Run Python Scripts" doesn't run.
 - Use a fixed seed for random numbers, so a script makes the same model each time.
@@ -141,10 +141,30 @@ It has the glyphs of English and most languages of Western Europe: Unicode's Bas
 
 The cooked file has the font in it, so ship the font's license with your game.
 
+## Textures
+
+GPUs read compressed textures as they are, in a quarter of the memory of the image or less, so they load faster and draw faster. Give an image settings, in a file named after it with `.json` added, and it's cooked into one: `Textures/Rock.png` with `Textures/Rock.png.json` becomes `Textures/Rock.texture`, with its mipmaps, the smaller images that GPUs use for what's far away. Images without settings are copied as they are, for what loads images, such as a cursor.
+
+```json
+{ "kind": "normal" }
+```
+
+Each setting is optional: `{}` is a color image, compressed, with mipmaps.
+
+- `"kind"` is what the image holds:
+  - `"color"`: colors in sRGB, and opacity. Compressed to BC7. Mipmaps average the colors as light, and those of what can't be seen don't count, so what's around a cutout, such as a leaf, doesn't bleed into it.
+  - `"data"`: other values from 0 to 1, such as roughness and metallic. Compressed to BC7.
+  - `"normal"`: a normal map, with X in red and Y in green. Compressed to BC5, which has only those two: a shader works out Z, as `sqrt(saturate(1 - dot(xy, xy)))`. Mipmaps average the directions.
+  - `"gray"`: one value, in red, such as occlusion or a height. Compressed to BC4.
+- `"compressed": false` keeps the pixels as they are, with the channels of the kind, for pixel art and other images that compression would blur. Compressing an image needs a width and height that are multiples of 4.
+- `"mipmaps": false` leaves the mipmaps out, for an image that's always drawn at its own size.
+
+Only PNG images are cooked into textures. Games load them with `GpuDevice.TryLoadTexture` from [DNA Engine](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/DnaEngine/DnaEngine/README.md), which decompresses them for a GPU that can't read them, such as many phones'.
+
 ## Platforms
 
-Windows, macOS and Linux, x64 and Arm64. `dotnet tool install` downloads only your platform's package, which carries [SDL_shadercross](https://github.com/libsdl-org/SDL_shadercross) to compile shaders, and [msdf-atlas-gen](https://github.com/Chlumsky/msdf-atlas-gen) to cook fonts.
+Windows, macOS and Linux, x64 and Arm64. `dotnet tool install` downloads only your platform's package, which carries [SDL_shadercross](https://github.com/libsdl-org/SDL_shadercross) to compile shaders, [msdf-atlas-gen](https://github.com/Chlumsky/msdf-atlas-gen) to cook fonts, and bc7enc, from [bc7enc_rdo](https://github.com/richgel999/bc7enc_rdo), to compress textures.
 
-Licenses: Assetyard is MIT, and so is [Roslyn](https://github.com/dotnet/roslyn), which reads shaders in C#. SDL_shadercross and SDL are zlib, SPIRV-Cross is Apache 2.0, and DirectXShaderCompiler is LLVM's University of Illinois/NCSA license. msdf-atlas-gen and msdfgen are MIT, and FreeType, in it, has its own license. Their texts are in the tool's `Licenses/`, `shadercross/licenses/` and `msdf-atlas-gen/licenses/` folders. The shaders, models and fonts you cook are yours: none of these licenses apply to them.
+Licenses: Assetyard is MIT, and so is [Roslyn](https://github.com/dotnet/roslyn), which reads shaders in C#. SDL_shadercross and SDL are zlib, SPIRV-Cross is Apache 2.0, and DirectXShaderCompiler is LLVM's University of Illinois/NCSA license. msdf-atlas-gen and msdfgen are MIT, and FreeType, in it, has its own license. bc7enc_rdo is MIT, and LodePNG and miniz, in it, are zlib and Apache 2.0. Their texts are in the tool's `Licenses/`, `shadercross/licenses/`, `msdf-atlas-gen/licenses/` and `bc7enc/licenses/` folders. The shaders, models, fonts and textures you cook are yours: none of these licenses apply to them.
 
 Built by [bottlenoselabs/sdk](https://github.com/bottlenoselabs/sdk).

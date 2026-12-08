@@ -31,7 +31,24 @@ def fail(message):
     sys.exit(1)
 
 
+def save_images_as_png(folder):
+    """Saves the images that the exporter would keep as JPEG or WebP as PNG files instead, next to the .glb file: Assetyard reads PNG
+    images, to compress them (ModelTextures.cs). The exporter only keeps a JPEG or WebP image whose file name says so; it writes others
+    as PNG anyway."""
+    for index, image in enumerate(bpy.data.images):
+        # Not images that are made or drawn, such as Blender's render result. Asking for the size loads the image
+        if image.source != "FILE" or 0 in image.size or image.filepath_raw.lower().endswith(".png"):
+            continue
+        # Packed into the .blend file: its pixels are loaded, and it's saved to the new file instead
+        if image.packed_file is not None:
+            image.unpack(method="REMOVE")
+        image.filepath_raw = os.path.join(folder, f"image{index}.png")
+        image.file_format = "PNG"
+        image.save()
+
+
 def export(glb_path, is_script):
+    save_images_as_png(os.path.dirname(glb_path))
     # Applying modifiers drops shape keys, so a file that has shape keys keeps them instead. A script's are applied already then (model.py)
     has_shape_keys = any(mesh.shape_keys is not None for mesh in bpy.data.meshes)
     bpy.ops.export_scene.gltf(

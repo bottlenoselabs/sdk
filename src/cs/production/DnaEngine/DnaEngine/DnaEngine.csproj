@@ -23,6 +23,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="DnaEngine.Testing" />
     <InternalsVisibleTo Include="DnaEngine.Tests" />
+    <!-- For CookedTextureCheck, which compares what the GPU reads of cooked textures with what the CPU decompresses -->
+    <InternalsVisibleTo Include="DnaEngine.Testing.Tests.Game" />
   </ItemGroup>
 
   <!-- Partial types split across files -->

@@ -117,12 +117,17 @@ internal sealed class ModelShader(
         var longestSquared = Max(Dot(textureRight, textureRight), Dot(textureDown, textureDown));
         var longest = Sqrt(Max(longestSquared, 1e-30f));
 
-        // A normal map has directions from -1 to 1 as colors from 0 to 1. Its green goes up, and the texture's coordinates down
-        var mapColor = normalTexture.Sample(input.TexCoord).XYZ;
-        var mapDirection = (mapColor * 2) - Vector3.One;
-        var mapSlope = mapDirection.XY * material.NormalScale;
+        // A normal map has directions from -1 to 1 as colors from 0 to 1. Only their sideways part, in red and green: compressed normal maps
+        // (BC5) have no blue. How far up a direction points follows from it, since its length is 1. Green goes up, and the texture's
+        // coordinates down
+        var mapColor = normalTexture.Sample(input.TexCoord).XY;
+        var mapSideways = (mapColor * 2) - Vector2.One;
+        // Compression can make the sideways part a little longer than 1
+        var mapSidewaysSquared = Dot(mapSideways, mapSideways);
+        var mapUp = Sqrt(Saturate(1 - mapSidewaysSquared));
+        var mapSlope = mapSideways * material.NormalScale;
         var slope = (textureRight * mapSlope.X) - (textureDown * mapSlope.Y);
-        var normal = (slope / longest) + (surfaceNormal * mapDirection.Z);
+        var normal = (slope / longest) + (surfaceNormal * mapUp);
         return Normalize(normal);
     }
 

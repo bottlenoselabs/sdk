@@ -114,7 +114,7 @@ public sealed unsafe partial class GpuDevice
     }
 
     /// <summary>
-    ///     Reloads the shaders whose assets changed, and creates the pipelines that use them again. Called by
+    ///     Reloads the shaders and textures whose assets changed, and creates the pipelines that use the shaders again. Called by
     ///     <see cref="Application" /> at the start of a frame, with the paths of the cooked files that changed.
     /// </summary>
     internal void ReloadAssets(IReadOnlyList<string> changedPaths)
@@ -124,6 +124,10 @@ public sealed unsafe partial class GpuDevice
             if (path.EndsWith(ShaderFile.Extension, StringComparison.Ordinal))
             {
                 ReloadShaders(path[..^ShaderFile.Extension.Length]);
+            }
+            else if (path.EndsWith(TextureFile.Extension, StringComparison.Ordinal))
+            {
+                ReloadTextures(path[..^TextureFile.Extension.Length]);
             }
         }
     }

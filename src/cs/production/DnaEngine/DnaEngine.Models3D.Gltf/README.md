@@ -48,6 +48,7 @@ float4 baseColor = BaseColor * color * BaseColorTexture.Sample(BaseColorSampler,
 - Every material has every texture. Where the model has none, it's a plain one that changes nothing, so one shader can draw all materials.
 - Textures have mipmaps, and repeat and filter as set in the file: in Blender, the image's Linear or Closest.
 - Base color and emissive textures have an sRGB format, so shaders read them as linear, like the material's values.
+- Assetyard compresses a model's textures, except those that a material shows sharp. A normal map is then BC5, which has no blue: work out Z from X and Y, as `sqrt(saturate(1 - dot(xy, xy)))`, which also works for one that isn't compressed.
 - `Material.AlphaMode` says whether the opacity cuts holes (use `discard` below `AlphaCutoff`), blends, or means nothing.
 - Vertices have no tangents. A shader that uses normal maps can get them from `ddx` and `ddy` of the position and UV, as [Diorama's shader](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/games/Diorama/Assets/Raw/Shaders/Model.shader.cs) does. It uses all of the textures.
 
@@ -129,6 +130,6 @@ With [hot reload](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#
 
 The rest of such a model is loaded, and a warning is logged. These fail to load, and the reason is logged:
 
-- Files that need glTF extensions, such as compressed meshes (Draco, meshopt), and files with data or images in separate files.
+- Files that need glTF extensions, such as compressed meshes (Draco, meshopt), other than Assetyard's compressed textures (`DNAENGINE_texture`), and files with data or images in separate files.
 
 Part of [bottlenoselabs/sdk](https://github.com/bottlenoselabs/sdk).
