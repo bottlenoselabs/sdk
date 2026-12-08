@@ -152,7 +152,13 @@ internal enum InputRecordKind : byte
     /// <summary>
     ///     The end, and why (<see cref="InputRecordingEnd" />). A recording without it ended with its application, such as in a crash.
     /// </summary>
-    End = 6
+    End = 6,
+
+    /// <summary>
+    ///     A command that the application ran when it started (int length, UTF-8), from <see cref="ApplicationOptions.StartCommands" />, before
+    ///     its first frame: a replay runs these instead of its own.
+    /// </summary>
+    StartCommand = 7
 }
 
 /// <summary>

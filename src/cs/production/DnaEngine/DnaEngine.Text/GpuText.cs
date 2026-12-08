@@ -146,12 +146,7 @@ public sealed unsafe class GpuText : Disposable
         }
 
         Encoding.UTF8.GetBytes(value, _utf8);
-        fixed (byte* pointer = _utf8)
-        {
-            // SDL_ttf copies it
-            TTF_SetTextString(_text, pointer, (ulong)byteCount);
-        }
-
+        TextLayout.SetString(_text, _utf8.AsSpan(0, byteCount));
         _isLaidOut = false;
     }
 

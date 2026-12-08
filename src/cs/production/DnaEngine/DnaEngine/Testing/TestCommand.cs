@@ -102,6 +102,8 @@ internal enum TestCommand : byte
     /// <summary>Camera (int), width and height (2 ints), and the pixels as RGBA, 4 bytes each.</summary>
     CameraFrame,
 
-    /// <summary>The command's name and argument (2 strings). Answer: the game's own (string).</summary>
-    Custom
+    /// <summary>
+    ///     One of the game's commands: its name (string), and its arguments, a count (int) and each (string). Answer: its output (string).
+    /// </summary>
+    Command
 }

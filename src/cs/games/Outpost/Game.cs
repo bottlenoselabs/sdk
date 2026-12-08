@@ -19,9 +19,8 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
 {
     private static readonly Rgba32F Background = new(0.03f, 0.035f, 0.045f, 1);
 
-    // Radians for each pixel the mouse moves, and each second at a stick's edge
+    // Radians for each pixel the mouse moves
     private const float MouseLookSpeed = 0.004f;
-    private const float StickLookSpeed = 2.5f;
 
     // How far a stick must be pushed to look, so a worn one that doesn't center doesn't turn the camera
     private const float StickDeadZone = 0.2f;
@@ -38,6 +37,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
     private Icons? _icons;
     private Scene? _scene;
     private GameUI? _ui;
+    private DeveloperMenu? _developerMenu;
     private GpuTexture? _depthTexture;
     private Cursor? _cursor;
     private bool _isTurningLeft;
@@ -57,8 +57,44 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
     /// </summary>
     public int ExitCode { get; private set; }
 
+    // What the developer menu shows as it changes, and the tests in tests/DnaEngine.Testing.Tests ask
+    [DeveloperCommand("The text of the button with the focus, or none")]
+    private string Focused => _focused ?? "none";
+
+    [DeveloperCommand("Whether the hologram is open or closed", Name = "hologram")]
+    private string HologramState => _hologram.IsOpen ? "open" : "closed";
+
+    [DeveloperCommand("Which way the hologram is from the player, in radians to the right")]
+    private float HologramYaw => _hologram.Yaw;
+
+    [DeveloperCommand("Whether the pause menu is open or closed", Name = "pause")]
+    private string PauseState => _pauseMenu.IsOpen ? "open" : "closed";
+
+    [DeveloperCommand("Whether the cursor is the game's pointer or the usual one", Name = "cursor")]
+    private string CursorState => Cursor == _cursor && _cursor != null ? "pointer" : "usual";
+
+    [DeveloperCommand("The station's health")]
+    private int Health => _station.Health;
+
+    [DeveloperCommand("How many times the station was vented")]
+    private int Vents => _station.VentCount;
+
+    [DeveloperCommand("Whether the developer menu is closed, at its console, or at a page, which it says", Name = "developer-menu")]
+    private string DeveloperMenuState =>
+        _developerMenu is not { IsOpen: true } menu ? "closed" :
+        menu.IsConsoleOpen ? "console" :
+        menu.Page.Length == 0 ? "first page" :
+        menu.Page;
+
+    // To find the speed that feels right, in the developer menu, while the game runs
+    [DeveloperCommand("How fast the right stick turns the camera, in radians a second at the stick's edge", Minimum = 0.5, Maximum = 10, Step = 0.5)]
+    private float StickLookSpeed { get; set; } = 2.5f;
+
     protected override void OnStart()
     {
+        // Before the commands of the command line run
+        Commands.Add(_settings);
+
         using var windowOptions = new WindowOptions { Title = "Outpost", Width = (int)Hud.DesignWidth, Height = (int)Hud.DesignHeight };
         _window = CreateWindow(windowOptions);
         _device = CreateGpuDevice();
@@ -84,7 +120,15 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
             return;
         }
 
+        // In builds with developer commands: ` opens it
+        DeveloperMenu.TryCreate(_device, _window, _font, out _developerMenu);
         Cursor = _cursor;
+    }
+
+    // The developer menu first: while it's open, it takes the keys, and the mouse over it
+    protected override bool OnPreviewEvent(in SDL_Event e)
+    {
+        return _developerMenu?.HandleEvent(e) == true;
     }
 
     protected override void OnEvent(in SDL_Event e)
@@ -174,8 +218,9 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
     protected override void OnUpdate(TimeSpan deltaTime)
     {
         // The mouse looks around, also while the hologram is open, and clicks what's in the middle of the screen. Left Alt shows a
-        // pointer instead, until it's pressed again, and the pause menu has one
-        var isMouseLooking = !_pauseMenu.IsOpen && !_isPointing;
+        // pointer instead, until it's pressed again, and the pause menu and the developer menu have one
+        var isDeveloperMenuOpen = _developerMenu?.IsOpen == true;
+        var isMouseLooking = !_pauseMenu.IsOpen && !_isPointing && !isDeveloperMenuOpen;
         if (_window.IsRelativeMouseMode != isMouseLooking)
         {
             _window.TrySetRelativeMouseMode(isMouseLooking);
@@ -196,7 +241,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
             _camera.Turn(turnDirection, deltaTime);
         }
 
-        if (_rightStick.Length() > StickDeadZone)
+        if (_rightStick.Length() > StickDeadZone && !isDeveloperMenuOpen)
         {
             _camera.Look(_rightStick * StickLookSpeed * (float)deltaTime.TotalSeconds);
         }
@@ -222,32 +267,10 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
             _ui.TryUpload(commandBuffer))
         {
             Draw(commandBuffer, texture, viewProjection);
+            _developerMenu?.Draw(commandBuffer, texture, deltaTime);
         }
 
         commandBuffer.Submit();
-    }
-
-    // For the tests in tests/DnaEngine.Testing.Tests
-    protected override string? OnTestCommand(string name, string argument)
-    {
-        return name switch
-        {
-            "focused" => _focused ?? "none",
-            "hologram" => _hologram.IsOpen ? "open" : "closed",
-            "hologram-yaw" => _hologram.Yaw.ToString(CultureInfo.InvariantCulture),
-            "pause" => _pauseMenu.IsOpen ? "open" : "closed",
-            "cursor" => Cursor == _cursor && _cursor != null ? "pointer" : "usual",
-            "look" => string.Create(CultureInfo.InvariantCulture, $"{_camera.Yaw} {_camera.Pitch}"),
-            "hurt" => Hurt(argument),
-            "position" => string.Create(CultureInfo.InvariantCulture, $"{_camera.Position.X} {_camera.Position.Z}"),
-            "health" => _station.Health.ToString(CultureInfo.InvariantCulture),
-            "vents" => _station.VentCount.ToString(CultureInfo.InvariantCulture),
-            "vent-button" => _ui != null && _ui.TryGetButtonCenterInWindow(Terminal.Panel, 1, out var position)
-                ? string.Create(CultureInfo.InvariantCulture, $"{position.X} {position.Y}")
-                : "none",
-            "allocated" => GC.GetTotalAllocatedBytes(true).ToString(CultureInfo.InvariantCulture),
-            _ => null
-        };
     }
 
     protected override void OnExit()
@@ -255,6 +278,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         Cursor = null;
         _cursor?.Dispose();
         _depthTexture?.Dispose();
+        _developerMenu?.Dispose();
         _ui?.Dispose();
         _scene?.Dispose();
         _icons?.Dispose();
@@ -388,10 +412,37 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         }
     }
 
-    private string Hurt(string damage)
+    [DeveloperCommand("Hurts the station, and says its health", Minimum = 0)]
+    private int Hurt(int damage)
     {
-        _station.Hurt(int.Parse(damage, CultureInfo.InvariantCulture));
-        return _station.Health.ToString(CultureInfo.InvariantCulture);
+        _station.Hurt(damage);
+        return _station.Health;
+    }
+
+    [DeveloperCommand("Which way the player looks: the yaw and the pitch, in radians")]
+    private string Look()
+    {
+        return string.Create(CultureInfo.InvariantCulture, $"{_camera.Yaw} {_camera.Pitch}");
+    }
+
+    [DeveloperCommand("Where the player is on the floor, from the side and from the front", Name = "position")]
+    private string FloorPosition()
+    {
+        return string.Create(CultureInfo.InvariantCulture, $"{_camera.Position.X} {_camera.Position.Z}");
+    }
+
+    [DeveloperCommand("Where the terminal's vent button is in the window, or none")]
+    private string VentButton()
+    {
+        return _ui != null && _ui.TryGetButtonCenterInWindow(Terminal.Panel, 1, out var position)
+            ? string.Create(CultureInfo.InvariantCulture, $"{position.X} {position.Y}")
+            : "none";
+    }
+
+    [DeveloperCommand("How much memory the process has allocated, in bytes")]
+    private static long Allocated()
+    {
+        return GC.GetTotalAllocatedBytes(true);
     }
 
     private static float Direction(bool isNegative, bool isPositive)

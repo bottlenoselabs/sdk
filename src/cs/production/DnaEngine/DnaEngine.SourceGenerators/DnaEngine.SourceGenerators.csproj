@@ -1,6 +1,7 @@
 <!--
   Source generators for bottlenoselabs.SDL, shipped inside its package (analyzers/dotnet/cs), not as a package of their own.
   GpuVertexGenerator: implements IGpuVertex for structs with [GpuVertex], so vertex layouts need no reflection.
+  CommandGenerator: implements ICommandProvider for classes with [DeveloperCommand] and [GameCommand] members, so commands need no reflection.
   Targets netstandard2.0, as compilers load analyzers from it; the Roslyn version is the oldest a .NET 11 SDK's compiler loads.
 -->
 <Project Sdk="Microsoft.NET.Sdk">
@@ -18,6 +19,10 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" PrivateAssets="all" />
     <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="4.14.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DnaEngine.Tests" />
   </ItemGroup>
 
   <!-- The diagnostics' release notes, which Microsoft.CodeAnalysis.Analyzers checks -->

@@ -233,6 +233,19 @@ public sealed partial class GameUI
     }
 
     /// <summary>
+    ///     Adds a text that's kept from frame to frame, such as one that wraps, whose height is needed before it's added. It's drawn in its
+    ///     own size, and stays the caller's to dispose of.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="color">Its color, if not <see cref="UIStyle.TextColor" />.</param>
+    public void Text(GpuText text, Rgba32F? color = null)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        _ = Current;
+        AddText(text, color);
+    }
+
+    /// <summary>
     ///     Adds a box with nothing in it, such as a line between parts of a panel, or a circle when its corners' radius is half its size.
     /// </summary>
     /// <param name="size">The box's width and height.</param>

@@ -255,6 +255,7 @@ Wraps `Microsoft.NET.Sdk`. See [Games](games.md).
 | `GameAssetsDirectory` | `Assets`. Copied next to the executable, as `Assets/`, on build and publish: its `Cooked` folder's contents, and its other files, but never its `Raw` folder. Debug builds record its `Cooked` folder's path, for hot reload |
 | `DnaEnginePackageVersion` | The SDK's own version: the version of the `bottlenoselabs.DnaEngine` and `bottlenoselabs.DnaEngine.Editor` packages every game references, which bring `bottlenoselabs.SDL` and `bottlenoselabs.SDL.Ttf` |
 | `IsEnabledImGui` | `true`, but `false` in Release: whether the game has ImGui's native library, for [tools over the game](game-tools.md) |
+| `IsEnabledDeveloperCommands` | `true`, but `$(IsEnabledImGui)` in Release: whether the game has its [developer commands and the developer menu](games.md#builds-with-developer-commands) |
 | `GameAppIcon` | `icon.png` next to the project, or a neutral game controller icon |
 | `ApplicationManifest` | A Windows manifest: per-monitor DPI awareness, long paths, UTF-8 |
 | `IsEnabledPlatformPackaging` | `true`: publishing makes `MyGame.app` on macOS and `MyGame.AppDir` on Linux |

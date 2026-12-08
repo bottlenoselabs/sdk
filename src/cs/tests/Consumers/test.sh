@@ -93,6 +93,8 @@ grep -qE 'Assets: .*GameApp[/\\]Assets[/\\]Cooked, hot reload: True' <<< "$debug
     { echo "The Debug game should load assets from GameApp/Assets/Cooked with hot reload:" >&2; echo "$debug_output" >&2; exit 1; }
 grep -q "ImGui: True" <<< "$debug_output" || { echo "The Debug game should have the native ImGui library:" >&2; echo "$debug_output" >&2; exit 1; }
 grep -q "Hello from a cooked asset." <<< "$debug_output" || { echo "The Debug game didn't read its cooked asset" >&2; exit 1; }
+grep -q "Game command: Hello from a game command." <<< "$debug_output" || { echo "The Debug game should have its game command:" >&2; echo "$debug_output" >&2; exit 1; }
+grep -q "Developer commands: True, hello: True" <<< "$debug_output" || { echo "The Debug game should have its developer command:" >&2; echo "$debug_output" >&2; exit 1; }
 
 # Checks that a publish folder has no debug symbols or documentation files
 check_no_developer_files() {
@@ -155,6 +157,28 @@ check_game_package() {
     esac
 }
 
+# Finds the binary that NativeAOT compiled in a publish folder: in the .app bundle on macOS, in the AppDir on Linux, or the executable
+published_binary() {
+    local folder="$1"
+    local name="$2"
+    local candidate
+    for candidate in "$folder/$name.app/Contents/MacOS/$name" "$folder/$name.AppDir/usr/bin/$name" "$folder/$name" "$folder/$name.exe"; do
+        if [[ -f "$candidate" ]]; then
+            echo "$candidate"
+            return 0
+        fi
+    done
+    echo "No published binary found in $folder" >&2
+    return 1
+}
+
+# How many times a binary has an ASCII text in UTF-16, as NativeAOT keeps strings: without the zeros, it's the text itself. grep -c, which
+# reads to the end, so that tr isn't stopped early. Both in the C locale: in a UTF-8 one, macOS's grep finds nothing among bytes that
+# aren't characters
+count_text() {
+    LC_ALL=C tr -d '\0' < "$1" | LC_ALL=C grep -ac "$2" || true
+}
+
 # Run the native executables; a non-zero exit code fails the script. The web API is not run, since it would not exit.
 check_game_package artifacts/publish/GameApp/release* GameApp assets
 "$(published_executable artifacts/publish/Tool/release* Tool)"
@@ -169,6 +193,15 @@ grep -q "Vertex attributes: 2" <<< "$release_output" || { echo "The Release game
 # The engine's package works with NativeAOT, and leaves the native ImGui library, which is for development tools, out of Release
 grep -q "Model vertex attributes: 7" <<< "$release_output" || { echo "The Release game's model vertex layout is wrong" >&2; exit 1; }
 grep -q "ImGui: False" <<< "$release_output" || { echo "The Release game should not have ImGui" >&2; exit 1; }
+# A game command is in every build. A developer command isn't in Release, which leaves out its code too: its text isn't in the binary,
+# while the game command's is
+grep -q "Game command: Hello from a game command." <<< "$release_output" || { echo "The Release game should have its game command" >&2; exit 1; }
+grep -q "Developer commands: False, hello: False" <<< "$release_output" || { echo "The Release game should not have developer commands" >&2; exit 1; }
+release_binary="$(published_binary artifacts/publish/GameApp/release* GameApp)"
+[[ "$(count_text "$release_binary" "Hello from a game command")" != 0 ]] ||
+    { echo "The Release game's binary should have the game command's text" >&2; exit 1; }
+[[ "$(count_text "$release_binary" "Hello from a developer command")" == 0 ]] ||
+    { echo "NativeAOT should leave the developer command's code out of the Release game" >&2; exit 1; }
 # The engine's log file, which the game checks and deletes
 grep -qE 'Log file: GameApp[/\\]Logs[/\\]GameApp_' <<< "$release_output" || { echo "The Release game didn't write its log file" >&2; exit 1; }
 for folder in artifacts/publish/GameApp artifacts/bin/GameApp/release*; do
@@ -184,6 +217,11 @@ fi
 dotnet publish --disable-build-servers GameApp --nologo --configuration Release -p:IsEnabledImGui=true --output artifacts/publish-imgui
 imgui_output="$("$(published_executable artifacts/publish-imgui GameApp)")"
 grep -q "ImGui: True" <<< "$imgui_output" || { echo "The Release game with IsEnabledImGui should have the native ImGui library:" >&2; echo "$imgui_output" >&2; exit 1; }
+# And developer commands, as for a play test
+grep -q "Developer commands: True, hello: True" <<< "$imgui_output" || { echo "The Release game with IsEnabledImGui should have developer commands:" >&2; echo "$imgui_output" >&2; exit 1; }
+imgui_binary="$(published_binary artifacts/publish-imgui GameApp)"
+[[ "$(count_text "$imgui_binary" "Hello from a developer command")" != 0 ]] ||
+    { echo "The Release game with IsEnabledImGui should have the developer command's code" >&2; exit 1; }
 
 # A game with .NET next to it, instead of compiled into it, has .NET's licenses too
 dotnet publish --disable-build-servers GameApp --nologo --configuration Debug --self-contained --runtime "$HOST_RID" --output artifacts/publish-self-contained

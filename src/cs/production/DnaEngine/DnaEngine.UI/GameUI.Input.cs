@@ -100,10 +100,15 @@ public sealed partial class GameUI
     /// <param name="id">The button's ID, the same each frame and different from its panel's other buttons'.</param>
     /// <param name="size">The button's width and height. 0 for either fits what's in it, with padding.</param>
     /// <param name="isSelected">Whether it's selected, such as the tab that's open: it looks as <see cref="UIStyle.SelectedButton" />.</param>
+    /// <param name="alignment">
+    ///     Where what's in it is: in the middle, the default; or at the top, across it as this says, such as at the left for the lines of a
+    ///     list.
+    /// </param>
     public void BeginButton(
         int id,
         Vector2 size = default,
-        bool isSelected = false)
+        bool isSelected = false,
+        UIAlignment alignment = UIAlignment.Center)
     {
         var buttonId = ToButtonId(_panelId, id);
         var style =
@@ -111,7 +116,7 @@ public sealed partial class GameUI
             buttonId == _focusedId ? Style.FocusedButton :
             isSelected ? Style.SelectedButton :
             Style.Button;
-        Push(ContainerKind.Button, size, Style.Padding, Style.Spacing, style, UIAlignment.Center);
+        Push(ContainerKind.Button, size, Style.Padding, Style.Spacing, style, alignment);
         Current.ButtonId = buttonId;
     }
 

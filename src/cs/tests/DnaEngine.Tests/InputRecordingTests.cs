@@ -92,6 +92,7 @@ public sealed unsafe class InputRecordingTests : IDisposable
         using (var recorder = Create(path, randomSeed: -5))
         {
             recorder.RecordWindow(3);
+            recorder.RecordStartCommand("load \"Models/Old crate.glb\"");
             recorder.RecordEvent(KeyDown(3, 'a'));
             recorder.RecordEvent(Text(3, "Grüße, 日本"));
             recorder.RecordEvent(DisplayAdded());
@@ -111,29 +112,32 @@ public sealed unsafe class InputRecordingTests : IDisposable
         Assert.Equal(2, recording.FrameCount);
         Assert.Equal(TimeSpan.FromMilliseconds(33), recording.Time);
         Assert.Equal(InputRecordingEnd.Exited, recording.EndReason);
+        Assert.Equal(["load \"Models/Old crate.glb\""], recording.StartCommands);
 
         // Not what happened to the computer, such as a display that it got
         var records = ReadAll(recording);
         Assert.Equal(
             [
-                InputRecordKind.Window, InputRecordKind.Event, InputRecordKind.Event, InputRecordKind.Frame, InputRecordKind.MousePosition,
-                InputRecordKind.ClipboardText, InputRecordKind.Event, InputRecordKind.Event, InputRecordKind.Frame, InputRecordKind.End
+                InputRecordKind.Window, InputRecordKind.StartCommand, InputRecordKind.Event, InputRecordKind.Event, InputRecordKind.Frame,
+                InputRecordKind.MousePosition, InputRecordKind.ClipboardText, InputRecordKind.Event, InputRecordKind.Event, InputRecordKind.Frame,
+                InputRecordKind.End
             ],
             records.Select(static record => record.Kind));
-        var key = recording.GetEvent(records[1]);
+        Assert.Equal("load \"Models/Old crate.glb\"", recording.GetText(records[1]));
+        var key = recording.GetEvent(records[2]);
         Assert.Equal(SDL_EventType.SDL_EVENT_KEY_DOWN, (SDL_EventType)key.type);
         Assert.Equal(3u, key.key.windowID.Data);
         Assert.Equal('a', key.key.key.Data);
-        Assert.Equal("Grüße, 日本", CString.ToString(recording.GetEvent(records[2]).text.text));
-        Assert.Equal(TimeSpan.FromMilliseconds(16), records[3].DeltaTime);
-        Assert.Equal(new Vector2(1.5f, -2), records[4].MousePosition);
-        Assert.Equal("Copied ✓", recording.GetText(records[5]));
-        Assert.Equal(7u, recording.GetEvent(records[6]).jdevice.which.Data);
-        Assert.Equal(joystick, records[6].Joystick);
-        Assert.Equal("Stick", CString.ToString(new CString(recording.GetPointer(records[6].Text))));
-        Assert.Equal(0.25f, recording.GetEvent(records[7]).tfinger.x);
-        Assert.Equal(SDL_TouchDeviceType.SDL_TOUCH_DEVICE_DIRECT, records[7].TouchDeviceType);
-        Assert.Equal(InputRecordingEnd.Exited, records[9].EndReason);
+        Assert.Equal("Grüße, 日本", CString.ToString(recording.GetEvent(records[3]).text.text));
+        Assert.Equal(TimeSpan.FromMilliseconds(16), records[4].DeltaTime);
+        Assert.Equal(new Vector2(1.5f, -2), records[5].MousePosition);
+        Assert.Equal("Copied ✓", recording.GetText(records[6]));
+        Assert.Equal(7u, recording.GetEvent(records[7]).jdevice.which.Data);
+        Assert.Equal(joystick, records[7].Joystick);
+        Assert.Equal("Stick", CString.ToString(new CString(recording.GetPointer(records[7].Text))));
+        Assert.Equal(0.25f, recording.GetEvent(records[8]).tfinger.x);
+        Assert.Equal(SDL_TouchDeviceType.SDL_TOUCH_DEVICE_DIRECT, records[8].TouchDeviceType);
+        Assert.Equal(InputRecordingEnd.Exited, records[10].EndReason);
     }
 
     [Fact]
@@ -367,6 +371,7 @@ public sealed unsafe class InputRecordingTests : IDisposable
         using (var recorder = Create(path, randomSeed: 42))
         {
             recorder.RecordWindow(3);
+            recorder.RecordStartCommand("say \"Grüße ✓\"");
             foreach (var type in EventTypeOfEachStruct)
             {
                 recorder.RecordEvent(Event(type));
@@ -400,9 +405,13 @@ public sealed unsafe class InputRecordingTests : IDisposable
         Assert.Equal(42, recording.RandomSeed);
         Assert.Equal(Description, recording.Description);
         Assert.Equal(TimeSpan.FromMilliseconds(33), recording.Time);
+        Assert.Equal(["say \"Grüße ✓\""], recording.StartCommands);
         var records = ReadAll(recording);
         Assert.Equal(
-            [InputRecordKind.Window, InputRecordKind.Frame, InputRecordKind.MousePosition, InputRecordKind.ClipboardText, InputRecordKind.Frame, InputRecordKind.End],
+            [
+                InputRecordKind.Window, InputRecordKind.StartCommand, InputRecordKind.Frame, InputRecordKind.MousePosition, InputRecordKind.ClipboardText,
+                InputRecordKind.Frame, InputRecordKind.End
+            ],
             records.Where(static record => record.Kind != InputRecordKind.Event).Select(static record => record.Kind));
         Assert.Equal(
             [

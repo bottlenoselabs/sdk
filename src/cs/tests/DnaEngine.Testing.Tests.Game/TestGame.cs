@@ -15,7 +15,7 @@ namespace bottlenoselabs.DnaEngine.Testing.Tests.Game;
 ///     mouse is, what the clipboard has, and a random number, which a recording of input has for its replay. Delete throws in the update, as a
 ///     mistake in a game that a player finds.
 /// </summary>
-internal sealed unsafe class TestGame(
+internal sealed unsafe partial class TestGame(
     string drawing,
     bool isFailing,
     ApplicationOptions options) : Application(options)
@@ -310,110 +310,189 @@ internal sealed unsafe class TestGame(
         }
     }
 
-    protected override string? OnTestCommand(string name, string argument)
-    {
-        switch (name)
-        {
-            // What happened since the last time
-            case "events":
-                var events = string.Join('\n', _events);
-                _events.Clear();
-                return events;
-            case "time":
-                return string.Create(CultureInfo.InvariantCulture, $"{_updateCount} {_time.TotalSeconds:0.###}");
-            case "echo":
-                return argument;
-            case "refuse":
-                throw new InvalidOperationException("Not now.");
-            case "start text":
-                return $"{_window.IsTextInputActive} {_window.TryStartTextInput(new Rectangle(10, 20, 1, 16))} {_window.IsTextInputActive}";
-            case "stop text":
-                _window.StopTextInput();
-                return $"{_window.IsTextInputActive}";
-            case "rumble":
-                return TestRumble(argument);
-            case "ball and battery":
-                SendBallAndBattery(Joysticks[0]);
-                return string.Empty;
-            case "is button down":
-                return $"{Keyboard.IsButtonDown(Enum.Parse<KeyboardButton>(argument))}";
-            case "keyboard":
-                return TestKeyboard();
-            case "relative mouse":
-                var isChanged = _window.TrySetRelativeMouseMode(argument == "on");
-                return $"{isChanged} {_window.IsRelativeMouseMode}";
-            case "cursor":
-                return TestCursor();
-            case "display":
-                return _window.TryGetUsableDisplayBounds(out var bounds) ? $"{bounds.Width} {bounds.Height}" : "unknown";
-            case "palette":
-                return TestPalette(_window.Renderer!);
-            case "sound":
-                return TestSound();
-            case "open camera":
-                _camera?.Dispose();
-                return TryOpenCamera(GetCameras().FirstOrDefault(), out _camera) ? _camera.Info.ToString() : "no camera";
-            case "files":
-                return TestFiles();
-            case "open and close window":
-                OpenAndCloseWindow();
-
-                // Finalizers run for what the window left behind
-                GC.Collect();
-                GC.WaitForPendingFinalizers();
-                return string.Empty;
-            case "exit":
-                ExitCode = int.Parse(argument, CultureInfo.InvariantCulture);
-                Exit();
-                return string.Empty;
-            case "hang":
-                Thread.Sleep(Timeout.Infinite);
-                return string.Empty;
-            case "crash":
-                Console.Error.WriteLine("This game crashes.");
-                Environment.Exit(7);
-                return string.Empty;
-            case "log file":
-                return LogFilePath ?? "none";
-            case "log":
-                var level = Enum.Parse<LogLevel>(argument);
-                if (Logger.IsEnabled(level))
-                {
-                    Logger.Log(level, default, $"A message that's {argument}.", null, static (message, _) => message);
-                }
-
-                return string.Empty;
-            case "throw":
-                // In the next frame, as an exception of a command is the test's
-                _isThrowing = true;
-                return string.Empty;
-            case "log each frame":
-                _isLoggingEachFrame = true;
-                return string.Empty;
-
-            // So that frames with them make no garbage
-            case "without mouse moves":
-                _isWritingMouseMoves = false;
-                return string.Empty;
-            case "input recording":
-                return InputRecordingPath ?? "none";
-            case "random":
-                return $"{Random.Seed} {Random.Next()}";
-            case "allocated":
-                return GC.GetTotalAllocatedBytes(true).ToString(CultureInfo.InvariantCulture);
-            case "cooked textures":
-                return CookedTextureCheck.Run(_device!);
-            default:
-                return null;
-        }
-    }
-
     protected override void OnExit()
     {
         _camera?.Dispose();
         _device?.ReleaseWindow(_window);
         _device?.Dispose();
         _window.Dispose();
+    }
+
+    // What happened since the last time
+    [DeveloperCommand("What happened since the last time, a line each")]
+    private string Events()
+    {
+        var events = string.Join('\n', _events);
+        _events.Clear();
+        return events;
+    }
+
+    [DeveloperCommand("How many updates there were, and how long they took, in seconds")]
+    private string Time()
+    {
+        return string.Create(CultureInfo.InvariantCulture, $"{_updateCount} {_time.TotalSeconds:0.###}");
+    }
+
+    [DeveloperCommand("Says the text back")]
+    private static string Echo(string text)
+    {
+        return text;
+    }
+
+    [DeveloperCommand("Can't now")]
+    private static void Refuse()
+    {
+        throw new InvalidOperationException("Not now.");
+    }
+
+    [DeveloperCommand("Starts text input, and says whether it was on, whether it started, and whether it's on")]
+    private string StartText()
+    {
+        return $"{_window.IsTextInputActive} {_window.TryStartTextInput(new Rectangle(10, 20, 1, 16))} {_window.IsTextInputActive}";
+    }
+
+    [DeveloperCommand("Stops text input, and says whether it's on")]
+    private string StopText()
+    {
+        _window.StopTextInput();
+        return $"{_window.IsTextInputActive}";
+    }
+
+    // Whether it rumbles, and whether the gamepad can rumble and rumble its triggers
+    [DeveloperCommand("Rumbles the gamepad's motors or its triggers, how strong the low and the high one, for a time")]
+    private string Rumble(
+        RumbleMotors motors,
+        float low,
+        float high,
+        float milliseconds)
+    {
+        var duration = TimeSpan.FromMilliseconds(milliseconds);
+        var gamepad = _gamepad!;
+        var isRumbling = motors == RumbleMotors.Triggers
+            ? gamepad.TryRumbleTriggers(low, high, duration)
+            : gamepad.TryRumble(low, high, duration);
+        return $"{isRumbling} {gamepad.CanRumble} {gamepad.CanRumbleTriggers}";
+    }
+
+    [DeveloperCommand("Sends a move of a ball, and the battery, of the first joystick")]
+    private void BallAndBattery()
+    {
+        SendBallAndBattery(Joysticks[0]);
+    }
+
+    [DeveloperCommand("Whether a key is down, by where it is on the keyboard", Name = "is-button-down")]
+    private static bool IsKeyboardButtonDown(KeyboardButton button)
+    {
+        return Keyboard.IsButtonDown(button);
+    }
+
+    [DeveloperCommand("Turns the window's relative mouse mode on or off, and says whether it changed and whether it's on")]
+    private string RelativeMouse(bool isOn)
+    {
+        var isChanged = _window.TrySetRelativeMouseMode(isOn);
+        return $"{isChanged} {_window.IsRelativeMouseMode}";
+    }
+
+    [DeveloperCommand("The size of what the window's display has for windows")]
+    private string Display()
+    {
+        return _window.TryGetUsableDisplayBounds(out var bounds) ? $"{bounds.Width} {bounds.Height}" : "unknown";
+    }
+
+    [DeveloperCommand("Opens the first camera, and says what it is")]
+    private string OpenCamera()
+    {
+        _camera?.Dispose();
+        return TryOpenCamera(GetCameras().FirstOrDefault(), out _camera) ? _camera.Info.ToString() : "no camera";
+    }
+
+    [DeveloperCommand("Opens another window, draws in it, and closes it", Name = "open-and-close-window")]
+    private void OpenAndCloseAnotherWindow()
+    {
+        OpenAndCloseWindow();
+
+        // Finalizers run for what the window left behind
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+    }
+
+    [DeveloperCommand("Exits, with an exit code", Name = "exit")]
+    private void ExitWith(int code)
+    {
+        ExitCode = code;
+        Exit();
+    }
+
+    [DeveloperCommand("Never answers")]
+    private static void Hang()
+    {
+        Thread.Sleep(Timeout.Infinite);
+    }
+
+    [DeveloperCommand("Ends the process, as a crash does")]
+    private static void Crash()
+    {
+        Console.Error.WriteLine("This game crashes.");
+        Environment.Exit(7);
+    }
+
+    [DeveloperCommand("The path of the log file, or none", Name = "log-file")]
+    private string LogFileOrNone()
+    {
+        return LogFilePath ?? "none";
+    }
+
+    [DeveloperCommand("Logs a message", Name = "log")]
+    private void LogMessage(LogLevel level)
+    {
+        if (Logger.IsEnabled(level))
+        {
+            Logger.Log(level, default, $"A message that's {level}.", null, static (message, _) => message);
+        }
+    }
+
+    // In the next frame, as an exception of a command is the test's
+    [DeveloperCommand("Throws in the next frame")]
+    private void Throw()
+    {
+        _isThrowing = true;
+    }
+
+    [DeveloperCommand("Logs a message in each frame")]
+    private void LogEachFrame()
+    {
+        _isLoggingEachFrame = true;
+    }
+
+    // So that frames with them make no garbage
+    [DeveloperCommand("Stops writing down the moves of the mouse")]
+    private void WithoutMouseMoves()
+    {
+        _isWritingMouseMoves = false;
+    }
+
+    [DeveloperCommand("The path of the recording of input, or none", Name = "input-recording")]
+    private string InputRecordingOrNone()
+    {
+        return InputRecordingPath ?? "none";
+    }
+
+    [DeveloperCommand("The seed of the random numbers, and the next number", Name = "random")]
+    private string RandomNumber()
+    {
+        return $"{Random.Seed} {Random.Next()}";
+    }
+
+    [DeveloperCommand("How much memory the process has allocated, in bytes")]
+    private static long Allocated()
+    {
+        return GC.GetTotalAllocatedBytes(true);
+    }
+
+    [DeveloperCommand("Loads the cooked textures, and says what they are")]
+    private string CookedTextures()
+    {
+        return CookedTextureCheck.Run(_device!);
     }
 
     // Not inlined, so that nothing keeps the window from the garbage collector
@@ -440,19 +519,7 @@ internal sealed unsafe class TestGame(
         SDL_PushEvent(&e);
     }
 
-    // What, how strong twice, and for how many milliseconds
-    private string TestRumble(string argument)
-    {
-        var parts = argument.Split(' ');
-        var values = parts[1..].Select(part => float.Parse(part, CultureInfo.InvariantCulture)).ToArray();
-        var duration = TimeSpan.FromMilliseconds(values[2]);
-        var gamepad = _gamepad!;
-        var isRumbling = parts[0] == "triggers"
-            ? gamepad.TryRumbleTriggers(values[0], values[1], duration)
-            : gamepad.TryRumble(values[0], values[1], duration);
-        return $"{isRumbling} {gamepad.CanRumble} {gamepad.CanRumbleTriggers}";
-    }
-
+    [DeveloperCommand("What the keyboard's layout has where", Name = "keyboard")]
     private static string TestKeyboard()
     {
         // Where the digits and letters are depends on the layout, but enter doesn't
@@ -468,8 +535,10 @@ internal sealed unsafe class TestGame(
         return string.Join('\n', lines);
     }
 
-    private static string TestPalette(Renderer2D renderer)
+    [DeveloperCommand("Draws a texture with a palette, and says what it drew", Name = "palette")]
+    private string TestPalette()
     {
+        var renderer = _window.Renderer!;
         using var palette = new Palette([Rgba8U.Red, Rgba8U.Blue]);
         using var texture = renderer.CreateTexture(2, 1, TextureAccess.Static, PixelFormat.Index8);
         var lines = new List<string> { $"{palette.Count} {texture.Palette == null} {texture.ScaleMode}" };
@@ -497,6 +566,7 @@ internal sealed unsafe class TestGame(
         return Convert.ToHexString(surface.Pixels[..8]);
     }
 
+    [DeveloperCommand("Puts sound in a stream that's paused, and says what it has", Name = "sound")]
     private string TestSound()
     {
         var spec = new AudioSpec(AudioFormat.Signed16, 2, 48000);
@@ -527,6 +597,7 @@ internal sealed unsafe class TestGame(
     }
 
     // From what the window shows: an image, and a larger one for displays at 200%
+    [DeveloperCommand("Makes a cursor of what the window shows, and sets it", Name = "cursor")]
     private string TestCursor()
     {
         var renderer = _window.Renderer!;
@@ -550,6 +621,7 @@ internal sealed unsafe class TestGame(
         return string.Join('\n', lines);
     }
 
+    [DeveloperCommand("Loads files, and says what it loaded", Name = "files")]
     private string TestFiles()
     {
         using var queue = FileSystem.CreateQueue();
@@ -591,6 +663,8 @@ internal sealed unsafe class TestGame(
         }
     }
 
+    // Not inlined, so that nothing keeps the window from the garbage collector
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private void OpenAndCloseWindow()
     {
         using var options = new WindowOptions { Title = "Other window", Width = 160, Height = 100, IsStartingHidden = true };
@@ -643,5 +717,12 @@ internal sealed unsafe class TestGame(
     private static string Format(Vector2 value)
     {
         return string.Create(CultureInfo.InvariantCulture, $"{value.X:0.##},{value.Y:0.##}");
+    }
+
+    // What rumbles
+    private enum RumbleMotors
+    {
+        Both,
+        Triggers
     }
 }

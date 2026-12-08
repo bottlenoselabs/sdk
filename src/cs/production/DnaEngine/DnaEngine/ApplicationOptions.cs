@@ -137,6 +137,14 @@ public sealed class ApplicationOptions : BaseOptions
     public bool IsHidden { get; set; } = Environment.GetEnvironmentVariable("BOTTLENOSELABS_DNAENGINE_HIDDEN") == "1";
 
     /// <summary>
+    ///     Gets or sets the commands that the application runs when it starts, after <see cref="Application.OnStart" /> and before its first
+    ///     frame, each as a line typed in the developer menu's console, such as <c>speed 0.5</c>: see <see cref="Application.Commands" />.
+    ///     Defaults to the one after each <c>--command</c> on the application's command line, such as <c>--command "speed 0.5"</c>. A replay of
+    ///     input runs the recorded run's instead, so that it goes as the run did.
+    /// </summary>
+    public IReadOnlyList<string> StartCommands { get; set; } = GetStartCommands(Environment.GetCommandLineArgs());
+
+    /// <summary>
     ///     Gets or sets the least severe of SDL's own log messages to log, through loggers named <c>SDL.&lt;category&gt;</c>,
     ///     such as <c>SDL.Video</c>. Defaults to <see cref="LogLevel.Warning" />: SDL's warnings and errors.
     ///     <see cref="LogLevel.Debug" /> shows what SDL does as it starts, such as which video and render backends it chose.
@@ -155,6 +163,31 @@ public sealed class ApplicationOptions : BaseOptions
         : base(allocator)
     {
         LoggerFactory ??= NullLoggerFactory.Instance;
+    }
+
+    /// <summary>
+    ///     Gets the commands of a command line: the argument after each <c>--command</c>, or what's after <c>--command=</c>.
+    /// </summary>
+    /// <param name="arguments">The command line's arguments.</param>
+    /// <returns>The commands, in order.</returns>
+    internal static ImmutableArray<string> GetStartCommands(ReadOnlySpan<string> arguments)
+    {
+        const string option = "--command";
+        var commands = ImmutableArray.CreateBuilder<string>();
+        for (var i = 0; i < arguments.Length; i++)
+        {
+            var argument = arguments[i];
+            if (argument == option && i + 1 < arguments.Length)
+            {
+                commands.Add(arguments[++i]);
+            }
+            else if (argument.StartsWith(option + "=", StringComparison.Ordinal))
+            {
+                commands.Add(argument[(option.Length + 1)..]);
+            }
+        }
+
+        return commands.ToImmutable();
     }
 
     /// <inheritdoc />

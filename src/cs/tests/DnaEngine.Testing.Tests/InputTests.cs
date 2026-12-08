@@ -71,26 +71,26 @@ public sealed class InputTests : IDisposable
     [Fact]
     public void ButtonsAreDownUntilTheyAreReleased()
     {
-        Assert.Equal("False", _game.SendCommand("is button down", "Left"));
+        Assert.Equal("false", _game.SendCommand("is-button-down", "Left"));
         _game.KeyDown(KeyboardKey.Left);
-        Assert.Equal("False", _game.SendCommand("is button down", "Left"));
+        Assert.Equal("false", _game.SendCommand("is-button-down", "Left"));
         _game.Step(2);
-        Assert.Equal("True", _game.SendCommand("is button down", "Left"));
-        Assert.Equal("False", _game.SendCommand("is button down", "Right"));
+        Assert.Equal("true", _game.SendCommand("is-button-down", "Left"));
+        Assert.Equal("false", _game.SendCommand("is-button-down", "Right"));
         _game.KeyDown(KeyboardKey.Left, isRepeat: true);
         _game.KeyUp(KeyboardKey.Left);
         _game.Step();
-        Assert.Equal("False", _game.SendCommand("is button down", "Left"));
+        Assert.Equal("false", _game.SendCommand("is-button-down", "Left"));
     }
 
     [Fact]
     public void ARelativeMouseIsOnlyTheGames()
     {
-        Assert.Equal("True True", _game.SendCommand("relative mouse", "on"));
+        Assert.Equal("True True", _game.SendCommand("relative-mouse", "on"));
         _game.MoveMouseBy(-50, 5000);
         _game.Step();
         AssertEvents("mouse move -50,5000 by -50,5000");
-        Assert.Equal("True False", _game.SendCommand("relative mouse", "off"));
+        Assert.Equal("True False", _game.SendCommand("relative-mouse", "off"));
     }
 
     [Fact]
@@ -133,10 +133,10 @@ public sealed class InputTests : IDisposable
     [Fact]
     public void CamerasAreOnlyTheTests()
     {
-        Assert.Equal("no camera", _game.SendCommand("open camera"));
+        Assert.Equal("no camera", _game.SendCommand("open-camera"));
         var camera = _game.ConnectCamera();
         const string Info = "CameraInfo { Id = 1, Name = Test camera, Position = Front }";
-        Assert.Equal(Info, _game.SendCommand("open camera"));
+        Assert.Equal(Info, _game.SendCommand("open-camera"));
         _game.Step();
         AssertEvents();
         camera.Approve();
@@ -144,7 +144,7 @@ public sealed class InputTests : IDisposable
         AssertEvents("camera approved Approved True");
 
         // Open it again: the event is for the new one
-        Assert.Equal(Info, _game.SendCommand("open camera"));
+        Assert.Equal(Info, _game.SendCommand("open-camera"));
         _game.Step();
         AssertEvents("camera approved Approved True");
         camera.Deny();
@@ -176,13 +176,13 @@ public sealed class InputTests : IDisposable
         var exception = Assert.Throws<InvalidOperationException>(() => _game.TypeText("Hello"));
         Assert.Contains("isn't taking text", exception.Message, StringComparison.Ordinal);
 
-        Assert.Equal("False True True", _game.SendCommand("start text"));
+        Assert.Equal("False True True", _game.SendCommand("start-text"));
         _game.TypeText("Héllo 👋");
         AssertEvents("text Héllo 👋 True");
 
         // Again, as when the cursor moves
-        Assert.Equal("True True True", _game.SendCommand("start text"));
-        Assert.Equal("False", _game.SendCommand("stop text"));
+        Assert.Equal("True True True", _game.SendCommand("start-text"));
+        Assert.Equal("False", _game.SendCommand("stop-text"));
         Assert.Throws<InvalidOperationException>(() => _game.TypeText("Hello"));
     }
 
@@ -313,21 +313,21 @@ public sealed class InputTests : IDisposable
         Assert.Equal(default, gamepad.GetRumble());
 
         // Too much is as much as it can
-        Assert.Equal("True True True", _game.SendCommand("rumble", "both 1 0.2 60000"));
-        Assert.Equal("True True True", _game.SendCommand("rumble", "triggers 0.4 2 60000"));
+        Assert.Equal("True True True", _game.SendCommand("rumble", "both", "1", "0.2", "60000"));
+        Assert.Equal("True True True", _game.SendCommand("rumble", "triggers", "0.4", "2", "60000"));
         Assert.Equal(new GameRumble(1, 0.2f, 0.4f, 1), gamepad.GetRumble());
 
-        Assert.Equal("True True True", _game.SendCommand("rumble", "triggers 0 0 0"));
+        Assert.Equal("True True True", _game.SendCommand("rumble", "triggers", "0", "0", "0"));
         Assert.Equal(new GameRumble(1, 0.2f, 0, 0), gamepad.GetRumble());
 
         // It ends by itself, also if it's shorter than SDL can have it
-        Assert.Equal("True True True", _game.SendCommand("rumble", "both 0.6 0.6 0.1"));
+        Assert.Equal("True True True", _game.SendCommand("rumble", "both", "0.6", "0.6", "0.1"));
         Assert.Equal(new GameRumble(0.6f, 0.6f, 0, 0), gamepad.GetRumble());
         _game.WaitUntil(() => gamepad.GetRumble() == default, TimeSpan.FromSeconds(20));
 
         gamepad.Disconnect();
         _game.Step();
-        Assert.Equal("False False False", _game.SendCommand("rumble", "both 1 1 1000"));
+        Assert.Equal("False False False", _game.SendCommand("rumble", "both", "1", "1", "1000"));
         Assert.Throws<InvalidOperationException>(() => gamepad.GetRumble());
     }
 
@@ -354,7 +354,7 @@ public sealed class InputTests : IDisposable
         Assert.Equal(expected.Order(), events.Order());
 
         // SDL's joysticks for tests don't have these, so the game sends them to itself
-        _game.SendCommand("ball and battery");
+        _game.SendCommand("ball-and-battery");
         _game.Step();
         AssertEvents("joystick ball 1 5,-7", "joystick battery Charging 80", "joystick battery Unknown unknown");
 

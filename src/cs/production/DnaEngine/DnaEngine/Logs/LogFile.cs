@@ -63,12 +63,6 @@ internal sealed class LogFile : ILoggerProvider
     public string FilePath { get; }
 
     /// <summary>
-    ///     Gets the loggers of an application that has no logger factory of its own. They write what's <see cref="LogLevel.Information" />
-    ///     and more severe to the file, as Microsoft's logger factory does when it's not told otherwise.
-    /// </summary>
-    public ILoggerFactory LoggerFactory { get; }
-
-    /// <summary>
     ///     Gets a value indicating whether messages are still written: until the file is full, closed, or can't be written to.
     /// </summary>
     public bool IsOpen => !_isClosed && !_isFull;
@@ -79,7 +73,6 @@ internal sealed class LogFile : ILoggerProvider
         long maximumSize)
     {
         FilePath = filePath;
-        LoggerFactory = new LogFileLoggerFactory(this);
         _handle = handle;
         _maximumSize = maximumSize;
     }
@@ -429,6 +422,5 @@ internal sealed class LogFile : ILoggerProvider
     {
         _isClosed = true;
         _handle.Dispose();
-        LoggerFactory.Dispose();
     }
 }

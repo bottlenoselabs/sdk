@@ -265,10 +265,25 @@ internal sealed unsafe class InputRecorder : IDisposable
             }
 
             AppendKind(InputRecordKind.ClipboardText);
-            var length = Encoding.UTF8.GetByteCount(text);
-            AppendInt32(length);
-            Reserve(length);
-            _byteCount += Encoding.UTF8.GetBytes(text, _bytes.AsSpan(_byteCount));
+            AppendString(text);
+        }
+    }
+
+    /// <summary>
+    ///     Records a command that the application ran when it started, before its first frame.
+    /// </summary>
+    /// <param name="line">The command, as it was typed.</param>
+    public void RecordStartCommand(string line)
+    {
+        lock (_lock)
+        {
+            if (_isClosed)
+            {
+                return;
+            }
+
+            AppendKind(InputRecordKind.StartCommand);
+            AppendString(line);
         }
     }
 
@@ -306,10 +321,7 @@ internal sealed unsafe class InputRecorder : IDisposable
         AppendInt32(InputRecordingFormat.Version);
         AppendInt64(randomSeed);
         AppendInt64(DateTime.UtcNow.Ticks);
-        var length = Encoding.UTF8.GetByteCount(description);
-        AppendInt32(length);
-        Reserve(length);
-        _byteCount += Encoding.UTF8.GetBytes(description, _bytes.AsSpan(_byteCount));
+        AppendString(description);
         WriteRecords();
     }
 
@@ -362,6 +374,15 @@ internal sealed unsafe class InputRecorder : IDisposable
         }
 
         Append(MemoryMarshal.AsBytes(new ReadOnlySpan<SDL_Event>(in recorded))[..size]);
+    }
+
+    // Its length, then its UTF-8
+    private void AppendString(string text)
+    {
+        var length = Encoding.UTF8.GetByteCount(text);
+        AppendInt32(length);
+        Reserve(length);
+        _byteCount += Encoding.UTF8.GetBytes(text, _bytes.AsSpan(_byteCount));
     }
 
     // With a 0 after it, so that a replay can point to it

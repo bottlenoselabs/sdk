@@ -48,14 +48,12 @@ public sealed class GameTests
 }
 ```
 
-The game answers `state` itself:
+`state` is one of the game's [commands](games.md#commands-and-the-developer-menu), which a test, the developer menu and the command line run:
 
 ```csharp
-// In your Application
-protected override string? OnTestCommand(string name, string argument)
-{
-    return name == "state" ? _state : null;
-}
+// In your Application, which is partial
+[DeveloperCommand("Whether the game is in its menu, playing, or over")]
+private string State => _state;
 ```
 
 ## A script
@@ -84,7 +82,7 @@ It goes the same way each time, so to find out where to click, take a screenshot
 - **The clipboard:** the game has one of its own, so the computer's stays as it is. `GetClipboardText` has what the game copied, and `SetClipboardText` is for what it pastes.
 - **Sound:** nobody hears the game. Its sound takes as long as it does to hear it, however fast the game is stepped. To see what it plays, set the environment variables `SDL_AUDIO_DRIVER` to `disk` and `SDL_AUDIO_DISK_OUTPUT_FILE` to a file's path, in `GameDriverOptions.Environment`: SDL writes the samples to it.
 - **Cameras:** the game only has those from `ConnectCamera`, with the images that the test gives them, so the computer's stay off.
-- **The game's state:** override `OnTestCommand` in the game to answer commands of its own, or to start at a certain level.
+- **The game's state:** `SendCommand` runs any of the game's commands, with its arguments, such as `game.SendCommand("level", "3")` to start at a level, and returns what it says. One that the game doesn't have, or that fails, throws, with why. The game doesn't log the commands that a test sends.
 - **When it goes wrong:** the exception has the game's exit code and the last it wrote to the console.
 
 ## Tests that always go the same way

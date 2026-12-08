@@ -27,6 +27,21 @@ internal static unsafe class TextLayout
     }
 
     /// <summary>
+    ///     Changes what a text says, which SDL_ttf copies.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="utf8">What it says, in UTF-8, without a zero at the end.</param>
+    public static void SetString(TTF_Text* text, ReadOnlySpan<byte> utf8)
+    {
+        // An empty span's pointer is null, which empties the text. A pointer with a length of 0 would be a string up to a zero byte: SDL_ttf
+        // would read past the span, to whatever is there
+        fixed (byte* pointer = utf8)
+        {
+            TTF_SetTextString(text, pointer, (ulong)utf8.Length);
+        }
+    }
+
+    /// <summary>
     ///     Lays a text out, and adds six vertices for each of its glyphs that has something to draw, in ems from its top left corner.
     /// </summary>
     /// <returns>The text's width and height, in ems.</returns>

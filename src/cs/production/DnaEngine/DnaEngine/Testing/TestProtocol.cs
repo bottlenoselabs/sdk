@@ -14,7 +14,7 @@ internal static class TestProtocol
     /// <summary>
     ///     Changes with every change to the commands, because a game can use another version of SDL than its tests.
     /// </summary>
-    public const int Version = 3;
+    public const int Version = 4;
 
     /// <summary>
     ///     The environment variable with the pipe's name.

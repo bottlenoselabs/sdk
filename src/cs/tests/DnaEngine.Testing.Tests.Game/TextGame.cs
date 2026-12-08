@@ -1,7 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Globalization;
 using System.Numerics;
 using bottlenoselabs.DnaEngine.Text;
 
@@ -11,7 +10,7 @@ namespace bottlenoselabs.DnaEngine.Testing.Tests.Game;
 ///     Draws texts with a cooked font, white on black, as <see cref="TextScene" /> says: one plainly, one with an outline and a shadow,
 ///     and one in 3D. A fourth, off the window, says a new number each frame.
 /// </summary>
-internal sealed class TextGame(ApplicationOptions options) : Application(options)
+internal sealed partial class TextGame(ApplicationOptions options) : Application(options)
 {
     private Window _window = null!;
     private GpuDevice _device = null!;
@@ -60,16 +59,6 @@ internal sealed class TextGame(ApplicationOptions options) : Application(options
         commandBuffer.Submit();
     }
 
-    // For the tests in tests/DnaEngine.Testing.Tests
-    protected override string? OnTestCommand(string name, string argument)
-    {
-        return name switch
-        {
-            "allocated" => GC.GetTotalAllocatedBytes(true).ToString(CultureInfo.InvariantCulture),
-            _ => null
-        };
-    }
-
     protected override void OnExit()
     {
         _depthTexture?.Dispose();
@@ -79,6 +68,13 @@ internal sealed class TextGame(ApplicationOptions options) : Application(options
         _device.ReleaseWindow(_window);
         _device.Dispose();
         _window.Dispose();
+    }
+
+    // For the tests in tests/DnaEngine.Testing.Tests
+    [DeveloperCommand("How much memory the process has allocated, in bytes")]
+    private static long Allocated()
+    {
+        return GC.GetTotalAllocatedBytes(true);
     }
 
     private void Draw(GpuCommandBuffer commandBuffer, GpuTexture texture)

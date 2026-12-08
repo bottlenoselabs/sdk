@@ -196,8 +196,8 @@ internal sealed class TestSession : IDisposable
                     ClipboardText = _reader.ReadString();
                     _writer.Write(true);
                     break;
-                case TestCommand.Custom:
-                    DoCustom();
+                case TestCommand.Command:
+                    RunCommand();
                     break;
                 default:
                     DoInput(command);
@@ -331,14 +331,25 @@ internal sealed class TestSession : IDisposable
         _writer.Write(pixels);
     }
 
-    private void DoCustom()
+    // Not logged, as it's not typed by someone, and so that a test can measure the garbage of frames with commands: without arguments,
+    // there's no array either
+    private void RunCommand()
     {
         var name = _reader.ReadString();
-        var argument = _reader.ReadString();
-        var answer = _application.HandleTestCommand(name, argument) ??
-                     throw new InvalidOperationException($"The game has no test command named '{name}'. See Application.OnTestCommand.");
+        var count = _reader.ReadInt32();
+        string[] arguments = count == 0 ? [] : new string[count];
+        for (var i = 0; i < arguments.Length; i++)
+        {
+            arguments[i] = _reader.ReadString();
+        }
+
+        if (!_application.Commands.TryRun(name, arguments, out var output))
+        {
+            throw new InvalidOperationException(output);
+        }
+
         _writer.Write(true);
-        _writer.Write(answer);
+        _writer.Write(output);
     }
 
     private Vector2 ReadVector2()

@@ -69,11 +69,11 @@ src/cs/
     DnaEngine/           DNA Engine, what games are made of, built on the bindings
       DnaEngine/           The core: windows, input, audio, 2D rendering, the GPU and assets ("safe" API)
       DnaEngine.Text/      Text drawn with the GPU, from fonts that Assetyard cooks, laid out by SDL_ttf
-      DnaEngine.UI/        User interfaces for games, such as menus and HUDs, on the screen or in a 3D world
+      DnaEngine.UI/        User interfaces for games, such as menus and HUDs, on the screen or in a 3D world, and the developer menu
       DnaEngine.ImGui/     Shows ImGui over a game, for development tools
       DnaEngine.Models3D.Gltf/  Loads 3D models from .glb files, with the engine's public API only
       DnaEngine.Testing/   Runs a game from a test or a script, with input and screenshots
-      DnaEngine.SourceGenerators/  Source generators that the package carries as analyzers: [GpuVertex]
+      DnaEngine.SourceGenerators/  Source generators that the package carries as analyzers: [GpuVertex], [DeveloperCommand] and [GameCommand]
       DnaEngine.Editor/    bottlenoselabs.DnaEngine.Editor: tools for making a game, shown over it while it runs
       Package/             bottlenoselabs.DnaEngine: the package with the assemblies of the projects above, except the editor, and ImGui's native library
     Assetyard/           Cooks a game's assets, such as shaders and models
@@ -84,7 +84,7 @@ src/cs/
   examples/SDL.Gpu/      Small examples of SDL's GPU API, with their shaders in C#. Its README has what each shows
   examples/SDL/          SDL's official examples in C#. Its README has what each shows
   examples/Shared/       What both have in common: the base class of an example, and the game that goes from one to the next
-  games/                 Small games for trying out the GameApp SDK and the engine from source: Paddles, Lava for shader hot reload, Diorama for 3D models, and Outpost for user interfaces
+  games/                 Small games for trying out the GameApp SDK and the engine from source: Paddles, Lava for shader hot reload, Diorama for 3D models, and Outpost for user interfaces and the developer menu
   tests/DnaEngine.Tests/  Unit tests for the engine's core and its source generators, from source: `dotnet test` in src/cs
   tests/DnaEngine.Text.Tests/  Unit tests for the engine's text layout; skipped without the native libraries in lib/
   tests/DnaEngine.UI.Tests/  Unit tests for DnaEngine.UI's placements; DnaEngine.Testing.Tests plays Outpost for the rest
