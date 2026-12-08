@@ -22,3 +22,7 @@
 	path = ext/bc7enc_rdo
 	url = https://github.com/richgel999/bc7enc_rdo
 	shallow = true
+[submodule "ext/meshoptimizer"]
+	path = ext/meshoptimizer
+	url = https://github.com/zeux/meshoptimizer
+	shallow = true

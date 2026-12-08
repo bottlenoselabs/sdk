@@ -8,7 +8,7 @@ namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
 /// <summary>
 ///     A 3D model on the GPU, loaded with <see cref="GpuModelExtensions.TryLoadModel" />. Draw it with <see cref="GpuModelExtensions.BindModel" />, then
-///     <see cref="GpuModelExtensions.DrawModelPart" /> for each of its <see cref="Parts" />.
+///     <see cref="GpuModelExtensions.DrawModelPart(GpuRenderPass, GpuModelPart, int)" /> for each of its <see cref="Parts" />.
 /// </summary>
 /// <remarks>
 ///     <para>Y is up, and faces are counterclockwise seen from their front, as in glTF.</para>

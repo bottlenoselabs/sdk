@@ -48,8 +48,8 @@ public static class GpuModelExtensions
     }
 
     /// <summary>
-    ///     Binds the vertices and indices of a model, to draw its parts with <see cref="DrawModelPart" />. The pipeline's vertices are
-    ///     <see cref="GpuModelVertex" />.
+    ///     Binds the vertices and indices of a model, to draw its parts with
+    ///     <see cref="DrawModelPart(GpuRenderPass, GpuModelPart, int)" />. The pipeline's vertices are <see cref="GpuModelVertex" />.
     /// </summary>
     /// <param name="renderPass">The render pass.</param>
     /// <param name="model">The model.</param>
@@ -136,5 +136,24 @@ public static class GpuModelExtensions
         ArgumentNullException.ThrowIfNull(part);
 
         renderPass.DrawPrimitivesIndexed(part.IndexCount, instanceCount, part.FirstIndex, 0, 0);
+    }
+
+    /// <summary>
+    ///     Draws a level of detail of a part of the model that was bound with <see cref="BindModel" />, such as one that
+    ///     <see cref="GpuModelPart.GetLevelOfDetail(Matrix4x4, Vector3, float, float)" /> chose. The part's transform and material are for
+    ///     the game to give to its shaders first, as for the part itself.
+    /// </summary>
+    /// <param name="renderPass">The render pass.</param>
+    /// <param name="levelOfDetail">The level of detail.</param>
+    /// <param name="instanceCount">The number of instances to draw.</param>
+    /// <exception cref="InvalidOperationException">No graphics pipeline is bound.</exception>
+    public static void DrawModelPart(
+        this GpuRenderPass renderPass,
+        GpuModelLevelOfDetail levelOfDetail,
+        int instanceCount = 1)
+    {
+        ArgumentNullException.ThrowIfNull(renderPass);
+
+        renderPass.DrawPrimitivesIndexed(levelOfDetail.IndexCount, instanceCount, levelOfDetail.FirstIndex, 0, 0);
     }
 }

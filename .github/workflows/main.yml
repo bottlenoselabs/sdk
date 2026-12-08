@@ -25,7 +25,7 @@ jobs:
   build-job:
     name: "Solution"
     # Its tests play games and use the bindings, so they need the native libraries
-    needs: [sdl-native-job, ttf-native-job, imgui-native-job, shadercross-native-job, msdf-native-job, bc7enc-native-job]
+    needs: [sdl-native-job, ttf-native-job, imgui-native-job, shadercross-native-job, msdf-native-job, bc7enc-native-job, meshoptimizer-native-job]
     uses: "./.github/workflows/cs-build.yml"
     with:
       path: "./src/cs"
@@ -33,7 +33,7 @@ jobs:
       # Pushes to main build on macOS too
       runs-on: ${{ github.event_name == 'pull_request' && '["windows-latest", "ubuntu-latest"]' || '["windows-latest", "ubuntu-latest", "macos-latest"]' }}
       test: true
-      # SDL, SDL_ttf and ImGui for the games, and SDL_shadercross, msdf-atlas-gen and bc7enc for Assetyard
+      # SDL, SDL_ttf and ImGui for the games, and SDL_shadercross, msdf-atlas-gen, bc7enc and meshoptimizer for Assetyard
       download-artifacts: "*-native-*"
       before-build-script-name: "Put the native libraries in lib/, and clone SDL"
       before-build-script: |
@@ -82,7 +82,7 @@ jobs:
   # from the solution's job, so the two run at the same time
   consumer-tests-job:
     name: "Consumer tests: ${{ matrix.os }}"
-    needs: [sdl-native-job, ttf-native-job, imgui-native-job, shadercross-native-job, msdf-native-job, bc7enc-native-job]
+    needs: [sdl-native-job, ttf-native-job, imgui-native-job, shadercross-native-job, msdf-native-job, bc7enc-native-job, meshoptimizer-native-job]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -104,7 +104,7 @@ jobs:
           global-json-file: global.json
 
       - name: "Download the native libraries"
-        # SDL, SDL_ttf and ImGui for the games, and SDL_shadercross, msdf-atlas-gen and bc7enc for Assetyard
+        # SDL, SDL_ttf and ImGui for the games, and SDL_shadercross, msdf-atlas-gen, bc7enc and meshoptimizer for Assetyard
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: "*-native-*"
@@ -121,13 +121,13 @@ jobs:
           ./src/cs/tests/Consumers/test.sh
 
       - name: "Install Assetyard from its package, and cook"
-        # With this operating system's SDL_shadercross, msdf-atlas-gen and bc7enc, from the packages the step before packed
+        # With this operating system's SDL_shadercross, msdf-atlas-gen, bc7enc and meshoptimizer, from the packages the step before packed
         run: ./src/cs/tests/Assetyard/test.sh
 
   # Every package packed as a release packs it, with every platform's native libraries and tools, and checked
   packages-job:
     name: "Packages"
-    needs: [sdl-native-job, ttf-native-job, imgui-native-job, shadercross-native-job, msdf-native-job, bc7enc-native-job]
+    needs: [sdl-native-job, ttf-native-job, imgui-native-job, shadercross-native-job, msdf-native-job, bc7enc-native-job, meshoptimizer-native-job]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -165,6 +165,7 @@ jobs:
           RequireShaderCrossTools: "true"
           RequireMsdfAtlasGenTools: "true"
           RequireBc7EncTools: "true"
+          RequireMeshOptimizerLibrary: "true"
         with:
           path: "./src/cs"
           push: "false"
@@ -306,6 +307,23 @@ jobs:
         ext/bc7enc/CMakeLists.txt
         ext/bc7enc/Apache-2.0.txt
       linux-library: "bc7enc"
+      linux-packages: "build-essential cmake"
+    permissions:
+      contents: write # On the default branch, it puts finished builds into the native-builds release (ext/native-store.sh)
+      actions: read # It lists the repository's caches, to build only the platforms that aren't stored or cached
+
+  # The mesh optimizer for Assetyard: one shared library, in lib/<runtime identifier>/meshoptimizer/, which Assetyard loads to cook
+  # models' meshes
+  meshoptimizer-native-job:
+    name: "meshoptimizer native"
+    uses: "./.github/workflows/native-library.yml"
+    with:
+      name: "meshoptimizer"
+      title: "meshoptimizer"
+      submodule: "ext/meshoptimizer"
+      build-script: "ext/build-meshoptimizer.sh"
+      build-files: "ext/build-meshoptimizer.sh"
+      linux-library: "libmeshoptimizer.so"
       linux-packages: "build-essential cmake"
     permissions:
       contents: write # On the default branch, it puts finished builds into the native-builds release (ext/native-store.sh)

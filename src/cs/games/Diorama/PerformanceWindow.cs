@@ -27,6 +27,7 @@ internal sealed class PerformanceWindow
         MemoryHistory memory,
         ModelInfo model,
         int drawCount,
+        int drawnTriangleCount,
         out bool isWaitingForScreen)
     {
         var isChanged = false;
@@ -36,7 +37,7 @@ internal sealed class PerformanceWindow
         {
             isChanged = ShowFrames(times);
             ShowMemory(memory);
-            ShowModel(model, drawCount);
+            ShowModel(model, drawCount, drawnTriangleCount);
         }
 
         Gui.End();
@@ -98,7 +99,10 @@ internal sealed class PerformanceWindow
         Gui.PlotLines(label, lines, 0, Math.Max(highest, 1) * 1.1f, new Vector2(Gui.AvailableSize.X, 48), memory.FirstIndex);
     }
 
-    private static void ShowModel(ModelInfo model, int drawCount)
+    private static void ShowModel(
+        ModelInfo model,
+        int drawCount,
+        int drawnTriangleCount)
     {
         Gui.SeparatorText("Model");
         if (model.LoadTime is { } loadTime)
@@ -110,7 +114,8 @@ internal sealed class PerformanceWindow
             Gui.Text($"Hot reloaded, {ToMegabytes(model.FileSize):N1} MB file");
         }
 
-        Gui.Text($"{model.TriangleCount:N0} triangles");
+        // Fewer are drawn when parts far away have levels of detail
+        Gui.Text($"{model.TriangleCount:N0} triangles, {drawnTriangleCount:N0} drawn");
         Gui.Text($"{model.VertexCount:N0} vertices");
         Gui.Text($"{drawCount:N0} draw {(drawCount == 1 ? "call" : "calls")}");
         Gui.Text($"Mesh on the GPU: {ToMegabytes(model.MeshSize):N1} MB");

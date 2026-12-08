@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Installs Assetyard from the packages in nupkg/ (packed with `dotnet pack src/cs`), the way a game repository does, then cooks
 # Assets/Raw into Assets/Cooked and checks it: shaders, a font, an image with settings, and files copied as they are. Also checks that a
-# broken shader fails with its file and line. Then the models in Models/, if this computer has Blender; without it, only that their
-# scripts run, and that cooking them fails with an error that says so.
+# broken shader fails with its file and line. Then the models in Models/, with their meshes compressed, if this computer has Blender;
+# without it, only that their scripts run, and that cooking them fails with an error that says so.
 #
 # Usage: src/cs/tests/Assetyard/test.sh
-#   Needs this computer's SDL_shadercross, msdf-atlas-gen and bc7enc in lib/<runtime identifier>/ when packing:
-#   ext/build-shadercross.sh, ext/build-msdf.sh and ext/build-bc7enc.sh (CI downloads them).
+#   Needs this computer's SDL_shadercross, msdf-atlas-gen, bc7enc and meshoptimizer in lib/<runtime identifier>/ when packing:
+#   ext/build-shadercross.sh, ext/build-msdf.sh, ext/build-bc7enc.sh and ext/build-meshoptimizer.sh (CI downloads them).
 set -euo pipefail
 cd "$(dirname "$0")"
 root="$(cd ../../../.. && pwd)"
@@ -230,6 +230,11 @@ for model in Box Crate House Jelly Tree Worm Saved; do
 done
 # Only the cooked models: no scripts, includes, .blend files or backups
 [[ "$(ls "$cooked/Models" | wc -l | tr -d ' ')" == "7" ]] || { echo "Unexpected files:" >&2; ls "$cooked/Models" >&2; exit 1; }
+# Their meshes are compressed, with the package's meshoptimizer, so a program that reads them needs the extension
+for model in Box Crate House Jelly Tree Worm Saved; do
+    grep -a -q '"extensionsRequired":\[[^]]*"KHR_meshopt_compression"' "$cooked/Models/$model.glb" ||
+        { echo "$model.glb's meshes aren't compressed" >&2; exit 1; }
+done
 # The .glb's JSON is plain text: the character's skeleton and animation are in it, and the crate's cutter isn't
 grep -a -q '"skins"' "$cooked/Models/Worm.glb" && grep -a -q '"Wiggle"' "$cooked/Models/Worm.glb" && grep -a -q '"Stretch"' "$cooked/Models/Worm.glb" ||
     { echo "Worm.glb should have a skin and the Wiggle and Stretch animations" >&2; exit 1; }
@@ -242,7 +247,7 @@ grep -a -q '"image/png"' "$cooked/Models/Box.glb" && grep -a -q '"magFilter":972
     [[ "$(grep -a -o '"image/png"' "$cooked/Models/Box.glb" | wc -l | tr -d ' ')" == "3" ]] &&
     grep -a -q '"mimeType":"image/vnd.dnaengine.texture","name":"WindowGlow"' "$cooked/Models/Box.glb" &&
     grep -a -q '"extensions":{"DNAENGINE_texture":{"source":[0-9]*}}' "$cooked/Models/Box.glb" &&
-    grep -a -q '"extensionsRequired":\["DNAENGINE_texture"\]' "$cooked/Models/Box.glb" &&
+    grep -a -q '"extensionsRequired":\[[^]]*"DNAENGINE_texture"' "$cooked/Models/Box.glb" &&
     grep -a -q '"occlusionTexture"' "$cooked/Models/Box.glb" && grep -a -q '"metallicRoughnessTexture"' "$cooked/Models/Box.glb" &&
     grep -a -q '"emissiveTexture"' "$cooked/Models/Box.glb" && grep -a -q '"emissiveFactor":\[1,0.5,0.25\]' "$cooked/Models/Box.glb" &&
     grep -a -q '"normalTexture":{"index":[0-9]*,"scale":0.5}' "$cooked/Models/Box.glb" ||

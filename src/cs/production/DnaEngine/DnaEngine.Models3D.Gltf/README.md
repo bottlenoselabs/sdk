@@ -119,6 +119,18 @@ input.Normal += asfloat(MorphOffsets.Load3(address + 12));
 
 Objects without morph targets have an offset of 0, so the same shader draws them too. Without a pose, a model is drawn without its morph targets.
 
+## Levels of detail
+
+Assetyard makes levels of detail for the parts of a model that have many triangles: fewer triangles, over the same vertices, to draw a part with when it's far away. `part.LevelsOfDetail` has them, from the part's own triangles to the coarsest, each with about half the triangles of the one before, and how far each one's triangles are from the part's own, at most. Draw the coarsest whose error is less than a pixel on the screen in place of the part:
+
+```csharp
+// Where the model is in the world, where the camera is, its vertical field of view in radians, and the height of the screen in pixels
+var levelOfDetail = part.GetLevelOfDetail(world, cameraPosition, fieldOfView, screenHeight);
+renderPass.DrawModelPart(levelOfDetail);
+```
+
+It looks the same, with fewer triangles. The uniforms, the pose and the morph targets are the part's, as without levels of detail. A part that has none, such as one with few triangles, only has its own triangles, so the same code draws every part. For another kind of camera, give `GetLevelOfDetail` the largest error that doesn't show, in the units of the model; `GpuModelLevelOfDetail.GetPixelSize` is the size of a pixel at a distance from a perspective camera.
+
 ## Hot reload
 
 With [hot reload](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#hot-reload) on, a model cooked again while the game runs is replaced in the same `GpuModel`, so read `model.Parts` each frame instead of keeping the parts. Poses follow the new model, even when it has other bones. If the new file can't be loaded, the previous model stays in use and the error is logged.
@@ -130,6 +142,6 @@ With [hot reload](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#
 
 The rest of such a model is loaded, and a warning is logged. These fail to load, and the reason is logged:
 
-- Files that need glTF extensions, such as compressed meshes (Draco, meshopt), other than Assetyard's compressed textures (`DNAENGINE_texture`), and files with data or images in separate files.
+- Files that need glTF extensions other than those Assetyard's models need, such as meshes compressed with Draco, and files with data or images in separate files. Assetyard's models need its compressed textures (`DNAENGINE_texture`), and meshes and animations compressed with meshoptimizer (`KHR_meshopt_compression` and `KHR_mesh_quantization`); files from other tools can also have its older version, `EXT_meshopt_compression`.
 
 Part of [bottlenoselabs/sdk](https://github.com/bottlenoselabs/sdk).

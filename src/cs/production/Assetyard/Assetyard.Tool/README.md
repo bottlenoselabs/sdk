@@ -121,6 +121,8 @@ In `.blend` files:
 
 A script that fails prints the error with its file and line, and keeps its previous cooked file.
 
+After Blender, Assetyard makes the meshes ready for the GPU, with [meshoptimizer](https://github.com/zeux/meshoptimizer): vertices that are the same are merged, and the triangles and vertices are ordered for the GPU's caches. Parts with many triangles get [levels of detail](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/README.md#levels-of-detail): the same part with about half the triangles, a quarter, and so on, to draw it with when it's far away. The meshes and animations are compressed, with the glTF extensions `KHR_meshopt_compression` and `KHR_mesh_quantization`, as precisely as realistic models need: positions to 0.03 millimeters or less within a meter of the model's origin. Other programs that read glTF with those extensions read them too, such as Blender.
+
 Assetyard doesn't include Blender. It looks for it in `PATH`, then in the usual folder on macOS and Windows; set the `ASSETYARD_BLENDER` environment variable to the path of another one. Only cooking models needs it, and that includes CI: install Blender there before assets are cooked.
 
 To load a cooked model in a game, use [`DnaEngine.Models3D.Gltf`](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/README.md), from the [bottlenoselabs.DnaEngine](https://www.nuget.org/packages/bottlenoselabs.DnaEngine) package.
@@ -163,8 +165,8 @@ Only PNG images are cooked into textures. Games load them with `GpuDevice.TryLoa
 
 ## Platforms
 
-Windows, macOS and Linux, x64 and Arm64. `dotnet tool install` downloads only your platform's package, which carries [SDL_shadercross](https://github.com/libsdl-org/SDL_shadercross) to compile shaders, [msdf-atlas-gen](https://github.com/Chlumsky/msdf-atlas-gen) to cook fonts, and bc7enc, from [bc7enc_rdo](https://github.com/richgel999/bc7enc_rdo), to compress textures.
+Windows, macOS and Linux, x64 and Arm64. `dotnet tool install` downloads only your platform's package, which carries [SDL_shadercross](https://github.com/libsdl-org/SDL_shadercross) to compile shaders, [msdf-atlas-gen](https://github.com/Chlumsky/msdf-atlas-gen) to cook fonts, bc7enc, from [bc7enc_rdo](https://github.com/richgel999/bc7enc_rdo), to compress textures, and [meshoptimizer](https://github.com/zeux/meshoptimizer) to optimize and compress models' meshes.
 
-Licenses: Assetyard is MIT, and so is [Roslyn](https://github.com/dotnet/roslyn), which reads shaders in C#. SDL_shadercross and SDL are zlib, SPIRV-Cross is Apache 2.0, and DirectXShaderCompiler is LLVM's University of Illinois/NCSA license. msdf-atlas-gen and msdfgen are MIT, and FreeType, in it, has its own license. bc7enc_rdo is MIT, and LodePNG and miniz, in it, are zlib and Apache 2.0. Their texts are in the tool's `Licenses/`, `shadercross/licenses/`, `msdf-atlas-gen/licenses/` and `bc7enc/licenses/` folders. The shaders, models, fonts and textures you cook are yours: none of these licenses apply to them.
+Licenses: Assetyard is MIT, and so is [Roslyn](https://github.com/dotnet/roslyn), which reads shaders in C#. SDL_shadercross and SDL are zlib, SPIRV-Cross is Apache 2.0, and DirectXShaderCompiler is LLVM's University of Illinois/NCSA license. msdf-atlas-gen and msdfgen are MIT, and FreeType, in it, has its own license. bc7enc_rdo and meshoptimizer are MIT, and LodePNG and miniz, in bc7enc_rdo, are zlib and Apache 2.0. Their texts are in the tool's `Licenses/`, `shadercross/licenses/`, `msdf-atlas-gen/licenses/`, `bc7enc/licenses/` and `meshoptimizer/licenses/` folders. The shaders, models, fonts and textures you cook are yours: none of these licenses apply to them.
 
 Built by [bottlenoselabs/sdk](https://github.com/bottlenoselabs/sdk).
