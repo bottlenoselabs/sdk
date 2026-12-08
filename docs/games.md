@@ -151,7 +151,7 @@ Use [`bottlenoselabs.DnaEngine.Models3D.Gltf`](../src/cs/production/DnaEngine/Dn
 device.TryLoadModel("Models/Crate.glb", out var model);
 ```
 
-It loads meshes, objects, materials, textures, skeletons, morph targets (Blender's shape keys) and animations.
+It loads meshes and their [levels of detail](../src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/README.md#levels-of-detail), objects, materials, textures, skeletons, morph targets (Blender's shape keys) and animations.
 
 ### Hot reload
 

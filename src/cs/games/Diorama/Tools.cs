@@ -26,6 +26,7 @@ internal sealed class Tools
     private string[] _materialNames = [];
     private bool _isPaused;
     private bool _isMorphing;
+    private bool _isUsingLevelsOfDetail = true;
     private float _animationSpeed = 1;
     private Vector3 _skyColor = new(0.55f, 0.7f, 0.85f);
     private int _materialIndex;
@@ -34,6 +35,11 @@ internal sealed class Tools
     public float AnimationSpeed => _isPaused ? 0 : _animationSpeed;
 
     public Vector3 SkyColor => _skyColor;
+
+    /// <summary>
+    ///     Gets whether parts are drawn with fewer triangles far away, as games do, or always with all of them.
+    /// </summary>
+    public bool IsUsingLevelsOfDetail => _isUsingLevelsOfDetail;
 
     /// <summary>
     ///     Gets or sets the model that the user chose, until the game has tried to load it.
@@ -95,9 +101,10 @@ internal sealed class Tools
         MemoryHistory memory,
         GpuModel model,
         ModelInfo modelInfo,
+        int drawnTriangleCount,
         out bool isWaitingForScreen)
     {
-        return _performance.Show(times, memory, modelInfo, model.Parts.Length, out isWaitingForScreen);
+        return _performance.Show(times, memory, modelInfo, model.Parts.Length, drawnTriangleCount, out isWaitingForScreen);
     }
 
     private void ShowControls(
@@ -143,6 +150,7 @@ internal sealed class Tools
 
             Gui.SeparatorText("Look");
             Gui.ColorEdit("Sky", ref _skyColor);
+            Gui.Checkbox("Levels of detail", ref _isUsingLevelsOfDetail);
             ShowMorphTargets(model);
         }
 

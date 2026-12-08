@@ -20,6 +20,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="DnaEngine.Models3D.Gltf.Tests" />
+    <!-- Which checks the decompression of meshes against meshoptimizer's, and reads the models that Assetyard optimizes -->
+    <InternalsVisibleTo Include="Assetyard.Tool.Tests" />
   </ItemGroup>
 
 </Project>

@@ -1,7 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Buffers.Binary;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using bottlenoselabs.DnaEngine;
@@ -17,14 +16,6 @@ namespace bottlenoselabs.Assetyard;
 /// </summary>
 internal static class ModelTextures
 {
-    // "glTF" and the version. Then each chunk: its length, its type ("JSON" or "BIN") and its bytes
-    private const uint Magic = 0x46546C67;
-    private const uint Version = 2;
-    private const uint JsonChunkType = 0x4E4F534A;
-    private const uint BinaryChunkType = 0x004E4942;
-    private const int HeaderLength = 12;
-    private const int ChunkHeaderLength = 8;
-
     // glTF's numbers for filters are OpenGL's: GL_NEAREST
     private const int NearestFilter = 9728;
 
@@ -56,12 +47,7 @@ internal static class ModelTextures
         error = null;
         try
         {
-            var (json, binary) = ReadGlb(glb);
-            if (JsonNode.Parse(json.Span) is not JsonObject root)
-            {
-                throw new FormatException("its JSON isn't an object");
-            }
-
+            var (root, binary) = Glb.Read(glb);
             return Compress(glb, root, binary, warnings, out error);
         }
         catch (Exception exception) when (exception is JsonException or InvalidOperationException or ArgumentOutOfRangeException or FormatException)
@@ -81,12 +67,11 @@ internal static class ModelTextures
         error = null;
         var images = root["images"] as JsonArray ?? [];
         var bufferViews = root["bufferViews"] as JsonArray ?? [];
-        var isOneBuffer = root["buffers"] is JsonArray { Count: 1 } buffers && buffers[0]?["uri"] == null;
         var compressible = GetUses(root)
             .Where(item => !item.Value.HasFlag(ImageUses.Sharp) && HasOwnBytes(root, images, item.Key))
             .OrderBy(item => item.Key)
             .ToList();
-        if (!isOneBuffer || compressible.Count == 0)
+        if (!Glb.IsOneBuffer(root) || compressible.Count == 0)
         {
             return glb;
         }
@@ -109,7 +94,7 @@ internal static class ModelTextures
             }
 
             var view = image["bufferView"]!.GetValue<int>();
-            jobs.Add(new ImageJob(name, view, GetKind(uses), GetBytes(binary, bufferViews[view]!)));
+            jobs.Add(new ImageJob(name, view, GetKind(uses), Glb.GetBytes(binary, bufferViews[view]!).ToArray()));
         }
 
         // The JSON was read above: it can't be read from several threads at once
@@ -135,7 +120,7 @@ internal static class ModelTextures
         var newBinary = MoveBufferViews(bufferViews, binary, textures);
         root["buffers"]![0]!["byteLength"] = newBinary.Length;
         UseTextures(root, images, textures.Keys.ToHashSet());
-        return WriteGlb(root, newBinary);
+        return Glb.Write(root, newBinary);
     }
 
     // What each image is used for, by the materials, and whether one shows it sharp
@@ -250,7 +235,7 @@ internal static class ModelTextures
         for (var i = 0; i < bufferViews.Count; i++)
         {
             var view = bufferViews[i]!;
-            var bytes = textures.TryGetValue(i, out var texture) ? texture : GetBytes(binary, view);
+            var bytes = textures.TryGetValue(i, out var texture) ? texture : Glb.GetBytes(binary, view);
             while (stream.Length % 4 != 0)
             {
                 stream.WriteByte(0);
@@ -298,91 +283,7 @@ internal static class ModelTextures
         }
 
         // Required: without it, a texture has no image
-        foreach (var name in new[] { "extensionsUsed", "extensionsRequired" })
-        {
-            if (root[name] is not JsonArray list)
-            {
-                list = [];
-                root[name] = list;
-            }
-
-            if (!list.Any(item => item?.GetValue<string>() == TextureFile.GltfExtension))
-            {
-                list.Add(TextureFile.GltfExtension);
-            }
-        }
-    }
-
-    private static byte[] GetBytes(byte[] binary, JsonNode view)
-    {
-        var offset = view["byteOffset"]?.GetValue<int>() ?? 0;
-        var length = view["byteLength"]!.GetValue<int>();
-        return binary.AsSpan(offset, length).ToArray();
-    }
-
-    // The JSON chunk, and the binary chunk, which a model without vertices or images doesn't have
-    private static (ReadOnlyMemory<byte> Json, byte[] Binary) ReadGlb(byte[] glb)
-    {
-        if (glb.Length < HeaderLength + ChunkHeaderLength ||
-            BinaryPrimitives.ReadUInt32LittleEndian(glb) != Magic ||
-            BinaryPrimitives.ReadUInt32LittleEndian(glb.AsSpan(4)) != Version ||
-            BinaryPrimitives.ReadUInt32LittleEndian(glb.AsSpan(HeaderLength + 4)) != JsonChunkType)
-        {
-            throw new FormatException("it isn't binary glTF 2.0");
-        }
-
-        var jsonLength = BinaryPrimitives.ReadInt32LittleEndian(glb.AsSpan(HeaderLength));
-        var json = glb.AsMemory(HeaderLength + ChunkHeaderLength, jsonLength);
-        var binaryStart = HeaderLength + ChunkHeaderLength + jsonLength;
-        if (glb.Length < binaryStart + ChunkHeaderLength ||
-            BinaryPrimitives.ReadUInt32LittleEndian(glb.AsSpan(binaryStart + 4)) != BinaryChunkType)
-        {
-            return (json, []);
-        }
-
-        var binaryLength = BinaryPrimitives.ReadInt32LittleEndian(glb.AsSpan(binaryStart));
-        return (json, glb.AsSpan(binaryStart + ChunkHeaderLength, binaryLength).ToArray());
-    }
-
-    private static byte[] WriteGlb(JsonObject root, byte[] binary)
-    {
-        using var jsonStream = new MemoryStream();
-        using (var writer = new Utf8JsonWriter(jsonStream))
-        {
-            root.WriteTo(writer);
-        }
-
-        var json = jsonStream.ToArray();
-        var jsonLength = PadToFour(json.Length);
-        var binaryLength = PadToFour(binary.Length);
-        var binaryStart = HeaderLength + ChunkHeaderLength + jsonLength;
-        var glb = new byte[binaryStart + ChunkHeaderLength + binaryLength];
-        BinaryPrimitives.WriteUInt32LittleEndian(glb, Magic);
-        BinaryPrimitives.WriteUInt32LittleEndian(glb.AsSpan(4), Version);
-        BinaryPrimitives.WriteInt32LittleEndian(glb.AsSpan(8), glb.Length);
-        WriteChunk(glb.AsSpan(HeaderLength), JsonChunkType, json, jsonLength, (byte)' ');
-        WriteChunk(glb.AsSpan(binaryStart), BinaryChunkType, binary, binaryLength, 0);
-        return glb;
-    }
-
-    // glTF pads the JSON with spaces, and the binary chunk with zeros
-    private static void WriteChunk(
-        Span<byte> destination,
-        uint type,
-        ReadOnlySpan<byte> content,
-        int length,
-        byte padding)
-    {
-        BinaryPrimitives.WriteInt32LittleEndian(destination, length);
-        BinaryPrimitives.WriteUInt32LittleEndian(destination[4..], type);
-        content.CopyTo(destination[ChunkHeaderLength..]);
-        destination.Slice(ChunkHeaderLength + content.Length, length - content.Length).Fill(padding);
-    }
-
-    // Chunks are a multiple of 4 bytes long
-    private static int PadToFour(int length)
-    {
-        return (length + 3) / 4 * 4;
+        Glb.AddExtension(root, TextureFile.GltfExtension, isRequired: true);
     }
 
     // An image to compress: its name for messages, its buffer view, what it holds, and its PNG file

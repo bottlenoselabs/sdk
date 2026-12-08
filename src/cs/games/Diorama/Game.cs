@@ -28,6 +28,9 @@ internal sealed partial class Game(
     private const int Width = 1280;
     private const int Height = 720;
 
+    // The camera's, from the bottom of the screen to the top, in radians
+    private const float FieldOfView = 0.8f;
+
     private readonly Tools _tools = new();
     private readonly FrameTimes _frameTimes = new();
     private readonly MemoryHistory _memory = new();
@@ -47,6 +50,8 @@ internal sealed partial class Game(
     private string? _animationName;
     private GameEditor? _editor;
     private TimeSpan _time;
+    private int _drawnTriangleCount;
+    private int _screenHeight = Height;
 
     /// <summary>
     ///     Gets the process's exit code: 1 if the assets couldn't be loaded, or the screenshot couldn't be saved.
@@ -233,6 +238,7 @@ internal sealed partial class Game(
         }
 
         _frameTimes.BeginFrame();
+        _drawnTriangleCount = CountDrawnTriangles();
         ShowTools(deltaTime);
         if (screenshotPath != null)
         {
@@ -296,6 +302,7 @@ internal sealed partial class Game(
             "drop" => DropFile(argument),
             "vertices" => _modelInfo?.VertexCount.ToString(CultureInfo.InvariantCulture),
             "triangles" => _modelInfo?.TriangleCount.ToString(CultureInfo.InvariantCulture),
+            "drawn" => _drawnTriangleCount.ToString(CultureInfo.InvariantCulture),
             _ => null
         };
     }
@@ -408,7 +415,7 @@ internal sealed partial class Game(
                 ModelFileDialog.Show(_window);
             }
 
-            if (_tools.ShowPerformance(_frameTimes, _memory, _model!, _modelInfo!, out var isWaitingForScreen))
+            if (_tools.ShowPerformance(_frameTimes, _memory, _model!, _modelInfo!, _drawnTriangleCount, out var isWaitingForScreen))
             {
                 SetWaitingForScreen(isWaitingForScreen);
             }
@@ -470,12 +477,11 @@ internal sealed partial class Game(
                 StoreOp = GpuRenderTargetStoreOp.Store
             });
 
-        // The camera's distance is in radiuses, so it sees the whole model, whatever its size
-        var center = (_model!.BoundsMin + _model.BoundsMax) / 2;
-        var radius = Math.Max(Vector3.Distance(_model.BoundsMin, _model.BoundsMax) / 2, 0.01f);
+        _screenHeight = target.Height;
+        var (center, radius) = GetModelSphere();
         var cameraPosition = center + (_camera.Offset * radius);
         var view = _camera.GetView(center, radius);
-        var projection = Matrix4x4.CreatePerspectiveFieldOfView(0.8f, (float)target.Width / target.Height, radius * 0.02f, radius * 20);
+        var projection = Matrix4x4.CreatePerspectiveFieldOfView(FieldOfView, (float)target.Width / target.Height, radius * 0.02f, radius * 20);
         var viewProjection = view * projection;
 
         // What's see-through comes last, over everything else. With several such parts, the farthest would have to come first
@@ -483,7 +489,7 @@ internal sealed partial class Game(
         for (var pass = 0; pass < 2; pass++)
         {
             var isBlended = pass == 1;
-            foreach (var part in _model.Parts)
+            foreach (var part in _model!.Parts)
             {
                 if (part.Material.AlphaMode == GpuModelAlphaMode.Blend != isBlended)
                 {
@@ -521,11 +527,41 @@ internal sealed partial class Game(
                 renderPass.BindModelTexture(material.NormalTexture, 2);
                 renderPass.BindModelTexture(material.MetallicRoughnessTexture, 3);
                 renderPass.BindModelTexture(material.OcclusionTexture, 4);
-                renderPass.DrawModelPart(part);
+                renderPass.DrawModelPart(GetLevelOfDetail(part, cameraPosition));
             }
         }
 
         renderPass.End();
+    }
+
+    // The camera's distance is in radiuses, so it sees the whole model, whatever its size
+    private (Vector3 Center, float Radius) GetModelSphere()
+    {
+        var center = (_model!.BoundsMin + _model.BoundsMax) / 2;
+        var radius = Math.Max(Vector3.Distance(_model.BoundsMin, _model.BoundsMax) / 2, 0.01f);
+        return (center, radius);
+    }
+
+    // Fewer triangles far away, where they're less than a pixel from the part's own; or all of them. The model itself doesn't move
+    private GpuModelLevelOfDetail GetLevelOfDetail(GpuModelPart part, Vector3 cameraPosition)
+    {
+        return _tools.IsUsingLevelsOfDetail
+            ? part.GetLevelOfDetail(Matrix4x4.Identity, cameraPosition, FieldOfView, _screenHeight)
+            : part.GetLevelOfDetail(0);
+    }
+
+    // For the tools to show before the model is drawn, with the height of the screen that it was drawn on last
+    private int CountDrawnTriangles()
+    {
+        var (center, radius) = GetModelSphere();
+        var cameraPosition = center + (_camera.Offset * radius);
+        var count = 0;
+        foreach (var part in _model!.Parts)
+        {
+            count += GetLevelOfDetail(part, cameraPosition).IndexCount / 3;
+        }
+
+        return count;
     }
 
     // The depth texture has the size of what's drawn into, so a new one when the window's size changes

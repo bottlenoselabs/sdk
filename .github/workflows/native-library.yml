@@ -1,6 +1,7 @@
-# Builds a native library or tool, SDL, SDL_ttf, ImGui, msdf-atlas-gen or bc7enc, for every platform from its submodule in ext/, with its script in
-# ext/, which writes it into lib/<runtime identifier>/<name>/, and uploads each as an artifact named `<name>-native-<runtime identifier>`
-# holding that folder. ext/native-artifacts.sh puts the artifacts back there. Used by this repository's main workflow.
+# Builds a native library or tool, SDL, SDL_ttf, ImGui, msdf-atlas-gen, bc7enc or meshoptimizer, for every platform from its
+# submodule in ext/, with its script in ext/, which writes it into lib/<runtime identifier>/<name>/, and uploads each as an artifact
+# named `<name>-native-<runtime identifier>` holding that folder. ext/native-artifacts.sh puts the artifacts back there. Used by this
+# repository's main workflow.
 #
 # Each platform is only built when its inputs change: the submodule's commit and the build files. A finished build comes from, in order:
 #   1. the store: an asset of the `native-builds` release (ext/native-store.sh), which never expires and every branch can read;
@@ -19,7 +20,7 @@ on:
   workflow_call:
     inputs:
       name:
-        description: "The library's folder in lib/<runtime identifier>/, also the name of its artifacts, store assets and caches: SDL, SDL_ttf, imgui, msdf-atlas-gen or bc7enc"
+        description: "The library's folder in lib/<runtime identifier>/, also the name of its artifacts, store assets and caches: SDL, SDL_ttf, imgui, msdf-atlas-gen, bc7enc or meshoptimizer"
         type: string
         required: true
       title:

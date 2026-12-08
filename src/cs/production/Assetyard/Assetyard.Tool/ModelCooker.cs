@@ -9,7 +9,7 @@ namespace bottlenoselabs.Assetyard;
 /// <summary>
 ///     Cooks 3D models with Blender: <c>&lt;name&gt;.blend</c>, or <c>&lt;name&gt;.model.cs</c>, a C# script that describes
 ///     the model with bottlenoselabs.Assetyard.Models3D.Blender, to <c>&lt;name&gt;.glb</c> (binary glTF), with its textures compressed
-///     by <see cref="ModelTextures" />.
+///     by <see cref="ModelTextures" />, and its meshes optimized and compressed by <see cref="ModelMeshes" />.
 /// </summary>
 internal static class ModelCooker
 {
@@ -137,8 +137,10 @@ internal static class ModelCooker
                 return false;
             }
 
+            // Textures first: they move the buffer views, which compressed meshes can't have
             var warnings = new List<string>();
             var glb = ModelTextures.Compress(File.ReadAllBytes(glbPath), warnings, out var error);
+            glb = glb == null ? null : ModelMeshes.Optimize(glb, warnings, out error);
             if (glb == null)
             {
                 Log.Failed(project, rawPath, error!);

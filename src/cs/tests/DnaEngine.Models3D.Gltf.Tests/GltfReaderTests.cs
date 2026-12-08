@@ -211,6 +211,80 @@ public sealed class GltfReaderTests
         Assert.All(offsets, offset => Assert.Equal(default, offset));
     }
 
+    [Fact]
+    public void ReadsLevelsOfDetail()
+    {
+        // A square, and a level of detail of one of its triangles, a quarter from it. One object is twice as large, so its error is
+        // too; and the other is mirrored, so its triangles are turned around
+        var binary = MakeSquare([0, 1, 2]);
+        var json = """
+            "bufferViews": [
+              { "buffer": 0, "byteLength": 48 }, { "buffer": 0, "byteOffset": 48, "byteLength": 48 },
+              { "buffer": 0, "byteOffset": 96, "byteLength": 24 }, { "buffer": 0, "byteOffset": 120, "byteLength": 12 }
+            ],
+            "accessors": [
+              { "bufferView": 0, "componentType": 5126, "count": 4, "type": "VEC3" }, { "bufferView": 1, "componentType": 5126, "count": 4, "type": "VEC3" },
+              { "bufferView": 2, "componentType": 5125, "count": 6, "type": "SCALAR" }, { "bufferView": 3, "componentType": 5125, "count": 3, "type": "SCALAR" }
+            ],
+            "meshes": [{
+              "primitives": [{
+                "attributes": { "POSITION": 0, "NORMAL": 1 }, "indices": 2,
+                "extensions": { "DNAENGINE_lod": { "levels": [{ "indices": 3, "error": 0.25 }] } }
+              }]
+            }],
+            "nodes": [{ "mesh": 0, "scale": [2, 2, 2] }, { "mesh": 0, "scale": [-1, 1, 1] }],
+            "extensionsUsed": ["DNAENGINE_lod"]
+            """;
+        var model = ReadFile(binary, json);
+        Assert.Empty(model.Ignored);
+        GpuModelLevelOfDetail[] larger = [new(0, 6, 0), new(6, 3, 0.5f)];
+        GpuModelLevelOfDetail[] mirrored = [new(9, 6, 0), new(15, 3, 0.25f)];
+        Assert.Equal(larger, model.Parts[0].LevelsOfDetail);
+        Assert.Equal(mirrored, model.Parts[1].LevelsOfDetail);
+        uint[] levelIndices = [0, 1, 2, 4, 6, 5];
+        Assert.Equal(levelIndices, model.Indices[6..9].Concat(model.Indices[15..18]));
+        AssertClose(new Vector3(2, 2, 0), model.Parts[0].BoundsMax);
+        AssertClose(new Vector3(-1, 0, 0), model.Parts[1].BoundsMin);
+
+        // An error that isn't one, and a vertex that the square doesn't have
+        Assert.Throws<InvalidDataException>(() => ReadFile(binary, json.Replace("0.25", "-1", StringComparison.Ordinal)));
+        Assert.Throws<InvalidDataException>(() => ReadFile(MakeSquare([0, 1, 4]), json));
+    }
+
+    [Theory]
+    [InlineData("KHR_meshopt_compression")]
+    [InlineData("EXT_meshopt_compression")]
+    public void ReadsCompressedMeshes(string extension)
+    {
+        // The square's triangles compressed: three new vertices, from the table, and the last edge with a new vertex. The buffer view is
+        // where they'd be decompressed to, in a buffer without bytes
+        byte[] triangles = [0xe1, 0xf0, 0x00, .. new byte[16]];
+        var binary = MakeSquare([])[..96].Concat(triangles).ToArray();
+        var json = $$"""
+            "bufferViews": [
+              { "buffer": 0, "byteLength": 48 }, { "buffer": 0, "byteOffset": 48, "byteLength": 48 },
+              { "buffer": 1, "byteLength": 12, "extensions": { "{{extension}}": {
+                "buffer": 0, "byteOffset": 96, "byteLength": 19, "byteStride": 2, "count": 6, "mode": "TRIANGLES" } } }
+            ],
+            "accessors": [
+              { "bufferView": 0, "componentType": 5126, "count": 4, "type": "VEC3" }, { "bufferView": 1, "componentType": 5126, "count": 4, "type": "VEC3" },
+              { "bufferView": 2, "componentType": 5123, "count": 6, "type": "SCALAR" }
+            ],
+            "meshes": [{ "primitives": [{ "attributes": { "POSITION": 0, "NORMAL": 1 }, "indices": 2 }] }],
+            "nodes": [{ "mesh": 0 }],
+            "extensionsUsed": ["{{extension}}"],
+            "extensionsRequired": ["{{extension}}"]
+            """;
+        var fallbackBuffer = $$""", { "byteLength": 12, "extensions": { "{{extension}}": { "fallback": true } } }""";
+        var model = ReadFile(binary, json, fallbackBuffer);
+        Assert.Empty(model.Ignored);
+        Assert.Equal([0u, 1, 2, 0, 2, 3], model.Indices);
+
+        // Damaged: the first triangle has an edge from before it
+        binary[97] = 0x10;
+        Assert.Contains("compressed buffer view", Assert.Throws<InvalidDataException>(() => ReadFile(binary, json, fallbackBuffer)).Message, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(""" "nodes": [{ "mesh": 0, "children": [0] }], "scenes": [{ "nodes": [0] }] """, "in a loop")]
     [InlineData(""" "nodes": [{ "mesh": 1 }] """, "damaged")]
@@ -286,12 +360,24 @@ public sealed class GltfReaderTests
             """);
     }
 
-    private static GltfModel ReadFile(byte[] binary, string json)
+    // The positions and normals of a square of two triangles, facing Z, and other indices after them
+    private static byte[] MakeSquare(uint[] moreIndices)
+    {
+        Vector3[] positions = [Vector3.Zero, Vector3.UnitX, new(1, 1, 0), Vector3.UnitY];
+        Vector3[] normals = [Vector3.UnitZ, Vector3.UnitZ, Vector3.UnitZ, Vector3.UnitZ];
+        uint[] indices = [0, 1, 2, 0, 2, 3, .. moreIndices];
+        return [.. MemoryMarshal.AsBytes(positions.AsSpan()), .. MemoryMarshal.AsBytes(normals.AsSpan()), .. MemoryMarshal.AsBytes(indices.AsSpan())];
+    }
+
+    private static GltfModel ReadFile(
+        byte[] binary,
+        string json,
+        string moreBuffers = "")
     {
         var text = $$"""
             {
               "asset": { "version": "2.0" },
-              "buffers": [{ "byteLength": {{binary.Length}} }],
+              "buffers": [{ "byteLength": {{binary.Length}} }{{moreBuffers}}],
               {{json}}
             }
             """;

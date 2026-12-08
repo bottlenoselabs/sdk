@@ -13,6 +13,7 @@ namespace bottlenoselabs.DnaEngine.Testing.Tests;
 public sealed class DioramaTests
 {
     private static readonly Vector2 Pause = new(34, 99);
+    private static readonly Vector2 LevelsOfDetail = new(34, 253);
     private static readonly Vector2 OpenViewer = new(523, 190);
     private static readonly Vector2 PlayInViewer = new(529, 263);
 
@@ -137,6 +138,29 @@ public sealed class DioramaTests
     }
 
     [Fact]
+    public void FarAwayItDrawsFewerTriangles()
+    {
+        // The glass dome has levels of detail, which Assetyard made
+        using var game = Start();
+        var all = GetCount(game, "triangles");
+        var near = GetCount(game, "drawn");
+        Assert.InRange(near, 1, all);
+
+        // As far away as the camera goes
+        game.MoveMouse(640, 640);
+        game.Step(2);
+        game.Scroll(-20);
+        game.Step(2);
+        var far = GetCount(game, "drawn");
+        Assert.True(far < near, $"{far} triangles are drawn far away, and {near} near");
+
+        // Without levels of detail, all of them
+        Click(game, LevelsOfDetail);
+        game.Step(2);
+        Assert.Equal(all, GetCount(game, "drawn"));
+    }
+
+    [Fact]
     public void FramesMakeNoGarbage()
     {
         using var game = Start();
@@ -255,6 +279,11 @@ public sealed class DioramaTests
         game.CloseWindow();
         Assert.Equal(0, game.WaitForExit());
         return File.ReadLines(settingsPath).SkipWhile(line => line != "[Window][Performance]").First(line => line.StartsWith("Size=", StringComparison.Ordinal));
+    }
+
+    private static int GetCount(GameDriver game, string name)
+    {
+        return int.Parse(game.SendCommand(name), CultureInfo.InvariantCulture);
     }
 
     private static long GetAllocated(GameDriver game)

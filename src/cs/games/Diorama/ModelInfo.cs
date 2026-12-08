@@ -12,7 +12,7 @@ namespace Diorama;
 /// </summary>
 /// <param name="LoadTime">How long it took to load, or <c>null</c> if hot reload did it.</param>
 /// <param name="FileSize">The size of its file in bytes.</param>
-/// <param name="TriangleCount">The number of triangles that are drawn.</param>
+/// <param name="TriangleCount">The number of triangles of its parts, without their levels of detail.</param>
 /// <param name="VertexCount">The number of vertices.</param>
 /// <param name="MeshSize">The size of its vertices and indices on the GPU, in bytes.</param>
 /// <param name="TextureCount">The number of textures.</param>
