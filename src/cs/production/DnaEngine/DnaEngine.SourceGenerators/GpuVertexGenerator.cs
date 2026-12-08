@@ -47,22 +47,15 @@ public sealed class GpuVertexGenerator : IIncrementalGenerator
             diagnostics.Add(DiagnosticModel.Create(Diagnostics.GenericVertexType, typeSyntax.Identifier.GetLocation(), typeName));
         }
 
-        var containingTypeDeclarations = ImmutableArray.CreateBuilder<string>();
         for (var containingType = type.ContainingType; containingType != null; containingType = containingType.ContainingType)
         {
-            var isPartial = containingType.DeclaringSyntaxReferences
-                .Select(x => x.GetSyntax(cancellationToken))
-                .OfType<TypeDeclarationSyntax>()
-                .All(x => x.Modifiers.Any(SyntaxKind.PartialKeyword));
-            if (!isPartial)
+            if (TypeDeclarations.FindNotPartial(containingType, cancellationToken) != null)
             {
                 diagnostics.Add(DiagnosticModel.Create(
                     Diagnostics.VertexTypeNotPartial,
                     containingType.Locations.FirstOrDefault(),
                     containingType.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)));
             }
-
-            containingTypeDeclarations.Insert(0, $"partial {TypeKeyword(containingType)} {containingType.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)}");
         }
 
         var fields = ImmutableArray.CreateBuilder<GpuVertexFieldModel>();
@@ -93,7 +86,7 @@ public sealed class GpuVertexGenerator : IIncrementalGenerator
                 continue;
             }
 
-            fields.Add(new GpuVertexFieldModel(EscapeIdentifier(field.Name), fieldType, format));
+            fields.Add(new GpuVertexFieldModel(TypeDeclarations.EscapeIdentifier(field.Name), fieldType, format));
         }
 
         if (fields.Count == 0 && diagnostics.Count == 0)
@@ -101,19 +94,12 @@ public sealed class GpuVertexGenerator : IIncrementalGenerator
             diagnostics.Add(DiagnosticModel.Create(Diagnostics.NoFields, typeSyntax.Identifier.GetLocation(), typeName));
         }
 
-        var fullyQualifiedTypeName = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-        var hintName = new StringBuilder(fullyQualifiedTypeName.Replace("global::", string.Empty));
-        foreach (var character in new[] { '<', '>', ',', ' ' })
-        {
-            hintName.Replace(character, '_');
-        }
-
         return new GpuVertexModel(
-            hintName + ".GpuVertex.g.cs",
+            TypeDeclarations.HintName(type, "GpuVertex"),
             type.ContainingNamespace.IsGlobalNamespace ? null : type.ContainingNamespace.ToDisplayString(),
-            new EquatableArray<string>(containingTypeDeclarations.ToImmutable()),
-            $"partial {TypeKeyword(type)} {EscapeIdentifier(type.Name)}",
-            fullyQualifiedTypeName,
+            TypeDeclarations.ContainingTypeDeclarations(type),
+            $"partial {TypeDeclarations.Keyword(type)} {TypeDeclarations.EscapeIdentifier(type.Name)}",
+            type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
             new EquatableArray<GpuVertexFieldModel>(fields.ToImmutable()),
             new EquatableArray<DiagnosticModel>(diagnostics.ToImmutable()));
     }
@@ -141,23 +127,6 @@ public sealed class GpuVertexGenerator : IIncrementalGenerator
             "global::bottlenoselabs.DnaEngine.Rgba32F" => "Float4",
             _ => null
         };
-    }
-
-    private static string TypeKeyword(INamedTypeSymbol type)
-    {
-        return (type.TypeKind, type.IsRecord) switch
-        {
-            (TypeKind.Struct, true) => "record struct",
-            (TypeKind.Struct, false) => "struct",
-            (TypeKind.Interface, _) => "interface",
-            (_, true) => "record",
-            _ => "class"
-        };
-    }
-
-    private static string EscapeIdentifier(string name)
-    {
-        return SyntaxFacts.IsReservedKeyword(SyntaxFacts.GetKeywordKind(name)) ? "@" + name : name;
     }
 
     private static void Emit(SourceProductionContext context, GpuVertexModel model)

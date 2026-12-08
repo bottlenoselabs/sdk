@@ -1,7 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Globalization;
 using bottlenoselabs.Bindings.Runtime;
 using bottlenoselabs.DnaEngine;
 using bottlenoselabs.DnaEngine.Models3D.Gltf;
@@ -47,6 +46,17 @@ bottlenoselabs.SDL.Ttf.Interop.TTF_Quit();
 // Runs SDL, to check that the SDK brought in the bindings and the native library: opens a window, draws a few frames, and exits.
 // Set SDL_VIDEODRIVER=dummy to run without a display, as CI does
 using var game = new TestGame();
+
+// Commands of [GameCommand] and [DeveloperCommand]: the package's source generator must run, and NativeAOT must keep what it made. A
+// developer command is in Debug, but in Release only with IsEnabledImGui, and NativeAOT leaves out its code where it isn't
+if (!game.Commands.TryRun("greet", out var greeting))
+{
+    Console.Error.WriteLine($"The game command didn't run: {greeting}");
+    return 1;
+}
+
+Console.WriteLine($"Game command: {greeting}");
+Console.WriteLine($"Developer commands: {Commands.IsEnabledDeveloperCommands}, hello: {game.Commands.TryGet("hello", out _)}");
 
 // A cooked asset (Assets/Cooked/Text/cooked.txt in the project): from the project's Assets/Cooked in Debug, with hot reload, and
 // from Assets/ next to the executable in Release
@@ -111,13 +121,17 @@ static bool IsLogFileRight(string? path)
 /// <summary>
 ///     Opens a window, draws <see cref="FramesToDraw" /> frames, and exits.
 /// </summary>
-internal sealed class TestGame : Application
+internal sealed partial class TestGame : Application
 {
     public const int FramesToDraw = 10;
 
     private Window _window = null!;
 
     public int FramesDrawn { get; private set; }
+
+    // For GameTests
+    [GameCommand("How many frames the game drew", Name = "frames")]
+    private int Frames => FramesDrawn;
 
     protected override void OnStart()
     {
@@ -128,12 +142,6 @@ internal sealed class TestGame : Application
         var videoDriver = CString.ToString(SDL_GetCurrentVideoDriver());
         Console.WriteLine(
             $"SDL {version / 1000000}.{version / 1000 % 1000}.{version % 1000}, video driver '{videoDriver}'.");
-    }
-
-    // For GameTests
-    protected override string? OnTestCommand(string name, string argument)
-    {
-        return name == "frames" ? FramesDrawn.ToString(CultureInfo.InvariantCulture) : null;
     }
 
     protected override void OnDraw(TimeSpan deltaTime)
@@ -154,6 +162,20 @@ internal sealed class TestGame : Application
     {
         _window.Dispose();
         Console.WriteLine($"Drew {FramesDrawn} frames.");
+    }
+
+    // Its text is in every build
+    [GameCommand("Greets whoever plays the game")]
+    private static string Greet()
+    {
+        return "Hello from a game command.";
+    }
+
+    // Its text is only in builds with developer commands: test.sh looks for it
+    [DeveloperCommand("Greets whoever makes the game")]
+    private static string Hello()
+    {
+        return "Hello from a developer command.";
     }
 }
 

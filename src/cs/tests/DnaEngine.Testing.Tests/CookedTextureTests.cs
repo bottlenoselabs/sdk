@@ -14,7 +14,7 @@ public sealed class CookedTextureTests
     {
         using var game = Games.StartTestGame("gpu");
 
-        var wrong = game.SendCommand("cooked textures");
+        var wrong = game.SendCommand("cooked-textures");
         Assert.True(wrong.Length == 0, wrong);
     }
 }

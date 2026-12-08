@@ -88,7 +88,7 @@ public sealed class GameDriverTests
         using var game = Games.StartTestGame("gpu");
         for (var i = 0; i < 5; i++)
         {
-            game.SendCommand("open and close window");
+            game.SendCommand("open-and-close-window");
             game.Step(2);
         }
 
@@ -99,7 +99,8 @@ public sealed class GameDriverTests
     public void GamesAnswerTheirOwnCommands()
     {
         using var game = Games.StartTestGame();
-        Assert.Equal("Héllo", game.SendCommand("echo", "Héllo"));
+        Assert.Equal("Héllo, wörld", game.SendCommand("echo", "Héllo, wörld"));
+        Assert.Equal("echo takes 1 argument: echo <text>", Assert.Throws<InvalidOperationException>(() => game.SendCommand("echo")).Message);
         Assert.Equal("Not now.", Assert.Throws<InvalidOperationException>(() => game.SendCommand("refuse")).Message);
         Assert.Contains("'nothing'", Assert.Throws<InvalidOperationException>(() => game.SendCommand("nothing")).Message, StringComparison.Ordinal);
         Assert.Throws<InvalidOperationException>(() =>

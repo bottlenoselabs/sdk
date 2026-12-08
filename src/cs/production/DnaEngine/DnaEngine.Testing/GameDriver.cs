@@ -809,26 +809,38 @@ public sealed class GameDriver : IDisposable
     }
 
     /// <summary>
-    ///     Sends the game a command of its own: its <c>OnTestCommand</c> answers it. It doesn't step.
+    ///     Runs one of the game's commands: one that it declares with <c>[DeveloperCommand]</c> or <c>[GameCommand]</c>, or adds to
+    ///     <c>Application.Commands</c> itself. It doesn't step, and the game doesn't log it.
     /// </summary>
     /// <param name="name">The command's name.</param>
-    /// <param name="argument">The command's argument.</param>
-    /// <returns>The game's answer.</returns>
-    /// <exception cref="InvalidOperationException">The game doesn't have the command, or can't do it now.</exception>
-    public string SendCommand(string name, string argument = "")
+    /// <param name="arguments">The command's arguments, each as it would be typed, without quotes.</param>
+    /// <returns>The command's output.</returns>
+    /// <exception cref="InvalidOperationException">
+    ///     The game doesn't have the command, an argument is wrong, or the command can't be done now. The message says which.
+    /// </exception>
+    public string SendCommand(string name, params ReadOnlySpan<string> arguments)
     {
         ArgumentNullException.ThrowIfNull(name);
-        ArgumentNullException.ThrowIfNull(argument);
-        var answer = string.Empty;
+        var values = arguments.ToArray();
+        foreach (var value in values)
+        {
+            ArgumentNullException.ThrowIfNull(value, nameof(arguments));
+        }
+
+        var output = string.Empty;
         Send(
-            TestCommand.Custom,
+            TestCommand.Command,
             writer =>
             {
                 writer.Write(name);
-                writer.Write(argument);
+                writer.Write(values.Length);
+                foreach (var value in values)
+                {
+                    writer.Write(value);
+                }
             },
-            reader => answer = reader.ReadString());
-        return answer;
+            reader => output = reader.ReadString());
+        return output;
     }
 
     /// <summary>

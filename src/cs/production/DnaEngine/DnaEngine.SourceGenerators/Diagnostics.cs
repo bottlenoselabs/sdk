@@ -53,6 +53,84 @@ internal static class Diagnostics
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
+    public static readonly DiagnosticDescriptor CommandTypeNotPartial = new(
+        "BLDNA0006",
+        "Type with commands must be partial",
+        "'{0}' must be partial: [DeveloperCommand] and [GameCommand] add its commands to it at compile time",
+        Category,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor CommandTypeNotClass = new(
+        "BLDNA0007",
+        "Commands in a type that isn't a class",
+        "'{0}' can't have commands: only a class that isn't static can, as an object with commands is added to Commands",
+        Category,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor UnsupportedCommandMember = new(
+        "BLDNA0008",
+        "Member can't be a command",
+        "'{0}' can't be a command: {1}",
+        Category,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor UnsupportedCommandParameterType = new(
+        "BLDNA0009",
+        "Unsupported command parameter type",
+        "Parameter '{0}' has type '{1}', which a command can't read: use string, bool, an enum, or a type that can parse itself (ISpanParsable), such as a number",
+        Category,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor UnsupportedCommandPropertyType = new(
+        "BLDNA0010",
+        "Command property can be set, but not read from text",
+        "Property '{0}' can be set, but a command can't read a '{1}': give it no setter, so it can only be read, or set it with a method instead",
+        Category,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor InvalidCommandName = new(
+        "BLDNA0011",
+        "Invalid command name",
+        "'{0}' can't be the name of a command: {1}",
+        Category,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor DuplicateCommandName = new(
+        "BLDNA0012",
+        "Duplicate command name",
+        "'{1}' has more than one command named '{0}': give one another name with Name",
+        Category,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor BothCommandAttributes = new(
+        "BLDNA0013",
+        "Both developer and game command",
+        "'{0}' has both [DeveloperCommand] and [GameCommand]: choose one",
+        Category,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
     public static readonly ImmutableArray<DiagnosticDescriptor> All =
-        [VertexTypeNotPartial, UnsupportedFieldType, AutoProperty, NoFields, GenericVertexType];
+    [
+        VertexTypeNotPartial,
+        UnsupportedFieldType,
+        AutoProperty,
+        NoFields,
+        GenericVertexType,
+        CommandTypeNotPartial,
+        CommandTypeNotClass,
+        UnsupportedCommandMember,
+        UnsupportedCommandParameterType,
+        UnsupportedCommandPropertyType,
+        InvalidCommandName,
+        DuplicateCommandName,
+        BothCommandAttributes
+    ];
 }

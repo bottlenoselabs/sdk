@@ -37,6 +37,11 @@ internal sealed unsafe class InputRecordingReader
     public ImmutableArray<uint> WindowIds { get; }
 
     /// <summary>
+    ///     Gets the commands that the recorded run ran when it started, in order: a replay runs these instead of its own.
+    /// </summary>
+    public ImmutableArray<string> StartCommands { get; }
+
+    /// <summary>
     ///     Gets the number of frames.
     /// </summary>
     public int FrameCount { get; }
@@ -87,6 +92,7 @@ internal sealed unsafe class InputRecordingReader
         // All at once, so that a replay doesn't fail halfway. A record that's cut off is of a run that ended while it wrote, and the end
         _end = bytes.Length;
         var windowIds = ImmutableArray.CreateBuilder<uint>();
+        var startCommands = ImmutableArray.CreateBuilder<string>();
         var position = _firstRecord;
         while (TryRead(ref position, out var record))
         {
@@ -102,11 +108,15 @@ internal sealed unsafe class InputRecordingReader
                 case InputRecordKind.End:
                     EndReason = record.EndReason;
                     break;
+                case InputRecordKind.StartCommand:
+                    startCommands.Add(GetText(record));
+                    break;
             }
         }
 
         _end = position;
         WindowIds = windowIds.ToImmutable();
+        StartCommands = startCommands.ToImmutable();
     }
 
     /// <summary>
@@ -240,7 +250,7 @@ internal sealed unsafe class InputRecordingReader
 
                 record = new InputRecord(kind) { MousePosition = new Vector2(BitConverter.Int32BitsToSingle(x), BitConverter.Int32BitsToSingle(y)) };
                 break;
-            case InputRecordKind.ClipboardText:
+            case InputRecordKind.ClipboardText or InputRecordKind.StartCommand:
                 if (!reader.TryRead(out int length) || length < 0 || !reader.TrySkip(length))
                 {
                     return false;
@@ -297,7 +307,7 @@ internal sealed unsafe class InputRecordingReader
     }
 
     /// <summary>
-    ///     Gets the text of a record, such as the clipboard's.
+    ///     Gets the text of a record, such as the clipboard's, or a command's.
     /// </summary>
     /// <param name="record">The record.</param>
     /// <returns>The text.</returns>
@@ -454,7 +464,7 @@ internal readonly record struct InputRecord(
     public Vector2 MousePosition { get; init; }
 
     /// <summary>
-    ///     Gets the length of the clipboard's text, in bytes.
+    ///     Gets the length of the clipboard's text, or of a command, in bytes.
     /// </summary>
     public int TextLength { get; init; }
 

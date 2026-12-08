@@ -26,7 +26,7 @@ public sealed class LogFileTests : IDisposable
         string path;
         using (var game = Start("renderer"))
         {
-            path = game.SendCommand("log file");
+            path = game.SendCommand("log-file");
             game.SendCommand("log", "Warning");
             game.SendCommand("log", "Debug");
             game.SendCommand("exit", "0");
@@ -54,7 +54,7 @@ public sealed class LogFileTests : IDisposable
     public void TheExceptionThatEndsAGameIsInItsLogFile()
     {
         using var game = Start("renderer");
-        var path = game.SendCommand("log file");
+        var path = game.SendCommand("log-file");
         game.SendCommand("throw");
         var exception = Assert.Throws<InvalidOperationException>(() => game.Step());
 
@@ -75,7 +75,7 @@ public sealed class LogFileTests : IDisposable
     {
         Games.SkipWithoutGpu();
         using var game = Start("gpu");
-        var path = game.SendCommand("log file");
+        var path = game.SendCommand("log-file");
 
         Assert.Single(ReadLines(path), static line => IsMessage(line, "info DnaEngine: GPU device: .+, with (Metal|Vulkan|DirectX12)"));
     }
@@ -85,8 +85,8 @@ public sealed class LogFileTests : IDisposable
     {
         // As a player runs a game: with its log file, here with a message in each frame
         using var game = Start("renderer");
-        var path = game.SendCommand("log file");
-        game.SendCommand("log each frame");
+        var path = game.SendCommand("log-file");
+        game.SendCommand("log-each-frame");
 
         // With .NET's own once, such as for what it compiles while the game runs: that's over at some point, and garbage of each frame isn't
         var sizes = new List<long>();
@@ -108,7 +108,7 @@ public sealed class LogFileTests : IDisposable
     {
         // The folder of whoever runs the tests is left alone
         using var game = Games.StartTestGame();
-        Assert.Equal("none", game.SendCommand("log file"));
+        Assert.Equal("none", game.SendCommand("log-file"));
     }
 
     // While the game runs

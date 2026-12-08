@@ -164,15 +164,24 @@ public sealed partial class LogFileTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void MessagesMakeNoGarbage(bool isThroughMicrosoftsFactory)
+    [InlineData("file")]
+    [InlineData("Microsoft's")]
+    [InlineData("engine's")]
+    public void MessagesMakeNoGarbage(string loggerFactory)
     {
-        // A message in a frame only costs its own string, which is the logger's. Also with Microsoft's logger factory, as a game has it
+        // A message in a frame only costs its own string, which is the logger's. Also with Microsoft's logger factory, as a game has it, and
+        // with the engine's own, which also keeps it in the history
         using var file = LogFile.Create(_directory, "Game");
-        using var factory = LoggerFactory.Create(static _ => { });
-        factory.AddProvider(file);
-        var logger = isThroughMicrosoftsFactory ? factory.CreateLogger("Game") : file.CreateLogger("Game");
+        using var microsoftsFactory = LoggerFactory.Create(static _ => { });
+        microsoftsFactory.AddProvider(file);
+        using var historyProvider = new LogHistoryProvider(new LogHistory());
+        using var enginesFactory = new EngineLoggerFactory([file, historyProvider]);
+        var logger = loggerFactory switch
+        {
+            "Microsoft's" => microsoftsFactory.CreateLogger("Game"),
+            "engine's" => enginesFactory.CreateLogger("Game"),
+            _ => file.CreateLogger("Game")
+        };
         const string Message = "A message of a frame, with more than Latin: 日本語.";
 
         // Once for what .NET makes the first times
@@ -230,17 +239,28 @@ public sealed partial class LogFileTests : IDisposable
     }
 
     [Fact]
-    public void TheFilesOwnFactoryWritesInformationAndMoreSevere()
+    public void TheEnginesOwnFactoryWritesInformationAndMoreSevere()
     {
-        // For an application without a logger factory
+        // For an application without a logger factory: to the file and to the history
         using var file = LogFile.Create(_directory, "Game");
-        var logger = file.LoggerFactory.CreateLogger("Game");
+        var history = new LogHistory();
+        using var historyProvider = new LogHistoryProvider(history);
+        using var factory = new EngineLoggerFactory([file, historyProvider]);
+        var logger = factory.CreateLogger("Game");
         Log(logger, LogLevel.Debug, "Not this.");
         Log(logger, LogLevel.Information, "This.");
         Log(logger, LogLevel.None, "Not this either.");
+        Log(logger, LogLevel.Error, "And this.", new InvalidOperationException("Why."));
 
         Assert.False(logger.IsEnabled(LogLevel.Debug));
-        Assert.EndsWith(" info Game: This.", Assert.Single(ReadLines(file)), StringComparison.Ordinal);
+        var lines = ReadLines(file);
+        Assert.EndsWith(" info Game: This.", lines[0], StringComparison.Ordinal);
+        Assert.EndsWith(" fail Game: And this.", lines[1], StringComparison.Ordinal);
+        Assert.Equal("    System.InvalidOperationException: Why.", lines[2]);
+        Assert.Equal(3, lines.Length);
+        Assert.Equal(2, history.Count);
+        Assert.Equal((LogLevel.Information, "Game", "This."), (history[0].Level, history[0].Category, history[0].Message));
+        Assert.Equal("And this. InvalidOperationException: Why.", history[1].Message);
     }
 
     [Fact]
@@ -266,16 +286,45 @@ public sealed partial class LogFileTests : IDisposable
     }
 
     [Fact]
-    public void AnApplicationAddsTheFileToItsLoggerFactory()
+    public void AnApplicationAddsTheFileAndItsHistoryToItsLoggerFactory()
     {
-        // So that the file also has what the game logs with loggers of its own
+        // So that they also have what the game logs with loggers of its own
         using var factory = new ListLoggerFactory();
         using var options = new ApplicationOptions { LoggerFactory = factory, IsEnabledLogFile = true, LogDirectory = _directory };
         using var game = new Game(options);
 
-        var file = Assert.IsType<LogFile>(Assert.Single(factory.Providers));
-        Assert.Equal(game.LogFilePath, file.FilePath);
+        Assert.Collection(
+            factory.Providers,
+            provider => Assert.Equal(game.LogFilePath, Assert.IsType<LogFile>(provider).FilePath),
+            provider => Assert.IsType<LogHistoryProvider>(provider));
         Assert.Empty(factory.Messages);
+    }
+
+    [Fact]
+    public void AnApplicationKeepsWhatItLogsAndTheCommandsThatAreTypedInItsHistory()
+    {
+        using var options = new ApplicationOptions { IsEnabledLogFile = true, LogDirectory = _directory };
+        var game = new Game(options);
+        Log(game.Logger, LogLevel.Warning, "The door is stuck.");
+        Log(game.Logger, LogLevel.Debug, "Not this.");
+        Assert.False(game.TryRunCommand("open door", out var output));
+        var path = game.LogFilePath!;
+        var history = game.LogHistory;
+        game.Dispose();
+
+        Assert.Equal("There's no command named 'open'. Type help to see them.", output);
+        Assert.Equal(
+            [
+                (LogLevel.Warning, "bottlenoselabs.DnaEngine.Application", "The door is stuck."),
+                (LogLevel.Information, "Command", "> open door"),
+                (LogLevel.Warning, "Command", output)
+            ],
+            Enumerable.Range(0, history.Count).Select(i => (history[i].Level, history[i].Category, history[i].Message)));
+
+        // Also in the file, but not on the game's own loggers, such as a console
+        var lines = File.ReadAllLines(path);
+        Assert.Contains(lines, static line => line.EndsWith(" info Command: > open door", StringComparison.Ordinal));
+        Assert.Contains(lines, static line => line.EndsWith(" warn Command: There's no command named 'open'. Type help to see them.", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -300,7 +349,7 @@ public sealed partial class LogFileTests : IDisposable
         using var game = new Game(options);
 
         Assert.Null(game.LogFilePath);
-        Assert.Empty(factory.Providers);
+        Assert.IsType<LogHistoryProvider>(Assert.Single(factory.Providers));
         Assert.StartsWith("The log file couldn't be created.", Assert.Single(factory.Messages), StringComparison.Ordinal);
     }
 

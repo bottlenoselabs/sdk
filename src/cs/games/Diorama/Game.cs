@@ -58,6 +58,24 @@ internal sealed partial class Game(
     /// </summary>
     public int ExitCode { get; private set; }
 
+    [DeveloperCommand("The path of the model")]
+    private string? Model => _model?.AssetPath;
+
+    [DeveloperCommand("How many vertices the model has")]
+    private int? Vertices => _modelInfo?.VertexCount;
+
+    [DeveloperCommand("How many triangles the model has")]
+    private int? Triangles => _modelInfo?.TriangleCount;
+
+    [DeveloperCommand("How many triangles were drawn in the last frame", Name = "drawn")]
+    private int DrawnTriangles => _drawnTriangleCount;
+
+    [DeveloperCommand("How far the animation is, in seconds")]
+    private double Time => _time.TotalSeconds;
+
+    [DeveloperCommand("How much of the GPU's memory is used, in MB", Name = "vram")]
+    private float UsedGpuMemory => _memory.Gpu.Span[_memory.LastIndex];
+
     protected override void OnStart()
     {
         using var windowOptions = new WindowOptions { Title = "Diorama", Width = Width, Height = Height };
@@ -288,26 +306,18 @@ internal sealed partial class Game(
     // The tools have the mouse while it's over them, or drags something in them
     private bool IsMouseOnTools => _editor is { Overlay.IsMouseCaptured: true };
 
-    // For the tests in tests/DnaEngine.Testing.Tests
-    protected override string? OnTestCommand(string name, string argument)
+    // For whoever makes it, and for the tests in tests/DnaEngine.Testing.Tests
+    [DeveloperCommand("Loads a model, by its path in the cooked assets or anywhere else")]
+    private void Load(string path)
     {
-        return name switch
+        if (!TryLoadModel(path))
         {
-            "time" => _time.TotalSeconds.ToString(CultureInfo.InvariantCulture),
-            "vram" => _memory.Gpu.Span[_memory.LastIndex].ToString(CultureInfo.InvariantCulture),
-            "allocated" => GC.GetTotalAllocatedBytes(true).ToString(CultureInfo.InvariantCulture),
-            "camera" => string.Create(CultureInfo.InvariantCulture, $"{_camera.Offset.X:F3} {_camera.Offset.Y:F3} {_camera.Offset.Z:F3}"),
-            "model" => _model?.AssetPath,
-            "load" => TryLoadModel(argument) ? "loaded" : "failed",
-            "drop" => DropFile(argument),
-            "vertices" => _modelInfo?.VertexCount.ToString(CultureInfo.InvariantCulture),
-            "triangles" => _modelInfo?.TriangleCount.ToString(CultureInfo.InvariantCulture),
-            "drawn" => _drawnTriangleCount.ToString(CultureInfo.InvariantCulture),
-            _ => null
-        };
+            throw new InvalidOperationException($"{path} couldn't be loaded, so the model stays.");
+        }
     }
 
-    private unsafe string DropFile(string path)
+    [DeveloperCommand("Drops a file on the window, as if it was dragged there", Name = "drop")]
+    private unsafe void DropFile(string path)
     {
         fixed (byte* data = Encoding.UTF8.GetBytes(path + '\0'))
         {
@@ -316,8 +326,18 @@ internal sealed partial class Game(
             e.drop.data = new CString(data);
             OnEvent(e);
         }
+    }
 
-        return string.Empty;
+    [DeveloperCommand("Where the camera is, from what it looks at", Name = "camera")]
+    private string CameraOffset()
+    {
+        return string.Create(CultureInfo.InvariantCulture, $"{_camera.Offset.X:F3} {_camera.Offset.Y:F3} {_camera.Offset.Z:F3}");
+    }
+
+    [DeveloperCommand("How much memory the process has allocated, in bytes")]
+    private static long Allocated()
+    {
+        return GC.GetTotalAllocatedBytes(true);
     }
 
     // If it can't be loaded, the previous one stays

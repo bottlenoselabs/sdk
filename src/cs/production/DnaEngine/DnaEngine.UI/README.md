@@ -68,12 +68,12 @@ ui.Draw(renderPass);
 
 | Call | What it adds |
 | --- | --- |
-| `Text` | A text, in the style's size and color, or others |
+| `Text` | A text, in the style's size and color, or others. A `GpuText` that the game keeps from frame to frame, such as one that wraps, whose height it needs first, is drawn in its own size |
 | `Image` | A texture, such as an icon, tinted by a color: white icons can be any color |
 | `Box` | A box with nothing in it: a line, or a circle or a ring, with a corner radius of half its size |
 | `ProgressBar` | A bar, such as of health |
 | `Line` | A line between two points, such as between the skills of a tree |
-| `Button`, or `BeginButton` / `EndButton` | A button with a text, or with anything in it. It returns whether it was pressed. It can be selected, such as the tab that's open, and `EndButton(out var isFocused)` says whether it has the focus, such as to show what it's for |
+| `Button`, or `BeginButton` / `EndButton` | A button with a text, or with anything in it. It returns whether it was pressed. It can be selected, such as the tab that's open, and `EndButton(out var isFocused)` says whether it has the focus, such as to show what it's for. `BeginButton`'s alignment puts what's in it at the left, such as for the lines of a list |
 
 ## Input
 
@@ -94,6 +94,10 @@ var hologram = new UIStyle
 };
 ```
 
+## The developer menu
+
+`DeveloperMenu` is a menu over the game for whoever makes it or play tests it, with the game's [commands](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#commands-and-the-developer-menu) on pages, and a console with what the game logged. It's made with `GameUI`, on the screen, and builds for players leave it out. See [the developer menu](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#the-developer-menu).
+
 ## Example
 
-[Outpost](https://github.com/bottlenoselabs/sdk/tree/main/src/cs/games/Outpost) is a room with each type: a terminal's screen and an inventory as a hologram, a HUD that hides when nothing changes and a pause menu, markers, and red at the screen's edges when the player is hurt. Its pause menu turns the screen effects off, or the HUD to a classic one.
+[Outpost](https://github.com/bottlenoselabs/sdk/tree/main/src/cs/games/Outpost) is a room with each type: a terminal's screen and an inventory as a hologram, a HUD that hides when nothing changes and a pause menu, markers, and red at the screen's edges when the player is hurt. Its pause menu turns the screen effects off, or the HUD to a classic one, and the key under Escape opens its developer menu.

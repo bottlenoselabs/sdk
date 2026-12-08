@@ -30,7 +30,7 @@ Use one in your `.csproj`:
 
 | Library | What it is | Added by |
 | --- | --- | --- |
-| `bottlenoselabs.DnaEngine` | DNA Engine, what games are made of, on top of SDL: [windows, input, audio and the GPU](src/cs/production/DnaEngine/DnaEngine/README.md), [text](src/cs/production/DnaEngine/DnaEngine.Text/README.md), [user interfaces](src/cs/production/DnaEngine/DnaEngine.UI/README.md), [3D models](src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/README.md), [tools over the game](docs/game-tools.md) with [Dear ImGui](https://github.com/ocornut/imgui), and [tests that play it](docs/testing-games.md) | `bottlenoselabs.Sdk.GameApp` |
+| `bottlenoselabs.DnaEngine` | DNA Engine, what games are made of, on top of SDL: [windows, input, audio and the GPU](src/cs/production/DnaEngine/DnaEngine/README.md), [text](src/cs/production/DnaEngine/DnaEngine.Text/README.md), [user interfaces](src/cs/production/DnaEngine/DnaEngine.UI/README.md), [3D models](src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/README.md), [commands and a developer menu](docs/games.md#commands-and-the-developer-menu), [tools over the game](docs/game-tools.md) with [Dear ImGui](https://github.com/ocornut/imgui), and [tests that play it](docs/testing-games.md) | `bottlenoselabs.Sdk.GameApp` |
 | `bottlenoselabs.DnaEngine.Editor` | [An editor](docs/game-tools.md#the-editor) shown over the game while it runs, for its assets and models | `bottlenoselabs.Sdk.GameApp` |
 | `bottlenoselabs.SDL` | [SDL 3](https://github.com/libsdl-org/SDL)'s 1:1 bindings for C# | `bottlenoselabs.DnaEngine` |
 | `bottlenoselabs.SDL.Native` | SDL's native library for Windows, macOS and Linux | `bottlenoselabs.SDL` |
@@ -56,7 +56,7 @@ dotnet run --project ./src/cs/MyGame
 ## Documentation
 
 1. [Getting started](docs/getting-started.md): templates, and adding an SDK to an existing project.
-2. [Games](docs/games.md): DNA Engine, assets, icons, and publishing for Windows, macOS and Linux.
+2. [Games](docs/games.md): DNA Engine, assets, icons, commands and the developer menu, and publishing for Windows, macOS and Linux.
 3. [Game tools](docs/game-tools.md): an editor and your own tools, shown over the game while it runs.
 4. [Testing games](docs/testing-games.md): tests that play the game, without showing a window.
 5. [Web apps](docs/web-apps.md): ASP.NET Core code that works with NativeAOT.

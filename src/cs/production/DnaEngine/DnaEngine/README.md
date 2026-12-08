@@ -59,9 +59,26 @@ pipelineOptions.SetVertexBufferDescription<Vertex>();
 
 Fields can be `float`, `int`, `uint`, `Vector2`, `Vector3`, `Vector4`, `Rgba8U` or `Rgba32F`. Other field types, auto-properties and structs that aren't `partial` are compile errors (`BLDNA0001` to `BLDNA0005`).
 
+## Commands
+
+A method or a property becomes a command with `[DeveloperCommand]`, or with `[GameCommand]` for one that players have too, in a `partial` class. The package's source generator writes the code that runs it, with no reflection, so it works with NativeAOT. The developer menu's console runs commands, and so do `--command` on the command line and tests:
+
+```csharp
+internal sealed partial class Game : Application
+{
+    [DeveloperCommand("Hurts the player, and says their health", Minimum = 0)]
+    private int Hurt(int damage) => _player.Hurt(damage);
+
+    [DeveloperCommand("How fast the game runs: 1 is normal", Minimum = 0, Maximum = 4, Step = 0.25)]
+    private float Speed { get; set; } = 1;
+}
+```
+
+`Application.Commands` has the application's own, and those that other objects add with `Commands.Add`. `TryRunCommand` runs a line, such as `speed 0.5`, and logs it. Builds for players leave out developer commands: see [commands and the developer menu](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#commands-and-the-developer-menu). A member that can't be a command, such as one in a class that isn't `partial`, is a compile error (`BLDNA0006` to `BLDNA0013`).
+
 ## Logging
 
-Logging goes through `Microsoft.Extensions.Logging`. What's logged goes to a [log file](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#log-files) for each run, with what the application runs on and the exception that ends it. When an exception ends it, a dialog says so, with a button that shows the log file. To see it while the application runs too, set `ApplicationOptions.LoggerFactory`, for example to a console logger from the `Microsoft.Extensions.Logging.Console` package.
+Logging goes through `Microsoft.Extensions.Logging`. What's logged goes to a [log file](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#log-files) for each run, with what the application runs on and the exception that ends it. When an exception ends it, a dialog says so, with a button that shows the log file. To see it while the application runs too, set `ApplicationOptions.LoggerFactory`, for example to a console logger from the `Microsoft.Extensions.Logging.Console` package. `Application.LogHistory` has the newest messages, as the developer menu's console shows them.
 
 To see a play test again as the player played it, the application can also [record what the player does](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#recording-what-the-player-does), next to its log file, and replay it.
 

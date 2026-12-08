@@ -7,6 +7,18 @@
     <IsEnabledImGui Condition=" '$(Configuration)' == 'Release' ">false</IsEnabledImGui>
   </PropertyGroup>
 
+  <!-- Developer commands, [DeveloperCommand], and the developer menu: in Debug builds, and in Release builds that have the development tools,
+       such as for play tests. Set IsEnabledDeveloperCommands to true or false to choose. The feature switch tells the engine, and lets
+       NativeAOT and trimming leave them out of builds without them -->
+  <PropertyGroup Condition=" '$(IsEnabledDeveloperCommands)' == '' ">
+    <IsEnabledDeveloperCommands>true</IsEnabledDeveloperCommands>
+    <IsEnabledDeveloperCommands Condition=" '$(Configuration)' == 'Release' ">$(IsEnabledImGui)</IsEnabledDeveloperCommands>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="bottlenoselabs.DnaEngine.IsEnabledDeveloperCommands" Value="$(IsEnabledDeveloperCommands)" Trim="true" />
+  </ItemGroup>
+
   <!-- NativeCopyLocalItems is for one platform, as when publishing; RuntimeTargetsCopyLocalItems is for all of them -->
   <Target Name="_RemoveImGuiNativeLibrary" AfterTargets="ResolvePackageAssets" Condition=" '$(IsEnabledImGui)' != 'true' ">
     <ItemGroup>

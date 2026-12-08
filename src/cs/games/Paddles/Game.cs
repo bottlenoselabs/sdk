@@ -9,7 +9,7 @@ namespace Paddles;
 /// <summary>
 ///     The game: SDL calls <see cref="OnUpdate" /> and then <see cref="OnDraw" /> once per frame until the window is closed.
 /// </summary>
-internal sealed class Game(
+internal sealed partial class Game(
     ApplicationOptions options,
     int? frameCount,
     string? screenshotFilePath) : Application(options)
@@ -176,15 +176,22 @@ internal sealed class Game(
     }
 
     // For the tests in tests/DnaEngine.Testing.Tests
-    protected override string? OnTestCommand(string name, string argument)
+    [DeveloperCommand("The score: the left player's, a dash, and the right one's")]
+    private string Score()
     {
-        return name switch
-        {
-            "score" => string.Create(CultureInfo.InvariantCulture, $"{_leftScore}-{_rightScore}"),
-            "paddles" => string.Create(CultureInfo.InvariantCulture, $"{_left.Y} {_right.Y}"),
-            "ball" => string.Create(CultureInfo.InvariantCulture, $"{_ball.Position.X} {_ball.Position.Y}"),
-            _ => null
-        };
+        return string.Create(CultureInfo.InvariantCulture, $"{_leftScore}-{_rightScore}");
+    }
+
+    [DeveloperCommand("How high the paddles are: the left one, and the right one", Name = "paddles")]
+    private string PaddleHeights()
+    {
+        return string.Create(CultureInfo.InvariantCulture, $"{_left.Y} {_right.Y}");
+    }
+
+    [DeveloperCommand("Where the ball is: how far from the left, and how far from the top", Name = "ball")]
+    private string BallPosition()
+    {
+        return string.Create(CultureInfo.InvariantCulture, $"{_ball.Position.X} {_ball.Position.Y}");
     }
 
     protected override void OnExit()

@@ -335,13 +335,13 @@ internal sealed unsafe class InputReplay : IDisposable
         }
     }
 
-    // Past what's only for the application's own questions, and what doesn't need doing: the windows are known from the start. Where the mouse
-    // was is still the latest, for when the application asks at another time than the recorded run
+    // Past what's only for the application's own questions, and what doesn't need doing: the windows and the start's commands are known from
+    // the start. Where the mouse was is still the latest, for when the application asks at another time than the recorded run
     private void SkipUntilPlayable()
     {
         var position = _position;
         while (_reader.TryRead(ref position, out var record) &&
-               record.Kind is InputRecordKind.Window or InputRecordKind.MousePosition or InputRecordKind.ClipboardText)
+               record.Kind is InputRecordKind.Window or InputRecordKind.StartCommand or InputRecordKind.MousePosition or InputRecordKind.ClipboardText)
         {
             _position = position;
             if (record.Kind == InputRecordKind.MousePosition)
@@ -386,7 +386,7 @@ internal sealed unsafe class InputReplay : IDisposable
                 return true;
             }
 
-            if (record.Kind != InputRecordKind.Window)
+            if (record.Kind is not (InputRecordKind.Window or InputRecordKind.StartCommand))
             {
                 break;
             }

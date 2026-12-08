@@ -212,10 +212,11 @@ public sealed class DioramaTests
     public void AModelThatCannotBeLoadedLeavesThePreviousOne()
     {
         using var game = Start();
-        Assert.Equal("failed", game.SendCommand("load", "Models/None.glb"));
+        var exception = Assert.Throws<InvalidOperationException>(() => game.SendCommand("load", "Models/None.glb"));
+        Assert.Equal("Models/None.glb couldn't be loaded, so the model stays.", exception.Message);
         game.Step(5);
         Assert.Equal("Models/Diorama.glb", game.SendCommand("model"));
-        Assert.Equal("loaded", game.SendCommand("load", "Models/Diorama.glb"));
+        Assert.Equal(string.Empty, game.SendCommand("load", "Models/Diorama.glb"));
         game.Step(5);
     }
 

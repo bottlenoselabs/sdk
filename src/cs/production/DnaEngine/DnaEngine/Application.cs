@@ -19,6 +19,10 @@ public abstract unsafe partial class Application : Disposable
     private TimeSpan _frameCounterAccumulatedTime;
 
     private readonly ILoggerFactory _loggerFactory;
+
+    // When the application has no logger factory of its own
+    private readonly EngineLoggerFactory? _engineLoggerFactory;
+    private readonly LogHistoryProvider _logHistoryProvider;
     private readonly List<GpuDevice> _gpuDevices = [];
     private readonly LogLevel _sdlLogLevel;
     private readonly bool _isEnabledPoolLeakTracking;
@@ -83,6 +87,7 @@ public abstract unsafe partial class Application : Disposable
         options ??= defaultOptions!;
         _sdlLogLevel = options.SdlLogLevel;
         _isEnabledPoolLeakTracking = options.IsEnabledPoolLeakTracking;
+        _startCommands = [.. options.StartCommands];
         _testPipeName = Environment.GetEnvironmentVariable(TestProtocol.PipeNameVariable) is { Length: > 0 } pipeName ? pipeName : null;
         IsHidden = options.IsHidden || IsTesting;
 
@@ -111,17 +116,21 @@ public abstract unsafe partial class Application : Disposable
             _inputRecorder = TryCreateInputRecorder(options, company, _version, Random.Seed, out inputRecordingError);
         }
 
-        if (_logFile != null)
+        // The application's own loggers write to the file and the history too, with the levels that its factory has for them
+        _logHistoryProvider = new LogHistoryProvider(LogHistory);
+        if (loggerFactory is NullLoggerFactory)
         {
-            // The application's own loggers write to the file too, with the levels that its factory has for them
-            if (loggerFactory is NullLoggerFactory)
-            {
-                loggerFactory = _logFile.LoggerFactory;
-            }
-            else
+            _engineLoggerFactory = new EngineLoggerFactory(_logFile == null ? [_logHistoryProvider] : [_logFile, _logHistoryProvider]);
+            loggerFactory = _engineLoggerFactory;
+        }
+        else
+        {
+            if (_logFile != null)
             {
                 loggerFactory.AddProvider(_logFile);
             }
+
+            loggerFactory.AddProvider(_logHistoryProvider);
         }
 
         // A hidden application shows no windows, also no dialog
@@ -215,7 +224,9 @@ public abstract unsafe partial class Application : Disposable
         using var interrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, OnSignal);
         using var terminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, OnSignal);
         using var hangUp = PosixSignalRegistration.Create(PosixSignal.SIGHUP, OnSignal);
+        AddOwnCommands();
         OnStart();
+        RunStartCommands();
         Loop();
         OnExit();
         DisconnectAll();
@@ -299,6 +310,8 @@ public abstract unsafe partial class Application : Disposable
 
         _inputReplay?.Dispose();
         _inputRecorder?.Dispose();
+        _engineLoggerFactory?.Dispose();
+        _logHistoryProvider.Dispose();
         _logFile?.Dispose();
     }
 
@@ -403,26 +416,6 @@ public abstract unsafe partial class Application : Disposable
     {
     }
 
-    /// <summary>
-    ///     Called when a test that runs the application sends it a command of its own, such as to ask for its score, or to start at a certain
-    ///     level. Override it to answer them.
-    /// </summary>
-    /// <param name="name">The command's name.</param>
-    /// <param name="argument">The command's argument, or an empty string if it has none.</param>
-    /// <returns>The answer, in any format the test understands, or <c>null</c> if there's no such command.</returns>
-    /// <exception cref="InvalidOperationException">
-    ///     The command can't be done. The test gets the message, and the application goes on.
-    /// </exception>
-    protected virtual string? OnTestCommand(string name, string argument)
-    {
-        return null;
-    }
-
-    internal string? HandleTestCommand(string name, string argument)
-    {
-        return OnTestCommand(name, argument);
-    }
-
     // Hot reload, at the start of a frame, on the main thread: shaders loaded from assets on each GPU device, then the game's own
     private void ReloadChangedAssets()
     {
@@ -454,7 +447,9 @@ public abstract unsafe partial class Application : Disposable
     {
         using var session = new TestSession(this, pipeName);
         TestSession = session;
+        AddOwnCommands();
         OnStart();
+        RunStartCommands();
         session.Run();
         OnExit();
         DisconnectAll();
@@ -573,6 +568,11 @@ public abstract unsafe partial class Application : Disposable
     // A replay has the device of touch events, which SDL doesn't know
     private void HandleEvent(in SDL_Event e, SDL_TouchDeviceType? touchDeviceType = null)
     {
+        if (OnPreviewEvent(e))
+        {
+            return;
+        }
+
         var eventType = (SDL_EventType)e.type;
         switch (eventType)
         {

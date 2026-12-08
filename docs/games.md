@@ -205,6 +205,81 @@ In Debug, the game runs on the JIT with a console window, so `Console.WriteLine`
 dotnet run --project ./src/cs/MyGame
 ```
 
+## Commands and the developer menu
+
+Commands change the game while it runs, and say what's going on in it: to start at a level, to try values until one feels right, or to see one that isn't on the screen. A method or a property becomes one with an attribute, in a `partial` class:
+
+```csharp
+partial class Game : Application
+{
+    [DeveloperCommand("Starts a level")]
+    private void Level(int number) => StartLevel(number);
+
+    [DeveloperCommand("How fast the game runs: 1 is normal", Minimum = 0, Maximum = 4, Step = 0.25)]
+    private float Speed { get; set; } = 1;
+
+    [GameCommand("Whether the screen shakes when the player is hit")]
+    private bool ScreenShake { get; set; } = true;
+}
+```
+
+- **A method is an action.** Its parameters are the command's arguments, and what it returns is what the command says. They can be strings, booleans, numbers, enums, and other types that can parse themselves (`ISpanParsable<T>`), and the last ones can be optional. To say that it can't be done, throw an `InvalidOperationException`, or an `ArgumentException` for an argument that's wrong: the command fails with its message.
+- **A property is a variable.** Its name alone says its value, and its name and a value set it, such as `speed 0.5`, if it has a setter.
+- **The name is the member's in lowercase,** with a dash between words, so `ScreenShake` is `screen-shake`. Set `Name` for another one. `Minimum` and `Maximum` are the smallest and the largest numbers it takes, and `Step` how much the developer menu changes one at a time.
+- **`[DeveloperCommand]` is for whoever makes and tests the game,** such as a cheat: builds for players leave it out. `[GameCommand]` is in every build, such as for a setting that a player can also give on the command line.
+- **A source generator writes the code that runs them,** without reflection, so NativeAOT can publish it. What it can't do, such as an argument of a type that can't be read from text, is a compile error (`BLDNA0006` to `BLDNA0013`).
+
+`help` lists the commands, and `help speed` tells what one does. The application's own are there when it runs. Another object with commands, such as a level, adds them with `Commands.Add(level)` and removes them with `Commands.Remove(level)` when it's gone.
+
+To run commands when the game starts, put each after `--command`. They run after `OnStart`, before the first frame, and the [recording of what the player does](#recording-what-the-player-does) has them, so its replay starts the same way:
+
+```bash
+dotnet run --project ./src/cs/MyGame -- --command "level 3" --command "speed 0.5"
+```
+
+A [test](testing-games.md) runs them with `SendCommand`, and the game itself with `TryRunCommand`, which logs them too.
+
+### Builds with developer commands
+
+Debug builds have developer commands, and so do Release builds with [the tools over the game](game-tools.md#release-builds), which set `IsEnabledImGui`, such as those for play tests. Other Release builds, for players, don't: NativeAOT leaves out the commands, the code that only they use, and the developer menu. To choose otherwise, set `IsEnabledDeveloperCommands`:
+
+```xml
+<PropertyGroup>
+  <IsEnabledDeveloperCommands>true</IsEnabledDeveloperCommands>
+</PropertyGroup>
+```
+
+`Commands.IsEnabledDeveloperCommands` says whether the game has them.
+
+### The developer menu
+
+The developer menu is over the game while it runs. Its pages have the game's commands: a page for each class, or the one that `Menu` says, such as `Menu = "Rendering/Shadows"` for a page in another. Each line is an action, or a variable with its value as it is now. Its console has what the game logged, and runs any command that's typed.
+
+```csharp
+using bottlenoselabs.DnaEngine.UI;
+
+// Once, after the device claims the window
+DeveloperMenu.TryCreate(device, window, font, out _developerMenu);
+
+// Before the engine and the game get each event
+protected override bool OnPreviewEvent(in SDL_Event e)
+{
+    return _developerMenu?.HandleEvent(e) == true;
+}
+
+// Each frame, after the game's render pass
+_developerMenu?.Draw(commandBuffer, swapchainTexture, deltaTime);
+```
+
+- **The key under Escape (`` ` ``) opens and closes it,** and so does pressing in both sticks of a gamepad.
+- **On a page,** Up and Down move to a line, and Enter runs an action, turns a variable on or off, or goes to its next choice. For an action's arguments, or a number or a text to type, it goes to the console. Left and Right change a number a step at a time, and Escape goes back. A gamepad does the same with its D-pad and its south and east buttons.
+- **In the console,** Tab completes a command's name, and the choices of an argument, such as an enum's. Up and Down go back to the lines that ran.
+- **While it's open, it has the keys, the gamepad's buttons, and the mouse over it,** so the game doesn't get them. A game that looks around with the mouse, in relative mouse mode, has to leave that mode while the menu `IsOpen`, so that the mouse can point at it.
+- **It changes the game with commands,** as if they were typed, so the log file has each change, and a [replay](#recording-what-the-player-does) does it again.
+- **It makes no garbage in a frame.**
+
+Its font needs ASCII's glyphs. In a build without developer commands, `TryCreate` returns `false`, and the game goes on without it. `src/cs/games/Outpost` in this repository has one.
+
 ## Log files
 
 Each time a game runs, it writes a log file, so that you can find out what happened on someone else's computer, such as in a play test. The file has:
@@ -280,6 +355,7 @@ To see a play test again exactly as the player played it, have the game record w
 - **The time of each frame.**
 - **What the game asks** of the mouse with `Window.GetMousePosition`, and of the clipboard with `Clipboard.GetText`.
 - **The seed of `Application.Random`.**
+- **The [commands](#commands-and-the-developer-menu) that it ran when it started,** after `--command`.
 
 It's next to the [log file](#log-files), with the same name and the extension `.dnainput`, such as `MyGame_2026-12-07_22-35-11Z_79570.dnainput`. The folder keeps those of the last 10 runs. `Application.InputRecordingPath` is the file of this run.
 

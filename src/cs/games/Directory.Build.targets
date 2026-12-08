@@ -28,7 +28,12 @@
     <_SdlNativeLibraryDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../lib'))</_SdlNativeLibraryDirectory>
   </PropertyGroup>
 
-  <!-- Whether the native ImGui library is copied, as the package decides it -->
+  <!-- The games, and the test game, have their developer commands in every build: tests use them, and CI tests in Release -->
+  <PropertyGroup>
+    <IsEnabledDeveloperCommands Condition=" '$(IsEnabledDeveloperCommands)' == '' ">true</IsEnabledDeveloperCommands>
+  </PropertyGroup>
+
+  <!-- Whether the native ImGui library is copied, and whether there are developer commands, as the package decides them -->
   <Import Project="$(MSBuildThisFileDirectory)../production/DnaEngine/Package/buildTransitive/bottlenoselabs.DnaEngine.targets" />
 
   <!-- Native libraries stay next to the game's executable, also when it's one file without NativeAOT, where the engine loads them from:

@@ -138,6 +138,23 @@ public sealed unsafe class TextLayoutTests : IDisposable
         Assert.Equal([0], glyphs);
     }
 
+    [Fact]
+    public void AnEmptyStringLeavesNothingOfTheStringBefore()
+    {
+        // As GpuText keeps its bytes, which only grow: the old string is still in them, after the new one's length
+        var text = CreateText(string.Empty);
+        var bytes = "AB"u8.ToArray();
+        TextLayout.SetString(text, bytes);
+        var glyphs = new List<int>();
+
+        TextLayout.SetString(text, bytes.AsSpan(0, 0));
+        var size = TextLayout.LayOut(text, new Dictionary<int, GpuFontGlyph>(), [], glyphs);
+        TTF_DestroyText(text);
+
+        Assert.Empty(glyphs);
+        Assert.Equal(0, size.X);
+    }
+
     // Where each glyph is on the baseline, in ems
     private Vector2[] LayOutPens(string value)
     {
