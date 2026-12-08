@@ -406,6 +406,8 @@ SDL_VIDEODRIVER=dummy dotnet test --project tests/DnaEngine.Testing.Tests     # 
 
 The test and the game talk over a named pipe, whose name is in the environment variable `BOTTLENOSELABS_DNAENGINE_TEST_PIPE`. The game's side is `src/cs/production/DnaEngine/DnaEngine/Testing`. When the commands change, change `TestProtocol.Version`.
 
+Games commit recordings of input (`.dnainput`) for their tests, and replay them with later versions of the engine. `InputRecordingFormat.cs` has their format: when it changes, change `Version` in it, so that a recording of the old format isn't replayed as one of the new. A change to one of SDL's structs of events changes it too. `InputRecordingTests` in `DnaEngine.Tests` checks the format against `Recordings/EachKindOfRecord.dnainput`, and says where to copy the recording of a new version.
+
 ## ImGui
 
 [Dear ImGui](https://github.com/ocornut/imgui) is in the `ext/imgui` submodule. It's C++, which C# can't call, so `ext/dcimgui` has a C API for it, copied from a [dear_bindings](https://github.com/dearimgui/dear_bindings) release. Build both as one native library, then run the tests:

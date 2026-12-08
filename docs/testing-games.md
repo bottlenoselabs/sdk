@@ -106,13 +106,15 @@ In the test:
 A test can replay a [recording of what a player did](games.md#recording-what-the-player-does), such as in a play test that went wrong, to check the game's state after it, or to debug the game there:
 
 ```csharp
-var options = new GameDriverOptions { ReplayInputPath = "Recordings/StuckDoor.input" };
+var options = new GameDriverOptions { ReplayInputPath = "Recordings/StuckDoor.dnainput" };
 using var game = GameDriver.Start(GamePath, options);
 game.Replay();                                  // All of it, as fast as the game can
 Assert.Equal("room 4", game.SendCommand("room"));
 ```
 
 Until the recording ends, each frame that's stepped is one of the recording, with its time and its input, and `IsReplayingInput` is `true`. `Replay` plays the rest of it, and `Step` a frame at a time, such as to take screenshots in between. After that, the game is the test's, as usual. A recording of a play test that an exception ended ends with that exception again: `Replay` throws, with what the game wrote to the console.
+
+Commit the recording with the test. It isn't text: the `.gitattributes` of the game template has `*.dnainput binary`, so that Git never changes it. Add that line to a game's `.gitattributes` if it doesn't have it. Another version of the game can go differently with the same input, so record it again when the game changes what the test is about.
 
 ## In CI
 

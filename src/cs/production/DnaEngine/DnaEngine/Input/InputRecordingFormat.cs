@@ -19,7 +19,7 @@ internal static unsafe class InputRecordingFormat
     /// <summary>
     ///     The extension of a recording's file, which is next to the log file of the same run.
     /// </summary>
-    public const string Extension = ".input";
+    public const string Extension = ".dnainput";
 
     /// <summary>
     ///     How large a recording can get, also with input that comes faster than usual. It stops after the frame that reaches it.
@@ -124,7 +124,8 @@ internal enum InputRecordKind : byte
 {
     /// <summary>
     ///     An event, as big as <see cref="InputRecordingFormat.GetEventSize" /> says, and then what it points to: the text of text events
-    ///     (int length, UTF-8, 0), a joystick that's connected (see <see cref="InputRecordingJoystick" />), and the device of touch events (int).
+    ///     (int length, UTF-8, 0), whose pointer in the event is 0, a joystick that's connected (see <see cref="InputRecordingJoystick" />), and
+    ///     the device of touch events (int).
     /// </summary>
     Event = 1,
 

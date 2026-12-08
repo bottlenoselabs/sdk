@@ -281,7 +281,7 @@ To see a play test again exactly as the player played it, have the game record w
 - **What the game asks** of the mouse with `Window.GetMousePosition`, and of the clipboard with `Clipboard.GetText`.
 - **The seed of `Application.Random`.**
 
-It's next to the [log file](#log-files), with the same name and the extension `.input`, such as `MyGame_2026-12-07_22-35-11Z_79570.input`. The folder keeps those of the last 10 runs. `Application.InputRecordingPath` is the file of this run.
+It's next to the [log file](#log-files), with the same name and the extension `.dnainput`, such as `MyGame_2026-12-07_22-35-11Z_79570.dnainput`. The folder keeps those of the last 10 runs. `Application.InputRecordingPath` is the file of this run.
 
 - **It stops after 15 minutes** of the game's time, or at 64 MB, so that it doesn't fill the player's disk. That's enough to show what went wrong. The log file says when it stopped.
 - **A crash loses nothing that happened before its frame.** Each frame goes to the operating system as it's recorded. One that an exception ended is recorded too, with the input that caused it.
@@ -291,7 +291,7 @@ It's next to the [log file](#log-files), with the same name and the extension `.
 To replay a recording, run the game with the environment variable `BOTTLENOSELABS_DNAENGINE_REPLAY_INPUT` set to its path, such as in your IDE's run configuration, or set `ApplicationOptions.ReplayInputPath`:
 
 ```bash
-BOTTLENOSELABS_DNAENGINE_REPLAY_INPUT=~/Downloads/MyGame_2026-12-07_22-35-11Z_79570.input dotnet run --project ./src/cs/MyGame
+BOTTLENOSELABS_DNAENGINE_REPLAY_INPUT=~/Downloads/MyGame_2026-12-07_22-35-11Z_79570.dnainput dotnet run --project ./src/cs/MyGame
 ```
 
 The game goes at the pace of the recording, with its time for each frame, and ignores your keyboard, mouse and gamepads, and doesn't hold or move your mouse, until the recording ends. Then it's yours, to look around or to debug it from there. Close the game to stop sooner. `Application.IsReplayingInput` is `true` until then. A replay isn't recorded, even in a build that records. A play test that an exception ended has that exception again, so set a breakpoint and replay it. A [test](testing-games.md#replaying-a-play-test) can replay it too, as fast as the game can, and check the game's state after it.

@@ -345,10 +345,23 @@ internal sealed unsafe class InputRecorder : IDisposable
         _byteCount = 0;
     }
 
+    // Without where a text event's text is in this run: a replay points to it in the recording, after the event. Then the same input is the
+    // same recording, without the process's addresses
     private void AppendEvent(in SDL_Event e, int size)
     {
         AppendKind(InputRecordKind.Event);
-        Append(MemoryMarshal.AsBytes(new ReadOnlySpan<SDL_Event>(in e))[..size]);
+        var recorded = e;
+        switch ((SDL_EventType)e.type)
+        {
+            case SDL_EventType.SDL_EVENT_TEXT_INPUT:
+                recorded.text.text = default;
+                break;
+            case SDL_EventType.SDL_EVENT_TEXT_EDITING:
+                recorded.edit.text = default;
+                break;
+        }
+
+        Append(MemoryMarshal.AsBytes(new ReadOnlySpan<SDL_Event>(in recorded))[..size]);
     }
 
     // With a 0 after it, so that a replay can point to it

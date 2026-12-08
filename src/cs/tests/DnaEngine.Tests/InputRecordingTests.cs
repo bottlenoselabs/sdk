@@ -1,6 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Buffers.Binary;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using bottlenoselabs.Bindings.Runtime;
@@ -15,7 +16,41 @@ public sealed unsafe class InputRecordingTests : IDisposable
 {
     private const string Description = "Application: Game 1.0";
 
+    // In Recordings, of the current version
+    private const string CommittedRecordingName = "EachKindOfRecord.dnainput";
+
     private static readonly TimeSpan FrameTime = TimeSpan.FromTicks(166_667);
+
+    // An event of each of SDL's structs that are recorded as they are. Text, touch and joysticks that connect have more, and are recorded
+    // with what they have
+    private static readonly SDL_EventType[] EventTypeOfEachStruct =
+    [
+        SDL_EventType.SDL_EVENT_QUIT,
+        SDL_EventType.SDL_EVENT_WINDOW_RESIZED,
+        SDL_EventType.SDL_EVENT_KEY_DOWN,
+        SDL_EventType.SDL_EVENT_KEYBOARD_ADDED,
+        SDL_EventType.SDL_EVENT_MOUSE_MOTION,
+        SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN,
+        SDL_EventType.SDL_EVENT_MOUSE_WHEEL,
+        SDL_EventType.SDL_EVENT_MOUSE_ADDED,
+        SDL_EventType.SDL_EVENT_JOYSTICK_AXIS_MOTION,
+        SDL_EventType.SDL_EVENT_JOYSTICK_BALL_MOTION,
+        SDL_EventType.SDL_EVENT_JOYSTICK_HAT_MOTION,
+        SDL_EventType.SDL_EVENT_JOYSTICK_BUTTON_DOWN,
+        SDL_EventType.SDL_EVENT_JOYSTICK_REMOVED,
+        SDL_EventType.SDL_EVENT_JOYSTICK_BATTERY_UPDATED,
+        SDL_EventType.SDL_EVENT_GAMEPAD_AXIS_MOTION,
+        SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_DOWN,
+        SDL_EventType.SDL_EVENT_GAMEPAD_ADDED,
+        SDL_EventType.SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN,
+        SDL_EventType.SDL_EVENT_GAMEPAD_SENSOR_UPDATE,
+        SDL_EventType.SDL_EVENT_PINCH_BEGIN,
+        SDL_EventType.SDL_EVENT_PEN_PROXIMITY_IN,
+        SDL_EventType.SDL_EVENT_PEN_DOWN,
+        SDL_EventType.SDL_EVENT_PEN_BUTTON_DOWN,
+        SDL_EventType.SDL_EVENT_PEN_MOTION,
+        SDL_EventType.SDL_EVENT_PEN_AXIS
+    ];
 
     private readonly string _directory = Path.Combine(Path.GetTempPath(), $"dnaengine-input-{Guid.NewGuid():N}");
     private readonly List<IntPtr> _texts = [];
@@ -101,7 +136,7 @@ public sealed unsafe class InputRecordingTests : IDisposable
     public void AnApplicationRecordsNextToItsLogFileAndTheFolderKeepsTheLast10()
     {
         // The project's name is this one's in a test
-        var old = Enumerable.Range(1, 12).Select(static day => $"DnaEngine.Tests_2020-01-{day:D2}_00-00-00Z_1.input").ToArray();
+        var old = Enumerable.Range(1, 12).Select(static day => $"DnaEngine.Tests_2020-01-{day:D2}_00-00-00Z_1.dnainput").ToArray();
         foreach (var name in old)
         {
             File.WriteAllText(Path.Combine(_directory, name), "Old.");
@@ -116,8 +151,8 @@ public sealed unsafe class InputRecordingTests : IDisposable
             logPath = game.LogFilePath!;
         }
 
-        Assert.Equal(Path.ChangeExtension(logPath, ".input"), path);
-        var kept = Directory.EnumerateFiles(_directory, "*.input").Select(Path.GetFileName).Order(StringComparer.Ordinal);
+        Assert.Equal(Path.ChangeExtension(logPath, ".dnainput"), path);
+        var kept = Directory.EnumerateFiles(_directory, "*.dnainput").Select(Path.GetFileName).Order(StringComparer.Ordinal);
         Assert.Equal([.. old[3..], Path.GetFileName(path)], kept);
         Assert.Contains(
             File.ReadAllLines(logPath),
@@ -137,7 +172,7 @@ public sealed unsafe class InputRecordingTests : IDisposable
 
         Assert.Null(game.LogFilePath);
         Assert.Equal(_directory, Path.GetDirectoryName(game.InputRecordingPath));
-        Assert.Matches(@"^DnaEngine\.Tests_\d{4}-\d\d-\d\d_\d\d-\d\d-\d\dZ_\d+\.input$", Path.GetFileName(game.InputRecordingPath));
+        Assert.Matches(@"^DnaEngine\.Tests_\d{4}-\d\d-\d\d_\d\d-\d\d-\d\dZ_\d+\.dnainput$", Path.GetFileName(game.InputRecordingPath));
     }
 
     [Fact]
@@ -305,6 +340,76 @@ public sealed unsafe class InputRecordingTests : IDisposable
         unknown[firstRecord] = 99;
         exception = Assert.Throws<InvalidDataException>(() => InputRecordingReader.Read(unknown));
         Assert.Equal($"The recording has something unknown at byte {firstRecord}: 99.", exception.Message);
+    }
+
+    [Fact]
+    public void TheFormatOnlyChangesWithItsVersion()
+    {
+        // Games commit recordings for their tests, which later versions of the engine replay. So that one of an older format isn't replayed as
+        // something else, the format only changes with its version. The committed recording has each kind of record, and an event of each of
+        // SDL's structs: SDL 3 keeps them the same, but if one changes, so does the format
+        var path = GetPath();
+        var joystick = new InputRecordingJoystick(
+            IsGamepad: false,
+            SDL_JoystickType.SDL_JOYSTICK_TYPE_FLIGHT_STICK,
+            Vendor: 0x045E,
+            Product: 0x028E,
+            AxesCount: 2,
+            ButtonsCount: 3,
+            HatsCount: 1,
+            BallsCount: 0,
+            CanRumble: true,
+            CanRumbleTriggers: false);
+        using (var recorder = Create(path, randomSeed: 42))
+        {
+            recorder.RecordWindow(3);
+            foreach (var type in EventTypeOfEachStruct)
+            {
+                recorder.RecordEvent(Event(type));
+            }
+
+            recorder.RecordEvent(Text(3, "Grüße, 日本"));
+            recorder.RecordEvent(TextEditing(3, "にほ"));
+            recorder.RecordEvent(Finger(3, 0.25f), SDL_TouchDeviceType.SDL_TOUCH_DEVICE_DIRECT);
+            recorder.RecordJoystickAdded(JoystickAdded(7), joystick, "Stick"u8);
+            recorder.RecordEvent(JoystickAdded(8));
+            recorder.RecordFrame(TimeSpan.FromMilliseconds(16));
+            recorder.RecordMousePosition(new Vector2(1.5f, -2));
+            recorder.RecordClipboardText("Copied ✓");
+            recorder.RecordFrame(TimeSpan.FromMilliseconds(17));
+        }
+
+        var committedPath = Path.Combine(AppContext.BaseDirectory, "Recordings", CommittedRecordingName);
+        var committed = File.Exists(committedPath) ? File.ReadAllBytes(committedPath) : [];
+        if (!IsSameRecording(File.ReadAllBytes(path), committed))
+        {
+            // Of the new version, to commit
+            var newPath = Path.Combine(Path.GetTempPath(), CommittedRecordingName);
+            File.Copy(path, newPath, overwrite: true);
+            Assert.Fail(GetVersion(committed) == InputRecordingFormat.Version
+                ? $"The format of version {InputRecordingFormat.Version} changed. Change InputRecordingFormat.Version, so that a recording of the old format isn't replayed as one of the new."
+                : $"The committed recording isn't of version {InputRecordingFormat.Version}. Copy {newPath} to src/cs/tests/DnaEngine.Tests/Recordings/{CommittedRecordingName}.");
+        }
+
+        // And it's read as it was recorded
+        var recording = InputRecordingReader.Read(committed);
+        Assert.Equal(42, recording.RandomSeed);
+        Assert.Equal(Description, recording.Description);
+        Assert.Equal(TimeSpan.FromMilliseconds(33), recording.Time);
+        var records = ReadAll(recording);
+        Assert.Equal(
+            [InputRecordKind.Window, InputRecordKind.Frame, InputRecordKind.MousePosition, InputRecordKind.ClipboardText, InputRecordKind.Frame, InputRecordKind.End],
+            records.Where(static record => record.Kind != InputRecordKind.Event).Select(static record => record.Kind));
+        Assert.Equal(
+            [
+                .. EventTypeOfEachStruct,
+                SDL_EventType.SDL_EVENT_TEXT_INPUT,
+                SDL_EventType.SDL_EVENT_TEXT_EDITING,
+                SDL_EventType.SDL_EVENT_FINGER_DOWN,
+                SDL_EventType.SDL_EVENT_JOYSTICK_ADDED,
+                SDL_EventType.SDL_EVENT_JOYSTICK_ADDED
+            ],
+            records.Where(static record => record.Kind == InputRecordKind.Event).Select(static record => record.EventType));
     }
 
     [Fact]
@@ -503,6 +608,22 @@ public sealed unsafe class InputRecordingTests : IDisposable
         return records;
     }
 
+    // But for when they started, which is after the magic, the version and the seed
+    private static bool IsSameRecording(ReadOnlySpan<byte> recorded, ReadOnlySpan<byte> committed)
+    {
+        var startTimePosition = InputRecordingFormat.Magic.Length + sizeof(int) + sizeof(long);
+        var startTimeEnd = startTimePosition + sizeof(long);
+        return recorded.Length == committed.Length &&
+               recorded[..startTimePosition].SequenceEqual(committed[..startTimePosition]) &&
+               recorded[startTimeEnd..].SequenceEqual(committed[startTimeEnd..]);
+    }
+
+    private static int GetVersion(ReadOnlySpan<byte> recording)
+    {
+        var position = InputRecordingFormat.Magic.Length;
+        return recording.Length < position + sizeof(int) ? 0 : BinaryPrimitives.ReadInt32LittleEndian(recording[position..]);
+    }
+
     private static void RecordFrames(InputRecorder recorder, SDL_Event[] events)
     {
         for (var i = 0; i < 1000; i++)
@@ -540,7 +661,7 @@ public sealed unsafe class InputRecordingTests : IDisposable
 
     private string GetPath()
     {
-        return Path.Combine(_directory, $"{Guid.NewGuid():N}.input");
+        return Path.Combine(_directory, $"{Guid.NewGuid():N}.dnainput");
     }
 
     private static SDL_Event KeyDown(uint windowId, uint key)
@@ -561,6 +682,17 @@ public sealed unsafe class InputRecordingTests : IDisposable
         e.text.type = SDL_EventType.SDL_EVENT_TEXT_INPUT;
         e.text.windowID.Data = windowId;
         e.text.text = new CString((byte*)textPointer);
+        return e;
+    }
+
+    private SDL_Event TextEditing(uint windowId, string text)
+    {
+        var textPointer = Marshal.StringToCoTaskMemUTF8(text);
+        _texts.Add(textPointer);
+        var e = default(SDL_Event);
+        e.edit.type = SDL_EventType.SDL_EVENT_TEXT_EDITING;
+        e.edit.windowID.Data = windowId;
+        e.edit.text = new CString((byte*)textPointer);
         return e;
     }
 
@@ -590,6 +722,13 @@ public sealed unsafe class InputRecordingTests : IDisposable
         var e = default(SDL_Event);
         e.jdevice.type = SDL_EventType.SDL_EVENT_JOYSTICK_ADDED;
         e.jdevice.which.Data = joystickId;
+        return e;
+    }
+
+    private static SDL_Event Event(SDL_EventType type)
+    {
+        var e = default(SDL_Event);
+        e.type = (uint)type;
         return e;
     }
 

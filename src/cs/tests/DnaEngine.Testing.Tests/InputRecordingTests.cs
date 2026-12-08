@@ -42,7 +42,7 @@ public sealed class InputRecordingTests : IDisposable
         }
 
         // Next to the log file
-        Assert.Equal(Path.ChangeExtension(logPath, ".input"), path);
+        Assert.Equal(Path.ChangeExtension(logPath, ".dnainput"), path);
         Assert.Contains(
             ReadLines(logPath),
             line => line.EndsWith($" info DnaEngine: Input is recorded to \"{Path.GetFileName(path)}\", for at most 15 minutes.", StringComparison.Ordinal));
