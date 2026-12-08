@@ -13,8 +13,9 @@ public unsafe partial class Application
 
     private readonly LogFile? _logFile;
 
-    // As its project has it, for the log file and the crash dialog
+    // As its project has it, for the log file, the crash dialog and recordings of input
     private readonly string _product;
+    private readonly string? _version;
 
     /// <summary>
     ///     Gets the full path of the file that the application writes what it logs to, or <c>null</c> if it has none. See
@@ -33,17 +34,11 @@ public unsafe partial class Application
         out string? error)
     {
         var name = ToFileName(product);
-        var directory = options.LogDirectory;
+        var directory = GetLogDirectory(options, company, name);
         if (directory == null)
         {
-            var userDirectory = GetUserDirectory(company == null ? null : ToFileName(company), name);
-            if (userDirectory == null)
-            {
-                error = "There's no folder for the user's files.";
-                return null;
-            }
-
-            directory = Path.Combine(userDirectory, "Logs");
+            error = "There's no folder for the user's files.";
+            return null;
         }
 
         try
@@ -72,6 +67,21 @@ public unsafe partial class Application
         // A project without a company has its own name as one
         var hasCompany = !string.IsNullOrWhiteSpace(company) && company != assemblyName;
         return (string.IsNullOrWhiteSpace(product) ? assemblyName : product, hasCompany ? company : null, version);
+    }
+
+    // Logs in the application's folder for the user who runs it, unless the options have another
+    private static string? GetLogDirectory(
+        ApplicationOptions options,
+        string? company,
+        string name)
+    {
+        if (options.LogDirectory != null)
+        {
+            return options.LogDirectory;
+        }
+
+        var userDirectory = GetUserDirectory(company == null ? null : ToFileName(company), name);
+        return userDirectory == null ? null : Path.Combine(userDirectory, "Logs");
     }
 
     // Where the application keeps what's of the user who runs it. The same folder as SDL_GetPrefPath gives for the two names

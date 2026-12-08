@@ -9,6 +9,20 @@ public sealed class GameDriverTests
     private static readonly Rgba8U Red = new(255, 0, 0, 255);
 
     [Fact]
+    public void AGameHasTheSameRandomNumbersInEachTest()
+    {
+        using var game = Games.StartTestGame();
+        using var sameGame = Games.StartTestGame();
+        var options = new GameDriverOptions { Arguments = ["renderer"], RandomSeed = 7 };
+        using var otherGame = GameDriver.Start(Games.GetPath("DnaEngine.Testing.Tests.Game"), options);
+
+        var random = game.SendCommand("random");
+        Assert.StartsWith("0 ", random, StringComparison.Ordinal);
+        Assert.Equal(random, sameGame.SendCommand("random"));
+        Assert.StartsWith("7 ", otherGame.SendCommand("random"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheSameTimePassesInEachFrame()
     {
         using var game = Games.StartTestGame();

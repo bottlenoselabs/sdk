@@ -272,6 +272,44 @@ After the player closes it, the game ends with exit code 70 instead of crashing,
 
 To have no dialog, set `ApplicationOptions.IsEnabledCrashDialog` to `false`.
 
+## Recording what the player does
+
+To see a play test again exactly as the player played it, have the game record what the player does, and replay it. It's off unless you turn it on, such as in the builds for play testers: set `ApplicationOptions.IsRecordingInput` to `true`, or run the game with the environment variable `BOTTLENOSELABS_DNAENGINE_RECORD_INPUT` set to `1`. The recording has:
+
+- **The player's input:** keys, text, the mouse and its wheel, touch, pens, joysticks and gamepads, and what the player does to the windows, such as resizing or closing them.
+- **The time of each frame.**
+- **What the game asks** of the mouse with `Window.GetMousePosition`, and of the clipboard with `Clipboard.GetText`.
+- **The seed of `Application.Random`.**
+
+It's next to the [log file](#log-files), with the same name and the extension `.input`, such as `MyGame_2026-12-07_22-35-11Z_79570.input`. The folder keeps those of the last 10 runs. `Application.InputRecordingPath` is the file of this run.
+
+- **It stops after 15 minutes** of the game's time, or at 64 MB, so that it doesn't fill the player's disk. That's enough to show what went wrong. The log file says when it stopped.
+- **A crash loses nothing that happened before its frame.** Each frame goes to the operating system as it's recorded. One that an exception ended is recorded too, with the input that caused it.
+- **Recording makes no garbage.**
+- **It has what the player typed and pasted,** such as the name of their character, or a password. Say so when you ask for one.
+
+To replay a recording, run the game with the environment variable `BOTTLENOSELABS_DNAENGINE_REPLAY_INPUT` set to its path, such as in your IDE's run configuration, or set `ApplicationOptions.ReplayInputPath`:
+
+```bash
+BOTTLENOSELABS_DNAENGINE_REPLAY_INPUT=~/Downloads/MyGame_2026-12-07_22-35-11Z_79570.input dotnet run --project ./src/cs/MyGame
+```
+
+The game goes at the pace of the recording, with its time for each frame, and ignores your keyboard, mouse and gamepads, and doesn't hold or move your mouse, until the recording ends. Then it's yours, to look around or to debug it from there. Close the game to stop sooner. `Application.IsReplayingInput` is `true` until then. A replay isn't recorded, even in a build that records. A play test that an exception ended has that exception again, so set a breakpoint and replay it. A [test](testing-games.md#replaying-a-play-test) can replay it too, as fast as the game can, and check the game's state after it.
+
+### What a replay needs from the game
+
+A replay gives the game the same input with the same times, so the game does the same, as long as that's all it depends on:
+
+- **The same version of the game, on the same platform.** The log file warns about a recording of another version. Another platform can calculate some things a little differently, such as `Math.Sin`, and a difference grows over time.
+- **Random numbers from `Application.Random`,** which has the recorded seed, and not from `Random.Shared` or a random number generator of your own. To have the same numbers in another run, such as to make a world again, set `ApplicationOptions.RandomSeed`, or the environment variable `BOTTLENOSELABS_DNAENGINE_RANDOM_SEED`.
+- **Time from the `deltaTime` that `OnUpdate` gets.** `Stopwatch` and `DateTime` go on in real time.
+- **Input from the engine:** its events, such as `OnKeyDown`, and `Keyboard.IsButtonDown`, joysticks and gamepads. SDL's functions that ask what's down now, such as `SDL_GetKeyboardState` and `SDL_GetMouseState`, don't have the recording's.
+- **The game's logic in `OnUpdate`.** A replay that falls behind skips `OnDraw` to catch up.
+- **Other threads:** what they finish can arrive in another frame each time, such as a level that loads in the background.
+- **Saved games and settings aren't in the recording.** Check `Application.IsReplayingInput` to start the replay as the play test started, and to leave the saved games of whoever watches it alone.
+
+Files that are dropped on the window aren't recorded, and neither are the suggestions of an input method, as for Japanese: they're of what's on the player's computer. The keyboard's layout isn't either: the replay has the player's keys, but what the game asks about the layout, such as with `Keyboard.GetKey`, is of the computer that replays it.
+
 ## Publishing
 
 ```bash

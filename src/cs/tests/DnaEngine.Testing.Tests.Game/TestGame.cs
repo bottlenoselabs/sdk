@@ -11,7 +11,9 @@ using static bottlenoselabs.SDL.Interop;
 namespace bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
 /// <summary>
-///     Fills its window with blue, or with red while a key or button is down, and writes down its events for the tests.
+///     Fills its window with blue, or with red while a key or button is down, and writes down its events for the tests. P writes down where the
+///     mouse is, what the clipboard has, and a random number, which a recording of input has for its replay. Delete throws in the update, as a
+///     mistake in a game that a player finds.
 /// </summary>
 internal sealed unsafe class TestGame(
     string drawing,
@@ -26,6 +28,7 @@ internal sealed unsafe class TestGame(
     private bool _isDown;
     private bool _isThrowing;
     private bool _isLoggingEachFrame;
+    private bool _isWritingMouseMoves = true;
     private Camera? _camera;
     private Gamepad? _gamepad;
 
@@ -67,6 +70,15 @@ internal sealed unsafe class TestGame(
         {
             Add($"{e.Button} with {e.Modifiers}");
         }
+
+        if (e.Key == KeyboardKey.P && !e.IsRepeat)
+        {
+            Add($"polled {Format(_window.GetMousePosition())} {Clipboard.GetText()} {Random.Next(1000)}");
+        }
+        else if (e.Key == KeyboardKey.Delete)
+        {
+            _isThrowing = true;
+        }
     }
 
     protected override void OnKeyUp(in KeyboardEvent e)
@@ -102,7 +114,10 @@ internal sealed unsafe class TestGame(
 
     protected override void OnMouseMove(in MouseMoveEvent e)
     {
-        Add($"mouse move {Format(e.Position)} by {Format(e.PositionDelta)}{FormatId("mouse", e.MouseId)}");
+        if (_isWritingMouseMoves)
+        {
+            Add($"mouse move {Format(e.Position)} by {Format(e.PositionDelta)}{FormatId("mouse", e.MouseId)}");
+        }
     }
 
     protected override void OnMouseDown(in MouseButtonEvent e)
@@ -375,6 +390,15 @@ internal sealed unsafe class TestGame(
             case "log each frame":
                 _isLoggingEachFrame = true;
                 return string.Empty;
+
+            // So that frames with them make no garbage
+            case "without mouse moves":
+                _isWritingMouseMoves = false;
+                return string.Empty;
+            case "input recording":
+                return InputRecordingPath ?? "none";
+            case "random":
+                return $"{Random.Seed} {Random.Next()}";
             case "allocated":
                 return GC.GetTotalAllocatedBytes(true).ToString(CultureInfo.InvariantCulture);
             default:

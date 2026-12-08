@@ -53,4 +53,6 @@ Fields can be `float`, `int`, `uint`, `Vector2`, `Vector3`, `Vector4`, `Rgba8U` 
 
 Logging goes through `Microsoft.Extensions.Logging`. What's logged goes to a [log file](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#log-files) for each run, with what the application runs on and the exception that ends it. When an exception ends it, a dialog says so, with a button that shows the log file. To see it while the application runs too, set `ApplicationOptions.LoggerFactory`, for example to a console logger from the `Microsoft.Extensions.Logging.Console` package.
 
+To see a play test again as the player played it, the application can also [record what the player does](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#recording-what-the-player-does), next to its log file, and replay it.
+
 Part of [bottlenoselabs/sdk](https://github.com/bottlenoselabs/sdk).

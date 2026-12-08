@@ -86,13 +86,29 @@ public abstract unsafe partial class Application : Disposable
         _testPipeName = Environment.GetEnvironmentVariable(TestProtocol.PipeNameVariable) is { Length: > 0 } pipeName ? pipeName : null;
         IsHidden = options.IsHidden || IsTesting;
 
+        // First, so that the application has the recorded run's random numbers from the start. One that can't be replayed stops Run
+        if (options.ReplayInputPath != null)
+        {
+            _inputReplay = TryOpenInputReplay(options.ReplayInputPath, out _inputReplayError);
+        }
+
+        var randomSeed = _inputReplay?.Recording.RandomSeed ?? options.RandomSeed;
+        Random = randomSeed == null ? new RandomNumbers() : new RandomNumbers(randomSeed.Value);
+
         // A test leaves the files of whoever runs it alone
         string? logFileError = null;
         var loggerFactory = options.LoggerFactory ?? NullLoggerFactory.Instance;
-        (_product, var company, var version) = GetIdentity();
+        (_product, var company, _version) = GetIdentity();
         if (options.IsEnabledLogFile ?? !IsTesting)
         {
-            _logFile = TryCreateLogFile(options, _product, company, version, out logFileError);
+            _logFile = TryCreateLogFile(options, _product, company, _version, out logFileError);
+        }
+
+        // Not a replay, which would push a play test's recording out of the folder
+        string? inputRecordingError = null;
+        if (options.IsRecordingInput && options.ReplayInputPath == null)
+        {
+            _inputRecorder = TryCreateInputRecorder(options, company, _version, Random.Seed, out inputRecordingError);
         }
 
         if (_logFile != null)
@@ -111,7 +127,7 @@ public abstract unsafe partial class Application : Disposable
         // A hidden application shows no windows, also no dialog
         _isEnabledCrashDialog = options.IsEnabledCrashDialog && !IsHidden;
         _mainThreadId = Environment.CurrentManagedThreadId;
-        if (_logFile != null || _isEnabledCrashDialog)
+        if (_logFile != null || _isEnabledCrashDialog || _inputRecorder != null)
         {
             AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
             _isHandlingUnhandledExceptions = true;
@@ -126,14 +142,29 @@ public abstract unsafe partial class Application : Disposable
         {
             LogLogFileFailed(Logger, logFileError);
         }
+
+        if (inputRecordingError != null)
+        {
+            LogInputRecordingFailed(Logger, inputRecordingError);
+        }
+
+        WriteInputRecordingToLogFile();
     }
 
     /// <summary>
     ///     Call this method to begin running the application loop and start processing events for the application.
     /// </summary>
-    /// <exception cref="InvalidOperationException">Failed to initialize SDL.</exception>
+    /// <exception cref="InvalidOperationException">
+    ///     Failed to initialize SDL, or <see cref="ApplicationOptions.ReplayInputPath" /> isn't a recording that can be replayed.
+    /// </exception>
     public void Run()
     {
+        // Not with the input of whoever runs it instead
+        if (_inputReplayError != null)
+        {
+            throw new InvalidOperationException(_inputReplayError);
+        }
+
         Initialize(this);
         _mainThreadId = Environment.CurrentManagedThreadId;
 
@@ -151,9 +182,10 @@ public abstract unsafe partial class Application : Disposable
             _ = SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP, (CString)"0"u8);
         }
 
-        if (IsTesting)
+        if (IsTesting || _inputReplay != null)
         {
-            // SDL only listens to gamepads while one of the application's windows has the focus, which a hidden one never has
+            // SDL only listens to gamepads while one of the application's windows has the focus, which a hidden one never has. A replay's
+            // gamepads are the application's whatever has the focus
             _ = SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, (CString)"1"u8);
         }
 
@@ -265,6 +297,8 @@ public abstract unsafe partial class Application : Disposable
             AppDomain.CurrentDomain.UnhandledException -= OnUnhandledException;
         }
 
+        _inputReplay?.Dispose();
+        _inputRecorder?.Dispose();
         _logFile?.Dispose();
     }
 
@@ -447,8 +481,9 @@ public abstract unsafe partial class Application : Disposable
 
         while (!_isExiting)
         {
-            var isDrawn = Tick(AdvanceTime());
-            if (!isDrawn && !_isExiting)
+            // A replay keeps its own pace
+            var isDrawn = _inputReplay != null ? TickReplay(AdvanceTime(), isAtRecordedPace: true) : Tick(AdvanceTime());
+            if (!isDrawn && !_isExiting && _inputReplay == null)
             {
                 // Drawing waits for the screen. Without it, this would go around as fast as it can, and use all of a CPU core. An event ends
                 // the wait early, and stays in the queue
@@ -461,10 +496,18 @@ public abstract unsafe partial class Application : Disposable
     internal bool Tick(TimeSpan deltaTime)
     {
         PollEvents();
+        return Update(deltaTime, isDrawing: true);
+    }
+
+    // After the frame's events. Returns whether the application drew
+    private bool Update(TimeSpan deltaTime, bool isDrawing)
+    {
+        // Before the application's own code, so that the recording has the frame of an exception that ends it
+        _inputRecorder?.RecordFrame(deltaTime);
         ReloadChangedAssets();
         OnUpdate(deltaTime);
 
-        var isDrawn = !_isInBackground && IsAnyWindowVisible();
+        var isDrawn = isDrawing && !_isInBackground && IsAnyWindowVisible();
         if (isDrawn)
         {
             OnDraw(deltaTime);
@@ -494,7 +537,12 @@ public abstract unsafe partial class Application : Disposable
         SDL_Event e;
         while (SDL_PollEvent(&e))
         {
+            var joystick = _inputRecorder is { IsRecording: true } ? RecordEvent(e) : null;
             HandleEvent(e);
+            if (joystick != null)
+            {
+                SDL_CloseJoystick(joystick);
+            }
         }
     }
 
@@ -522,7 +570,8 @@ public abstract unsafe partial class Application : Disposable
         _renderedFramesCount = 0;
     }
 
-    private void HandleEvent(in SDL_Event e)
+    // A replay has the device of touch events, which SDL doesn't know
+    private void HandleEvent(in SDL_Event e, SDL_TouchDeviceType? touchDeviceType = null)
     {
         var eventType = (SDL_EventType)e.type;
         switch (eventType)
@@ -582,7 +631,7 @@ public abstract unsafe partial class Application : Disposable
             case SDL_EventType.SDL_EVENT_FINGER_UP:
             case SDL_EventType.SDL_EVENT_FINGER_CANCELED:
                 {
-                    HandleTouchEvent(e.tfinger);
+                    HandleTouchEvent(e.tfinger, touchDeviceType ?? SDL_GetTouchDeviceType(e.tfinger.touchID));
                     break;
                 }
 
@@ -817,7 +866,7 @@ public abstract unsafe partial class Application : Disposable
                     // NOTE: We are on the main thread.
 
                     var isWindowResizing = e->window.data1 == 1;
-                    if (isWindowResizing && app.TestSession == null)
+                    if (isWindowResizing && app.TestSession == null && app._inputReplay == null)
                     {
                         // NOTE: If ANY window is resizing, then we tick the WHOLE application. Perhaps it would be better
                         //  to tick only the specific window that is resizing instead.

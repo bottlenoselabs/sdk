@@ -9,8 +9,17 @@ namespace bottlenoselabs.DnaEngine;
 /// </summary>
 internal enum TestCommand : byte
 {
-    /// <summary>Frames (int), ticks for each (long). Answer: whether the game is exiting (bool).</summary>
+    /// <summary>
+    ///     Frames (int), ticks for each (long), which a replay of input has its own of. Answer: whether the game is exiting (bool), and whether it
+    ///     still replays input (bool).
+    /// </summary>
     Step,
+
+    /// <summary>
+    ///     Frames at most (int), ticks for a frame that the recording doesn't have the time of (long): until the replay of input ends. Answer:
+    ///     whether the game is exiting (bool), whether it still replays input (bool), and the frames it played (int).
+    /// </summary>
+    Replay,
 
     /// <summary>Answer: a count (int), and for each window its ID (int), title (string), and size in its own units and in pixels (4 ints).</summary>
     GetWindows,

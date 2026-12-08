@@ -7,7 +7,10 @@ namespace bottlenoselabs.DnaEngine;
 ///     The text that's copied and pasted between programs. Only use it on the main thread, after the application has started.
 /// </summary>
 /// <remarks>
-///     <para>When a test runs the application, it has a clipboard of its own, and the computer's stays as it is.</para>
+///     <para>
+///         When a test runs the application, it has a clipboard of its own, and the computer's stays as it is. A replay of input has the text
+///         that the recorded run pasted, and doesn't copy to the computer's.
+///     </para>
 /// </remarks>
 [PublicAPI]
 public static unsafe class Clipboard
@@ -18,15 +21,14 @@ public static unsafe class Clipboard
     /// <returns>The text, or an empty string if there's none.</returns>
     public static string GetText()
     {
-        if (Application._current?.TestSession is { } testSession)
+        var application = Application._current;
+        if (application?.InputReplay is { } replay)
         {
-            return testSession.ClipboardText;
+            return replay.TakeClipboardText();
         }
 
-        // A copy that's ours to free. It's empty if this fails
-        var textC = SDL_GetClipboardText();
-        var text = CString.ToString(textC);
-        SDL_free((void*)(IntPtr)textC);
+        var text = GetTextNow(application);
+        application?.InputRecorder?.RecordClipboardText(text);
         return text;
     }
 
@@ -44,6 +46,11 @@ public static unsafe class Clipboard
             return true;
         }
 
+        if (Application._current?.IsReplayingInput == true)
+        {
+            return true;
+        }
+
         var textPointer = Marshal.StringToCoTaskMemUTF8(text);
         bool isSuccess = SDL_SetClipboardText(new CString((byte*)textPointer));
         Marshal.FreeCoTaskMem(textPointer);
@@ -53,5 +60,19 @@ public static unsafe class Clipboard
         }
 
         return isSuccess;
+    }
+
+    private static string GetTextNow(Application? application)
+    {
+        if (application?.TestSession is { } testSession)
+        {
+            return testSession.ClipboardText;
+        }
+
+        // A copy that's ours to free. It's empty if this fails
+        var textC = SDL_GetClipboardText();
+        var text = CString.ToString(textC);
+        SDL_free((void*)(IntPtr)textC);
+        return text;
     }
 }

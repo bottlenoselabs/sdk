@@ -100,25 +100,83 @@ internal sealed class LogFile : ILoggerProvider
         int maximumFileCount = DefaultMaximumFileCount,
         long maximumSize = DefaultMaximumSize)
     {
+        var handle = CreateRunFile(directory, name, Extension, maximumFileCount, out var path);
+        return new LogFile(path, handle, maximumSize);
+    }
+
+    /// <summary>
+    ///     Creates a file for this run of the application, named as a log file is, and deletes the oldest ones of earlier runs with the same
+    ///     extension.
+    /// </summary>
+    /// <param name="directory">The folder. It's created if it's not there.</param>
+    /// <param name="name">The application's name, which the files' names start with. Only its own files are deleted.</param>
+    /// <param name="extension">The files' extension, with its dot.</param>
+    /// <param name="maximumFileCount">The files that the folder keeps for the application, with the new one.</param>
+    /// <param name="path">The file's full path.</param>
+    /// <returns>The file, open for writing, which others can read.</returns>
+    /// <exception cref="IOException">The folder or the file can't be created.</exception>
+    /// <exception cref="UnauthorizedAccessException">The application isn't allowed to create the folder or the file.</exception>
+    public static SafeFileHandle CreateRunFile(
+        string directory,
+        string name,
+        string extension,
+        int maximumFileCount,
+        out string path)
+    {
         directory = Path.GetFullPath(directory);
         Directory.CreateDirectory(directory);
         var prefix = name + "_";
-        DeleteOldest(directory, prefix, maximumFileCount - 1);
+        DeleteOldest(directory, prefix, extension, maximumFileCount - 1);
 
         var time = DateTime.UtcNow.ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture);
         var stem = string.Create(CultureInfo.InvariantCulture, $"{prefix}{time}Z_{Environment.ProcessId}");
         for (var i = 1; ; i++)
         {
-            var path = Path.Combine(directory, i == 1 ? stem + Extension : string.Create(CultureInfo.InvariantCulture, $"{stem}_{i}{Extension}"));
+            path = Path.Combine(directory, i == 1 ? stem + extension : string.Create(CultureInfo.InvariantCulture, $"{stem}_{i}{extension}"));
             try
             {
                 // Others can read it while the application runs
-                var handle = File.OpenHandle(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
-                return new LogFile(path, handle, maximumSize);
+                return File.OpenHandle(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
             }
             catch (IOException) when (i < 100 && File.Exists(path))
             {
                 // Of an application that this process ran earlier in this second
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Deletes the oldest files of earlier runs of the application, with an extension, so that the folder keeps a number of them.
+    /// </summary>
+    /// <param name="directory">The folder.</param>
+    /// <param name="prefix">What the files' names start with: the application's name, and <c>_</c>.</param>
+    /// <param name="extension">The files' extension, with its dot.</param>
+    /// <param name="keptCount">The number of files that are kept.</param>
+    public static void DeleteOldest(
+        string directory,
+        string prefix,
+        string extension,
+        int keptCount)
+    {
+        var paths = new List<string>();
+        foreach (var path in Directory.EnumerateFiles(directory, $"{prefix}*{extension}"))
+        {
+            if (IsOwnFileName(Path.GetFileName(path.AsSpan()), prefix))
+            {
+                paths.Add(path);
+            }
+        }
+
+        paths.Sort(StringComparer.Ordinal);
+        for (var i = 0; i < paths.Count - keptCount; i++)
+        {
+            try
+            {
+                File.Delete(paths[i]);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Of the same application that still runs, on Windows. It's deleted another time
             }
         }
     }
@@ -215,34 +273,6 @@ internal sealed class LogFile : ILoggerProvider
             }
 
             Close();
-        }
-    }
-
-    private static void DeleteOldest(
-        string directory,
-        string prefix,
-        int keptCount)
-    {
-        var paths = new List<string>();
-        foreach (var path in Directory.EnumerateFiles(directory, $"{prefix}*{Extension}"))
-        {
-            if (IsOwnFileName(Path.GetFileName(path.AsSpan()), prefix))
-            {
-                paths.Add(path);
-            }
-        }
-
-        paths.Sort(StringComparer.Ordinal);
-        for (var i = 0; i < paths.Count - keptCount; i++)
-        {
-            try
-            {
-                File.Delete(paths[i]);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                // Of the same application that still runs, on Windows. It's deleted another time
-            }
         }
     }
 

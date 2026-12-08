@@ -262,10 +262,10 @@ public abstract unsafe partial class Application
         OnTextInput(new TextInputEvent(window, CString.ToString(e.text)));
     }
 
-    private void HandleTouchEvent(in SDL_TouchFingerEvent e)
+    private void HandleTouchEvent(in SDL_TouchFingerEvent e, SDL_TouchDeviceType deviceType)
     {
         // A trackpad's positions aren't in the window. Macs send them for each finger, also while it scrolls or moves the mouse
-        var isTrackpad = SDL_GetTouchDeviceType(e.touchID) is
+        var isTrackpad = deviceType is
             SDL_TouchDeviceType.SDL_TOUCH_DEVICE_INDIRECT_ABSOLUTE or
             SDL_TouchDeviceType.SDL_TOUCH_DEVICE_INDIRECT_RELATIVE;
 
