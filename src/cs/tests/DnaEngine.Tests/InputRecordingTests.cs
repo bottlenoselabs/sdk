@@ -19,6 +19,10 @@ public sealed unsafe class InputRecordingTests : IDisposable
     // In Recordings, of the current version
     private const string CommittedRecordingName = "EachKindOfRecord.dnainput";
 
+    // Of garbage: at most this many measurements of 100 frames each, after 1000 frames
+    private const int MeasurementCount = 15;
+    private const int MostFrameCount = 1000 + (MeasurementCount * 100);
+
     private static readonly TimeSpan FrameTime = TimeSpan.FromTicks(166_667);
 
     // An event of each of SDL's structs that are recorded as they are. Text, touch and joysticks that connect have more, and are recorded
@@ -554,36 +558,29 @@ public sealed unsafe class InputRecordingTests : IDisposable
         using var recorder = Create(GetPath());
         var events = CreateFrameEvents();
 
-        // Once for what .NET makes the first times
-        RecordFrames(recorder, events);
-        var start = GC.GetAllocatedBytesForCurrentThread();
-        RecordFrames(recorder, events);
+        var sizes = MeasureGarbage(frameCount => RecordFrames(recorder, events, frameCount));
 
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - start);
+        Assert.True(sizes[^1] == 0, $"Bytes for each 100 frames: {string.Join(", ", sizes)}");
         Assert.True(recorder.IsRecording);
     }
 
     [Fact]
     public void ReplayingMakesNoGarbage()
     {
+        // With a frame more than are played, so that the replay doesn't end
         var path = GetPath();
         using (var recorder = Create(path))
         {
-            var events = CreateFrameEvents();
-            RecordFrames(recorder, events);
-            RecordFrames(recorder, events);
+            RecordFrames(recorder, CreateFrameEvents(), MostFrameCount + 1);
         }
 
         using var replay = new InputReplay(InputRecordingReader.Read(path));
         replay.OnWindowCreated(2);
 
-        // Once for what .NET makes the first times
-        ReplayFrames(replay);
-        var start = GC.GetAllocatedBytesForCurrentThread();
-        ReplayFrames(replay);
+        var sizes = MeasureGarbage(frameCount => ReplayFrames(replay, frameCount));
 
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - start);
-        Assert.Equal(2000, replay.PlayedFrameCount);
+        Assert.True(sizes[^1] == 0, $"Bytes for each 100 frames: {string.Join(", ", sizes)}");
+        Assert.False(replay.IsEnded);
     }
 
     private static InputRecorder Create(
@@ -624,9 +621,29 @@ public sealed unsafe class InputRecordingTests : IDisposable
         return recording.Length < position + sizeof(int) ? 0 : BinaryPrimitives.ReadInt32LittleEndian(recording[position..]);
     }
 
-    private static void RecordFrames(InputRecorder recorder, SDL_Event[] events)
+    // .NET makes garbage of its own: the first times, and when it compiles again what runs often, which can be in any frame. That's over at some
+    // point, and garbage of each frame isn't: frames make none if 100 of them make none after that
+    private static List<long> MeasureGarbage(Action<int> runFrames)
     {
-        for (var i = 0; i < 1000; i++)
+        runFrames(1000);
+        var sizes = new List<long>(MeasurementCount);
+        do
+        {
+            var start = GC.GetAllocatedBytesForCurrentThread();
+            runFrames(100);
+            sizes.Add(GC.GetAllocatedBytesForCurrentThread() - start);
+        }
+        while (sizes[^1] != 0 && sizes.Count < MeasurementCount);
+
+        return sizes;
+    }
+
+    private static void RecordFrames(
+        InputRecorder recorder,
+        SDL_Event[] events,
+        int frameCount)
+    {
+        for (var i = 0; i < frameCount; i++)
         {
             recorder.RecordWindow(1);
             foreach (var e in events)
@@ -640,9 +657,9 @@ public sealed unsafe class InputRecordingTests : IDisposable
         }
     }
 
-    private static void ReplayFrames(InputReplay replay)
+    private static void ReplayFrames(InputReplay replay, int frameCount)
     {
-        for (var i = 0; i < 1000; i++)
+        for (var i = 0; i < frameCount; i++)
         {
             Assert.True(replay.TryBeginFrame(out _));
             while (replay.TryTakeEvent(out _, out _))
