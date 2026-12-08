@@ -138,6 +138,7 @@ public sealed unsafe class Window : NativeHandleTyped<SDL_Window>
 
         _title = options.Title;
         Application.WindowsById[windowId] = this;
+        Application.Current.OnWindowCreated((uint)windowId);
 
         if (options is { IsEnabledCreateSurface: true, IsEnabledCreateRenderer: true })
         {
@@ -248,25 +249,20 @@ public sealed unsafe class Window : NativeHandleTyped<SDL_Window>
     /// </summary>
     /// <returns>
     ///     The position from the window's top left, in the units of <see cref="Size" />. It's outside of the window if the mouse is. Some
-    ///     systems, such as Wayland, only know where the mouse is while it's in one of the application's windows.
+    ///     systems, such as Wayland, only know where the mouse is while it's in one of the application's windows. A replay of input has where it
+    ///     was in the recording.
     /// </returns>
     public Vector2 GetMousePosition()
     {
-        if (Application.Current.TestSession is { } testSession)
+        var application = Application.Current;
+        if (application.InputReplay is { } replay)
         {
-            return testSession.MousePosition;
+            return replay.TakeMousePosition();
         }
 
-        Vector2 position;
-        _ = SDL_GetGlobalMouseState(&position.X, &position.Y);
-        int x;
-        int y;
-        if (!SDL_GetWindowPosition(HandleTyped, &x, &y))
-        {
-            Error.NativeFunctionFailed(nameof(SDL_GetWindowPosition));
-        }
-
-        return position - new Vector2(x, y);
+        var position = GetMousePositionNow();
+        application.InputRecorder?.RecordMousePosition(position);
+        return position;
     }
 
     /// <summary>
@@ -275,8 +271,8 @@ public sealed unsafe class Window : NativeHandleTyped<SDL_Window>
     /// <param name="position">The position from the window's top left, in the units of <see cref="Size" />.</param>
     /// <remarks>
     ///     <para>
-    ///         It does nothing if <see cref="Application.IsHidden" /> is <c>true</c>, because the mouse is for other applications then. A test
-    ///         has a mouse of its own, which moves.
+    ///         It does nothing if <see cref="Application.IsHidden" /> or <see cref="Application.IsReplayingInput" /> is <c>true</c>, because
+    ///         the mouse is for other applications then, or of whoever watches the replay. A test has a mouse of its own, which moves.
     ///     </para>
     /// </remarks>
     public void MoveMouse(Vector2 position)
@@ -285,7 +281,7 @@ public sealed unsafe class Window : NativeHandleTyped<SDL_Window>
         {
             testSession.MoveMouse(this, position);
         }
-        else if (!Application.Current.IsHidden)
+        else if (Application.Current is { IsHidden: false, IsReplayingInput: false })
         {
             SDL_WarpMouseInWindow(HandleTyped, position.X, position.Y);
         }
@@ -299,13 +295,14 @@ public sealed unsafe class Window : NativeHandleTyped<SDL_Window>
     /// <returns><c>true</c> if the mode was set; otherwise, <c>false</c>, such as when the system doesn't have it.</returns>
     /// <remarks>
     ///     <para>
-    ///         If <see cref="Application.IsHidden" /> is <c>true</c>, only <see cref="IsRelativeMouseMode" /> changes, because the mouse is for
-    ///         other applications then.
+    ///         If <see cref="Application.IsHidden" /> or <see cref="Application.IsReplayingInput" /> is <c>true</c>, only
+    ///         <see cref="IsRelativeMouseMode" /> changes, because the mouse is for other applications then, or of whoever watches the replay.
+    ///         The mode is set when the replay ends.
     ///     </para>
     /// </remarks>
     public bool TrySetRelativeMouseMode(bool isRelative)
     {
-        if (!Application.Current.IsHidden && !SDL_SetWindowRelativeMouseMode(HandleTyped, isRelative))
+        if (Application.Current is { IsHidden: false, IsReplayingInput: false } && !SDL_SetWindowRelativeMouseMode(HandleTyped, isRelative))
         {
             Error.NativeFunctionFailed(nameof(SDL_SetWindowRelativeMouseMode));
             return false;
@@ -390,6 +387,25 @@ public sealed unsafe class Window : NativeHandleTyped<SDL_Window>
         {
             Error.NativeFunctionFailed(nameof(SDL_UpdateWindowSurface));
         }
+    }
+
+    private Vector2 GetMousePositionNow()
+    {
+        if (Application.Current.TestSession is { } testSession)
+        {
+            return testSession.MousePosition;
+        }
+
+        Vector2 position;
+        _ = SDL_GetGlobalMouseState(&position.X, &position.Y);
+        int x;
+        int y;
+        if (!SDL_GetWindowPosition(HandleTyped, &x, &y))
+        {
+            Error.NativeFunctionFailed(nameof(SDL_GetWindowPosition));
+        }
+
+        return position - new Vector2(x, y);
     }
 
     internal void OnResize()

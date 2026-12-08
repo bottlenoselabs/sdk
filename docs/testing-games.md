@@ -92,12 +92,7 @@ It goes the same way each time, so to find out where to click, take a screenshot
 The same input gives the same game, as long as the game only depends on its input and its time. Otherwise a test passes one time and fails the next. In the game:
 
 - **Time:** use the `deltaTime` that `OnUpdate` and `OnDraw` get. `Stopwatch` and `DateTime` go on in real time, also while the game stands still.
-- **Random numbers:** use a fixed seed in tests, and one `Random` of your own instead of `Random.Shared`, which has no seed:
-
-  ```csharp
-  _random = IsTesting ? new Random(1) : new Random();
-  ```
-
+- **Random numbers:** use `Application.Random`. A test starts the game with the same seed each time: 0, or `GameDriverOptions.RandomSeed`. `Random.Shared` has another seed each time.
 - **Other threads:** what they finish arrives in another frame each time. In tests, wait for it, such as for a level that's loaded in the background.
 - **Saved games and settings:** check `Application.IsTesting` to leave those of whoever runs the test alone. The engine does so for its [log file](games.md#log-files): a game that a test runs has none.
 
@@ -105,6 +100,21 @@ In the test:
 
 - **Wait with `StepUntil`** for what happens in the game. It counts time in the game. `WaitUntil` goes no faster than real time, so only use it for what happens outside of the game, such as a file that's cooked.
 - **Check the game's state instead of pixels,** which aren't quite the same on each GPU. Compare screenshots only with others from the same run, such as before and after a key is pressed, not with a saved picture.
+
+## Replaying a play test
+
+A test can replay a [recording of what a player did](games.md#recording-what-the-player-does), such as in a play test that went wrong, to check the game's state after it, or to debug the game there:
+
+```csharp
+var options = new GameDriverOptions { ReplayInputPath = "Recordings/StuckDoor.dnainput" };
+using var game = GameDriver.Start(GamePath, options);
+game.Replay();                                  // All of it, as fast as the game can
+Assert.Equal("room 4", game.SendCommand("room"));
+```
+
+Until the recording ends, each frame that's stepped is one of the recording, with its time and its input, and `IsReplayingInput` is `true`. `Replay` plays the rest of it, and `Step` a frame at a time, such as to take screenshots in between. After that, the game is the test's, as usual. A recording of a play test that an exception ended ends with that exception again: `Replay` throws, with what the game wrote to the console.
+
+Commit the recording with the test. It isn't text: the `.gitattributes` of the game template has `*.dnainput binary`, so that Git never changes it. Add that line to a game's `.gitattributes` if it doesn't have it. Another version of the game can go differently with the same input, so record it again when the game changes what the test is about.
 
 ## In CI
 

@@ -1,6 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Globalization;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace bottlenoselabs.DnaEngine;
@@ -13,6 +14,21 @@ namespace bottlenoselabs.DnaEngine;
 [PublicAPI]
 public sealed class ApplicationOptions : BaseOptions
 {
+    /// <summary>
+    ///     The environment variable that turns <see cref="IsRecordingInput" /> on, with <c>1</c>.
+    /// </summary>
+    internal const string RecordInputVariable = "BOTTLENOSELABS_DNAENGINE_RECORD_INPUT";
+
+    /// <summary>
+    ///     The environment variable with a recording to replay: <see cref="ReplayInputPath" />.
+    /// </summary>
+    internal const string ReplayInputVariable = "BOTTLENOSELABS_DNAENGINE_REPLAY_INPUT";
+
+    /// <summary>
+    ///     The environment variable with the seed of <see cref="Application.Random" />: <see cref="RandomSeed" />.
+    /// </summary>
+    internal const string RandomSeedVariable = "BOTTLENOSELABS_DNAENGINE_RANDOM_SEED";
+
     /// <summary>
     ///     Gets or sets the <see cref="ILoggerFactory" /> instance used for creating loggers. If <c>null</c>, what's logged is only in the
     ///     log file: pass a factory with a logging provider, such as the console one from the
@@ -47,6 +63,42 @@ public sealed class ApplicationOptions : BaseOptions
     ///     </para>
     /// </remarks>
     public bool IsEnabledCrashDialog { get; set; } = true;
+
+    /// <summary>
+    ///     Gets or sets whether what the player does is recorded, so that the run can be replayed: the events of the player's keyboards, mice,
+    ///     touch screens, pens, joysticks and gamepads, and of what the player does to the windows, and the time of each frame. The recording is
+    ///     next to the log file, and the folder keeps those of the last 10 runs. A run that replays one, with <see cref="ReplayInputPath" />,
+    ///     isn't recorded. Defaults to <c>true</c> if the environment variable <c>BOTTLENOSELABS_DNAENGINE_RECORD_INPUT</c> is <c>1</c>;
+    ///     otherwise, <c>false</c>.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         A recording stops after 15 minutes of the application's time, or at 64 MB, so that it doesn't fill the player's disk. A replay goes
+    ///         as the recorded run did if the application only gets its input from the engine, its random numbers from
+    ///         <see cref="Application.Random" />, and its time from <see cref="Application.OnUpdate" />. See <see cref="ReplayInputPath" />.
+    ///     </para>
+    /// </remarks>
+    public bool IsRecordingInput { get; set; } = Environment.GetEnvironmentVariable(RecordInputVariable) == "1";
+
+    /// <summary>
+    ///     Gets or sets a recording to replay, from <see cref="IsRecordingInput" />: until it ends, the application gets its input and the time
+    ///     of each frame from the recording, and not from the computer it runs on. After that, it's of whoever runs it. If <c>null</c>, which
+    ///     it is unless the environment variable <c>BOTTLENOSELABS_DNAENGINE_REPLAY_INPUT</c> has one, there's no replay. If it's not a
+    ///     recording that can be replayed, <see cref="Application.Run" /> throws.
+    /// </summary>
+    public string? ReplayInputPath { get; set; } =
+        Environment.GetEnvironmentVariable(ReplayInputVariable) is { Length: > 0 } path ? path : null;
+
+    /// <summary>
+    ///     Gets or sets the seed of <see cref="Application.Random" />, such as to make a world again that was made of random numbers. If
+    ///     <c>null</c>, which it is unless the environment variable <c>BOTTLENOSELABS_DNAENGINE_RANDOM_SEED</c> has one, it's different in each
+    ///     run. A replay of input has the recorded run's instead, and a test the one that it starts the application with, which is the same each
+    ///     time.
+    /// </summary>
+    public long? RandomSeed { get; set; } =
+        long.TryParse(Environment.GetEnvironmentVariable(RandomSeedVariable), NumberStyles.Integer, CultureInfo.InvariantCulture, out var seed)
+            ? seed
+            : null;
 
     /// <summary>
     ///     Gets or sets the folder for the log files. If <c>null</c>: <c>Logs</c> in the application's folder for the user who runs it, which

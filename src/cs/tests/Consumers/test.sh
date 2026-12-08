@@ -278,6 +278,8 @@ echo "Hello from a raw asset." > "$work/TestGame/src/cs/TestGame/Assets/Raw/Text
 # Its .gitattributes says which assets are binary files
 (cd "$work/TestGame" && [[ "$(git check-attr binary -- src/cs/TestGame/Assets/Raw/Textures/player.png)" == *": set" ]]) ||
     { echo "The bl-game template's .gitattributes doesn't say that a .png is a binary file" >&2; exit 1; }
+(cd "$work/TestGame" && [[ "$(git check-attr binary -- src/cs/TestGame.Tests/Recordings/play-test.dnainput)" == *": set" ]]) ||
+    { echo "The bl-game template's .gitattributes doesn't say that a recording of input is a binary file" >&2; exit 1; }
 
 # The game template publishes and runs. Its game runs until its window is closed, so check that it's still running after a few
 # seconds (it opened its window and is drawing frames), then stop it

@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Diagnostics;
+using System.Globalization;
 
 namespace bottlenoselabs.DnaEngine.Testing;
 
@@ -59,10 +60,20 @@ internal sealed class GameProcess : IDisposable
             startInfo.ArgumentList.Add(argument);
         }
 
+        // Only what the test asks for, and not what whoever runs the tests has for their own runs of games
+        startInfo.Environment.Remove(ApplicationOptions.RecordInputVariable);
+        startInfo.Environment.Remove(ApplicationOptions.ReplayInputVariable);
         foreach (var (name, value) in options.Environment)
         {
             startInfo.Environment[name] = value;
         }
+
+        if (options.ReplayInputPath != null)
+        {
+            startInfo.Environment[ApplicationOptions.ReplayInputVariable] = Path.GetFullPath(options.ReplayInputPath);
+        }
+
+        startInfo.Environment[ApplicationOptions.RandomSeedVariable] = options.RandomSeed.ToString(CultureInfo.InvariantCulture);
 
         startInfo.Environment[TestProtocol.PipeNameVariable] = pipeName;
 

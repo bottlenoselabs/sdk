@@ -79,13 +79,17 @@ internal sealed class TestSession : IDisposable
             {
                 var command = (TestCommand)_reader.ReadByte();
                 // A step runs the game's own code. If that fails, the game should crash as it would without a test
-                if (command == TestCommand.Step)
+                switch (command)
                 {
-                    Step();
-                }
-                else
-                {
-                    Answer(command);
+                    case TestCommand.Step:
+                        Step();
+                        break;
+                    case TestCommand.Replay:
+                        Replay();
+                        break;
+                    default:
+                        Answer(command);
+                        break;
                 }
 
                 _writer.Flush();
@@ -112,12 +116,38 @@ internal sealed class TestSession : IDisposable
         var deltaTime = new TimeSpan(_reader.ReadInt64());
         for (var i = 0; i < frameCount && !_application.IsExiting; i++)
         {
-            _application.Tick(deltaTime);
+            if (_application.IsReplayingInput)
+            {
+                _application.TickReplay(deltaTime);
+            }
+            else
+            {
+                _application.Tick(deltaTime);
+            }
+
             _input.FreeTexts();
         }
 
         _writer.Write(true);
         _writer.Write(_application.IsExiting);
+        _writer.Write(_application.IsReplayingInput);
+    }
+
+    private void Replay()
+    {
+        var maximumFrameCount = _reader.ReadInt32();
+        var deltaTimeAfterRecording = new TimeSpan(_reader.ReadInt64());
+        var frameCount = 0;
+        while (frameCount < maximumFrameCount && _application.IsReplayingInput && !_application.IsExiting)
+        {
+            _application.TickReplay(deltaTimeAfterRecording);
+            frameCount++;
+        }
+
+        _writer.Write(true);
+        _writer.Write(_application.IsExiting);
+        _writer.Write(_application.IsReplayingInput);
+        _writer.Write(frameCount);
     }
 
     // Each command reads all of its values before it does anything, so one that fails doesn't leave a part of itself for the next

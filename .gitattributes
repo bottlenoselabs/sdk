@@ -1,5 +1,5 @@
-# Assets that aren't text. Git would guess this from their contents; this makes sure that it never changes their line endings, or tries
-# to merge them or show their differences. When you add an asset with another extension, add it here
+# Files that aren't text, such as assets. Git would guess this from their contents; this makes sure that it never changes their line
+# endings, or tries to merge them or show their differences. When you add an asset with another extension, add it here
 
 # Images
 *.astc binary
@@ -34,3 +34,6 @@
 # Fonts
 *.otf binary
 *.ttf binary
+
+# Recordings of what a player did, which a test can replay
+*.dnainput binary

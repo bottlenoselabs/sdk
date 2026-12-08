@@ -53,6 +53,8 @@ public unsafe partial class Application
             return;
         }
 
+        // So that a replay has the event of the frame that caused it
+        _inputRecorder?.Flush();
         var exception = e.ExceptionObject as Exception;
         if (exception != null)
         {

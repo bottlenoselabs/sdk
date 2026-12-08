@@ -31,6 +31,9 @@ public sealed class GameDriver : IDisposable
 {
     private const int OutputLinesInErrors = 30;
 
+    // Of a replay of input, in one answer, so that a long recording doesn't take longer than the timeout
+    private const int ReplayedFramesAtOnce = 600;
+
     // Far from those of the computer's own mice and keyboards
     private const int FirstDeviceId = 1001;
 
@@ -68,6 +71,13 @@ public sealed class GameDriver : IDisposable
     public int KeyboardId { get; set; }
 
     /// <summary>
+    ///     Gets a value indicating whether the game replays a recording of input, from <see cref="GameDriverOptions.ReplayInputPath" />, and
+    ///     hasn't reached its end. Each frame that steps has the time and the input of a frame of the recording then, and not
+    ///     <see cref="FrameTime" /> and the input that the test sends. See <see cref="Replay" />.
+    /// </summary>
+    public bool IsReplayingInput { get; private set; }
+
+    /// <summary>
     ///     Gets a value indicating whether the game has exited or is about to. It can't be sent anything then.
     /// </summary>
     public bool HasExited => _isExiting || _isDisposed || _process.HasExited;
@@ -89,6 +99,7 @@ public sealed class GameDriver : IDisposable
         _writer = new BinaryWriter(new BufferedStream(pipe));
         _timeout = options.Timeout;
         FrameTime = options.FrameTime;
+        IsReplayingInput = options.ReplayInputPath != null;
     }
 
     /// <summary>
@@ -219,7 +230,47 @@ public sealed class GameDriver : IDisposable
                 writer.Write(frameCount);
                 writer.Write(FrameTime.Ticks);
             },
-            reader => _isExiting = reader.ReadBoolean());
+            reader =>
+            {
+                _isExiting = reader.ReadBoolean();
+                IsReplayingInput = reader.ReadBoolean();
+            });
+    }
+
+    /// <summary>
+    ///     Plays the rest of the recording of input that the game replays, from <see cref="GameDriverOptions.ReplayInputPath" />, as fast as the
+    ///     game can: each frame with its time and its input in the recording. After that, the game is the test's, as usual.
+    /// </summary>
+    /// <returns>The number of frames that it played. It's fewer than the recording has if the game exits, such as when it crashed there.</returns>
+    /// <exception cref="InvalidOperationException">
+    ///     The game doesn't replay a recording, or it exited while it replayed one, such as with the same exception as in the recording.
+    /// </exception>
+    public int Replay()
+    {
+        if (!IsReplayingInput)
+        {
+            throw new InvalidOperationException("The game doesn't replay a recording of input. See GameDriverOptions.ReplayInputPath.");
+        }
+
+        var frameCount = 0;
+        while (IsReplayingInput && !_isExiting)
+        {
+            Send(
+                TestCommand.Replay,
+                writer =>
+                {
+                    writer.Write(ReplayedFramesAtOnce);
+                    writer.Write(FrameTime.Ticks);
+                },
+                reader =>
+                {
+                    _isExiting = reader.ReadBoolean();
+                    IsReplayingInput = reader.ReadBoolean();
+                    frameCount += reader.ReadInt32();
+                });
+        }
+
+        return frameCount;
     }
 
     /// <summary>
