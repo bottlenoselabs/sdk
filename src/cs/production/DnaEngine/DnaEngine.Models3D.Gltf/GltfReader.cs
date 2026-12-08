@@ -18,6 +18,14 @@ internal sealed class GltfReader
     private const int ModeTriangles = 4;
 
     /// <summary>
+    ///     The extension of textures whose images Assetyard compressed, and those images' media type: <c>TextureFile.GltfExtension</c> and
+    ///     <c>TextureFile.GltfMediaType</c> in DNA Engine, which only has them internally.
+    /// </summary>
+    public const string CookedTextureExtension = "DNAENGINE_texture";
+
+    public const string CookedTextureMediaType = "image/vnd.dnaengine.texture";
+
+    /// <summary>
     ///     How to read a texture that doesn't say: smooth and repeating.
     /// </summary>
     public static readonly GltfSampler DefaultSampler = new(
@@ -199,9 +207,12 @@ internal sealed class GltfReader
     private GltfModel Read()
     {
         // Such as compressed meshes: without the extension, the file can't be read correctly
-        if (_root.TryGetProperty("extensionsRequired", out var extensions) && extensions.GetArrayLength() > 0)
+        var unsupported = _root.TryGetProperty("extensionsRequired", out var extensions)
+            ? extensions.EnumerateArray().Select(extension => extension.ToString()).Where(extension => extension != CookedTextureExtension).ToList()
+            : [];
+        if (unsupported.Count > 0)
         {
-            throw new InvalidDataException($"It needs glTF extensions that aren't supported: {string.Join(", ", extensions.EnumerateArray())}.");
+            throw new InvalidDataException($"It needs glTF extensions that aren't supported: {string.Join(", ", unsupported)}.");
         }
 
         foreach (var material in GetItems("materials"))
@@ -362,15 +373,28 @@ internal sealed class GltfReader
         }
 
         var texture = _root.GetProperty("textures")[use.GetProperty("index").GetInt32()];
-        if (!texture.TryGetProperty("source", out var source))
+        if (GetSource(texture) is not { } source)
         {
-            // The image is in an extension, such as for WebP
+            // The image is in another extension, such as for WebP
             _ignored.Add("textures that aren't PNG or JPEG");
             return null;
         }
 
         var sampler = texture.TryGetProperty("sampler", out var index) ? ReadSampler(_root.GetProperty("samplers")[index.GetInt32()]) : DefaultSampler;
-        return new GltfTexture(ReadImage(source.GetInt32()), sampler);
+        return new GltfTexture(ReadImage(source), sampler);
+    }
+
+    // The texture's image: Assetyard's cooked texture, when it has one in its extension
+    private static int? GetSource(JsonElement texture)
+    {
+        if (texture.TryGetProperty("extensions", out var extensions) &&
+            extensions.TryGetProperty(CookedTextureExtension, out var cooked) &&
+            cooked.TryGetProperty("source", out var cookedSource))
+        {
+            return cookedSource.GetInt32();
+        }
+
+        return texture.TryGetProperty("source", out var source) ? source.GetInt32() : null;
     }
 
     private static GltfSampler ReadSampler(JsonElement sampler)
@@ -412,7 +436,8 @@ internal sealed class GltfReader
 
         result = _images.Count;
         var name = GetName(image);
-        _images.Add(new GltfImage(name.Length > 0 ? name : $"{index}", GetBufferView(view.GetInt32(), out _)));
+        var isCookedTexture = image.TryGetProperty("mimeType", out var mediaType) && mediaType.ValueEquals(CookedTextureMediaType);
+        _images.Add(new GltfImage(name.Length > 0 ? name : $"{index}", GetBufferView(view.GetInt32(), out _), isCookedTexture));
         _imageIndices.Add(index, result);
         return result;
     }

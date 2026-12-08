@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Installs Assetyard from the packages in nupkg/ (packed with `dotnet pack src/cs`), the way a game repository does, then cooks
-# Assets/Raw into Assets/Cooked and checks it: shaders, a font, and a file copied as it is. Also checks that a broken shader fails with
-# its file and line. Then the models in Models/, if this computer has Blender; without it, only that their scripts run, and that
-# cooking them fails with an error that says so.
+# Assets/Raw into Assets/Cooked and checks it: shaders, a font, an image with settings, and files copied as they are. Also checks that a
+# broken shader fails with its file and line. Then the models in Models/, if this computer has Blender; without it, only that their
+# scripts run, and that cooking them fails with an error that says so.
 #
 # Usage: src/cs/tests/Assetyard/test.sh
-#   Needs this computer's SDL_shadercross and msdf-atlas-gen in lib/<runtime identifier>/ when packing:
-#   ext/build-shadercross.sh and ext/build-msdf.sh (CI downloads them).
+#   Needs this computer's SDL_shadercross, msdf-atlas-gen and bc7enc in lib/<runtime identifier>/ when packing:
+#   ext/build-shadercross.sh, ext/build-msdf.sh and ext/build-bc7enc.sh (CI downloads them).
 set -euo pipefail
 cd "$(dirname "$0")"
 root="$(cd ../../../.. && pwd)"
@@ -23,6 +23,8 @@ cp -R Assets "$work/"
 mkdir "$work/Assets/Raw/Fonts"
 cp ../SDL.Ttf.Tests/Assets/KenVectorFuture.ttf "$work/Assets/Raw/Fonts/"
 printf '{ "characters": "€" }\n' > "$work/Assets/Raw/Fonts/KenVectorFuture.ttf.json"
+# An image with settings: a normal map, cooked into a texture. The other images have none
+printf '{ "kind": "normal" }\n' > "$work/Assets/Raw/Textures/CrateNormal.png.json"
 models="$(pwd)/Models"
 # NuGet's cache for this test: always the same folder, emptied first. The .NET CLI remembers, per user, the first path it saw
 # for each local tool version, so a temporary folder would leave it pointing at a deleted one on the next run
@@ -77,6 +79,19 @@ fi
 [[ "$(head -c 4 "$cooked/Fonts/KenVectorFuture.font")" == "FONT" ]] || { echo "Not a cooked font: $cooked/Fonts/KenVectorFuture.font" >&2; exit 1; }
 # A file with no cooker is copied as it is
 cmp -s Assets/Raw/Data/Level1.json "$cooked/Data/Level1.json" || { echo "Data/Level1.json wasn't copied as it is" >&2; exit 1; }
+# The image with settings is a texture, and is neither copied nor are its settings. Its header: "TXTR", the version, then the format
+# (BC5 is 17), the width and height, and the number of levels, with all of its mipmaps, each 4 bytes. Images without settings are copied
+texture="$cooked/Textures/CrateNormal.texture"
+[[ "$(head -c 4 "$texture")" == "TXTR" && "$(od -An -tu4 -j 8 -N 16 "$texture" | tr -s ' ' | sed 's/^ //')" == "17 32 32 6" ]] ||
+    { echo "Not a compressed normal map with mipmaps: $texture" >&2; exit 1; }
+[[ ! -e "$cooked/Textures/CrateNormal.png" && ! -e "$cooked/Textures/CrateNormal.png.json" ]] ||
+    { echo "The image with settings, or its settings, were copied:" >&2; ls "$cooked/Textures" >&2; exit 1; }
+cmp -s Assets/Raw/Textures/Crate.png "$cooked/Textures/Crate.png" || { echo "Textures/Crate.png wasn't copied as it is" >&2; exit 1; }
+# Without its settings, the image is copied again, in place of its texture
+rm Assets/Raw/Textures/CrateNormal.png.json
+dotnet assetyard cook > cook.log 2>&1 || { echo "Cooking failed:" >&2; cat cook.log >&2; exit 1; }
+[[ ! -e "$texture" ]] && cmp -s Assets/Raw/Textures/CrateNormal.png "$cooked/Textures/CrateNormal.png" ||
+    { echo "The image whose settings were deleted wasn't copied in place of its texture:" >&2; ls "$cooked/Textures" >&2; exit 1; }
 if find Assets -name "*.assetyard-tmp" | grep -q .; then
     echo "Temporary files left in Assets/" >&2
     exit 1
@@ -220,10 +235,14 @@ grep -a -q '"skins"' "$cooked/Models/Worm.glb" && grep -a -q '"Wiggle"' "$cooked
     { echo "Worm.glb should have a skin and the Wiggle and Stretch animations" >&2; exit 1; }
 if grep -a -q '"Cutter"' "$cooked/Models/Crate.glb"; then echo "Crate.glb has the cutter, which is disabled in renders" >&2; exit 1; fi
 
-# Each of the four images is in the .glb once, though two materials or several textures use it; with sharp pixels and the barrel's color
+# Each of the four images is in the .glb once, though two materials or several textures use it; with sharp pixels and the barrel's color.
+# The window's glow is compressed, and its texture names it in the extension. The crate's images stay PNG: a material shows them sharp
 grep -a -q '"image/png"' "$cooked/Models/Box.glb" && grep -a -q '"magFilter":9728' "$cooked/Models/Box.glb" &&
     grep -a -q '"baseColorFactor":\[0.5,0.25,0.25,1\]' "$cooked/Models/Box.glb" &&
-    [[ "$(grep -a -o '"image/png"' "$cooked/Models/Box.glb" | wc -l | tr -d ' ')" == "4" ]] &&
+    [[ "$(grep -a -o '"image/png"' "$cooked/Models/Box.glb" | wc -l | tr -d ' ')" == "3" ]] &&
+    grep -a -q '"mimeType":"image/vnd.dnaengine.texture","name":"WindowGlow"' "$cooked/Models/Box.glb" &&
+    grep -a -q '"extensions":{"DNAENGINE_texture":{"source":[0-9]*}}' "$cooked/Models/Box.glb" &&
+    grep -a -q '"extensionsRequired":\["DNAENGINE_texture"\]' "$cooked/Models/Box.glb" &&
     grep -a -q '"occlusionTexture"' "$cooked/Models/Box.glb" && grep -a -q '"metallicRoughnessTexture"' "$cooked/Models/Box.glb" &&
     grep -a -q '"emissiveTexture"' "$cooked/Models/Box.glb" && grep -a -q '"emissiveFactor":\[1,0.5,0.25\]' "$cooked/Models/Box.glb" &&
     grep -a -q '"normalTexture":{"index":[0-9]*,"scale":0.5}' "$cooked/Models/Box.glb" ||

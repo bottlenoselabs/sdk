@@ -61,6 +61,11 @@ public sealed unsafe class GpuTexture : GpuResource<SDL_GPUTexture>
     /// </summary>
     public GpuTextureUsages Usages { get; private set; }
 
+    /// <summary>
+    ///     Gets or sets the name of the asset that the texture was loaded from, for hot reload; or null.
+    /// </summary>
+    internal string? AssetName { get; set; }
+
     internal GpuTexture(
         GpuDevice device,
         SDL_GPUTexture* handle,
@@ -116,9 +121,27 @@ public sealed unsafe class GpuTexture : GpuResource<SDL_GPUTexture>
         UpdateTextureSwapchain(null, 0, 0);
     }
 
+    /// <summary>
+    ///     Exchanges the GPU's textures with another, which can have another format, size and number of mipmaps: for hot reload, which
+    ///     disposes the other one, with this one's previous texture, after. Shaders sample the reloaded one from the next time that it's
+    ///     bound, and SDL releases the previous one when the GPU is done with it.
+    /// </summary>
+    internal void Exchange(GpuTexture other)
+    {
+        var handle = HandleTyped;
+        var (format, width, height, levelCount) = (Format, Width, Height, MipMapLevelsCount);
+        SetTexture(other.HandleTyped, other.Format, other.Width, other.Height, other.MipMapLevelsCount);
+        other.SetTexture(handle, format, width, height, levelCount);
+    }
+
     /// <inheritdoc />
     protected override void Dispose(bool isDisposing)
     {
+        if (AssetName != null)
+        {
+            Device.UntrackAsset(this);
+        }
+
         // The garbage collector also gets here, after the swapchain's window is closed. SDL has freed the texture with the window then, and
         // releasing it again would crash the next time that a command buffer is submitted
         if (!_isSwapchain)
@@ -127,5 +150,20 @@ public sealed unsafe class GpuTexture : GpuResource<SDL_GPUTexture>
         }
 
         base.Dispose(isDisposing);
+    }
+
+    private void SetTexture(
+        SDL_GPUTexture* handle,
+        GpuTextureFormat format,
+        int width,
+        int height,
+        int levelCount)
+    {
+        Handle = (IntPtr)handle;
+        HandleTyped = handle;
+        Format = format;
+        Width = width;
+        Height = height;
+        MipMapLevelsCount = levelCount;
     }
 }

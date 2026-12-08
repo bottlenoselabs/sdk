@@ -401,6 +401,8 @@ internal sealed unsafe class TestGame(
                 return $"{Random.Seed} {Random.Next()}";
             case "allocated":
                 return GC.GetTotalAllocatedBytes(true).ToString(CultureInfo.InvariantCulture);
+            case "cooked textures":
+                return CookedTextureCheck.Run(_device!);
             default:
                 return null;
         }

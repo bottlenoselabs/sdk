@@ -20,7 +20,7 @@ place() {
     cp -R "$folder"/. "$output/"
     # Artifact downloads lose the executable permission
     local tool
-    for tool in shadercross msdf-atlas-gen; do
+    for tool in shadercross msdf-atlas-gen bc7enc; do
         [[ ! -f "$output/$tool" ]] || chmod +x "$output/$tool"
     done
     echo "lib/$rid/$name: $(ls "$output" | tr '\n' ' ')"

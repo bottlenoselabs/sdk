@@ -5,7 +5,7 @@
 # Usage: src/cs/tests/Packages/check.sh <version>
 #   Pack first, with every platform in lib/<runtime identifier>/ (CI downloads them; see ext/native-artifacts.sh):
 #     RequireSdlNativeLibraries=true RequireTtfNativeLibraries=true RequireImGuiNativeLibraries=true RequireShaderCrossTools=true \
-#       RequireMsdfAtlasGenTools=true dotnet pack src/cs --configuration Release -p:PackageVersion=<version>
+#       RequireMsdfAtlasGenTools=true RequireBc7EncTools=true dotnet pack src/cs --configuration Release -p:PackageVersion=<version>
 set -euo pipefail
 
 version="${1:?Usage: src/cs/tests/Packages/check.sh <version>}"
@@ -124,8 +124,8 @@ file="$(package bottlenoselabs.Assetyard.Shaders)"
 files="$(files "$file")"
 grep -qx "analyzers/dotnet/cs/Assetyard.Shaders.Analyzers.dll" <<< "$files" || fail "$file is missing its analyzer"
 
-# bottlenoselabs.Assetyard.<runtime identifier>: the tool for each platform, with its own SDL_shadercross and msdf-atlas-gen, and their
-# licenses
+# bottlenoselabs.Assetyard.<runtime identifier>: the tool for each platform, with its own SDL_shadercross, msdf-atlas-gen and bc7enc, and
+# their licenses
 for rid in $rids; do
     file="$(package "bottlenoselabs.Assetyard.$rid")"
     files="$(files "$file")"
@@ -140,6 +140,10 @@ for rid in $rids; do
     grep -qx "tools/net11.0/$rid/msdf-atlas-gen/msdf-atlas-gen$exe" <<< "$files" || fail "$file is missing msdf-atlas-gen/msdf-atlas-gen$exe"
     for license in msdf-atlas-gen msdfgen FreeType; do
         grep -qx "tools/net11.0/$rid/msdf-atlas-gen/licenses/$license.txt" <<< "$files" || fail "$file is missing the license of $license"
+    done
+    grep -qx "tools/net11.0/$rid/bc7enc/bc7enc$exe" <<< "$files" || fail "$file is missing bc7enc/bc7enc$exe"
+    for license in bc7enc_rdo LodePNG miniz; do
+        grep -qx "tools/net11.0/$rid/bc7enc/licenses/$license.txt" <<< "$files" || fail "$file is missing the license of $license"
     done
     grep -qx "tools/net11.0/$rid/Licenses/Roslyn.txt" <<< "$files" || fail "$file is missing the license of Roslyn"
     grep -qx "LICENSE" <<< "$files" || fail "$file is missing LICENSE"

@@ -18,3 +18,7 @@
 	path = ext/msdf-atlas-gen
 	url = https://github.com/Chlumsky/msdf-atlas-gen
 	shallow = true
+[submodule "ext/bc7enc_rdo"]
+	path = ext/bc7enc_rdo
+	url = https://github.com/richgel999/bc7enc_rdo
+	shallow = true

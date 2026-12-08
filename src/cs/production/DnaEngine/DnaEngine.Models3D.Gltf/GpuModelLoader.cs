@@ -195,10 +195,7 @@ internal sealed partial class GpuModelLoader
         result = null;
         if (!_textures.TryGetValue((source.Image, isSrgb), out var texture))
         {
-            var image = _source.Images[source.Image];
-            var (width, height) = GltfImageDecoder.GetSize(image);
-            if (!TryCreateTexture(
-                    commandBuffer, image.Name, width, height, isSrgb, pixels => GltfImageDecoder.Decode(image, width, height, pixels), out texture))
+            if (!TryCreateTexture(commandBuffer, _source.Images[source.Image], isSrgb, out texture))
             {
                 return false;
             }
@@ -213,6 +210,28 @@ internal sealed partial class GpuModelLoader
 
         result = new GpuModelTexture(texture, sampler);
         return true;
+    }
+
+    // A texture that Assetyard compressed, with its mipmaps, as it is; or a PNG or JPEG image, decoded, and with mipmaps that the GPU makes
+    private bool TryCreateTexture(
+        GpuCommandBuffer commandBuffer,
+        GltfImage image,
+        bool isSrgb,
+        [NotNullWhen(true)] out GpuTexture? texture)
+    {
+        if (image.IsCookedTexture)
+        {
+            if (!_device.TryCreateTexture(image.Name, image.File.ToArray(), out texture, commandBuffer, isSrgb))
+            {
+                return false;
+            }
+
+            _resources.Add(texture);
+            return true;
+        }
+
+        var (width, height) = GltfImageDecoder.GetSize(image);
+        return TryCreateTexture(commandBuffer, image.Name, width, height, isSrgb, pixels => GltfImageDecoder.Decode(image, width, height, pixels), out texture);
     }
 
     private bool TryCreateTexture(

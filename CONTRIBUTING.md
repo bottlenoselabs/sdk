@@ -27,6 +27,9 @@ ext/
   build-imgui.sh         Builds both as one native library into lib/<runtime identifier>/imgui/
   msdf-atlas-gen/        msdf-atlas-gen's source, a Git submodule pinned to a release: Assetyard's font cooker
   build-msdf.sh          Builds the msdf-atlas-gen tool into lib/<runtime identifier>/msdf-atlas-gen/
+  bc7enc_rdo/            bc7enc_rdo's source, a Git submodule pinned to a commit: Assetyard's texture compressor
+  bc7enc/                The CMake file that its tool, bc7enc, is built with, in place of bc7enc_rdo's own
+  build-bc7enc.sh        Builds the bc7enc tool into lib/<runtime identifier>/bc7enc/
   native-artifacts.sh    Puts what CI built into lib/, from its artifacts
 src/bash/
   host-rid.sh            This computer's .NET runtime identifier (HOST_RID), for other scripts to source
@@ -270,7 +273,7 @@ git submodule update --init --depth 1 ext/SDL
 
 Build the native library for your computer with `ext/build-sdl.sh`. It writes `lib/<runtime identifier>/SDL/` (for example `lib/osx-arm64/SDL/libSDL3.dylib`), which `SDL.Native` packs as `runtimes/<runtime identifier>/native/`. Platforms you haven't built are left out of a local package. You need CMake and a C compiler; on Linux, also [SDL's development packages](https://wiki.libsdl.org/SDL3/README-linux).
 
-In CI, `.github/workflows/native-library.yml` builds all six platforms of SDL, of [SDL_ttf](#sdl_ttf), of [ImGui](#imgui) and of [msdf-atlas-gen](#msdf-atlas-gen), each only when its inputs change: the submodule's commit and the files it's built with. A finished build comes from the store (below), then an Actions cache, and only then a build. Both are read and written on Linux, so a stored or cached platform doesn't wait for a Windows or macOS runner. Each build is an artifact named after its folder and runtime identifier, such as `SDL_ttf-native-linux-x64`; the platforms that came from the store are downloaded together, into one artifact such as `SDL_ttf-native-stored`. Jobs that need them download them and put them back in their folders with `ext/native-artifacts.sh`.
+In CI, `.github/workflows/native-library.yml` builds all six platforms of SDL, of [SDL_ttf](#sdl_ttf), of [ImGui](#imgui), of [msdf-atlas-gen](#msdf-atlas-gen) and of [bc7enc](#bc7enc), each only when its inputs change: the submodule's commit and the files it's built with. A finished build comes from the store (below), then an Actions cache, and only then a build. Both are read and written on Linux, so a stored or cached platform doesn't wait for a Windows or macOS runner. Each build is an artifact named after its folder and runtime identifier, such as `SDL_ttf-native-linux-x64`; the platforms that came from the store are downloaded together, into one artifact such as `SDL_ttf-native-stored`. Jobs that need them download them and put them back in their folders with `ext/native-artifacts.sh`.
 
 Every game references `bottlenoselabs.DnaEngine`, which brings SDL, and the test game also uses SDL_ttf, so `src/cs/tests/Consumers/test.sh` needs your computer's SDL, SDL_ttf and ImGui libraries in `lib/`: run `ext/build-sdl.sh`, `ext/build-ttf.sh` and `ext/build-imgui.sh` once first. The test games run SDL with its dummy video driver, so no window opens.
 
@@ -330,7 +333,7 @@ To upgrade SDL_ttf, check out a newer release tag in the submodule, as for SDL, 
 
 ## Native libraries
 
-The scripts in `ext/` build each native library and tool into a folder of its own, `lib/<runtime identifier>/<name>/`, named after its submodule in `ext/`: `SDL`, `SDL_ttf`, `imgui`, `SDL_shadercross` and `msdf-atlas-gen`. The licenses of what's in one are in its `licenses/` folder. A package or a test picks the files it needs from those folders; in a game's folder, the libraries are next to each other.
+The scripts in `ext/` build each native library and tool into a folder of its own, `lib/<runtime identifier>/<name>/`, named after its submodule in `ext/`: `SDL`, `SDL_ttf`, `imgui`, `SDL_shadercross` and `msdf-atlas-gen`; and `bc7enc`, after the tool of `ext/bc7enc_rdo`. The licenses of what's in one are in its `licenses/` folder. A package or a test picks the files it needs from those folders; in a game's folder, the libraries are next to each other.
 
 They build each native library from its source, then change a few names inside it, so that it works in a game's folder and not only on the computer that built it:
 
@@ -358,10 +361,11 @@ What each script changes:
 | `build-shadercross.sh` | The same for the tool and every library next to it | The same for the tool and every library next to it |
 | `build-imgui.sh` | Nothing: it needs no other library | Nothing |
 | `build-msdf.sh` | Nothing: it's one file, with FreeType inside it | Nothing |
+| `build-bc7enc.sh` | Nothing: it's one file | Nothing |
 
 Ubuntu 22.04's `patchelf`, which CI builds Linux with, once mixed up the names when one run changed a library's own name, a needed library's name and where it looks, all at once. So `build-ttf.sh` makes one change per run, and fails if the names aren't right afterwards.
 
-A library also must not need what players may not have. On Linux, that's a newer glibc than Ubuntu 22.04's, which `native-library.yml` checks for SDL, SDL_ttf, ImGui and msdf-atlas-gen. SDL_ttf and msdf-atlas-gen have C++ in them, so `build-ttf.sh` and `build-msdf.sh` also check that they don't need the C++ runtime on Linux, or the Visual C++ runtime on Windows.
+A library also must not need what players may not have. On Linux, that's a newer glibc than Ubuntu 22.04's, which `native-library.yml` checks for SDL, SDL_ttf, ImGui, msdf-atlas-gen and bc7enc. SDL_ttf, msdf-atlas-gen and bc7enc have C++ in them, so `build-ttf.sh`, `build-msdf.sh` and `build-bc7enc.sh` also check that they don't need the C++ runtime on Linux, or the Visual C++ runtime on Windows.
 
 To check a library from CI on a Mac, download its artifact from the run: `gh run download <run> --name SDL_ttf-native-linux-x64`. LLVM's tools read all three formats: `brew install llvm`, then `$(brew --prefix llvm)/bin/llvm-readelf -d` for Linux and `$(brew --prefix llvm)/bin/llvm-readobj --coff-imports` for Windows. `otool` reads macOS's.
 
@@ -454,19 +458,22 @@ dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/p
 
 Cooked fonts are `.font` files, from `.ttf` and `.otf` files: the font, for SDL_ttf to lay text out, and an atlas of its glyphs as multi-channel signed distance fields (MSDF), drawn by [msdf-atlas-gen](#msdf-atlas-gen). `FontFile.cs` in `DnaEngine.Text` has their format, and Assetyard compiles the same file, as for shaders: change `Version` in it when the format changes. The atlas has glyphs by their numbers in the font, which is what SDL_ttf lays text out with, so `CharacterMap.cs` reads which glyph each character is, and the file has a character for each glyph, for SDL_ttf to give its size by. Each glyph is drawn twice, in one image: with sharp corners in red, green and blue, and as a plain distance in alpha. Where they disagree by more than a pixel, between the pixels where a GPU blends them, the glyph has outlines that overlap, and the sharp one has flaws there: `FontCooker` then copies alpha into the other three channels for that glyph. The plain distance changes as fast as the one SDL_ttf draws with `TTF_SetFontSDF`, so a game can draw glyphs that aren't in the atlas with SDL_ttf and the same shader.
 
+Cooked textures are `.texture` files, compressed with [bc7enc](#bc7enc): BC7 for colors, BC5 for normal maps and BC4 for one value, with mipmaps. They're cooked from PNG images that have settings, `<name>.png.json`, and from the images of models. `TextureFile.cs` in the engine (`DnaEngine`) has their format, and Assetyard compiles the same file: change `Version` in it when the format changes. Assetyard reads PNG images itself (`Png.cs`), makes the mipmaps (`Mipmaps.cs`), and has bc7enc compress strips of an image's rows, several at once, since bc7enc uses one CPU core (`TextureEncoder.cs`). `ModelTextures.cs` compresses each image of a cooked model for what its materials use it for, and puts the texture in the `.glb` in its place, with the glTF extension `DNAENGINE_texture`, which `GltfReader` reads; images that a material shows sharp stay as they are, as compression blurs pixel art. The engine decompresses them on the CPU for GPUs that can't read them (`TextureDecoder.cs`), such as many phones': `CookedTextureTests` in `DnaEngine.Testing.Tests` compares that with what the GPU reads.
+
 Cooked shaders are `.shader` files. `ShaderFile.cs` in the engine (`DnaEngine`) has their format, and Assetyard compiles the same file, so one can't change without the other. When the format changes, change `Version` in it, and cook the committed shaders of `DnaEngine.ImGui`, `DnaEngine.Text`, `DnaEngine.UI` and `DnaEngine.Editor` again. `assetyard extract` writes what's in one to files.
 
 Shaders in C# are an experiment. `ShaderSource` compiles one with Roslyn, against the .NET that runs Assetyard and `Assetyard.Shaders`, so no project is built, and it's as fast to cook as HLSL. `ShaderTranslator` then writes HLSL from the compiler's operations, not its syntax, so conversions and overloads are already resolved. Anything that it doesn't know is an error, never a guess. It's in `Assetyard.Shaders.Analyzers`, because `ShaderAnalyzer` runs it too: editors show the errors of the translation itself, not of a copy of its checks. Assetyard runs the analyzer before it cooks, with the `.editorconfig` files that apply to the shader. Errors are for shaders that can't be cooked, and warnings for code that's hard to read (`ShaderReadability`). To add a function, add it to `Shader.cs` with `[Hlsl("...")]`, and with C# that gives the same result, for running shaders in tests. To see the HLSL of a shader, use `assetyard extract Lava.shader.cs`. Matrices have the same rows in HLSL as in .NET, and `A * B` is `mul(A, B)`. `MatrixTests` in `DnaEngine.Testing.Tests` compares what the GPU makes of `Matrices.shader.cs` with the same code on the CPU: add what a shader can do with matrices there too. `TextureTests` does the same for `Textures.shader.cs`, with each kind of sampler, and for `ComputeTextures.shader.cs`, which writes textures for it, and `StorageTests` for `Storage.shader.cs`, and for `Compute.shader.cs`, which writes what that one shows. Storage buffers are a `ByteAddressBuffer` in HLSL, with a function that reads each field from where C# has it: a `StructuredBuffer` would have padding that C# doesn't.
 
 Assetyard's README explains how games use it.
 
-It's packed as one package per platform, plus a small one that points to them, so `dotnet tool install` downloads only the user's platform. Each platform package carries that platform's SDL_shadercross and msdf-atlas-gen from `lib/<runtime identifier>/`, in `shadercross/` and `msdf-atlas-gen/` next to the tool. The packages are framework-dependent, so all six pack on any computer: a local pack only has the tools for the platforms in `lib/`, and releases set `RequireShaderCrossTools` and `RequireMsdfAtlasGenTools` to fail unless every package has its own.
+It's packed as one package per platform, plus a small one that points to them, so `dotnet tool install` downloads only the user's platform. Each platform package carries that platform's SDL_shadercross, msdf-atlas-gen and bc7enc from `lib/<runtime identifier>/`, in `shadercross/`, `msdf-atlas-gen/` and `bc7enc/` next to the tool. The packages are framework-dependent, so all six pack on any computer: a local pack only has the tools for the platforms in `lib/`, and releases set `RequireShaderCrossTools`, `RequireMsdfAtlasGenTools` and `RequireBc7EncTools` to fail unless every package has its own.
 
 To try it from source, build it and run `dotnet artifacts/bin/Assetyard.Tool/debug/Assetyard.dll cook <folder>`. To try it as users install it, pack it and run `src/cs/tests/Assetyard/test.sh`, which CI also runs on each operating system. CI has no Blender, so it only runs the model scripts, and skips cooking them: run the script on a computer with Blender after changing that.
 
 ```bash
 ext/build-shadercross.sh                          # Once: SDL_shadercross for this computer, in lib/<runtime identifier>/SDL_shadercross/
 ext/build-msdf.sh                                 # Once: msdf-atlas-gen for this computer, in lib/<runtime identifier>/msdf-atlas-gen/
+ext/build-bc7enc.sh                               # Once: bc7enc for this computer, in lib/<runtime identifier>/bc7enc/
 dotnet pack src/cs/production/Assetyard/Assetyard.Tool
 dotnet pack src/cs/production/Assetyard/Assetyard.Models3D.Blender
 dotnet pack src/cs/production/Assetyard/Assetyard.Shaders
@@ -520,6 +527,19 @@ ext/build-msdf.sh
 It writes `lib/<runtime identifier>/msdf-atlas-gen/`: the tool, with FreeType inside it, and on Windows and Linux the C++ runtime too, and the licenses of what's in it. It's built without vcpkg, Skia, libpng and Artery Font, which it doesn't need for Assetyard. Without Skia, it can't merge overlapping outlines first, which is why Assetyard looks for flaws in what it draws ([Assetyard](#assetyard)). v1.4 only compiles with Clang as C++17. In CI, `native-library.yml` builds it like SDL_ttf, and doesn't build it again when only SDL_ttf changes: it keeps the FreeType it was built with.
 
 To upgrade it, check out a newer release tag in the submodule, update its msdfgen submodule, and run `ext/build-msdf.sh`, then the tests that cook fonts: `src/cs/tests/Assetyard.Tool.Tests` and `src/cs/tests/Assetyard/test.sh`. If its JSON or its RGBA image changed, change `FontCooker.cs`.
+
+## bc7enc
+
+[bc7enc_rdo](https://github.com/richgel999/bc7enc_rdo) compresses textures to the BC formats that GPUs read compressed. Assetyard runs its command line tool, bc7enc, to cook textures; games don't have it, only what it cooked. Its source is in the `ext/bc7enc_rdo` submodule, pinned to a commit, because it has no releases. Build it for your computer:
+
+```bash
+git submodule update --init --depth 1 ext/bc7enc_rdo
+ext/build-bc7enc.sh
+```
+
+It writes `lib/<runtime identifier>/bc7enc/`: the tool, with the C++ runtime inside it on Windows and Linux, and the licenses of what's in it. It's built with this repository's own CMake file, `ext/bc7enc/CMakeLists.txt`, because bc7enc_rdo's always uses OpenMP: the tool would then need an OpenMP library that not every computer has, and Apple's compiler has none. Without it, bc7enc uses one CPU core, so Assetyard runs several at once. It's also built without `bc7e.ispc`, which needs Intel's ISPC compiler, as bc7enc_rdo's own CMake file does by default: its BC7 then comes from `bc7enc.cpp`, which uses 4 of BC7's 8 modes and compresses a little less well. The submodule has a copy of ISPC for Windows, `ispc.exe` (39 MB), which cloning it downloads, and which isn't used. Assetyard doesn't use rate-distortion optimization (bc7enc's `-z`), which makes textures smaller once they're compressed with zlib, by making them look worse.
+
+To upgrade it, check out a newer commit in the submodule and run `ext/build-bc7enc.sh`, then the tests that compress textures: `src/cs/tests/Assetyard.Tool.Tests` and `src/cs/tests/Assetyard/test.sh`. If its command line or the DDS files it writes changed, change `TextureEncoder.cs`.
 
 ## Releasing
 

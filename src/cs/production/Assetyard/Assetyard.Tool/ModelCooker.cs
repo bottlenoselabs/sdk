@@ -8,7 +8,8 @@ namespace bottlenoselabs.Assetyard;
 
 /// <summary>
 ///     Cooks 3D models with Blender: <c>&lt;name&gt;.blend</c>, or <c>&lt;name&gt;.model.cs</c>, a C# script that describes
-///     the model with bottlenoselabs.Assetyard.Models3D.Blender, to <c>&lt;name&gt;.glb</c> (binary glTF).
+///     the model with bottlenoselabs.Assetyard.Models3D.Blender, to <c>&lt;name&gt;.glb</c> (binary glTF), with its textures compressed
+///     by <see cref="ModelTextures" />.
 /// </summary>
 internal static class ModelCooker
 {
@@ -136,7 +137,15 @@ internal static class ModelCooker
                 return false;
             }
 
-            return Write(project, rawPath, glbPath);
+            var warnings = new List<string>();
+            var glb = ModelTextures.Compress(File.ReadAllBytes(glbPath), warnings, out var error);
+            if (glb == null)
+            {
+                Log.Failed(project, rawPath, error!);
+                return false;
+            }
+
+            return Write(project, rawPath, glb, warnings.Count > 0 ? string.Join(Environment.NewLine, warnings) : null);
         }
         finally
         {
@@ -231,10 +240,10 @@ internal static class ModelCooker
     private static bool? Write(
         AssetProject project,
         string rawPath,
-        string glbPath)
+        byte[] glb,
+        string? warnings)
     {
         var cookedPath = CookedPath(project, rawPath);
-        var glb = File.ReadAllBytes(glbPath);
         if (File.Exists(cookedPath) && File.ReadAllBytes(cookedPath).AsSpan().SequenceEqual(glb))
         {
             // Said anyway: after an error, it's how the user knows the model cooks again
@@ -246,7 +255,7 @@ internal static class ModelCooker
         var temporaryPath = cookedPath + Cooker.TemporaryExtension;
         File.WriteAllBytes(temporaryPath, glb);
         File.Move(temporaryPath, cookedPath, overwrite: true);
-        Log.Cooked(project, rawPath, project.Relative(cookedPath));
+        Log.Cooked(project, rawPath, project.Relative(cookedPath), warnings);
         return true;
     }
 

@@ -111,7 +111,7 @@ The bindings use SDL's own types, such as `SDL_Color` and `SDL_FColor`, not the 
 
 ## Assets
 
-Put the files you edit, such as shaders, images and sounds, in `Assets/Raw` next to the project file. [Assetyard](../src/cs/production/Assetyard/Assetyard.Tool/README.md) cooks them into `Assets/Cooked`, with the same folders and names: HLSL shaders into `.shader` files with the code for each GPU driver, 3D models made with Blender (`.blend` files, or `.model.cs` scripts in C#) into `.glb` files, and anything else copied as it is. [Models](../src/cs/production/Assetyard/Assetyard.Tool/README.md#models) need Blender installed.
+Put the files you edit, such as shaders, images and sounds, in `Assets/Raw` next to the project file. [Assetyard](../src/cs/production/Assetyard/Assetyard.Tool/README.md) cooks them into `Assets/Cooked`, with the same folders and names: HLSL shaders into `.shader` files with the code for each GPU driver, 3D models made with Blender (`.blend` files, or `.model.cs` scripts in C#) into `.glb` files, [images with settings](../src/cs/production/Assetyard/Assetyard.Tool/README.md#textures) into compressed `.texture` files, and anything else copied as it is. [Models](../src/cs/production/Assetyard/Assetyard.Tool/README.md#models) need Blender installed.
 
 ```text
 src/cs/MyGame/

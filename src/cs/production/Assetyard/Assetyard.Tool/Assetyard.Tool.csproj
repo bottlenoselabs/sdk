@@ -4,7 +4,8 @@
   SDL_shadercross, which each platform package carries for its own platform, from lib/<runtime identifier>/SDL_shadercross/
   (ext/build-shadercross.sh). Models are cooked to glTF with Blender, which isn't in the packages: it's found on the computer. Fonts
   are cooked to an atlas of multi-channel signed distance fields with msdf-atlas-gen, which each platform package also carries, from
-  lib/<runtime identifier>/msdf-atlas-gen/ (ext/build-msdf.sh).
+  lib/<runtime identifier>/msdf-atlas-gen/ (ext/build-msdf.sh). Images, and models' textures, are compressed to BC4, BC5 and BC7 with
+  bc7enc, which each platform package carries too, from lib/<runtime identifier>/bc7enc/ (ext/build-bc7enc.sh).
 
   One package per platform, plus a small one that points to them: `dotnet tool install` downloads only this computer's. They're
   framework-dependent, so all six can be packed on any computer; every .NET SDK has the runtime the tool needs.
@@ -28,10 +29,11 @@
     <NoWarn>$(NoWarn);NU5100</NoWarn>
     <!-- Assetyard: MIT, like this repository, and so is Roslyn. The SDL_shadercross it carries: zlib (SDL_shadercross, SDL), Apache 2.0 (SPIRV-Cross),
          LLVM's University of Illinois/NCSA license (DirectXShaderCompiler), and what's in that: Apache 2.0 (SPIRV-Tools), MIT
-         (SPIRV-Headers, DirectX-Headers). The msdf-atlas-gen it carries: MIT (msdf-atlas-gen, msdfgen), and FreeType's own license -->
+         (SPIRV-Headers, DirectX-Headers). The msdf-atlas-gen it carries: MIT (msdf-atlas-gen, msdfgen), and FreeType's own license. The
+         bc7enc it carries: MIT (bc7enc_rdo), zlib (LodePNG) and Apache 2.0 (miniz) -->
     <PackageLicenseExpression>MIT AND Zlib AND Apache-2.0 AND NCSA AND FTL</PackageLicenseExpression>
-    <PackageTags>assets;game;shaders;models;fonts;Blender;glTF;HLSL;SPIR-V;MSL;DXIL;MSDF;SDL;hot-reload</PackageTags>
-    <PackageDescription>Cooks a game's assets, from Assets/Raw into Assets/Cooked, once or while the game runs. Shaders: HLSL to SPIR-V, MSL and DXIL for SDL's GPU API, with SDL_shadercross. 3D models: Blender files and C# scripts to glTF, with Blender. Fonts: an atlas of multi-channel signed distance fields (MSDF), with msdf-atlas-gen. Run `dotnet assetyard watch` next to a game for hot reload.</PackageDescription>
+    <PackageTags>assets;game;shaders;models;fonts;textures;Blender;glTF;HLSL;SPIR-V;MSL;DXIL;MSDF;BC7;SDL;hot-reload</PackageTags>
+    <PackageDescription>Cooks a game's assets, from Assets/Raw into Assets/Cooked, once or while the game runs. Shaders: HLSL to SPIR-V, MSL and DXIL for SDL's GPU API, with SDL_shadercross. 3D models: Blender files and C# scripts to glTF, with Blender. Fonts: an atlas of multi-channel signed distance fields (MSDF), with msdf-atlas-gen. Textures: images and models' textures compressed to BC4, BC5 and BC7, with mipmaps, with bc7enc. Run `dotnet assetyard watch` next to a game for hot reload.</PackageDescription>
     <!-- This package's own readme, not the repository's -->
     <_UseRepositoryPackageReadme>false</_UseRepositoryPackageReadme>
     <_LibraryDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../../lib'))</_LibraryDirectory>
@@ -45,6 +47,11 @@
   <!-- The format of cooked fonts, which DNA Engine reads with the same file -->
   <ItemGroup>
     <Compile Include="../../DnaEngine/DnaEngine.Text/FontFile.cs" Link="FontFile.cs" />
+  </ItemGroup>
+
+  <!-- The format of cooked textures, which DNA Engine reads with the same file -->
+  <ItemGroup>
+    <Compile Include="../../DnaEngine/DnaEngine/GPU/TextureFile.cs" Link="TextureFile.cs" />
   </ItemGroup>
 
   <!-- Shaders in C# are translated to HLSL: Roslyn reads them, with the library that they use, and the analyzers that check them -->
@@ -67,9 +74,9 @@
     <None Update="Licenses/*.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- SDL_shadercross and msdf-atlas-gen for the runtime identifier being built or packed (this computer's for a plain build), from
-       lib/<runtime identifier>/, in shadercross/ and msdf-atlas-gen/ next to the tool. In a target, because the runtime identifier is
-       only known by then -->
+  <!-- SDL_shadercross, msdf-atlas-gen and bc7enc for the runtime identifier being built or packed (this computer's for a plain build),
+       from lib/<runtime identifier>/, in shadercross/, msdf-atlas-gen/ and bc7enc/ next to the tool. In a target, because the runtime
+       identifier is only known by then -->
   <Target Name="_AddTools" BeforeTargets="AssignTargetPaths">
     <PropertyGroup>
       <_ToolsRuntimeIdentifier>$(RuntimeIdentifier)</_ToolsRuntimeIdentifier>
@@ -80,12 +87,16 @@
       <None Include="@(_ShaderCrossFile)" Link="shadercross/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
       <_MsdfAtlasGenFile Include="$(_LibraryDirectory)/$(_ToolsRuntimeIdentifier)/msdf-atlas-gen/**/*" />
       <None Include="@(_MsdfAtlasGenFile)" Link="msdf-atlas-gen/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+      <_Bc7EncFile Include="$(_LibraryDirectory)/$(_ToolsRuntimeIdentifier)/bc7enc/**/*" />
+      <None Include="@(_Bc7EncFile)" Link="bc7enc/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
-    <!-- Releases set RequireShaderCrossTools and RequireMsdfAtlasGenTools, so no platform package goes out without its tools -->
+    <!-- Releases set RequireShaderCrossTools, RequireMsdfAtlasGenTools and RequireBc7EncTools, so no platform package goes out without its tools -->
     <Error Condition=" '@(_ShaderCrossFile)' == '' AND '$(RequireShaderCrossTools)' == 'true' " Text="No SDL_shadercross in lib/$(_ToolsRuntimeIdentifier)/SDL_shadercross/. Build it with ext/build-shadercross.sh $(_ToolsRuntimeIdentifier) on its operating system." />
     <Error Condition=" '@(_MsdfAtlasGenFile)' == '' AND '$(RequireMsdfAtlasGenTools)' == 'true' " Text="No msdf-atlas-gen in lib/$(_ToolsRuntimeIdentifier)/msdf-atlas-gen/. Build it with ext/build-msdf.sh $(_ToolsRuntimeIdentifier) on its operating system." />
+    <Error Condition=" '@(_Bc7EncFile)' == '' AND '$(RequireBc7EncTools)' == 'true' " Text="No bc7enc in lib/$(_ToolsRuntimeIdentifier)/bc7enc/. Build it with ext/build-bc7enc.sh $(_ToolsRuntimeIdentifier) on its operating system." />
     <Message Condition=" '@(_ShaderCrossFile)' == '' " Importance="high" Text="$(MSBuildProjectName): no SDL_shadercross in lib/$(_ToolsRuntimeIdentifier)/SDL_shadercross/, so Assetyard for $(_ToolsRuntimeIdentifier) can't compile shaders. Build it with: ext/build-shadercross.sh $(_ToolsRuntimeIdentifier)" />
     <Message Condition=" '@(_MsdfAtlasGenFile)' == '' " Importance="high" Text="$(MSBuildProjectName): no msdf-atlas-gen in lib/$(_ToolsRuntimeIdentifier)/msdf-atlas-gen/, so Assetyard for $(_ToolsRuntimeIdentifier) can't cook fonts. Build it with: ext/build-msdf.sh $(_ToolsRuntimeIdentifier)" />
+    <Message Condition=" '@(_Bc7EncFile)' == '' " Importance="high" Text="$(MSBuildProjectName): no bc7enc in lib/$(_ToolsRuntimeIdentifier)/bc7enc/, so Assetyard for $(_ToolsRuntimeIdentifier) can't compress textures. Build it with: ext/build-bc7enc.sh $(_ToolsRuntimeIdentifier)" />
   </Target>
 
 </Project>

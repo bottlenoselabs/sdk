@@ -202,6 +202,10 @@ internal static class Watcher
                 {
                     CookFontOfSettings(project, path, shaderCross);
                 }
+                else if (TextureCooker.IsSettings(path))
+                {
+                    CookImageOfSettings(project, path, shaderCross);
+                }
                 else
                 {
                     Cooker.Cook(project, path, shaderCross);
@@ -211,6 +215,11 @@ internal static class Watcher
             {
                 // Without its settings, the font has only the characters every font has
                 CookFontOfSettings(project, path, shaderCross);
+            }
+            else if (TextureCooker.IsSettings(path))
+            {
+                // Without its settings, the image is copied as it is
+                CookImageOfSettings(project, path, shaderCross);
             }
             else
             {
@@ -234,6 +243,18 @@ internal static class Watcher
         if (font != null)
         {
             Cooker.Cook(project, font, shaderCross);
+        }
+    }
+
+    private static void CookImageOfSettings(
+        AssetProject project,
+        string settingsPath,
+        ShaderCross shaderCross)
+    {
+        var image = TextureCooker.GetImageOfSettings(settingsPath);
+        if (image != null)
+        {
+            Cooker.Cook(project, image, shaderCross);
         }
     }
 

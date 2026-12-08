@@ -108,6 +108,24 @@ public sealed class GltfReaderTests
         Assert.Equal(3, model.Ignored.Length);
     }
 
+    [Fact]
+    public void ReadsTexturesThatAssetyardCompressed()
+    {
+        // As ModelTextures in Assetyard writes them: the extension's image, which is a cooked texture, in place of the texture's own
+        var model = Read(Triangle, """
+            "nodes": [{ "mesh": 0 }],
+            "materials": [{ "pbrMetallicRoughness": { "baseColorTexture": { "index": 0 } }, "normalTexture": { "index": 1 } }],
+            "textures": [{ "extensions": { "DNAENGINE_texture": { "source": 0 } } }, { "source": 1 }],
+            "images": [{ "bufferView": 0, "mimeType": "image/vnd.dnaengine.texture", "name": "Glow" }, { "bufferView": 0, "mimeType": "image/png" }],
+            "extensionsUsed": ["DNAENGINE_texture"],
+            "extensionsRequired": ["DNAENGINE_texture"]
+            """);
+        Assert.Empty(model.Ignored);
+        var sources = model.Materials[0].Sources;
+        Assert.Equal(("Glow", true), (model.Images[sources.BaseColor!.Image].Name, model.Images[sources.BaseColor.Image].IsCookedTexture));
+        Assert.False(model.Images[sources.Normal!.Image].IsCookedTexture);
+    }
+
     [Theory]
     [InlineData(new byte[] { })]
     [InlineData(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A })]
@@ -198,6 +216,7 @@ public sealed class GltfReaderTests
     [InlineData(""" "nodes": [{ "mesh": 1 }] """, "damaged")]
     [InlineData(""" "nodes": [{ "name": "Empty" }] """, "no meshes")]
     [InlineData(""" "nodes": [{ "mesh": 0 }], "extensionsRequired": ["KHR_draco_mesh_compression"] """, "KHR_draco_mesh_compression")]
+    [InlineData(""" "nodes": [{ "mesh": 0 }], "extensionsRequired": ["DNAENGINE_texture", "KHR_draco_mesh_compression"] """, "supported: KHR_draco_mesh_compression.")]
     public void InvalidFilesSayWhatIsWrong(string json, string message)
     {
         Assert.Contains(message, Assert.Throws<InvalidDataException>(() => Read(Triangle, json)).Message, StringComparison.Ordinal);

@@ -24,6 +24,9 @@
 # Shaders that Assetyard cooked. Their sources are text: .shader.cs and .hlsl
 *.shader binary
 
+# Textures that Assetyard cooked, from images
+*.texture binary
+
 # Sounds
 *.flac binary
 *.mp3 binary
