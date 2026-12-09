@@ -5,25 +5,12 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Shaders loaded from cooked assets, and hot reload.
-/// </summary>
 public sealed unsafe partial class GpuDevice
 {
     private readonly List<GpuGraphicsShader> _assetGraphicsShaders = [];
     private readonly List<GpuComputeShader> _assetComputeShaders = [];
     private readonly List<GpuGraphicsPipeline> _pipelines = [];
 
-    /// <summary>
-    ///     Attempts to load a vertex or fragment shader from the cooked assets, as Assetyard cooks it: a <c>.shader</c> file, with the
-    ///     code for each GPU driver. With hot reload, the shader is reloaded when its asset is cooked again.
-    /// </summary>
-    /// <param name="name">
-    ///     The shader's path relative to <see cref="Assets.Directory" />, without its extension: <c>Shaders/Sprite</c>.
-    /// </param>
-    /// <param name="stage">Which of the shader's stages to load.</param>
-    /// <param name="shader">If successful, the shader; otherwise, <c>null</c>.</param>
-    /// <returns><c>true</c> if the shader was loaded; otherwise, <c>false</c>, and the reason is logged.</returns>
     public bool TryLoadGraphicsShader(
         string name,
         GpuGraphicsShaderStage stage,
@@ -41,15 +28,6 @@ public sealed unsafe partial class GpuDevice
         return true;
     }
 
-    /// <summary>
-    ///     Attempts to load a compute shader from the cooked assets, as Assetyard cooks it: a <c>.shader</c> file, with the code for each
-    ///     GPU driver. With hot reload, the shader is reloaded when its asset is cooked again.
-    /// </summary>
-    /// <param name="name">
-    ///     The shader's path relative to <see cref="Assets.Directory" />, without its extension: <c>Shaders/Particles</c>.
-    /// </param>
-    /// <param name="shader">If successful, the shader; otherwise, <c>null</c>.</param>
-    /// <returns><c>true</c> if the shader was loaded; otherwise, <c>false</c>, and the reason is logged.</returns>
     public bool TryLoadComputeShader(string name, [NotNullWhen(true)] out GpuComputeShader? shader)
     {
         shader = null;
@@ -63,16 +41,6 @@ public sealed unsafe partial class GpuDevice
         return true;
     }
 
-    /// <summary>
-    ///     Attempts to create a vertex or fragment shader from the contents of a <c>.shader</c> file that Assetyard cooked. For libraries
-    ///     that have their shaders in their assembly; games use
-    ///     <see cref="TryLoadGraphicsShader(string, GpuGraphicsShaderStage, out GpuGraphicsShader?)" />.
-    /// </summary>
-    /// <param name="name">What to call the shader when it fails.</param>
-    /// <param name="cookedShader">The file's contents.</param>
-    /// <param name="stage">Which of the shader's stages to create.</param>
-    /// <param name="shader">If successful, the shader; otherwise, <c>null</c>.</param>
-    /// <returns><c>true</c> if the shader was created; otherwise, <c>false</c>, and the reason is logged.</returns>
     public bool TryCreateGraphicsShader(
         string name,
         byte[] cookedShader,
@@ -90,14 +58,6 @@ public sealed unsafe partial class GpuDevice
         return true;
     }
 
-    /// <summary>
-    ///     Attempts to create a compute shader from the contents of a <c>.shader</c> file that Assetyard cooked. For libraries that have their
-    ///     shaders in their assembly; games use <see cref="TryLoadComputeShader(string, out GpuComputeShader?)" />.
-    /// </summary>
-    /// <param name="name">What to call the shader when it fails.</param>
-    /// <param name="cookedShader">The file's contents.</param>
-    /// <param name="shader">If successful, the shader; otherwise, <c>null</c>.</param>
-    /// <returns><c>true</c> if the shader was created; otherwise, <c>false</c>, and the reason is logged.</returns>
     public bool TryCreateComputeShader(
         string name,
         byte[] cookedShader,
@@ -113,10 +73,6 @@ public sealed unsafe partial class GpuDevice
         return true;
     }
 
-    /// <summary>
-    ///     Reloads the shaders and textures whose assets changed, and creates the pipelines that use the shaders again. Called by
-    ///     <see cref="Application" /> at the start of a frame, with the paths of the cooked files that changed.
-    /// </summary>
     internal void ReloadAssets(IReadOnlyList<string> changedPaths)
     {
         foreach (var path in changedPaths)
@@ -156,7 +112,6 @@ public sealed unsafe partial class GpuDevice
             return;
         }
 
-        // All of them or none: a new vertex shader may not fit the old fragment shader
         var graphicsHandles = new List<(IntPtr Handle, int[] UniformSizes)>();
         var computeHandles = new List<(IntPtr Handle, int[] UniformSizes)>();
         if (!TryCreateHandles(name, graphicsShaders, computeShaders.Count, graphicsHandles, computeHandles))
@@ -171,7 +126,6 @@ public sealed unsafe partial class GpuDevice
                 SDL_ReleaseGPUComputePipeline(HandleTyped, (SDL_GPUComputePipeline*)handle);
             }
 
-            // The old shaders and their pipelines keep working
             LogShaderReloadFailed(name);
             return;
         }
@@ -364,7 +318,6 @@ public sealed unsafe partial class GpuDevice
         }
     }
 
-    // A stage of the shader, and its code in a format that this device's driver accepts
     private bool TryGetCode(
         string name,
         ShaderFile file,
@@ -391,10 +344,6 @@ public sealed unsafe partial class GpuDevice
         return true;
     }
 
-    /// <summary>
-    ///     Logs an error when the uniform data that was pushed isn't as large as what's in the shaders' uniform buffers: what the shaders
-    ///     read is then wrong. Once for a pipeline, until it's created again: hot reload can cause it, and fix it.
-    /// </summary>
     internal void CheckUniformSizes(
         GpuGraphicsPipeline pipeline,
         ReadOnlySpan<int> vertexSizes,
@@ -407,9 +356,6 @@ public sealed unsafe partial class GpuDevice
         }
     }
 
-    /// <summary>
-    ///     The same for a compute shader: once, until it's reloaded.
-    /// </summary>
     internal void CheckUniformSizes(GpuComputeShader shader, ReadOnlySpan<int> sizes)
     {
         if (!shader.IsUniformSizeErrorLogged)
@@ -418,10 +364,6 @@ public sealed unsafe partial class GpuDevice
         }
     }
 
-    /// <summary>
-    ///     Gets whether data of <paramref name="pushedSize" /> bytes fits a uniform buffer with <paramref name="size" /> bytes in it. It can
-    ///     also have the padding that makes it a multiple of 16 bytes.
-    /// </summary>
     internal static bool IsUniformSizeRight(int pushedSize, int size)
     {
         return pushedSize == size || pushedSize == (size + 15) / 16 * 16;
@@ -436,7 +378,6 @@ public sealed unsafe partial class GpuDevice
         var isRight = true;
         for (var slot = 0; slot < sizes.Length && slot < pushedSizes.Length; slot++)
         {
-            // 0: the shader doesn't use the slot, or the data was pushed with SDL's own function
             if (sizes[slot] != 0 && pushedSizes[slot] != 0 && !IsUniformSizeRight(pushedSizes[slot], sizes[slot]))
             {
                 LogUniformSizeWrong(assetName ?? "(not an asset)", stage, slot, sizes[slot], pushedSizes[slot]);

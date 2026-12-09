@@ -3,10 +3,6 @@
 
 namespace bottlenoselabs.Assetyard.Models3D.Blender;
 
-/// <summary>
-///     Some of an object's vertices, each with a weight from 0 to 1. Modifiers can be limited to one by its name, and a bone moves the
-///     vertices of the group with its name.
-/// </summary>
 public sealed class VertexGroup
 {
     private readonly MeshObject _owner;
@@ -17,16 +13,10 @@ public sealed class VertexGroup
         Name = name;
     }
 
-    /// <summary>
-    ///     Gets the group's name, unique in its object.
-    /// </summary>
     public string Name { get; }
 
     internal SortedDictionary<int, float> Weights { get; } = [];
 
-    /// <summary>
-    ///     Sets the weight of a vertex.
-    /// </summary>
     public void SetWeight(int vertex, float weight)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(vertex);

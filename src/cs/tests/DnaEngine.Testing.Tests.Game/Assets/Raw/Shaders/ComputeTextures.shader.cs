@@ -1,7 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Reads and writes textures, together with storage buffers, which share their registers. TextureTests compares them with the CPU
 #:project ../../../../../production/Assetyard/Assetyard.Shaders/Assetyard.Shaders.csproj
 #:property OutputType=Library
 #:include ../../../ComputeTextureUniforms.cs
@@ -10,7 +9,6 @@ using System.Numerics;
 using bottlenoselabs.Assetyard.Shaders;
 using bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
-// The unused ones are here to test that the storage buffers still have the right registers
 #pragma warning disable CS9113
 internal sealed class ComputeTexturesShader(
     [ComputeUniforms] ComputeTextureUniforms uniforms,
@@ -29,7 +27,6 @@ internal sealed class ComputeTexturesShader(
     [ThreadsPerGroup(ComputeTextureUniforms.ThreadsX, ComputeTextureUniforms.ThreadsY)]
     public void ComputeMain([ThreadId] UInt2 id)
     {
-        // There are more threads than pixels, as groups are whole
         if (id.X >= uniforms.Size.X || id.Y >= uniforms.Size.Y)
         {
             return;
@@ -38,7 +35,6 @@ internal sealed class ComputeTexturesShader(
         var pixelCenter = new Vector2(id.X, id.Y) + new Vector2(0.5f);
         var texCoord = pixelCenter / uniforms.Size;
 
-        // The size is that of TexturePixels.cs
         var pixelPosition = new UInt2(id.X % 3, id.Y % 2);
         var pixel = pixels.Read(pixelPosition);
         var tint = tints[id.Y] * pixel;

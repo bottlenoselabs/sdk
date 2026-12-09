@@ -1,7 +1,5 @@
 <Project>
 
-  <!-- Imported by the model scripts that use this package. CA2266 wants single-file C# apps to start with #!, to run them as commands;
-       Assetyard runs these -->
   <PropertyGroup>
     <NoWarn>$(NoWarn);CA2266</NoWarn>
   </PropertyGroup>

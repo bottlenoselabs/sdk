@@ -7,9 +7,6 @@ using System.Text;
 
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf.Tests;
 
-/// <summary>
-///     Reading .glb files: two that Assetyard cooked from src/cs/tests/Assetyard/Models, and small ones made here.
-/// </summary>
 public sealed class GltfReaderTests
 {
     private static readonly Vector3[] Triangle = [Vector3.Zero, Vector3.UnitX, Vector3.UnitY];
@@ -26,11 +23,9 @@ public sealed class GltfReaderTests
         Assert.Equal(92 * 3, part.IndexCount);
         Assert.Empty(model.Ignored);
 
-        // 1 by 1 by 1, on the ground. Up is Z in Blender, and Y here
         AssertClose(new Vector3(-0.5f, 0, -0.5f), model.BoundsMin);
         AssertClose(new Vector3(0.5f, 1, 0.5f), model.BoundsMax);
 
-        // Faces are counterclockwise, the way their normals say
         for (var i = 0; i < model.Indices.Length; i += 3)
         {
             var (a, b, c) = (model.Vertices[model.Indices[i]], model.Vertices[model.Indices[i + 1]], model.Vertices[model.Indices[i + 2]]);
@@ -62,13 +57,11 @@ public sealed class GltfReaderTests
         Assert.Equal(("Checks", (64, 64)), GetImage("Jpeg"));
         Assert.Equal(("Holes", (32, 32)), GetImage("Holes"));
 
-        // Blender's Closest and Linear
         Assert.Equal(GpuSamplerFilterMode.Nearest, materials["Jpeg"].Sources.BaseColor!.Sampler.Magnification);
         Assert.Equal(GltfReader.DefaultSampler, materials["Png"].Sources.BaseColor!.Sampler);
         Assert.Equal((GpuModelAlphaMode.Opaque, GpuModelAlphaMode.Mask), (materials["Png"].AlphaMode, materials["Holes"].AlphaMode));
         Assert.Null(materials["Png"].Sources.Normal);
 
-        // The top of a texture is at 0, and Y is up in the model
         Assert.All(
             model.Indices.Select(index => model.Vertices[index]),
             vertex => Assert.Equal(1 - vertex.Position.Y, vertex.TexCoord.Y, 0.001f));
@@ -103,7 +96,6 @@ public sealed class GltfReaderTests
         Assert.Equal((GpuSamplerAddressMode.ClampToEdge, GpuSamplerAddressMode.MirroredRepeat), (sampler.AddressU, sampler.AddressV));
         Assert.Equal((GpuSamplerFilterMode.Linear, false), (sampler.Minification, sampler.HasMipmaps));
 
-        // Those that would look wrong are left out, and say so
         Assert.Null(material.Sources.MetallicRoughness ?? material.Sources.Occlusion ?? material.Sources.Emissive);
         Assert.Equal(3, model.Ignored.Length);
     }
@@ -111,7 +103,6 @@ public sealed class GltfReaderTests
     [Fact]
     public void ReadsTexturesThatAssetyardCompressed()
     {
-        // As ModelTextures in Assetyard writes them: the extension's image, which is a cooked texture, in place of the texture's own
         var model = Read(Triangle, """
             "nodes": [{ "mesh": 0 }],
             "materials": [{ "pbrMetallicRoughness": { "baseColorTexture": { "index": 0 } }, "normalTexture": { "index": 1 } }],
@@ -145,7 +136,6 @@ public sealed class GltfReaderTests
               { "name": "Child", "mesh": 0, "translation": [1, 0, 0], "scale": [2, 2, 2] }
             ]
             """);
-        // The child's (1, 0, 0) is scaled to 2, moved to 3, turned a quarter to (0, 3), and moved to (10, 3)
         AssertClose(new Vector3(10, 3, 0), Vector3.Transform(Vector3.UnitX, Assert.Single(model.Parts).Transform));
     }
 
@@ -176,7 +166,6 @@ public sealed class GltfReaderTests
     [Fact]
     public void ReadsSparseMorphTargets()
     {
-        // Only the last corner moves, by (0, 0, 1). The first object has half of that, as its mesh says, and the second all of it
         Vector3[] numbers = [.. Triangle, Vector3.UnitZ];
         byte[] binary = [.. MemoryMarshal.AsBytes(numbers.AsSpan()), 2, 0];
         var model = ReadFile(binary, """
@@ -202,7 +191,6 @@ public sealed class GltfReaderTests
         var offsets = new GpuModelMorphOffset[model.MorphOffsetCount];
         pose.GetMorphOffsets(offsets);
         Assert.Equal([0, 0, 0, 0.5f, 0, 0, 1], offsets.Select(offset => offset.Position.Z));
-        // The triangle has no normals, so they're those of its flat face, which tilts
         AssertClose(Vector3.Normalize(new Vector3(0, -1, 1)), model.Vertices[0].Normal + offsets[4].Normal);
 
         Assert.False(pose.TrySetMorphTarget("Down", 1));
@@ -214,8 +202,6 @@ public sealed class GltfReaderTests
     [Fact]
     public void ReadsLevelsOfDetail()
     {
-        // A square, and a level of detail of one of its triangles, a quarter from it. One object is twice as large, so its error is
-        // too; and the other is mirrored, so its triangles are turned around
         var binary = MakeSquare([0, 1, 2]);
         var json = """
             "bufferViews": [
@@ -246,7 +232,6 @@ public sealed class GltfReaderTests
         AssertClose(new Vector3(2, 2, 0), model.Parts[0].BoundsMax);
         AssertClose(new Vector3(-1, 0, 0), model.Parts[1].BoundsMin);
 
-        // An error that isn't one, and a vertex that the square doesn't have
         Assert.Throws<InvalidDataException>(() => ReadFile(binary, json.Replace("0.25", "-1", StringComparison.Ordinal)));
         Assert.Throws<InvalidDataException>(() => ReadFile(MakeSquare([0, 1, 4]), json));
     }
@@ -256,8 +241,6 @@ public sealed class GltfReaderTests
     [InlineData("EXT_meshopt_compression")]
     public void ReadsCompressedMeshes(string extension)
     {
-        // The square's triangles compressed: three new vertices, from the table, and the last edge with a new vertex. The buffer view is
-        // where they'd be decompressed to, in a buffer without bytes
         byte[] triangles = [0xe1, 0xf0, 0x00, .. new byte[16]];
         var binary = MakeSquare([])[..96].Concat(triangles).ToArray();
         var json = $$"""
@@ -280,7 +263,6 @@ public sealed class GltfReaderTests
         Assert.Empty(model.Ignored);
         Assert.Equal([0u, 1, 2, 0, 2, 3], model.Indices);
 
-        // Damaged: the first triangle has an edge from before it
         binary[97] = 0x10;
         Assert.Contains("compressed buffer view", Assert.Throws<InvalidDataException>(() => ReadFile(binary, json, fallbackBuffer)).Message, StringComparison.Ordinal);
     }
@@ -305,16 +287,14 @@ public sealed class GltfReaderTests
     {
         Assert.Throws<InvalidDataException>(() => GltfReader.Read("not a model"u8.ToArray()));
 
-        // Cut off, or with any one byte changed: either still a model, or an error that TryLoadModel logs
         var file = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Models", name));
-#pragma warning disable CA5394 // Not for security: the same bytes each time
+#pragma warning disable CA5394
         var random = new Random(1);
         for (var i = 0; i < 3000; i++)
         {
             var damaged = i % 3 == 0 ? file[..random.Next(file.Length)] : [.. file];
             if (damaged.Length == file.Length)
             {
-                // Mostly in the JSON, at the start
                 damaged[random.Next(i % 3 == 1 ? 5000 : file.Length)] = (byte)random.Next(256);
             }
 #pragma warning restore CA5394
@@ -325,7 +305,6 @@ public sealed class GltfReaderTests
                 Assert.All(model.Indices, index => Assert.True(index < model.Vertices.Length));
                 Assert.All(model.Vertices, vertex => Assert.True(vertex.Joints.X < model.Joints.Length && vertex.Joints.W < model.Joints.Length));
 
-                // What was read can be played too
                 var pose = new GltfPose(model);
                 foreach (var animation in model.Animations)
                 {
@@ -348,7 +327,6 @@ public sealed class GltfReaderTests
         Assert.True(Vector3.Distance(expected, actual) < 0.001f, $"Expected {expected}, got {actual}");
     }
 
-    // A .glb file with one mesh of these positions, and json for the rest
     private static GltfModel Read(Vector3[] positions, string json)
     {
         var binary = MemoryMarshal.AsBytes(positions.AsSpan()).ToArray();
@@ -360,7 +338,6 @@ public sealed class GltfReaderTests
             """);
     }
 
-    // The positions and normals of a square of two triangles, facing Z, and other indices after them
     private static byte[] MakeSquare(uint[] moreIndices)
     {
         Vector3[] positions = [Vector3.Zero, Vector3.UnitX, new(1, 1, 0), Vector3.UnitY];

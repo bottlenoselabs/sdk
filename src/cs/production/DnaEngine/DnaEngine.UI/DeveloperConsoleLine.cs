@@ -5,11 +5,8 @@ using System.Text;
 
 namespace bottlenoselabs.DnaEngine.UI;
 
-// The line that's typed in the developer menu's console: editing it, going back to the lines that ran before, and completing a command's
-// name or an argument with Tab. What's under the line, the hint, changes only when the line does, so drawing it each frame makes no garbage
 internal sealed class DeveloperConsoleLine
 {
-    // How many lines that ran are kept, and how many candidates the hint shows
     private const int HistoryCapacity = 100;
     private const int ShownCandidateCount = 12;
 
@@ -21,11 +18,9 @@ internal sealed class DeveloperConsoleLine
     private char[] _characters = new char[64];
     private int _length;
 
-    // Which line of the history is shown, or the history's count for the one that's typed, which is kept while the others are shown
     private int _historyIndex;
     private string _typed = string.Empty;
 
-    // Tab completes the word from where it starts, first as far as all the candidates go, then to each of them in turn
     private bool _isCompleting;
     private int _completionIndex = -1;
     private int _completionStart;
@@ -37,35 +32,16 @@ internal sealed class DeveloperConsoleLine
         UpdateHint();
     }
 
-    /// <summary>
-    ///     Gets what's typed.
-    /// </summary>
     public ReadOnlySpan<char> Text => _characters.AsSpan(0, _length);
 
-    /// <summary>
-    ///     Gets where the caret is: before the character at this index.
-    /// </summary>
     public int Caret { get; private set; }
 
-    /// <summary>
-    ///     Gets what's under the line: the candidates of Tab, or how the command that's typed is written and what it does.
-    /// </summary>
     public string Hint { get; private set; } = EmptyHint;
 
-    /// <summary>
-    ///     Gets a value indicating whether the hint says why the line can't run, such as a command that isn't there.
-    /// </summary>
     public bool IsHintAProblem { get; private set; }
 
-    /// <summary>
-    ///     Gets the lines that ran, from the oldest.
-    /// </summary>
     public IReadOnlyList<string> History => _history;
 
-    /// <summary>
-    ///     Changes what's typed, with the caret at its end.
-    /// </summary>
-    /// <param name="text">What's typed now.</param>
     public void SetText(ReadOnlySpan<char> text)
     {
         _length = 0;
@@ -74,10 +50,6 @@ internal sealed class DeveloperConsoleLine
         Changed();
     }
 
-    /// <summary>
-    ///     Types at the caret. Lines end where a new line or a tab is, as only one line is typed.
-    /// </summary>
-    /// <param name="text">What's typed, such as what the keyboard wrote, or what's pasted.</param>
     public void Insert(ReadOnlySpan<char> text)
     {
         var end = text.IndexOfAny('\r', '\n');
@@ -85,31 +57,18 @@ internal sealed class DeveloperConsoleLine
         Changed();
     }
 
-    /// <summary>
-    ///     Deletes what's before the caret: a character, or a word.
-    /// </summary>
-    /// <param name="isWord">Whether to delete the word, and the spaces after it.</param>
     public void DeleteBackward(bool isWord)
     {
         var start = isWord ? FindWordBefore(Caret) : PreviousCharacter(Caret);
         Delete(start, Caret);
     }
 
-    /// <summary>
-    ///     Deletes what's after the caret: a character, or a word.
-    /// </summary>
-    /// <param name="isWord">Whether to delete the spaces and the word after the caret.</param>
     public void DeleteForward(bool isWord)
     {
         var end = isWord ? FindWordAfter(Caret) : NextCharacter(Caret);
         Delete(Caret, end);
     }
 
-    /// <summary>
-    ///     Moves the caret by a character or a word.
-    /// </summary>
-    /// <param name="direction">-1 to the left, 1 to the right.</param>
-    /// <param name="isWord">Whether to move by a word.</param>
     public void MoveCaret(int direction, bool isWord)
     {
         Caret = direction < 0
@@ -118,20 +77,12 @@ internal sealed class DeveloperConsoleLine
         StopCompleting();
     }
 
-    /// <summary>
-    ///     Moves the caret to the start or the end of the line.
-    /// </summary>
-    /// <param name="isEnd">Whether to the end.</param>
     public void MoveCaretTo(bool isEnd)
     {
         Caret = isEnd ? _length : 0;
         StopCompleting();
     }
 
-    /// <summary>
-    ///     Shows the line that ran before the one that's shown, or after it, from the history. After the newest is what was typed.
-    /// </summary>
-    /// <param name="direction">-1 for an older one, 1 for a newer one.</param>
     public void ShowHistory(int direction)
     {
         var index = Math.Clamp(_historyIndex + direction, 0, _history.Count);
@@ -153,10 +104,6 @@ internal sealed class DeveloperConsoleLine
         Changed(isHistoryKept: true);
     }
 
-    /// <summary>
-    ///     Takes the line to run it: it's added to the history, unless it's the same as the newest there, and the line is empty after.
-    /// </summary>
-    /// <returns>The line, or an empty string if nothing but spaces is typed.</returns>
     public string Submit()
     {
         var line = Text.Trim().ToString();
@@ -178,12 +125,6 @@ internal sealed class DeveloperConsoleLine
         return line;
     }
 
-    /// <summary>
-    ///     Completes the word at the caret, such as a command's name, or an argument that can only be a few things, such as an enum's
-    ///     names. The first time, it goes as far as all the candidates go; then each time to the next of them, or the one before.
-    /// </summary>
-    /// <param name="isBackward">Whether to go to the candidate before, as Shift+Tab does.</param>
-    /// <returns><c>true</c> if there was something to complete; otherwise, <c>false</c>.</returns>
     public bool Complete(bool isBackward)
     {
         if (_isCompleting && _candidates.Count > 0)
@@ -226,7 +167,6 @@ internal sealed class DeveloperConsoleLine
         _completionStart = word.Start;
         if (_candidates.Count == 1)
         {
-            // Done: what's typed next is the next word
             ReplaceWord(_candidates[0]);
             if (Caret == _length || _characters[Caret] != ' ')
             {
@@ -254,9 +194,6 @@ internal sealed class DeveloperConsoleLine
         return true;
     }
 
-    /// <summary>
-    ///     Updates the hint if the commands changed, such as when one is added.
-    /// </summary>
     public void Refresh()
     {
         if (_commandsVersion != _commands.Version)
@@ -265,8 +202,6 @@ internal sealed class DeveloperConsoleLine
         }
     }
 
-    // Where the word at the caret starts, and how many words are before it, as Commands splits a line into words: between spaces, or
-    // between quotes with what's in them
     internal static (int Start, int Index, bool IsQuoted) FindWord(ReadOnlySpan<char> text, int caret)
     {
         var index = 0;
@@ -372,7 +307,6 @@ internal sealed class DeveloperConsoleLine
         _length += text.Length;
         Caret += text.Length;
 
-        // A tab is a space, so that a line's words are as Commands splits them
         _characters.AsSpan(Caret - text.Length, text.Length).Replace('\t', ' ');
     }
 
@@ -389,7 +323,6 @@ internal sealed class DeveloperConsoleLine
         Changed();
     }
 
-    // A character is one or two chars: those of an emoji, for example, go together
     private int PreviousCharacter(int index)
     {
         if (index == 0)
@@ -410,7 +343,6 @@ internal sealed class DeveloperConsoleLine
         return index + 1 < _length && char.IsHighSurrogate(_characters[index]) && char.IsLowSurrogate(_characters[index + 1]) ? index + 2 : index + 1;
     }
 
-    // To the start of the word before, past the spaces after it
     private int FindWordBefore(int index)
     {
         while (index > 0 && _characters[index - 1] == ' ')
@@ -426,7 +358,6 @@ internal sealed class DeveloperConsoleLine
         return index;
     }
 
-    // To the end of the word after, past the spaces before it
     private int FindWordAfter(int index)
     {
         while (index < _length && _characters[index] == ' ')
@@ -499,7 +430,6 @@ internal sealed class DeveloperConsoleLine
             return;
         }
 
-        // The commands it could be, while their name is typed
         var count = 0;
         var names = new StringBuilder();
         foreach (var candidate in _commands)

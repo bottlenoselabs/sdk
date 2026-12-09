@@ -5,12 +5,11 @@ using System.Numerics;
 
 namespace bottlenoselabs.DnaEngine.Editor;
 
-// Looks at the middle of a model from around it, as near as makes all of it visible until the user zooms
 internal sealed class OrbitCamera
 {
     private const float FieldOfView = 0.8f;
     private const float RadiansPerUnit = 0.01f;
-    private const float MaximumPitch = 1.55f; // Just under a quarter turn: straight above, there's no up
+    private const float MaximumPitch = 1.55f;
 
     public float Yaw { get; private set; }
 
@@ -30,7 +29,6 @@ internal sealed class OrbitCamera
         Zoom = 1;
     }
 
-    // The model follows the mouse: dragging right turns its front to the right
     public void Turn(Vector2 drag)
     {
         Yaw = MathF.IEEERemainder(Yaw - (drag.X * RadiansPerUnit), MathF.Tau);
@@ -48,7 +46,6 @@ internal sealed class OrbitCamera
         float aspectRatio)
     {
         var direction = new Vector3(MathF.Sin(Yaw) * MathF.Cos(Pitch), MathF.Sin(Pitch), MathF.Cos(Yaw) * MathF.Cos(Pitch));
-        // A tall image shows less to the sides than up and down
         var halfAngle = MathF.Atan(MathF.Tan(FieldOfView / 2) * Math.Min(aspectRatio, 1));
         return GetCenter(boundsMin, boundsMax) + (direction * (GetRadius(boundsMin, boundsMax) / MathF.Sin(halfAngle) / Zoom));
     }
@@ -62,7 +59,6 @@ internal sealed class OrbitCamera
         var radius = GetRadius(boundsMin, boundsMax);
         var position = GetPosition(boundsMin, boundsMax, aspectRatio);
         var distance = Vector3.Distance(position, center);
-        // Animations can go outside of the bounds, which are of the model at rest
         var near = Math.Max(distance - (radius * 3), distance * 0.01f);
         return Matrix4x4.CreateLookAt(position, center, Vector3.UnitY) *
                Matrix4x4.CreatePerspectiveFieldOfView(FieldOfView, aspectRatio, near, distance + (radius * 3));

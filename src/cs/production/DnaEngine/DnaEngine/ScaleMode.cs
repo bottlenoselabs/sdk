@@ -3,29 +3,14 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Defines surface scale modes.
-/// </summary>
 [PublicAPI]
 public enum ScaleMode
 {
-    /// <summary>
-    ///     Invalid.
-    /// </summary>
     Invalid = -1,
 
-    /// <summary>
-    ///     Nearest pixel sampling.
-    /// </summary>
     Nearest = 0,
 
-    /// <summary>
-    ///     Linear filtering.
-    /// </summary>
     Linear = 1,
 
-    /// <summary>
-    ///     Nearest pixel sampling with improved scaling for pixel art.
-    /// </summary>
     PixelArt = 2
 }

@@ -5,7 +5,6 @@ using System.Numerics;
 
 namespace bottlenoselabs.DnaEngine.ImGui;
 
-// Draws what ImGui made of a frame, with the GPU API
 internal sealed unsafe class ImGuiRenderer : IDisposable
 {
     private readonly GpuDevice _device;
@@ -41,7 +40,6 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
         return false;
     }
 
-    // For this frame only, so nothing is kept of a texture that the game replaces or disposes
     public ulong AddGameTexture(GpuTexture texture)
     {
         foreach (var (id, gameTexture) in _gameTextures)
@@ -68,7 +66,6 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
         GpuTexture target,
         GpuRenderTargetLoadOperation loadOperation)
     {
-        // The textures even when there's nothing to draw: ImGui waits for them
         if (!TryUpdateTextures(drawData, commandBuffer) ||
             (drawData->TotalVtxCount > 0 && !TryUploadBuffers(drawData, commandBuffer)))
         {
@@ -150,13 +147,11 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
         int firstVertex,
         int firstIndex)
     {
-        // Callbacks draw something of their own with the native API, which this can't offer them
         if (command->UserCallback.Pointer != null || !TryGetTexture(ImDrawCmd_GetTexID(command), out var texture))
         {
             return;
         }
 
-        // The part of the target to draw in. SDL doesn't accept one that's partly outside
         var clip = command->ClipRect;
         var size = new Vector2(target.Width, target.Height);
         var minimum = Vector2.Clamp((new Vector2(clip.X, clip.Y) - displayPosition) * pixelsPerUnit, Vector2.Zero, size);
@@ -194,7 +189,6 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
             return false;
         }
 
-        // Cycled: the GPU can still be drawing the previous frame with what the buffers had
         var vertexSize = drawData->TotalVtxCount * sizeof(ImGuiVertex);
         var indexSize = drawData->TotalIdxCount * sizeof(ushort);
         var data = _transferBuffer!.MapAsSpan(true);
@@ -232,7 +226,6 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
         _indexBuffer = null;
         _vertexBuffer = null;
 
-        // More than needed now, so that opening one more window doesn't make new buffers every time
         _vertexCapacity = Math.Max(vertexCount + (vertexCount / 2), 4096);
         _indexCapacity = Math.Max(indexCount + (indexCount / 2), 8192);
         return _device.TryCreateDataBuffer<ImGuiVertex>(_vertexCapacity, out _vertexBuffer, "ImGui vertices") &&
@@ -241,7 +234,6 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
                    (_vertexCapacity * sizeof(ImGuiVertex)) + (_indexCapacity * sizeof(ushort)), out _transferBuffer);
     }
 
-    // ImGui's fonts: it adds letters as they're first shown, and makes a bigger texture when they no longer fit
     private bool TryUpdateTextures(ImDrawData* drawData, GpuCommandBuffer commandBuffer)
     {
         if (drawData->Textures == null)
@@ -300,14 +292,12 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
             ImTextureData_SetTexID(data, _lastTextureId);
         }
 
-        // All of it, not only what changed: that's rare, and happens when text is shown for the first time
         var size = ImTextureData_GetSizeInBytes(data);
         if (!_device.TryCreateUploadTransferBuffer(size, out var transferBuffer))
         {
             return false;
         }
 
-        // SDL keeps the buffer until the GPU has copied it
         using (transferBuffer)
         {
             new ReadOnlySpan<byte>(ImTextureData_GetPixels(data), size).CopyTo(transferBuffer.MapAsSpan());

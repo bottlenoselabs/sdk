@@ -6,11 +6,6 @@ using System.Text.Json;
 
 namespace bottlenoselabs.Assetyard;
 
-/// <summary>
-///     Cooks 3D models with Blender: <c>&lt;name&gt;.blend</c>, or <c>&lt;name&gt;.model.cs</c>, a C# script that describes
-///     the model with bottlenoselabs.Assetyard.Models3D.Blender, to <c>&lt;name&gt;.glb</c> (binary glTF), with its textures compressed
-///     by <see cref="ModelTextures" />, and its meshes optimized and compressed by <see cref="ModelMeshes" />.
-/// </summary>
 internal static class ModelCooker
 {
     private const string BlendExtension = ".blend";
@@ -18,47 +13,29 @@ internal static class ModelCooker
     private const string CodeExtension = ".cs";
     private const string CookedExtension = ".glb";
 
-    // Starts each line of an error that's for the user; see Blender/cook_model.py
     private const string ErrorPrefix = "ASSETYARD: ";
 
-    // One script at a time: the .NET SDK compiles several about as fast one by one, and scripts that use the same project can't build
-    // it at the same time
     private static readonly Lock ScriptLock = new();
 
-    // The full paths of the textures each script used when it last ran, to cook it again when one changes
     private static readonly ConcurrentDictionary<string, HashSet<string>> ScriptTextures = new(StringComparer.OrdinalIgnoreCase);
 
-    // Each Blender takes hundreds of megabytes and uses several cores itself, so not one per core
     private static readonly SemaphoreSlim BlenderSlots = new(Math.Clamp(Environment.ProcessorCount / 2, 1, 4));
 
-    /// <summary>
-    ///     Gets whether <paramref name="path" /> is a model: a .blend file, or a .model.cs script.
-    /// </summary>
     public static bool IsModel(string path)
     {
         return !AssetProject.IsHidden(path) && (HasExtension(path, BlendExtension) || IsScript(path));
     }
 
-    /// <summary>
-    ///     Gets whether <paramref name="path" /> is a .model.cs script.
-    /// </summary>
     public static bool IsScript(string path)
     {
         return !AssetProject.IsHidden(path) && HasExtension(path, ScriptExtension);
     }
 
-    /// <summary>
-    ///     Gets whether <paramref name="path" /> is C# that model scripts and shaders include, so it isn't cooked itself.
-    /// </summary>
     public static bool IsInclude(string path)
     {
         return !AssetProject.IsHidden(path) && HasExtension(path, CodeExtension) && !IsScript(path) && !ShaderCooker.IsCSharp(path);
     }
 
-    /// <summary>
-    ///     Gets whether <paramref name="path" /> is a file Blender leaves next to the real ones, which is never an asset: a backup
-    ///     (Crate.blend1) or a half-saved file (Crate.blend@).
-    /// </summary>
     public static bool IsLeftover(string path)
     {
         var extension = Path.GetExtension(path);
@@ -67,11 +44,6 @@ internal static class ModelCooker
                extension[BlendExtension.Length..].All(character => char.IsAsciiDigit(character) || character == '@');
     }
 
-    /// <summary>
-    ///     Cooks a model. Returns true when it cooked, false when it failed, after logging why and leaving the previous cooked file
-    ///     as it was, and null when it cooked to the same file as before, which isn't written again, so a running game doesn't
-    ///     reload it.
-    /// </summary>
     public static bool? Cook(AssetProject project, string rawPath)
     {
         Log.Cooking(project, rawPath);
@@ -92,7 +64,6 @@ internal static class ModelCooker
             return false;
         }
 
-        // The exporter only writes files that end with .glb, so not straight to a temporary file in Assets/Cooked
         var temporaryFolder = Directory.CreateTempSubdirectory("assetyard-");
         try
         {
@@ -110,9 +81,7 @@ internal static class ModelCooker
             string[] arguments =
             [
                 "--background",
-                // The same result on every computer: none of the user's preferences and add-ons
                 "--factory-startup",
-                // Scripts inside .blend files don't run
                 "--disable-autoexec",
                 "--python-exit-code", "1",
                 "--python", Path.Combine(AppContext.BaseDirectory, "Blender", "cook_model.py"),
@@ -137,7 +106,6 @@ internal static class ModelCooker
                 return false;
             }
 
-            // Textures first: they move the buffer views, which compressed meshes can't have
             var warnings = new List<string>();
             var glb = ModelTextures.Compress(File.ReadAllBytes(glbPath), warnings, out var error);
             glb = glb == null ? null : ModelMeshes.Optimize(glb, warnings, out error);
@@ -155,17 +123,11 @@ internal static class ModelCooker
         }
     }
 
-    /// <summary>
-    ///     Gets the scripts that used a texture when they last ran, whether it was there or not.
-    /// </summary>
     public static List<string> GetScriptsWithTexture(string path)
     {
         return ScriptTextures.Where(item => item.Value.Contains(path) && File.Exists(item.Key)).Select(item => item.Key).ToList();
     }
 
-    /// <summary>
-    ///     Deletes a model's cooked file, after its raw file was deleted or renamed.
-    /// </summary>
     public static void DeleteCooked(AssetProject project, string rawPath)
     {
         var cookedPath = CookedPath(project, rawPath);
@@ -176,16 +138,12 @@ internal static class ModelCooker
         }
     }
 
-    // Runs a .model.cs script, a single-file C# app, which writes the model it describes to jsonPath (Model.Save)
     private static bool RunScript(
         AssetProject project,
         string rawPath,
         string jsonPath)
     {
-        // The .NET CLI that runs Assetyard, when it does
         var dotnet = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH");
-        // --file: a game's .csproj can be in the same folder, and is never what to run. Single-file apps are set up to publish with
-        // NativeAOT, which downloads its compiler, and scripts are never published
         string[] arguments = ["run", "--file", rawPath, "--property:PublishAot=false"];
         var environment = new Dictionary<string, string> { ["ASSETYARD_MODEL_OUTPUT"] = jsonPath };
         bool isSuccess;
@@ -198,14 +156,12 @@ internal static class ModelCooker
 
         if (!isSuccess)
         {
-            // The compiler's errors are in the output, with their file and line; an exception is in the errors
             var lines = SplitLines(output).Concat(SplitLines(errors)).ToList();
             var compilerErrors = lines.Where(line => line.Contains(": error ", StringComparison.Ordinal)).Distinct().ToList();
             Log.Failed(project, rawPath, Indent(compilerErrors.Count > 0 ? compilerErrors : lines));
             return false;
         }
 
-        // What the script writes to the console, and the compiler's warnings
         if (!string.IsNullOrWhiteSpace(output))
         {
             Log.Info($"{project.Relative(rawPath)}:\n{Indent(SplitLines(output))}");
@@ -248,7 +204,6 @@ internal static class ModelCooker
         var cookedPath = CookedPath(project, rawPath);
         if (File.Exists(cookedPath) && File.ReadAllBytes(cookedPath).AsSpan().SequenceEqual(glb))
         {
-            // Said anyway: after an error, it's how the user knows the model cooks again
             Log.Unchanged(project, rawPath);
             return null;
         }
@@ -276,7 +231,6 @@ internal static class ModelCooker
         return path.EndsWith(extension, StringComparison.OrdinalIgnoreCase);
     }
 
-    // The lines cook_model.py wrote for the user; everything, when Blender failed before or outside of it
     private static string CleanErrors(string errors)
     {
         var lines = SplitLines(errors);

@@ -7,13 +7,8 @@ using Microsoft.CodeAnalysis.Operations;
 
 namespace bottlenoselabs.Assetyard.Shaders.Analyzers;
 
-/// <summary>
-///     The code in a shader's functions, from Roslyn's operations: the statements and expressions after the compiler worked out what they
-///     mean, with each conversion that C# does by itself.
-/// </summary>
 internal sealed partial class ShaderTranslator
 {
-    // HLSL's keywords and functions that a C# variable could be called, as a whole line of HLSL could mean something else then
     private static readonly HashSet<string> ReservedNames = new(
         """
         abs all any asfloat asint asm asuint atan bool buffer cbuffer centroid clamp clip column_major compile cos cross ddx ddy degrees
@@ -26,7 +21,6 @@ internal sealed partial class ShaderTranslator
         """.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries),
         StringComparer.Ordinal);
 
-    // The functions of .NET that are one function in HLSL. Those of Shader have [Hlsl]
     private static readonly Dictionary<string, string> MathFunctions = new(StringComparer.Ordinal)
     {
         ["Abs"] = "abs",
@@ -69,10 +63,8 @@ internal sealed partial class ShaderTranslator
         ["Truncate"] = "trunc"
     };
 
-    // What a method of a struct calls the struct. It's in ReservedNames, so nothing else has this name
     private const string Self = "self";
 
-    // Where in a storage buffer a statement writes. It's in ReservedNames too
     private const string StorageAddress = "storage_address";
 
     private const string Discard = "Discard";
@@ -93,7 +85,6 @@ internal sealed partial class ShaderTranslator
         return EscapeName(symbol.Name);
     }
 
-    // xyz for XYZ
     private static string GetSwizzle(string name)
     {
         return string.Concat(name.Select(char.ToLowerInvariant));
@@ -152,7 +143,6 @@ internal sealed partial class ShaderTranslator
             case bool boolean:
                 return boolean ? "true" : "false";
 
-            // The smallest one isn't a literal in HLSL: the minus isn't part of the number
             case int.MinValue:
                 return "(-2147483647 - 1)";
 
@@ -181,7 +171,6 @@ internal sealed partial class ShaderTranslator
         _uses.Add(method, []);
         var syntax = method.DeclaringSyntaxReferences[0].GetSyntax();
         var operation = _compilation.GetSemanticModel(syntax.SyntaxTree).GetOperation(syntax);
-        // A property like `float Area => ...` only has a block
         var block = operation is IMethodBodyOperation body ? body.BlockBody ?? body.ExpressionBody : operation as IBlockOperation;
         if (operation == null || block == null)
         {
@@ -203,7 +192,6 @@ internal sealed partial class ShaderTranslator
         }
     }
 
-    // The HLSL compiler's errors are for lines of the C# with this
     private void AddLine(IOperation operation, string line)
     {
         var position = operation.Syntax.GetLocation().GetLineSpan();
@@ -229,7 +217,6 @@ internal sealed partial class ShaderTranslator
     {
         switch (operation)
         {
-            // Braces, because C# can have the same name in two blocks that follow each other
             case IBlockOperation block when block.Syntax.Parent is { } parent && parent.IsKind(Microsoft.CodeAnalysis.CSharp.SyntaxKind.Block):
                 AddLine("{");
                 _indentation++;
@@ -309,7 +296,6 @@ internal sealed partial class ShaderTranslator
                 AddLine(operation, "continue;");
                 break;
 
-            // C# adds the last one at the end of a function that returns nothing
             case IReturnOperation { ReturnedValue: null }:
                 AddLine("return;");
                 break;
@@ -334,7 +320,6 @@ internal sealed partial class ShaderTranslator
             var local = declarator.Symbol;
             if (local.IsConst)
             {
-                // Where it's used, it's its value
                 continue;
             }
 
@@ -356,7 +341,6 @@ internal sealed partial class ShaderTranslator
             : TryGetTypeName(type) ?? throw Error(GetTypeErrorKind(type), operation, GetTypeError(type));
     }
 
-    // In parentheses when it has operators, so the order is always that of C#
     private string GetExpression(IOperation operation)
     {
         if (operation.ConstantValue is { HasValue: true } constant)
@@ -378,7 +362,6 @@ internal sealed partial class ShaderTranslator
             case ILocalReferenceOperation local:
                 return GetLocalName(local.Local);
 
-            // GetResource is for where one can be
             case IParameterReferenceOperation parameter when IsResource(parameter.Parameter.Type):
                 throw Error(Diagnostics.ResourceAsValue, parameter, GetTypeError(parameter.Parameter.Type));
 
@@ -427,11 +410,9 @@ internal sealed partial class ShaderTranslator
                 GetTypeName(condition.Type, condition);
                 return $"({GetExpression(condition.Condition)} ? {GetExpression(condition.WhenTrue)} : {GetExpression(condition.WhenFalse)})";
 
-            // HLSL would give a value to both sides in another order than C#, so only as a statement
             case ISimpleAssignmentOperation { IsRef: false, Parent: IExpressionStatementOperation or IForLoopOperation } assignment:
                 return $"{GetTarget(assignment.Target)} = {GetExpression(assignment.Value)}";
 
-            // In HLSL, * multiplies each of the values on its own
             case ICompoundAssignmentOperation { OperatorKind: BinaryOperatorKind.Multiply, Parent: IExpressionStatementOperation or IForLoopOperation } assignment
                 when IsMatrix(assignment.Target.Type) && IsMatrix(assignment.Value.Type):
                 var matrix = GetTarget(assignment.Target);
@@ -449,7 +430,6 @@ internal sealed partial class ShaderTranslator
         }
     }
 
-    // What gets a value. A method of a struct has a copy of it in HLSL, so changing that wouldn't change the struct
     private string GetTarget(IOperation target)
     {
         var root = target;
@@ -468,7 +448,6 @@ internal sealed partial class ShaderTranslator
             : GetExpression(target);
     }
 
-    // The uniforms are separate values in HLSL, so this puts them in their struct
     private string GetUniforms(IParameterSymbol parameter)
     {
         var name = GetStruct(parameter.Type);
@@ -476,13 +455,11 @@ internal sealed partial class ShaderTranslator
         return $"{GetCreatorName(name)}({string.Join(", ", fields)})";
     }
 
-    // Whether the function is a method of a struct, and not of the shader or a static one
     private bool IsInStruct()
     {
         return _method is { IsStatic: false, ContainingType.TypeKind: TypeKind.Struct };
     }
 
-    // A property's code is a method called get_Area
     private static string GetDisplayName(IMethodSymbol method)
     {
         return (method.AssociatedSymbol ?? method).Name;
@@ -495,18 +472,15 @@ internal sealed partial class ShaderTranslator
 
     private string GetBinary(IBinaryOperation binary)
     {
-        // Only between what HLSL has, so not two strings
         GetTypeName(binary.LeftOperand.Type, binary);
         GetTypeName(binary.Type, binary);
         var left = GetExpression(binary.LeftOperand);
         var right = GetExpression(binary.RightOperand);
-        // HLSL compares each of a vector's values
         if (binary.OperatorMethod != null && binary.OperatorKind is BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals && IsVectorOrMatrix(binary.LeftOperand.Type))
         {
             return binary.OperatorKind == BinaryOperatorKind.Equals ? $"all({left} == {right})" : $"any({left} != {right})";
         }
 
-        // In HLSL, * multiplies each of the values on its own
         return binary.OperatorKind == BinaryOperatorKind.Multiply && IsMatrix(binary.LeftOperand.Type) && IsMatrix(binary.RightOperand.Type)
             ? $"mul({left}, {right})"
             : $"({left} {GetOperator(binary.OperatorKind, binary)} {right})";
@@ -564,7 +538,6 @@ internal sealed partial class ShaderTranslator
             return GetMember(property.Instance, symbol, property);
         }
 
-        // One with code
         return GetBackingField(symbol) == null && !symbol.IsIndexer && symbol.GetMethod is { } getter
             ? GetCall(getter, property.Instance, [], property)
             : throw Unsupported(property);
@@ -595,7 +568,6 @@ internal sealed partial class ShaderTranslator
         return $"((uint)({index})) * {size}u";
     }
 
-    // What an assignment to an item of a storage buffer writes
     private string GetNewItem(IAssignmentOperation assignment, IPropertyReferenceOperation target)
     {
         var value = GetExpression(assignment.Value);
@@ -604,7 +576,6 @@ internal sealed partial class ShaderTranslator
             case ISimpleAssignmentOperation { IsRef: false }:
                 return value;
 
-            // In HLSL, * multiplies each of the values on its own
             case ICompoundAssignmentOperation { OperatorKind: BinaryOperatorKind.Multiply } when IsMatrix(target.Type) && IsMatrix(assignment.Value.Type):
                 return $"mul({GetStorageItem(target, StorageAddress)}, {value})";
 
@@ -616,7 +587,6 @@ internal sealed partial class ShaderTranslator
         }
     }
 
-    // The address first and only once, as C# has it: the index can be a function that writes too
     private void AddStorageAssignment(
         IOperation assignment,
         IPropertyReferenceOperation target,
@@ -632,7 +602,6 @@ internal sealed partial class ShaderTranslator
         AddLine("}");
     }
 
-    // Rows are the same in HLSL: matrix[0] is the first one
     private string GetMatrixProperty(IPropertyReferenceOperation property)
     {
         var symbol = property.Property;
@@ -651,7 +620,6 @@ internal sealed partial class ShaderTranslator
         };
     }
 
-    // An extension's properties are in a type of their own, in the class
     private static bool IsSwizzle(IPropertySymbol property)
     {
         return property.ContainingAssembly.Name == "Assetyard.Shaders" && IsSwizzles(property.ContainingType);
@@ -668,7 +636,6 @@ internal sealed partial class ShaderTranslator
         return $"{type}({string.Join(", ", values)})";
     }
 
-    // Only a field, so not `get => field * 2`
     private static bool IsAutoProperty(IPropertySymbol property)
     {
         return GetBackingField(property) != null && new[] { property.GetMethod, property.SetMethod }.All(accessor =>
@@ -699,19 +666,16 @@ internal sealed partial class ShaderTranslator
             throw Error(Diagnostics.ChangingField, operation, $"a shader has no fields of its own: make {member.Name} a constant, or a parameter of its constructor for uniforms");
         }
 
-        // M11 is in the first row and column, as _11 in HLSL
         if (IsMatrix(member.ContainingType))
         {
             return $"{GetExpression(instance)}._{member.Name.Substring(1)}";
         }
 
-        // A vector's X, Y, Z and W
         return IsVectorOrMatrix(member.ContainingType)
             ? $"{GetExpression(instance)}.{GetSwizzle(member.Name)}"
             : $"{GetExpression(instance)}.{GetFieldName(member)}";
     }
 
-    // static readonly, with a value that doesn't change
     private string GetConstant(IFieldReferenceOperation reference)
     {
         var field = reference.Field;
@@ -727,7 +691,6 @@ internal sealed partial class ShaderTranslator
         }
 
         var value = _compilation.GetSemanticModel(initializer.SyntaxTree).GetOperation(initializer.Value) ?? throw Unsupported(reference);
-        // Any constants in it are added before this one
         var expression = GetExpression(value);
         if (!SymbolEqualityComparer.Default.Equals(value.Type, field.Type))
         {
@@ -742,7 +705,6 @@ internal sealed partial class ShaderTranslator
     private string GetInvocation(IInvocationOperation invocation)
     {
         var method = invocation.TargetMethod;
-        // Named arguments can be in another order
         if (invocation.Arguments.Any(argument => argument.Value is IDeclarationExpressionOperation))
         {
             throw Unsupported(invocation);
@@ -758,7 +720,6 @@ internal sealed partial class ShaderTranslator
             _uses[_method].Add((method, invocation.Syntax.GetLocation()));
             if (IsTextureArray(method.ContainingType))
             {
-                // HLSL has the position and the layer in one vector
                 arguments = [$"float3({arguments[0]}, (float)({arguments[1]}))", .. arguments.Skip(2)];
             }
 
@@ -785,7 +746,6 @@ internal sealed partial class ShaderTranslator
             _uses[_method].Add((method, invocation.Syntax.GetLocation()));
             if (method.Name == Discard)
             {
-                // The same as HLSL's discard, which is a statement and not a function
                 return "clip(-1.0f)";
             }
 
@@ -815,7 +775,6 @@ internal sealed partial class ShaderTranslator
             {
                 ("Transform" or "TransformNormal", 2) when IsMatrix(method.Parameters[1].Type) => GetTransform(method, arguments[0], arguments[1]),
                 ("LengthSquared", 1) => $"dot({arguments[0]}, {arguments[0]})",
-                // Vector2's, which HLSL doesn't have
                 ("Cross", 2) when method.ContainingType.Name != "Vector3" => throw Unsupported(invocation),
                 _ when VectorFunctions.TryGetValue(method.Name, out var name) => $"{name}({string.Join(", ", arguments)})",
                 _ => throw Unsupported(invocation)
@@ -841,7 +800,6 @@ internal sealed partial class ShaderTranslator
         return argument.Parameter.RefKind is RefKind.Ref or RefKind.Out ? GetTarget(argument.Value) : GetExpression(argument.Value);
     }
 
-    // The name of a parameter: GPUs can't choose a texture or buffer while the shader runs
     private string GetResource(IOperation operation)
     {
         return GetResource(operation, out _);
@@ -869,20 +827,17 @@ internal sealed partial class ShaderTranslator
         return _globalNames[parameter];
     }
 
-    // What [Hlsl] says
     private static string GetHlslName(IMethodSymbol method, IOperation operation)
     {
         var attribute = method.GetAttributes().FirstOrDefault(attribute => IsLibraryType(attribute.AttributeClass, "HlslAttribute"));
         return attribute?.ConstructorArguments[0].Value as string ?? throw Unsupported(operation);
     }
 
-    // .NET's vectors are rows: they're on the left of the matrix
     private static string GetTransform(
         IMethodSymbol method,
         string vector,
         string matrix)
     {
-        // A position is moved by the matrix, and a direction isn't
         var w = method.Name == "Transform" ? "1.0f" : "0.0f";
         var row = method.Parameters[0].Type.Name switch
         {
@@ -913,7 +868,6 @@ internal sealed partial class ShaderTranslator
         };
     }
 
-    // Of a function in the shader's own code
     private string GetCall(
         IMethodSymbol method,
         IOperation? instance,
@@ -958,13 +912,11 @@ internal sealed partial class ShaderTranslator
             return arguments.Count switch
             {
                 0 => $"(({type})0)",
-                // The same value for each, which isn't a constructor in HLSL
                 1 => $"(({type})({GetExpression(arguments[0].Value)}))",
                 _ => $"{type}({string.Join(", ", arguments.Select(argument => GetExpression(argument.Value)))})"
             };
         }
 
-        // The parameters of a struct are its fields then, with the same names
         var fields = GetFields(creation.Type!, _method);
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var argument in arguments)

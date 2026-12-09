@@ -6,13 +6,10 @@ using System.Globalization;
 
 namespace bottlenoselabs.DnaEngine;
 
-// What the player does, recorded for a replay, and the replay of it
 public abstract unsafe partial class Application
 {
-    // A replay that's later than this doesn't draw, so that it catches up with the recording
     private static readonly TimeSpan ReplayLatenessWithoutDrawing = TimeSpan.FromMilliseconds(50);
 
-    // A replay that's later than this goes on from where it is, as the application is slower than it was in the recording
     private static readonly TimeSpan ReplayLatenessToForget = TimeSpan.FromMilliseconds(500);
 
     private readonly InputRecorder? _inputRecorder;
@@ -20,23 +17,10 @@ public abstract unsafe partial class Application
     private InputReplay? _inputReplay;
     private long _replayStartTimestamp;
 
-    /// <summary>
-    ///     Gets the random numbers for the application's own logic, such as for what enemies do. Its seed is different in each run, unless
-    ///     <see cref="ApplicationOptions.RandomSeed" /> has one. A replay of input has the recorded run's, so that the replay goes as the run did
-    ///     (see <see cref="ApplicationOptions.IsRecordingInput" />), and a test the same one each time.
-    /// </summary>
     public RandomNumbers Random { get; }
 
-    /// <summary>
-    ///     Gets the full path of the file that the player's input is recorded to, or <c>null</c> if it isn't. See
-    ///     <see cref="ApplicationOptions.IsRecordingInput" />. It's next to the log file.
-    /// </summary>
     public string? InputRecordingPath => _inputRecorder?.FilePath;
 
-    /// <summary>
-    ///     Gets a value indicating whether the application replays a recording of input: see <see cref="ApplicationOptions.ReplayInputPath" />.
-    ///     Games can use it to leave the saved games and settings of whoever watches the replay alone. It's <c>false</c> after the recording ends.
-    /// </summary>
     public bool IsReplayingInput => _inputReplay != null;
 
     internal InputRecorder? InputRecorder => _inputRecorder;
@@ -49,7 +33,6 @@ public abstract unsafe partial class Application
         _inputReplay?.OnWindowCreated(windowId);
     }
 
-    // A frame of a replay. A test gives the time of a frame after the recording's last one, and the usual loop its own
     internal bool TickReplay(TimeSpan deltaTimeAfterRecording, bool isAtRecordedPace = false)
     {
         var replay = _inputReplay!;
@@ -59,19 +42,16 @@ public abstract unsafe partial class Application
             return Tick(deltaTimeAfterRecording);
         }
 
-        // Of a run that ended in the middle of its last frame, such as because of an exception
         var deltaTime = recordedDeltaTime ?? deltaTimeAfterRecording;
         var isDrawing = !isAtRecordedPace || WaitForReplayedFrame(replay, deltaTime);
         PollEventsDuringReplay();
         if (_inputReplay == null)
         {
-            // Whoever watches it closed the application
             return Update(deltaTime, isDrawing);
         }
 
         while (replay.TryTakeEvent(out var e, out var touchDeviceType))
         {
-            // So that SDL_GetModState says what it said
             if ((SDL_EventType)e.type is SDL_EventType.SDL_EVENT_KEY_DOWN or SDL_EventType.SDL_EVENT_KEY_UP)
             {
                 SDL_SetModState(e.key.mod);
@@ -90,8 +70,6 @@ public abstract unsafe partial class Application
         return isDrawn;
     }
 
-    // Opened when the application is created, so that it has the recorded random numbers from the start. An application that's created
-    // stays one that can be disposed
     private static InputReplay? TryOpenInputReplay(string path, out string? error)
     {
         try
@@ -106,7 +84,6 @@ public abstract unsafe partial class Application
         }
     }
 
-    // Next to the log file, with its name. The folder keeps as many as it keeps log files
     private InputRecorder? TryCreateInputRecorder(
         ApplicationOptions options,
         string? company,
@@ -137,7 +114,6 @@ public abstract unsafe partial class Application
         }
     }
 
-    // What the log file says about the recording or the replay, after it has its header
     private void WriteInputRecordingToLogFile()
     {
         if (_inputRecorder != null)
@@ -171,8 +147,6 @@ public abstract unsafe partial class Application
             : string.Create(CultureInfo.InvariantCulture, $"The input recording stopped at {InputRecordingFormat.MaximumSize / (1024 * 1024)} MB."));
     }
 
-    // Before the application's own code, so that the recording has the event of an exception that ends it. Returns a joystick to close after
-    // the application opened it too, so that it's opened only once
     private SDL_Joystick* RecordEvent(in SDL_Event e)
     {
         switch ((SDL_EventType)e.type)
@@ -191,7 +165,6 @@ public abstract unsafe partial class Application
         }
     }
 
-    // What it's like, so that a replay can connect one like it
     private SDL_Joystick* RecordJoystickAdded(in SDL_Event e)
     {
         var id = e.jdevice.which;
@@ -213,7 +186,6 @@ public abstract unsafe partial class Application
         return handle;
     }
 
-    // What happens to the computer itself, such as to its displays, is still the application's. Its input isn't, as the recording's is
     private void PollEventsDuringReplay()
     {
         SDL_Event e;
@@ -226,14 +198,12 @@ public abstract unsafe partial class Application
             }
             else if (!IsTesting && type is SDL_EventType.SDL_EVENT_QUIT or SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED)
             {
-                // Whoever watches it can always close the application, and then it's theirs
                 EndReplay();
                 HandleEvent(e);
             }
         }
     }
 
-    // At the recording's pace: it waits for a frame that's early, and doesn't draw one that's late. Returns whether to draw
     private bool WaitForReplayedFrame(InputReplay replay, TimeSpan deltaTime)
     {
         if (replay.PlayedFrameCount == 0)
@@ -258,8 +228,6 @@ public abstract unsafe partial class Application
         return lateness < ReplayLatenessWithoutDrawing;
     }
 
-    // From now on the application is of whoever runs it: the recording's joysticks and gamepads are disconnected, and the computer's own ones
-    // are connected, as are its keyboards and mice
     private void EndReplay()
     {
         var replay = _inputReplay;
@@ -283,7 +251,6 @@ public abstract unsafe partial class Application
         }
     }
 
-    // As SDL sends them when the application starts
     private static void ConnectDevicesOfComputer()
     {
         int count;

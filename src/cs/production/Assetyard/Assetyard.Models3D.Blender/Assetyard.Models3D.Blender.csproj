@@ -1,18 +1,12 @@
-<!--
-  bottlenoselabs.Assetyard.Models3D.Blender: the library that C# model scripts use to describe a model, which Assetyard cooks with Blender.
-  Generated/ has a class for each of Blender's modifiers, written by bindgen/Blender/bindgen.sh; don't edit it by hand.
--->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>bottlenoselabs.Assetyard.Models3D.Blender</RootNamespace>
-    <!-- .NET runs single-file C# apps with the NativeAOT settings, where reflection-based JSON doesn't work -->
     <IsAotCompatible>true</IsAotCompatible>
     <IsPackable>true</IsPackable>
     <PackageDescription>Describe 3D models in C#: meshes, materials, skeletons, animations and Blender's modifiers. Assetyard (bottlenoselabs.Assetyard) runs the script and cooks the model to a .glb file with Blender.</PackageDescription>
     <PackageTags>assets;game;models;3D;Blender;glTF;procedural</PackageTags>
-    <!-- This package's own readme, not the repository's -->
     <_UseRepositoryPackageReadme>false</_UseRepositoryPackageReadme>
   </PropertyGroup>
 

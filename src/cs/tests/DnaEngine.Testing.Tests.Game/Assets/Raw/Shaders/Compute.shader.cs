@@ -1,7 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changes storage buffers, for Storage.shader.cs to show. StorageTests compares them with the CPU
 #:project ../../../../../production/Assetyard/Assetyard.Shaders/Assetyard.Shaders.csproj
 #:property OutputType=Library
 #:include ../../../ComputeUniforms.cs
@@ -11,7 +10,6 @@ using System.Numerics;
 using bottlenoselabs.Assetyard.Shaders;
 using bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
-// The unused one is here to test that those after it still have the right slots
 #pragma warning disable CS9113
 internal sealed class ComputeShader(
     [ComputeUniforms] ComputeUniforms uniforms,
@@ -27,7 +25,6 @@ internal sealed class ComputeShader(
     [ThreadsPerGroup(ComputeUniforms.ThreadsPerGroup)]
     public void ComputeMain([ThreadId] uint id)
     {
-        // There are more threads than colors, as groups are whole
         if (id >= ColorCount)
         {
             return;

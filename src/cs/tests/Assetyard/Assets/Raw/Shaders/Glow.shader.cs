@@ -1,7 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// The shader of bottlenoselabs.Assetyard.Shaders' README
 #:package bottlenoselabs.Assetyard.Shaders@*-*
 #:property OutputType=Library
 #:include ../../GlowUniforms.cs
@@ -17,7 +16,6 @@ public sealed class GlowShader([FragmentUniforms] GlowUniforms uniforms) : Shade
         [Position] public Vector4 Position;
     }
 
-    // One triangle that covers the whole window: two of its corners are outside of it
     public Varyings VertexMain([VertexId] uint id)
     {
         var texCoord = Vector2.Zero;

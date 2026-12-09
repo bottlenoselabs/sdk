@@ -1,19 +1,14 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from examples/pen/01-drawing-lines of SDL: see README.md
 using System.Globalization;
 using System.Numerics;
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Pen;
 
-/// <summary>
-///     Draws lines with a pen, which are darker when it's pressed harder. With more than one pen, they're treated as one here.
-/// </summary>
 internal sealed class DrawingLines(Game game) : RendererExample(game)
 {
-    // The lines are drawn into this only once, instead of all of them in each frame
     private Texture? _drawing;
     private float _pressure;
     private Vector2? _previousPosition;
@@ -33,7 +28,6 @@ internal sealed class DrawingLines(Game game) : RendererExample(game)
     {
         if (_pressure == 0)
         {
-            // It's above the surface
             _previousPosition = null;
             return;
         }
@@ -41,7 +35,6 @@ internal sealed class DrawingLines(Game game) : RendererExample(game)
         var position = Renderer.GetPositionFromWindow(e.Position);
         if (_previousPosition is { } previousPosition)
         {
-            // See-through when it's pressed lightly
             Renderer.RenderTarget = _drawing;
             Renderer.DrawBlendMode = BlendMode.Alpha;
             Renderer.DrawColorF = new Rgba32F(0, 0, 0, _pressure);

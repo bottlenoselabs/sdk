@@ -5,14 +5,8 @@ using System.Diagnostics;
 
 namespace bottlenoselabs.Assetyard;
 
-/// <summary>
-///     Runs the command line tools that cook assets.
-/// </summary>
 internal static class Tool
 {
-    /// <summary>
-    ///     Runs a tool, and returns whether it succeeded, and what it wrote to its output and its error output.
-    /// </summary>
     public static (bool IsSuccess, string Output, string Errors) Run(
         string path,
         IEnumerable<string> arguments,
@@ -37,7 +31,6 @@ internal static class Tool
         }
 
         using var process = Process.Start(startInfo)!;
-        // Read both streams to the end, so neither fills up and blocks the tool
         var errorsTask = process.StandardError.ReadToEndAsync();
         var output = process.StandardOutput.ReadToEnd();
         var errors = errorsTask.GetAwaiter().GetResult();

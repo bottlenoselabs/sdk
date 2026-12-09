@@ -3,7 +3,6 @@
 
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
-// Logged with the application's logger: apart from the IDs of DnaEngine's own LogEventId
 internal static class LogEventId
 {
     public const int ModelLoadFailed = 1000;

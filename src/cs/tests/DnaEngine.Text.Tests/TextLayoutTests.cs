@@ -10,12 +10,8 @@ using static bottlenoselabs.SDL.Ttf.Interop;
 
 namespace bottlenoselabs.DnaEngine.Text.Tests;
 
-/// <summary>
-///     Where texts put the glyphs of a font's atlas: where SDL_ttf lays them out.
-/// </summary>
 public sealed unsafe class TextLayoutTests : IDisposable
 {
-    // SDL_ttf places glyphs on whole pixels of the layout
     private const float OnePixel = 1 / TextLayout.Size;
 
     private readonly bool _isInitialized;
@@ -80,14 +76,12 @@ public sealed unsafe class TextLayoutTests : IDisposable
     }
 
     [Theory]
-    // In this font, these start left of where they are on the baseline
     [InlineData("ÏA")]
     [InlineData("£Ð")]
     public void TextsStartWhereTheirInkDoes(string value)
     {
         var pens = LayOutPens(value);
 
-        // SDL_ttf moves the text to the right, so the first glyph isn't cut off
         int left;
         Assert.True(TTF_GetGlyphMetrics(_font, value[0], &left, null, null, null, null));
         Assert.True(left < 0);
@@ -128,7 +122,6 @@ public sealed unsafe class TextLayoutTests : IDisposable
     [Fact]
     public void CharactersThatTheFontDoesntHaveAreGlyphZero()
     {
-        // The font has no Ā
         var text = CreateText("Ā");
         var glyphs = new List<int>();
 
@@ -141,7 +134,6 @@ public sealed unsafe class TextLayoutTests : IDisposable
     [Fact]
     public void AnEmptyStringLeavesNothingOfTheStringBefore()
     {
-        // As GpuText keeps its bytes, which only grow: the old string is still in them, after the new one's length
         var text = CreateText(string.Empty);
         var bytes = "AB"u8.ToArray();
         TextLayout.SetString(text, bytes);
@@ -155,13 +147,11 @@ public sealed unsafe class TextLayoutTests : IDisposable
         Assert.Equal(0, size.X);
     }
 
-    // Where each glyph is on the baseline, in ems
     private Vector2[] LayOutPens(string value)
     {
         var text = CreateText(value);
         try
         {
-            // Which glyphs SDL_ttf uses, in order: those of the characters, without the line ends
             var indices = new List<int>();
             TextLayout.LayOut(text, new Dictionary<int, GpuFontGlyph>(), [], indices);
             var characters = value.Replace("\n", string.Empty, StringComparison.Ordinal);
@@ -172,7 +162,6 @@ public sealed unsafe class TextLayoutTests : IDisposable
                 glyphs[indices[i]] = CreateGlyph(indices[i], characters[i]);
             }
 
-            // Each glyph's rectangle starts where it is on the baseline
             var vertices = new List<TextVertex>();
             TextLayout.LayOut(text, glyphs, vertices, []);
             return [.. vertices.Where((_, i) => i % 6 == 0).Select(vertex => vertex.Position)];

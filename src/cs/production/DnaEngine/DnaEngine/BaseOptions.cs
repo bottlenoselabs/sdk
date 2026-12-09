@@ -5,27 +5,14 @@ using System.ComponentModel;
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Parameters for creating an object.
-/// </summary>
 [PublicAPI]
 [EditorBrowsable(EditorBrowsableState.Never)]
 public abstract class BaseOptions : Disposable
 {
     private INativeAllocator? _ownedAllocator;
 
-    /// <summary>
-    ///     Gets the allocator used for temporary interoperability allocations.
-    /// </summary>
     protected internal INativeAllocator Allocator { get; private set; }
 
-    /// <summary>
-    ///     Initializes a new instance of the <see cref="BaseOptions" /> class.
-    /// </summary>
-    /// <param name="allocator">
-    ///     The allocator to use for temporary interoperability allocations. If <c>null</c>, a
-    ///     <see cref="ArenaNativeAllocator" /> is used with a capacity of 1 KB.
-    /// </param>
     protected BaseOptions(INativeAllocator? allocator = null)
     {
         if (allocator == null)
@@ -42,9 +29,6 @@ public abstract class BaseOptions : Disposable
         Reset();
     }
 
-    /// <summary>
-    ///     Resets the parameters to default values.
-    /// </summary>
     public void Reset()
     {
         ObjectDisposedException.ThrowIf(IsDisposed, this);
@@ -52,12 +36,8 @@ public abstract class BaseOptions : Disposable
         Allocator.Reset();
     }
 
-    /// <summary>
-    ///     Called when the parameters should be reset to default values.
-    /// </summary>
     protected abstract void OnReset();
 
-    /// <inheritdoc />
     protected override void Dispose(bool isDisposing)
     {
         Allocator.Reset();

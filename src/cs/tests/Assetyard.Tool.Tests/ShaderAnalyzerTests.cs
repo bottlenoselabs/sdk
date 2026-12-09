@@ -9,9 +9,6 @@ using Microsoft.CodeAnalysis.Text;
 
 namespace bottlenoselabs.Assetyard.Tests;
 
-/// <summary>
-///     What Assetyard says about shaders in C#, with the analyzer that editors use too.
-/// </summary>
 public sealed class ShaderAnalyzerTests : IDisposable
 {
     private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("assetyard-tests-");
@@ -28,12 +25,9 @@ public sealed class ShaderAnalyzerTests : IDisposable
 
     [Theory]
     [InlineData("var a = x + 1; return a * 2;")]
-    // 3
     [InlineData("return Sin((x * 2) + 1);")]
-    // Constants aren't calculations, also as vectors
     [InlineData("var a = new Vector2(1, 2) + (x * new Vector2(3, -4)); return a.X;")]
     [InlineData("return x < 1 ? x : -1;")]
-    // A step for each field
     [InlineData("var p = new Pair { A = Sin((x * 2) + 1), B = Cos((x * 2) + 1) }; return p.A;")]
     [InlineData("for (var i = 0; i < 3; i++) { x += i * 2; } return x;")]
     public void ReadableCodeHasNoWarnings(string code)
@@ -83,7 +77,6 @@ public sealed class ShaderAnalyzerTests : IDisposable
     {
         const string code = "public sealed class Test : Shader { public Vector4 FragmentMain() => new(Add(1, 2, 3)); private static float Add(float a, float b, float c) => a + b + c; }";
         Assert.Contains("warning: BLSTYLE0001: 'Add' has 3 parameters", Translate(code).Warnings, StringComparison.Ordinal);
-        Assert.Contains("warning: BLSTYLE0101: <summary> has no text", Translate("/// <summary></summary>\npublic sealed class Test : Shader { public Vector4 FragmentMain() => default; }").Warnings, StringComparison.Ordinal);
 
         WriteEditorConfig("csharp_max_formal_parameters_on_line = 3");
         Assert.Null(Translate(code).Warnings);
@@ -201,7 +194,6 @@ public sealed class ShaderAnalyzerTests : IDisposable
     {
         var exception = Assert.Throws<InvalidDataException>(() => Translate(code));
         Assert.Contains($": error: {id}: ", exception.Message, StringComparison.Ordinal);
-        // Only that one
         Assert.DoesNotContain('\n', exception.Message);
     }
 
@@ -232,12 +224,10 @@ public sealed class ShaderAnalyzerTests : IDisposable
             """));
         var errors = exception.Message.Split(Environment.NewLine);
         Assert.Equal(2, errors.Length);
-        // The struct that two functions use is wrong once
         Assert.Contains("a shader can't use double: use float", errors[0], StringComparison.Ordinal);
         Assert.Contains("a shader can't use", errors[1], StringComparison.Ordinal);
     }
 
-    // Editors run the analyzer while the code is being written: here each token is missing once
     [Theory]
     [InlineData(
         """
@@ -329,7 +319,6 @@ public sealed class ShaderAnalyzerTests : IDisposable
             var hasErrors = changed.GetDiagnostics(TestContext.Current.CancellationToken).Any(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
             foreach (var diagnostic in ShaderSource.Analyze(changed))
             {
-                // AD0001 is for an analyzer that crashed
                 Assert.True(
                     diagnostic.Id != "AD0001" && (!hasErrors || diagnostic.Severity != DiagnosticSeverity.Error),
                     $"Without '{token}' at {token.GetLocation().GetLineSpan()}: {diagnostic}");

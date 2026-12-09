@@ -3,9 +3,6 @@
 
 namespace bottlenoselabs.DnaEngine.Testing;
 
-/// <summary>
-///     A gamepad that's connected to a game, from <see cref="GameDriver.ConnectGamepad" />. The game sees an ordinary one.
-/// </summary>
 [PublicAPI]
 public sealed class GameGamepad
 {
@@ -18,10 +15,6 @@ public sealed class GameGamepad
         _id = id;
     }
 
-    /// <summary>
-    ///     Presses a button, and releases it a frame later. Steps 2 frames.
-    /// </summary>
-    /// <param name="button">The button.</param>
     public void Press(GamepadButton button)
     {
         ButtonDown(button);
@@ -30,69 +23,38 @@ public sealed class GameGamepad
         _driver.Step();
     }
 
-    /// <summary>
-    ///     Holds a button down, from the next frame.
-    /// </summary>
-    /// <param name="button">The button.</param>
     public void ButtonDown(GamepadButton button)
     {
         SetButton(button, isDown: true);
     }
 
-    /// <summary>
-    ///     Releases a button, from the next frame.
-    /// </summary>
-    /// <param name="button">The button.</param>
     public void ButtonUp(GamepadButton button)
     {
         SetButton(button, isDown: false);
     }
 
-    /// <summary>
-    ///     Moves the left stick, from the next frame. It stays there.
-    /// </summary>
-    /// <param name="x">From -1, left, to 1, right.</param>
-    /// <param name="y">From -1, up, to 1, down.</param>
     public void MoveLeftStick(float x, float y)
     {
         SetAxis(GamepadAxis.LeftX, ToAxisValue(x));
         SetAxis(GamepadAxis.LeftY, ToAxisValue(y));
     }
 
-    /// <summary>
-    ///     Moves the right stick, from the next frame. It stays there.
-    /// </summary>
-    /// <param name="x">From -1, left, to 1, right.</param>
-    /// <param name="y">From -1, up, to 1, down.</param>
     public void MoveRightStick(float x, float y)
     {
         SetAxis(GamepadAxis.RightX, ToAxisValue(x));
         SetAxis(GamepadAxis.RightY, ToAxisValue(y));
     }
 
-    /// <summary>
-    ///     Pulls the left trigger, from the next frame. It stays there.
-    /// </summary>
-    /// <param name="amount">From 0, released, to 1.</param>
     public void PullLeftTrigger(float amount)
     {
         SetAxis(GamepadAxis.LeftTrigger, ToTriggerValue(amount));
     }
 
-    /// <summary>
-    ///     Pulls the right trigger, from the next frame. It stays there.
-    /// </summary>
-    /// <param name="amount">From 0, released, to 1.</param>
     public void PullRightTrigger(float amount)
     {
         SetAxis(GamepadAxis.RightTrigger, ToTriggerValue(amount));
     }
 
-    /// <summary>
-    ///     Gets how the game lets the gamepad rumble now. Unlike the game's own time, the rumble ends in real time, and only when the game is
-    ///     stepped after that.
-    /// </summary>
-    /// <returns>How strong it is.</returns>
     public GameRumble GetRumble()
     {
         GameRumble rumble = default;
@@ -103,9 +65,6 @@ public sealed class GameGamepad
         return rumble;
     }
 
-    /// <summary>
-    ///     Disconnects the gamepad, as if its cable was pulled out.
-    /// </summary>
     public void Disconnect()
     {
         _driver.SendInput(TestCommand.DisconnectJoystick, _id, static _ => { });
@@ -116,7 +75,6 @@ public sealed class GameGamepad
         return (short)MathF.Round(Math.Clamp(value, -1, 1) * short.MaxValue);
     }
 
-    // A joystick's trigger goes through the axis's whole range. SDL makes a gamepad's, from 0 to the maximum, of it
     internal static short ToTriggerValue(float amount)
     {
         return (short)MathF.Round(short.MinValue + (Math.Clamp(amount, 0, 1) * ushort.MaxValue));

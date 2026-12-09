@@ -6,49 +6,17 @@ using System.Globalization;
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <inheritdoc />
-/// <summary>
-///     A pixel color value type with 8 bits each for the 4 un-signed integer components: red, green, blue, and
-///     alpha.
-/// </summary>
-/// <remarks>
-///     <para>
-///         <see cref="Rgba8U" /> is mutable on purpose for easier use when working with the components directly.
-///     </para>
-///     <para>
-///         <see cref="Rgba8U" /> is blittable.
-///     </para>
-/// </remarks>
 [PublicAPI]
 public partial struct Rgba8U : IEquatable<Rgba8U>
 {
-    /// <summary>
-    ///     The red component value.
-    /// </summary>
     public byte R;
 
-    /// <summary>
-    ///     The green component value.
-    /// </summary>
     public byte G;
 
-    /// <summary>
-    ///     The blue component value.
-    /// </summary>
     public byte B;
 
-    /// <summary>
-    ///     The alpha component value.
-    /// </summary>
     public byte A;
 
-    /// <summary>
-    ///     Initializes a new instance of the <see cref="Rgba8U" /> structure using specified <see cref="byte" /> values.
-    /// </summary>
-    /// <param name="r">The red component value.</param>
-    /// <param name="g">The green component value.</param>
-    /// <param name="b">The blue component value.</param>
-    /// <param name="a">The alpha component value.</param>
     public Rgba8U(
         byte r,
         byte g,
@@ -61,10 +29,6 @@ public partial struct Rgba8U : IEquatable<Rgba8U>
         A = a;
     }
 
-    /// <summary>
-    ///     Initializes a new instance of the <see cref="Rgba8U" /> struct using a <see cref="uint" /> packed RGBA value.
-    /// </summary>
-    /// <param name="value">The <see cref="uint" /> packed value with the format 0xRRGGBBAA.</param>
     public Rgba8U(uint value)
     {
         R = (byte)((value >> 24) & 0xFF);
@@ -73,11 +37,6 @@ public partial struct Rgba8U : IEquatable<Rgba8U>
         A = (byte)(value & 0xFF);
     }
 
-    /// <summary>
-    ///     Initializes a new instance of the <see cref="Rgba8U" /> struct using a hexadecimal <see cref="uint" /> packed RGBA
-    ///     value.
-    /// </summary>
-    /// <param name="value">The <see cref="string" /> packed value with the format 0xRRGGBBAA.</param>
     public Rgba8U(string value)
     {
         var span = value.AsSpan();
@@ -99,37 +58,16 @@ public partial struct Rgba8U : IEquatable<Rgba8U>
         A = (byte)(u & 0xFF);
     }
 
-    /// <summary>
-    ///     Compares two <see cref="Rgba8U" /> structs for equality.
-    /// </summary>
-    /// <param name="a">The first <see cref="Rgba8U" /> struct.</param>
-    /// <param name="b">The second <see cref="Rgba8U" /> struct.</param>
-    /// <returns><c>true</c> if <paramref name="a" /> and <paramref name="b" /> are equal; otherwise, <c>false</c>.</returns>
     public static bool operator ==(Rgba8U a, Rgba8U b)
     {
         return a.Equals(b);
     }
 
-    /// <summary>
-    ///     Compares two <see cref="Rgba8U" /> structs for inequality.
-    /// </summary>
-    /// <param name="a">The first <see cref="Rgba8U" /> struct.</param>
-    /// <param name="b">The second <see cref="Rgba8U" /> struct.</param>
-    /// <returns><c>true</c> if <paramref name="a" /> and <paramref name="b" /> are not equal; otherwise, <c>false</c>.</returns>
     public static bool operator !=(Rgba8U a, Rgba8U b)
     {
         return !(a == b);
     }
 
-    /// <summary>
-    ///     Vector subtraction of two <see cref="Rgba8U" /> structs.
-    /// </summary>
-    /// <param name="b">The first <see cref="Rgba8U" /> struct.</param>
-    /// <param name="a">The second <see cref="Rgba8U" /> struct.</param>
-    /// <returns>
-    ///     The <see cref="Rgba8U" /> struct resulting from vector subtraction of <paramref name="b" /> from
-    ///     <paramref name="a" />.
-    /// </returns>
     public static Rgba8U operator -(Rgba8U b, Rgba8U a)
     {
         var red = (byte)Math.Max(b.R - a.R, 0);
@@ -139,15 +77,6 @@ public partial struct Rgba8U : IEquatable<Rgba8U>
         return new Rgba8U(red, green, blue, alpha);
     }
 
-    /// <summary>
-    ///     Vector subtraction of two <see cref="Rgba8U" /> structs.
-    /// </summary>
-    /// <param name="b">The first <see cref="Rgba8U" /> struct.</param>
-    /// <param name="a">The second <see cref="Rgba8U" /> struct.</param>
-    /// <returns>
-    ///     The <see cref="Rgba8U" /> struct resulting from vector subtraction of <paramref name="b" /> from
-    ///     <paramref name="a" />.
-    /// </returns>
     public static Rgba8U Subtract(Rgba8U b, Rgba8U a)
     {
         var red = (byte)Math.Max(b.R - a.R, 0);
@@ -157,14 +86,6 @@ public partial struct Rgba8U : IEquatable<Rgba8U>
         return new Rgba8U(red, green, blue, alpha);
     }
 
-    /// <summary>
-    ///     Vector addition of two <see cref="Rgba8U" /> structs.
-    /// </summary>
-    /// <param name="a">The first <see cref="Rgba8U" /> struct.</param>
-    /// <param name="b">The second <see cref="Rgba8U" /> struct.</param>
-    /// <returns>
-    ///     The <see cref="Rgba8U" /> struct resulting from vector addition of <paramref name="a" /> and <paramref name="b" />.
-    /// </returns>
     public static Rgba8U operator +(Rgba8U a, Rgba8U b)
     {
         var red = (byte)(a.R + b.R);
@@ -174,14 +95,6 @@ public partial struct Rgba8U : IEquatable<Rgba8U>
         return new Rgba8U(red, green, blue, alpha);
     }
 
-    /// <summary>
-    ///     Vector addition of two <see cref="Rgba8U" /> structs.
-    /// </summary>
-    /// <param name="a">The first <see cref="Rgba8U" /> struct.</param>
-    /// <param name="b">The second <see cref="Rgba8U" /> struct.</param>
-    /// <returns>
-    ///     The <see cref="Rgba8U" /> struct resulting from vector addition of <paramref name="a" /> and <paramref name="b" />.
-    /// </returns>
     public static Rgba8U Add(Rgba8U a, Rgba8U b)
     {
         var red = (byte)(a.R + b.R);
@@ -191,69 +104,42 @@ public partial struct Rgba8U : IEquatable<Rgba8U>
         return new Rgba8U(red, green, blue, alpha);
     }
 
-    /// <summary>
-    ///     Implicit conversion from <see cref="uint" /> to <see cref="Rgba8U" /> using the <see cref="Rgba8U(uint)" />
-    ///     constructor.
-    /// </summary>
-    /// <param name="value">The <see cref="uint" />.</param>
-    /// <returns> The <see cref="Rgba8U" /> struct resulting from converting <paramref name="value" />.</returns>
     public static implicit operator Rgba8U(uint value)
     {
         return new Rgba8U(value);
     }
 
-    /// <summary>
-    ///     Conversion from <see cref="uint" /> to <see cref="Rgba8U" /> using the <see cref="Rgba8U(uint)" />
-    ///     constructor.
-    /// </summary>
-    /// <param name="value">The <see cref="uint" />.</param>
-    /// <returns> The <see cref="Rgba8U" /> struct resulting from converting <paramref name="value" />.</returns>
     public static Rgba8U ToRgba8U(uint value)
     {
         return new Rgba8U(value);
     }
 
-    /// <summary>
-    ///     Implicit conversion from <see cref="string" /> to <see cref="Rgba8U" /> using the <see cref="Rgba8U(string)" />
-    ///     constructor.
-    /// </summary>
-    /// <param name="value">The <see cref="string" />.</param>
-    /// <returns> The <see cref="Rgba8U" /> struct resulting from converting <paramref name="value" />.</returns>
     public static implicit operator Rgba8U(string value)
     {
         return new Rgba8U(value);
     }
 
-    /// <inheritdoc />
     public override readonly string ToString()
     {
         return $"R:{R}, G:{G}, B:{B}, A:{A}";
     }
 
-    /// <inheritdoc />
     [SuppressMessage("ReSharper", "NonReadonlyMemberInGetHashCode", Justification = "Mutable value type.")]
     public override readonly int GetHashCode()
     {
         return HashCode.Combine(R, G, B, A);
     }
 
-    /// <inheritdoc />
     public readonly bool Equals(Rgba8U other)
     {
         return R == other.R && G == other.G && B == other.B && A == other.A;
     }
 
-    /// <inheritdoc />
     public override readonly bool Equals(object? obj)
     {
         return obj is Rgba8U other && Equals(other);
     }
 
-    /// <summary>
-    ///     Gets the same color as SDL's type. Both are four bytes in the same order, so this only reads the same bytes as the other type:
-    ///     compiled, it costs nothing.
-    /// </summary>
-    /// <returns>The color, as SDL's type.</returns>
     internal readonly SDL_Color ToSdl()
     {
         return Unsafe.BitCast<Rgba8U, SDL_Color>(this);

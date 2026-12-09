@@ -1,6 +1,5 @@
 <Project>
 
-  <!-- Shared SDK content: content/ inside the NuGet package, or production/Sdks/Content/ in this repository -->
   <PropertyGroup>
     <BottlenoseLabsSdkName>bottlenoselabs.Sdk.WebApp</BottlenoseLabsSdkName>
     <_BottlenoseLabsSdkContentDirectoryPath Condition="Exists('$(MSBuildThisFileDirectory)../content/Sdk.props')">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../content'))</_BottlenoseLabsSdkContentDirectoryPath>
@@ -9,10 +8,8 @@
 
   <Import Project="$(_BottlenoseLabsSdkContentDirectoryPath)/Sdk.props" />
 
-  <!-- Web app -->
   <Import Project="$(_BottlenoseLabsSdkContentDirectoryPath)/WebApp/WebApp.props" />
 
-  <!-- Wrapped Sdk: our props come first, then Microsoft.NET.Sdk.BlazorWebAssembly -->
   <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk.BlazorWebAssembly" />
 
 </Project>

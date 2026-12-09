@@ -3,9 +3,6 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Represents a GPU resource that holds data in video memory.
-/// </summary>
 [PublicAPI]
 public sealed unsafe class GpuDataBuffer : GpuResource<SDL_GPUBuffer>
 {
@@ -14,7 +11,6 @@ public sealed unsafe class GpuDataBuffer : GpuResource<SDL_GPUBuffer>
     {
     }
 
-    /// <inheritdoc />
     protected override void Dispose(bool isDisposing)
     {
         SDL_ReleaseGPUBuffer(Device.HandleTyped, HandleTyped);

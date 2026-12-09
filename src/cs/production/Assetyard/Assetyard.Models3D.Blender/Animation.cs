@@ -6,10 +6,6 @@ using System.Text.Json;
 
 namespace bottlenoselabs.Assetyard.Models3D.Blender;
 
-/// <summary>
-///     A named animation of a model's objects, bones and shape keys, such as Walk or Open, made of keyframes. What it doesn't have keyframes for
-///     stays as it is.
-/// </summary>
 public sealed class Animation
 {
     private readonly Model _model;
@@ -21,19 +17,10 @@ public sealed class Animation
         Name = name;
     }
 
-    /// <summary>
-    ///     Gets the animation's name, unique in its model.
-    /// </summary>
     public string Name { get; }
 
-    /// <summary>
-    ///     Gets or sets how the animation moves between its keyframes.
-    /// </summary>
     public Interpolation Interpolation { get; set; }
 
-    /// <summary>
-    ///     Sets an object's position, relative to its parent, at a time in seconds.
-    /// </summary>
     public void SetPosition(
         ModelObject target,
         float time,
@@ -42,10 +29,6 @@ public sealed class Animation
         Set(target, null, "location", time, new Vector4(position, 0));
     }
 
-    /// <summary>
-    ///     Sets how far a bone is from where it's at rest, at a time in seconds, along the bone's own axes: Y goes from its head to its
-    ///     tail.
-    /// </summary>
     public void SetPosition(
         Bone target,
         float time,
@@ -55,9 +38,6 @@ public sealed class Animation
         Set(target.Skeleton, target, "location", time, new Vector4(offset, 0));
     }
 
-    /// <summary>
-    ///     Sets an object's rotation, relative to its parent, at a time in seconds.
-    /// </summary>
     public void SetRotation(
         ModelObject target,
         float time,
@@ -66,10 +46,6 @@ public sealed class Animation
         Set(target, null, "rotation_quaternion", time, rotation.AsVector4());
     }
 
-    /// <summary>
-    ///     Sets how far a bone is turned from how it's at rest, at a time in seconds, around the bone's own axes: Y goes from its head to
-    ///     its tail.
-    /// </summary>
     public void SetRotation(
         Bone target,
         float time,
@@ -79,9 +55,6 @@ public sealed class Animation
         Set(target.Skeleton, target, "rotation_quaternion", time, rotation.AsVector4());
     }
 
-    /// <summary>
-    ///     Sets an object's scale, relative to its parent, at a time in seconds.
-    /// </summary>
     public void SetScale(
         ModelObject target,
         float time,
@@ -90,9 +63,6 @@ public sealed class Animation
         Set(target, null, "scale", time, new Vector4(scale, 0));
     }
 
-    /// <summary>
-    ///     Sets a bone's scale, at a time in seconds, along the bone's own axes: Y goes from its head to its tail.
-    /// </summary>
     public void SetScale(
         Bone target,
         float time,
@@ -102,9 +72,6 @@ public sealed class Animation
         Set(target.Skeleton, target, "scale", time, new Vector4(scale, 0));
     }
 
-    /// <summary>
-    ///     Sets how much of a shape key its object has, from 0 to 1, at a time in seconds.
-    /// </summary>
     public void SetShapeKey(
         ShapeKey target,
         float time,
@@ -153,7 +120,6 @@ public sealed class Animation
                 json.WritePropertyName("value");
                 if (property == "rotation_quaternion")
                 {
-                    // A quaternion and its negative are the same rotation, but only one of them is the short way from the previous one
                     value = Vector4.Dot(previous, value) < 0 ? -value : value;
                     json.WriteRotation(value.AsQuaternion());
                 }

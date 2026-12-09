@@ -8,9 +8,6 @@ using System.Text.Json;
 
 namespace bottlenoselabs.Assetyard.Models3D.Blender.Tests;
 
-/// <summary>
-///     Sets every setting of every generated modifier, and checks in Blender that each one arrives.
-/// </summary>
 public sealed class BlenderTests
 {
     [Fact]
@@ -21,7 +18,6 @@ public sealed class BlenderTests
 
         var model = new Model();
         var target = model.AddMesh("Target", new Mesh());
-        // Each modifier twice, so every switch is both on and off, and every enum has two of its values
         var types = typeof(Modifier).Assembly.GetTypes().Where(type => type.IsSubclassOf(typeof(Modifier))).ToList();
         var modifiers = types.SelectMany(type => new[] { Create(type, target, isFirst: true), Create(type, target, isFirst: false) }).ToList();
         var settingCount = modifiers.Sum(modifier => modifier.GetType().GetProperties().Length);
@@ -70,7 +66,6 @@ public sealed class BlenderTests
         if (type.IsEnum)
         {
             var values = Enum.GetValuesAsUnderlyingType(type);
-            // Not None, the first value of an enum with flags
             var first = type.IsDefined(typeof(FlagsAttribute)) ? 1 : 0;
             return Enum.ToObject(type, values.GetValue(isFirst ? first : values.Length - 1)!);
         }

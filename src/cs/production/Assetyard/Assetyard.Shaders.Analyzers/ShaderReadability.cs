@@ -6,14 +6,8 @@ using Microsoft.CodeAnalysis.Operations;
 
 namespace bottlenoselabs.Assetyard.Shaders.Analyzers;
 
-/// <summary>
-///     Finds code that works but is hard to read: calculations that should be several steps with names.
-/// </summary>
 internal static class ShaderReadability
 {
-    /// <summary>
-    ///     Finds them in the code of a function.
-    /// </summary>
     public static IEnumerable<Diagnostic> Check(IOperation body, int maximumCalculations)
     {
         foreach (var operation in body.Descendants())
@@ -35,7 +29,6 @@ internal static class ShaderReadability
         }
     }
 
-    // The parts of the code that are read as one thing: what a variable is, what's returned, a condition, ...
     private static bool IsStep(IOperation operation)
     {
         return operation.Parent switch
@@ -48,7 +41,6 @@ internal static class ShaderReadability
         };
     }
 
-    // The field's name says what the value is, so `new Varyings { TexCoord = ..., Position = ... }` is a step for each of them
     private static bool IsFieldValue(IOperation operation)
     {
         return operation.Parent is ISimpleAssignmentOperation { Parent: IObjectOrCollectionInitializerOperation } assignment && operation == assignment.Value;
@@ -71,7 +63,6 @@ internal static class ShaderReadability
                operation is IObjectCreationOperation { Arguments.Length: > 0 };
     }
 
-    // `new Vector2(1, 2)` is a value, as `1` is
     private static bool IsConstant(IOperation operation)
     {
         return operation.ConstantValue.HasValue || operation switch

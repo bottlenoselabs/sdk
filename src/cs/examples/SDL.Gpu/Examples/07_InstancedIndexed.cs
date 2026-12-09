@@ -1,15 +1,11 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from Examples/InstancedIndexed.c of SDL_gpu_examples: see README.md
 using System.Numerics;
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu.Examples;
 
-/// <summary>
-///     Draws 16 triangles with one draw call: the shader puts each instance somewhere else. Keys change which vertices are drawn.
-/// </summary>
 internal sealed class InstancedIndexed(Game game) : GpuExample(game)
 {
     private const int InstanceCount = 16;
@@ -47,7 +43,6 @@ internal sealed class InstancedIndexed(Game game) : GpuExample(game)
             return false;
         }
 
-        // The same triangle three times, with other colors
         ReadOnlySpan<VertexPositionColor> vertices =
         [
             new(new Vector3(-1, -1, 0), Rgba8U.Red),
@@ -61,7 +56,6 @@ internal sealed class InstancedIndexed(Game game) : GpuExample(game)
             new(new Vector3(0, 1, 0), Rgba8U.White)
         ];
 
-        // Only for the first two
         ReadOnlySpan<ushort> indices = [0, 1, 2, 3, 4, 5];
         return Device.TryCreateBuffer(vertices, GpuDataBufferUsages.Vertex, out _vertexBuffer) &&
                Device.TryCreateBuffer(indices, GpuDataBufferUsages.Index, out _indexBuffer);
@@ -88,7 +82,6 @@ internal sealed class InstancedIndexed(Game game) : GpuExample(game)
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
-            // The window is minimized, for example: nothing to draw into this frame
             commandBuffer.Submit();
             return;
         }
@@ -106,7 +99,6 @@ internal sealed class InstancedIndexed(Game game) : GpuExample(game)
         var vertexOffset = _hasVertexOffset ? 3 : 0;
         if (_hasIndices)
         {
-            // The vertex offset is added to each index: with both, it's the third triangle
             var firstIndex = _hasIndexOffset ? 3 : 0;
             renderPass.BindIndexBuffer(_indexBuffer, indexElementSize: sizeof(ushort));
             renderPass.DrawPrimitivesIndexed(3, InstanceCount, firstIndex, vertexOffset, 0);

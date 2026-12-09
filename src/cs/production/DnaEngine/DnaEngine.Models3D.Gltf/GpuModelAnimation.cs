@@ -3,9 +3,6 @@
 
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
-/// <summary>
-///     An animation of a <see cref="GpuModel" />, such as Walk. Use it by its name, with <see cref="GpuModelPose.TrySetAnimation" />.
-/// </summary>
 [PublicAPI]
 public sealed class GpuModelAnimation
 {
@@ -19,14 +16,8 @@ public sealed class GpuModelAnimation
         Channels = channels;
     }
 
-    /// <summary>
-    ///     Gets the animation's name, such as in Blender.
-    /// </summary>
     public string Name { get; }
 
-    /// <summary>
-    ///     Gets how long the animation takes: the time of its last keyframe.
-    /// </summary>
     public TimeSpan Duration { get; }
 
     internal ImmutableArray<GltfChannel> Channels { get; }

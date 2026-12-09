@@ -6,23 +6,12 @@ using bottlenoselabs.DnaEngine;
 
 namespace bottlenoselabs.Assetyard;
 
-/// <summary>
-///     Makes textures from images: in the format for what the image holds, compressed or not, with mipmaps or not. bc7enc compresses
-///     them, in strips of rows, several at once: it compresses each block of 4 by 4 pixels on its own, so the strips together are the
-///     same as the whole image at once.
-/// </summary>
 internal static class TextureEncoder
 {
-    // About how many pixels each bc7enc compresses: enough that starting it takes little of the time, and few enough that a large image
-    // is several strips
     private const int StripPixelCount = 256 * 1024;
 
-    // How many bc7enc run at once, for all textures together: each uses one core
     private static readonly SemaphoreSlim EncoderSlots = new(Environment.ProcessorCount);
 
-    /// <summary>
-    ///     Gets the format of the texture of an image that holds <paramref name="kind" />.
-    /// </summary>
     public static TextureFileFormat GetFormat(TextureKind kind, bool isCompressed)
     {
         return kind switch
@@ -34,26 +23,11 @@ internal static class TextureEncoder
         };
     }
 
-    /// <summary>
-    ///     Gets whether an image of this width and height can be compressed: a compressed texture is blocks of 4 by 4 pixels, and Direct3D
-    ///     12 needs the image to be whole blocks.
-    /// </summary>
     public static bool IsCompressible(int width, int height)
     {
         return width % TextureFile.BlockSize == 0 && height % TextureFile.BlockSize == 0;
     }
 
-    /// <summary>
-    ///     Makes a texture from an image.
-    /// </summary>
-    /// <param name="kind">What the image holds.</param>
-    /// <param name="isCompressed">Whether to compress it, which needs <see cref="IsCompressible" />.</param>
-    /// <param name="hasMipmaps">Whether to make its mipmaps.</param>
-    /// <param name="width">The image's width in pixels.</param>
-    /// <param name="height">The image's height in pixels.</param>
-    /// <param name="pixels">The image: red, green, blue and alpha for each pixel, from the top left.</param>
-    /// <param name="error">Why it failed, with each line indented by two spaces; or null.</param>
-    /// <returns>The texture, or null when compressing it failed.</returns>
     public static TextureFile? Encode(
         TextureKind kind,
         bool isCompressed,
@@ -92,7 +66,6 @@ internal static class TextureEncoder
         return new TextureFile(format, width, height, levelCount, data);
     }
 
-    // Only the channels that the format has
     private static void CopyChannels(
         TextureFileFormat format,
         ReadOnlySpan<byte> pixels,
@@ -143,12 +116,10 @@ internal static class TextureEncoder
             temporaryFolder.Delete(recursive: true);
         }
 
-        // One is enough: they're usually all the same
         error = errors.IsEmpty ? null : errors.First();
         return error == null;
     }
 
-    // Rows of a level, from Y: a whole number of blocks high, except the last, which ends with the level
     private static IEnumerable<Strip> GetStrips(
         TextureFileFormat format,
         Level level,
@@ -163,7 +134,6 @@ internal static class TextureEncoder
         }
     }
 
-    // Writes the strip as a PNG image, has bc7enc compress it into a DDS file, and copies the blocks from that. Returns why it failed, or null
     private static string? Compress(
         string tool,
         TextureFileFormat format,
@@ -183,13 +153,11 @@ internal static class TextureEncoder
 
         string[] formatArguments = format switch
         {
-            // With weights for how much each color matters to the eye, for colors that are seen
             TextureFileFormat.Bc7Srgb => ["-s"],
             TextureFileFormat.Bc5 => ["-5"],
             TextureFileFormat.Bc4 => ["-4"],
             _ => []
         };
-        // Quietly, and without a PNG image of the result
         string[] arguments = [.. formatArguments, "-q", "-g", imagePath, compressedPath];
         bool isSuccess;
         string output;
@@ -221,8 +189,6 @@ internal static class TextureEncoder
         return null;
     }
 
-    // A DDS file: "DDS ", a header of 124 bytes, and one of 20 more when its format is a DXGI_FORMAT ("DX10" where the header has the
-    // format's four letters); then the blocks, in rows from the top
     private static ReadOnlySpan<byte> ReadBlocks(byte[] file)
     {
         const int headerLength = 4 + 124;
@@ -241,14 +207,12 @@ internal static class TextureEncoder
         return string.Join(Environment.NewLine, text.Split(Environment.NewLine).Select(line => "  " + line));
     }
 
-    // One level of the texture: its size, pixels, and where it starts in the texture's data
     private sealed record Level(
         int Width,
         int Height,
         byte[] Pixels,
         int Offset);
 
-    // Rows of a level that one bc7enc compresses, and where their blocks go in the texture's data
     private readonly record struct Strip(
         int Level,
         int Y,

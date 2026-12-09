@@ -5,20 +5,12 @@ using System.Numerics;
 
 namespace bottlenoselabs.Assetyard.Models3D.Blender;
 
-/// <summary>
-///     Smooth randomness, for hills, rocks and leaves. The same position always gives the same value.
-/// </summary>
 public static class Noise
 {
-    /// <summary>
-    ///     Gets gradient noise, also called Perlin noise: about -1 to 1, and 0 at whole numbers, with bumps about 1 apart. Multiply the
-    ///     position to change their size.
-    /// </summary>
     public static float Get(Vector3 position)
     {
         var cell = new Vector3(MathF.Floor(position.X), MathF.Floor(position.Y), MathF.Floor(position.Z));
         var offset = position - cell;
-        // Flat at both ends, so cells join smoothly
         var t = offset * offset * offset * ((offset * ((offset * 6) - new Vector3(15))) + new Vector3(10));
         var result = 0f;
         for (var i = 0; i < 8; i++)
@@ -31,7 +23,6 @@ public static class Noise
         return result;
     }
 
-    // One of the 12 directions from the middle of a cube to the middles of its edges
     private static Vector3 GetGradient(Vector3 corner)
     {
         unchecked

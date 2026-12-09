@@ -1,20 +1,14 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from Examples/ComputeSpriteBatch.c of SDL_gpu_examples: see README.md
 using System.Numerics;
 using bottlenoselabs.DnaEngine;
 using static bottlenoselabs.SDL.Interop;
 
 namespace Examples.SDL.Gpu.Examples;
 
-/// <summary>
-///     Draws many sprites with one draw call: a compute shader makes their vertices. PullSpriteBatch is faster, and this is to show how a
-///     compute shader gives something to a render pass.
-/// </summary>
 internal sealed class ComputeSpriteBatch(Game game) : GpuExample(game)
 {
-    // Of the shader. The number of sprites is a multiple of it, so there's a thread for each
     private const int ThreadsPerGroup = 64;
 
     private readonly Sprites _sprites = new();
@@ -45,7 +39,6 @@ internal sealed class ComputeSpriteBatch(Game game) : GpuExample(game)
         pipelineOptions.SetVertexAttributes<VertexPositionTextureColor>();
         pipelineOptions.SetVertexBufferDescription<VertexPositionTextureColor>();
 
-        // See-through pixels are mixed with what's behind them
         var blendState = pipelineOptions.ColorRenderTargets[0].BlendState;
         blendState.IsEnabledBlend = true;
         blendState.SourceColorBlendFactor = GpuBlendFactor.SourceAlpha;
@@ -59,7 +52,6 @@ internal sealed class ComputeSpriteBatch(Game game) : GpuExample(game)
             return false;
         }
 
-        // Two triangles for each sprite, from its four vertices: top left, top right, bottom left, bottom right
         var indices = new int[Sprites.Count * 6];
         for (var sprite = 0; sprite < Sprites.Count; sprite++)
         {
@@ -68,7 +60,6 @@ internal sealed class ComputeSpriteBatch(Game game) : GpuExample(game)
             spriteIndices.CopyTo(indices.AsSpan(sprite * 6));
         }
 
-        // The compute shader writes the vertices, and the vertex shader reads them
         const GpuDataBufferUsages vertexUsages = GpuDataBufferUsages.ComputeStorageWrite | GpuDataBufferUsages.Vertex;
         using var samplerOptions = new GpuSamplerOptions
         {
@@ -88,7 +79,6 @@ internal sealed class ComputeSpriteBatch(Game game) : GpuExample(game)
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
-            // The window is minimized, for example: nothing to draw into this frame
             commandBuffer.Submit();
             return;
         }
@@ -104,7 +94,6 @@ internal sealed class ComputeSpriteBatch(Game game) : GpuExample(game)
         computePass.Dispatch(Sprites.Count / ThreadsPerGroup, 1, 1);
         computePass.End();
 
-        // From pixels, with (0, 0) at the window's top left, to what the GPU has
         var camera = Matrix4x4.CreateOrthographicOffCenter(0, Window.SizeInPixels.Width, Window.SizeInPixels.Height, 0, 0, -1);
         commandBuffer.PushVertexShaderUniformData(camera);
 

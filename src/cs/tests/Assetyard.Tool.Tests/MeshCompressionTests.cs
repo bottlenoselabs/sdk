@@ -7,45 +7,22 @@ using bottlenoselabs.DnaEngine.Models3D.Gltf;
 
 namespace bottlenoselabs.Assetyard.Tests;
 
-/// <summary>
-///     Compressing with meshoptimizer, as Assetyard does, and decompressing with DNA Engine's decoder of KHR_meshopt_compression, which
-///     is written from the specification: it decompresses what meshoptimizer's own decoder does, with every mode, filter and version, and
-///     data of each kind that the codec has a way to compress. Needs meshoptimizer next to the tests (ext/build-meshoptimizer.sh), and is
-///     skipped without it.
-/// </summary>
 public sealed class MeshCompressionTests
 {
     private static readonly int[] Strides = [4, 8, 12, 16, 20, 28, 32, 64, 100, 128, 256];
 
-    // Around the groups of 16 elements and the blocks of up to 256
     private static readonly int[] Counts = [1, 15, 16, 17, 100, 256, 257, 1000];
 
-    // The kinds of vertex data, which the codec compresses each in its own way
     private enum DataKind
     {
-        /// <summary>
-        ///     Random bytes, which can't be compressed.
-        /// </summary>
         Random,
 
-        /// <summary>
-        ///     Zeros.
-        /// </summary>
         Zeros,
 
-        /// <summary>
-        ///     Floats that change a little from each element to the next, like the positions of vertices in order.
-        /// </summary>
         SmoothFloats,
 
-        /// <summary>
-        ///     16-bit integers that grow.
-        /// </summary>
         GrowingShorts,
 
-        /// <summary>
-        ///     Bytes that are mostly the same, and sometimes jump.
-        /// </summary>
         Steps
     }
 
@@ -65,7 +42,6 @@ public sealed class MeshCompressionTests
             {
                 var data = MakeData(kind, count, stride, random);
 
-                // Version 0 has one way; version 1's levels try more of its ways
                 (int Version, int Level)[] codecs = [(0, 2), (1, 0), (1, 1), (1, 2), (1, 3)];
                 foreach (var (version, level) in codecs)
                 {
@@ -99,7 +75,6 @@ public sealed class MeshCompressionTests
                 MeshDecoder.Decode(encoded, actual, indices.Length, stride, "TRIANGLES", "NONE");
                 Assert.True(expected.AsSpan().SequenceEqual(actual), $"{name}, {stride} bytes each: first difference at byte {expected.AsSpan().CommonPrefixLength(actual)}");
 
-                // The same triangles, in the same order, though each may start at another of its corners
                 var decoded = ReadIndices(actual, stride);
                 for (var i = 0; i < indices.Length; i += 3)
                 {
@@ -122,7 +97,6 @@ public sealed class MeshCompressionTests
             [.. Enumerable.Range(0, 1000).Select(i => (uint)i)],
             [.. Enumerable.Range(0, 1000).Select(i => (uint)(i % 2 == 0 ? i : 5000 - i))],
             [.. Enumerable.Range(0, 1000).Select(_ => (uint)random.Next(60000))],
-            // The codec's deltas are from -2^30 to 2^30
             [.. Enumerable.Range(0, 1000).Select(_ => (uint)random.Next(1 << 29))]
         ];
         foreach (var indices in sequences)
@@ -141,7 +115,6 @@ public sealed class MeshCompressionTests
         }
     }
 
-    // The specification lets them differ by 1 in the last place, but the exponential filter
     [Fact]
     public void DecodesFiltersAsMeshOptimizerDoes()
     {
@@ -168,7 +141,6 @@ public sealed class MeshCompressionTests
         {
             foreach (var (stride, bits) in new[] { (4, 1), (8, 10), (12, 17), (16, 24) })
             {
-                // From tiny to large, and some 0
                 var numbers = Enumerable.Range(0, count * stride / 4)
                     .Select(i => i % 7 == 0 ? 0 : (random.Next(2_000_001) - 1_000_000) * MathF.Pow(2, random.Next(40) - 30))
                     .ToArray();
@@ -198,20 +170,17 @@ public sealed class MeshCompressionTests
         var destination = new byte[data.Length];
         var indexDestination = new byte[indices.Length * 4];
 
-        // Cut short, with a byte too many, or with another header
         Assert.Throws<InvalidDataException>(() => MeshDecoder.Decode(vertices.AsSpan(0, vertices.Length - 1), destination, 100, 12, "ATTRIBUTES", "NONE"));
         Assert.Throws<InvalidDataException>(() => MeshDecoder.Decode([.. vertices[..^24], 0, .. vertices[^24..]], destination, 100, 12, "ATTRIBUTES", "NONE"));
         Assert.Throws<InvalidDataException>(() => MeshDecoder.Decode([0xb1, .. vertices[1..]], destination, 100, 12, "ATTRIBUTES", "NONE"));
         Assert.Throws<InvalidDataException>(() => MeshDecoder.Decode(triangles.AsSpan(0, triangles.Length - 17), indexDestination, indices.Length, 4, "TRIANGLES", "NONE"));
         Assert.Throws<InvalidDataException>(() => MeshDecoder.Decode([], indexDestination, indices.Length, 4, "TRIANGLES", "NONE"));
 
-        // What the specification doesn't allow
         Assert.Throws<InvalidDataException>(() => MeshDecoder.Decode(vertices, destination, 100, 12, "ATTRIBUTES", "QUATERNION"));
         Assert.Throws<InvalidDataException>(() => MeshDecoder.Decode(triangles, indexDestination, indices.Length, 4, "TRIANGLES", "EXPONENTIAL"));
         Assert.Throws<InvalidDataException>(() => MeshDecoder.Decode(vertices, destination, 100, 12, "OTHER", "NONE"));
         Assert.Throws<InvalidDataException>(() => MeshDecoder.Decode(vertices, destination.AsSpan(1), 100, 12, "ATTRIBUTES", "NONE"));
 
-        // Random bytes after a header can be anything, which must not read or write outside of the spans
         var random = new TestRandom(5);
         for (var i = 0; i < 1000; i++)
         {
@@ -229,12 +198,10 @@ public sealed class MeshCompressionTests
             }
             catch (InvalidDataException)
             {
-                // Damaged, as expected
             }
         }
     }
 
-    // Decodes filtered data both ways: compressed, decompressed and filtered by DNA Engine, and by meshoptimizer
     private static void CheckFilter(
         byte[] filtered,
         int stride,
@@ -326,7 +293,6 @@ public sealed class MeshCompressionTests
         return data;
     }
 
-    // X, Y, Z and W of unit vectors, with W ±1 for tangents' handedness; or unit quaternions
     private static float[] MakeUnitVectors(
         int count,
         TestRandom random,
@@ -348,7 +314,6 @@ public sealed class MeshCompressionTests
         return result;
     }
 
-    // Meshes as Assetyard would have them, and ones it wouldn't
     private static IEnumerable<(string Name, uint[] Indices, int VertexCount)> MakeMeshes()
     {
         var grid = MakeGrid(60);
@@ -369,7 +334,6 @@ public sealed class MeshCompressionTests
         yield return ("a grid's triangles over far apart vertices", [.. MakeGrid(20).Select(index => index * 1000)], (21 * 21 * 1000) + 1);
     }
 
-    // Two triangles for each square of a grid
     private static uint[] MakeGrid(int size)
     {
         var indices = new List<uint>();

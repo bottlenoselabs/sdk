@@ -9,7 +9,6 @@ using System.Text.Json;
 
 namespace bottlenoselabs.DnaEngine.Editor;
 
-// `assetyard watch --json`, while the game runs. It stops by itself when its input is closed, which also happens when the game crashes
 internal sealed class AssetyardProcess : IDisposable
 {
     private static readonly TimeSpan StopTime = TimeSpan.FromSeconds(2);
@@ -26,7 +25,6 @@ internal sealed class AssetyardProcess : IDisposable
 
     public int ExitCode => _process.ExitCode;
 
-    // Returns null and why if it can't be started
     public static AssetyardProcess? Start(
         IReadOnlyList<string> command,
         string projectFolder,
@@ -42,7 +40,7 @@ internal sealed class AssetyardProcess : IDisposable
             StandardErrorEncoding = Encoding.UTF8,
             UseShellExecute = false,
             CreateNoWindow = true,
-            WorkingDirectory = projectFolder // Where `dotnet` looks for the version that the repository pins
+            WorkingDirectory = projectFolder
         };
         foreach (var argument in (string[])[.. command.Skip(1), "watch", "--json", projectFolder])
         {
@@ -50,7 +48,7 @@ internal sealed class AssetyardProcess : IDisposable
         }
 
         var process = new Process { StartInfo = startInfo };
-#pragma warning disable CA2000 // The caller disposes it; if it can't be started, there's only the process to dispose
+#pragma warning disable CA2000
         var assetyard = new AssetyardProcess(process);
 #pragma warning restore CA2000
         process.OutputDataReceived += (_, e) => assetyard.Read(e.Data);
@@ -86,7 +84,6 @@ internal sealed class AssetyardProcess : IDisposable
         }
         catch (IOException)
         {
-            // It just stopped, which the panel shows
         }
     }
 
@@ -98,10 +95,8 @@ internal sealed class AssetyardProcess : IDisposable
         }
         catch (IOException)
         {
-            // Already stopped
         }
 
-        // It finishes what it's cooking first, which can take long with Blender
         if (!_process.WaitForExit(StopTime))
         {
             _process.Kill(entireProcessTree: true);
@@ -110,7 +105,6 @@ internal sealed class AssetyardProcess : IDisposable
         _process.Dispose();
     }
 
-    // On another thread
     private void Read(string? line)
     {
         if (string.IsNullOrWhiteSpace(line))
@@ -127,7 +121,7 @@ internal sealed class AssetyardProcess : IDisposable
         }
         catch (JsonException)
         {
-            ReadError(line); // Not from Assetyard, or from a version without --json: how to use it
+            ReadError(line);
         }
     }
 

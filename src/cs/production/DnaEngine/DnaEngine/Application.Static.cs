@@ -8,9 +8,6 @@ public partial class Application
     // ReSharper disable once InconsistentNaming
     internal static Application? _current;
 
-    /// <summary>
-    ///     Gets the current <see cref="Application" />.
-    /// </summary>
     public static Application Current => _current!;
 
     internal static Dictionary<int, Window> WindowsById = new();
@@ -33,9 +30,6 @@ public partial class Application
 
     private static Platform GetNativePlatform()
     {
-        // NOTE: This is the first call to a native SDL library function.
-        //  If you get a DllNotFoundException here it means SDL native library could not be loaded.
-        //  One common mistake is that the file was not found on disk.
         var platformCString = SDL_GetPlatform();
         if (platformCString.IsNull)
         {

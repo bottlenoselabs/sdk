@@ -6,9 +6,6 @@ using System.Text.Json;
 
 namespace bottlenoselabs.Assetyard.Models3D.Blender;
 
-/// <summary>
-///     An object with a surface.
-/// </summary>
 public sealed class MeshObject : ModelObject
 {
     private readonly Dictionary<string, VertexGroup> _vertexGroups = [];
@@ -25,49 +22,18 @@ public sealed class MeshObject : ModelObject
         Materials = [.. materials];
     }
 
-    /// <summary>
-    ///     Gets the mesh, before its modifiers change it.
-    /// </summary>
     public Mesh Mesh { get; }
 
-    /// <summary>
-    ///     Gets the materials. Each face has the index of one of them.
-    /// </summary>
     public IReadOnlyList<Material> Materials { get; }
 
-    /// <summary>
-    ///     Gets the modifiers, which change the mesh in this order when the model is cooked.
-    /// </summary>
     public IList<Modifier> Modifiers { get; } = new List<Modifier>();
 
-    /// <summary>
-    ///     Gets the other shapes that the object can change into.
-    /// </summary>
     public IReadOnlyList<ShapeKey> ShapeKeys => _shapeKeys;
 
-    /// <summary>
-    ///     Gets or sets whether the object is in the .glb file. Turn it off for an object that only modifiers use, such as one that's cut
-    ///     out of another with a <see cref="BooleanModifier" />.
-    /// </summary>
     public bool IsExported { get; set; } = true;
 
-    /// <summary>
-    ///     Gets or sets the skeleton that moves the mesh, with the weights of <see cref="SetBoneWeight" />. It's also the parent.
-    /// </summary>
     public SkeletonObject? Skeleton { get; set; }
 
-    /// <summary>
-    ///     Adds another shape that the object can change into: see <see cref="ShapeKey.Value" /> and <see cref="Animation.SetShapeKey" />.
-    ///     Add it after the mesh has all its vertices.
-    /// </summary>
-    /// <param name="name">The shape key's name, unique in the object.</param>
-    /// <param name="getPosition">Gets where a vertex is in the new shape from where it is in the mesh.</param>
-    /// <remarks>
-    ///     <para>
-    ///         Modifiers are applied to each shape. They have to make the same faces for all of them, which those that depend on where the
-    ///         vertices are, such as <see cref="BooleanModifier" />, may not do: cooking the model then fails.
-    ///     </para>
-    /// </remarks>
     public ShapeKey AddShapeKey(string name, Func<Vector3, Vector3> getPosition)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
@@ -82,9 +48,6 @@ public sealed class MeshObject : ModelObject
         return result;
     }
 
-    /// <summary>
-    ///     Adds a vertex group, or gets the one that has the name.
-    /// </summary>
     public VertexGroup GetVertexGroup(string name)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
@@ -97,9 +60,6 @@ public sealed class MeshObject : ModelObject
         return group;
     }
 
-    /// <summary>
-    ///     Sets how much a bone of <see cref="Skeleton" /> moves a vertex, from 0 to 1. The weights of a vertex usually add up to 1.
-    /// </summary>
     public void SetBoneWeight(
         Bone bone,
         int vertex,

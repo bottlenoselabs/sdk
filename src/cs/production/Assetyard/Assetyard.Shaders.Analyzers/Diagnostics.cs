@@ -6,15 +6,11 @@ using Microsoft.CodeAnalysis;
 
 namespace bottlenoselabs.Assetyard.Shaders.Analyzers;
 
-/// <summary>
-///     The diagnostics for shaders in C#: errors for what can't be cooked, and warnings for what's hard to read.
-/// </summary>
 internal static class Diagnostics
 {
     private const string Category = "bottlenoselabs.Assetyard.Shaders";
     private const string HelpLink = "https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/Assetyard/Assetyard.Shaders/README.md#errors-and-warnings";
 
-    // The shader and its main functions
     public static readonly DiagnosticDescriptor ShaderClass = CreateError("BLSHADER0001", "The file doesn't have one shader");
     public static readonly DiagnosticDescriptor NoMainFunction = CreateError("BLSHADER0002", "The shader has no main function");
     public static readonly DiagnosticDescriptor DuplicateMainFunction = CreateError("BLSHADER0003", "The shader has a main function twice");
@@ -24,13 +20,11 @@ internal static class Diagnostics
     public static readonly DiagnosticDescriptor ComputeWithOtherStages = CreateError("BLSHADER0007", "A compute shader has other stages");
     public static readonly DiagnosticDescriptor ThreadsPerGroup = CreateError("BLSHADER0008", "ComputeMain doesn't say how many threads are in a group");
 
-    // Uniforms
     public static readonly DiagnosticDescriptor UniformParameter = CreateError("BLSHADER0011", "A parameter doesn't say whose uniforms it has");
     public static readonly DiagnosticDescriptor UniformType = CreateError("BLSHADER0012", "A type can't be in uniforms");
     public static readonly DiagnosticDescriptor UniformLayout = CreateError("BLSHADER0013", "A uniform goes across 16 bytes");
     public static readonly DiagnosticDescriptor UniformOfOtherStage = CreateError("BLSHADER0014", "A stage uses the uniforms of another one");
 
-    // C# in functions and structs
     public static readonly DiagnosticDescriptor UnsupportedType = CreateError("BLSHADER0021", "A shader can't use this type");
     public static readonly DiagnosticDescriptor UnsupportedCode = CreateError("BLSHADER0022", "A shader can't use this C#");
     public static readonly DiagnosticDescriptor Recursion = CreateError("BLSHADER0023", "A function calls itself");
@@ -39,7 +33,6 @@ internal static class Diagnostics
     public static readonly DiagnosticDescriptor ChangingStruct = CreateError("BLSHADER0026", "A method of a struct changes it");
     public static readonly DiagnosticDescriptor FragmentFunction = CreateError("BLSHADER0027", "A stage uses a function that only the fragment stage has");
 
-    // Textures and storage buffers
     public static readonly DiagnosticDescriptor ResourceOfOtherStage = CreateError("BLSHADER0031", "A stage uses a texture or storage buffer that it can't have");
     public static readonly DiagnosticDescriptor ResourceAsValue = CreateError("BLSHADER0032", "A texture or storage buffer is used as a value");
     public static readonly DiagnosticDescriptor StorageType = CreateError("BLSHADER0033", "A type can't be in a storage buffer");
@@ -100,7 +93,6 @@ internal static class Diagnostics
         MainFunctionNotPublic
     ];
 
-    // It can't be turned off: Assetyard couldn't cook the shader. The message says what's wrong in this one
     private static DiagnosticDescriptor CreateError(string id, string title)
     {
         return new DiagnosticDescriptor(

@@ -3,10 +3,6 @@
 
 namespace bottlenoselabs.DnaEngine.Testing;
 
-/// <summary>
-///     A joystick that's connected to a game, from <see cref="GameDriver.ConnectJoystick" />. The game sees an ordinary one, which isn't a
-///     gamepad.
-/// </summary>
 [PublicAPI]
 public sealed class GameJoystick
 {
@@ -19,29 +15,16 @@ public sealed class GameJoystick
         _id = id;
     }
 
-    /// <summary>
-    ///     Holds a button down, from the next frame.
-    /// </summary>
-    /// <param name="button">The button's index.</param>
     public void ButtonDown(int button)
     {
         SetButton(button, isDown: true);
     }
 
-    /// <summary>
-    ///     Releases a button, from the next frame.
-    /// </summary>
-    /// <param name="button">The button's index.</param>
     public void ButtonUp(int button)
     {
         SetButton(button, isDown: false);
     }
 
-    /// <summary>
-    ///     Moves an axis, from the next frame. It stays there.
-    /// </summary>
-    /// <param name="axis">The axis's index.</param>
-    /// <param name="value">From -1 to 1.</param>
     public void MoveAxis(int axis, float value)
     {
         _driver.SendInput(
@@ -54,11 +37,6 @@ public sealed class GameJoystick
             });
     }
 
-    /// <summary>
-    ///     Presses a hat, from the next frame. It stays there.
-    /// </summary>
-    /// <param name="hat">The hat's index.</param>
-    /// <param name="value">The directions, or <see cref="JoystickHat.None" /> to release it.</param>
     public void MoveHat(int hat, JoystickHat value)
     {
         _driver.SendInput(
@@ -71,9 +49,6 @@ public sealed class GameJoystick
             });
     }
 
-    /// <summary>
-    ///     Disconnects the joystick, as if its cable was pulled out.
-    /// </summary>
     public void Disconnect()
     {
         _driver.SendInput(TestCommand.DisconnectJoystick, _id, static _ => { });

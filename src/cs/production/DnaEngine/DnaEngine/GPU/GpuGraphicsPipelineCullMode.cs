@@ -3,24 +3,12 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Defines the face direction of primitives that will be culled by the graphics pipeline during rasterization.
-/// </summary>
 [PublicAPI]
 public enum GpuGraphicsPipelineCullMode
 {
-    /// <summary>
-    ///     No primitives are culled.
-    /// </summary>
     None = 0,
 
-    /// <summary>
-    ///     Font-facing primitives are culled.
-    /// </summary>
     Front,
 
-    /// <summary>
-    ///     Back-facing primitives are culled.
-    /// </summary>
     Back
 }

@@ -3,7 +3,6 @@
 
 namespace bottlenoselabs.DnaEngine.ImGui;
 
-// Logged with the application's logger: apart from the IDs of DnaEngine's and DnaEngine.Models3D.Gltf's own LogEventId
 internal static class LogEventId
 {
     public const int NativeLibraryMissing = 2000;

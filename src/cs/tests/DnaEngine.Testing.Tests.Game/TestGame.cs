@@ -10,11 +10,6 @@ using static bottlenoselabs.SDL.Interop;
 
 namespace bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
-/// <summary>
-///     Fills its window with blue, or with red while a key or button is down, and writes down its events for the tests. P writes down where the
-///     mouse is, what the clipboard has, and a random number, which a recording of input has for its replay. Delete throws in the update, as a
-///     mistake in a game that a player finds.
-/// </summary>
 internal sealed unsafe partial class TestGame(
     string drawing,
     bool isFailing,
@@ -278,7 +273,6 @@ internal sealed unsafe partial class TestGame(
             throw new NotSupportedException("This game throws.");
         }
 
-        // The same text each time, so that the message itself is no garbage
         if (_isLoggingEachFrame && Logger.IsEnabled(LogLevel.Information))
         {
             Logger.Log(LogLevel.Information, default, "A message of a frame.", null, static (message, _) => message);
@@ -299,7 +293,6 @@ internal sealed unsafe partial class TestGame(
         }
         else if (_window.Surface != null)
         {
-            // A new one when the window's size changes
             var surface = SDL_GetWindowSurface(_window.HandleTyped);
             SDL_FillSurfaceRect(surface, null, SDL_MapSurfaceRGB(surface, color.R, color.G, color.B));
             _window.Present();
@@ -318,7 +311,6 @@ internal sealed unsafe partial class TestGame(
         _window.Dispose();
     }
 
-    // What happened since the last time
     [DeveloperCommand("What happened since the last time, a line each")]
     private string Events()
     {
@@ -358,7 +350,6 @@ internal sealed unsafe partial class TestGame(
         return $"{_window.IsTextInputActive}";
     }
 
-    // Whether it rumbles, and whether the gamepad can rumble and rumble its triggers
     [DeveloperCommand("Rumbles the gamepad's motors or its triggers, how strong the low and the high one, for a time")]
     private string Rumble(
         RumbleMotors motors,
@@ -411,7 +402,6 @@ internal sealed unsafe partial class TestGame(
     {
         OpenAndCloseWindow();
 
-        // Finalizers run for what the window left behind
         GC.Collect();
         GC.WaitForPendingFinalizers();
     }
@@ -451,7 +441,6 @@ internal sealed unsafe partial class TestGame(
         }
     }
 
-    // In the next frame, as an exception of a command is the test's
     [DeveloperCommand("Throws in the next frame")]
     private void Throw()
     {
@@ -464,7 +453,6 @@ internal sealed unsafe partial class TestGame(
         _isLoggingEachFrame = true;
     }
 
-    // So that frames with them make no garbage
     [DeveloperCommand("Stops writing down the moves of the mouse")]
     private void WithoutMouseMoves()
     {
@@ -495,7 +483,6 @@ internal sealed unsafe partial class TestGame(
         return CookedTextureCheck.Run(_device!);
     }
 
-    // Not inlined, so that nothing keeps the window from the garbage collector
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void SendBallAndBattery(Joystick joystick)
     {
@@ -522,7 +509,6 @@ internal sealed unsafe partial class TestGame(
     [DeveloperCommand("What the keyboard's layout has where", Name = "keyboard")]
     private static string TestKeyboard()
     {
-        // Where the digits and letters are depends on the layout, but enter doesn't
         var isFound = Keyboard.TryGetButton(KeyboardKey.Return, out var button, out var modifiers);
         var lines = new List<string> { $"{isFound} {button} {modifiers} {Keyboard.GetKey(button)}" };
         isFound = Keyboard.TryGetButton((KeyboardKey)0x1F600, out button, out modifiers);
@@ -552,13 +538,11 @@ internal sealed unsafe partial class TestGame(
         lines.Add(GetError(() => palette.SetColors([Rgba8U.White], -1)));
         lines.Add(GetError(() => _ = new Palette([])));
 
-        // The texture keeps the colors
         palette.Dispose();
         lines.Add(ReadPixels(renderer, texture));
         return string.Join('\n', lines);
     }
 
-    // The texture fills the window. Two pixels next to each other, in its center
     private static string ReadPixels(Renderer2D renderer, Texture texture)
     {
         renderer.RenderTexture(texture);
@@ -577,7 +561,6 @@ internal sealed unsafe partial class TestGame(
 
         using (stream)
         {
-            // It's paused, so nothing is played
             var lines = new List<string> { CString.ToString(SDL_GetCurrentAudioDriver()), $"frame {spec.FrameSize}" };
             stream.Put<short>([1, 2, 3, 4]);
             lines.Add($"put {stream.QueuedSize}");
@@ -596,7 +579,6 @@ internal sealed unsafe partial class TestGame(
         }
     }
 
-    // From what the window shows: an image, and a larger one for displays at 200%
     [DeveloperCommand("Makes a cursor of what the window shows, and sets it", Name = "cursor")]
     private string TestCursor()
     {
@@ -645,7 +627,6 @@ internal sealed unsafe partial class TestGame(
             }
         }
 
-        // It waits for this one
         queue.TryLoad(name);
         return string.Join('\n', lines);
     }
@@ -663,7 +644,6 @@ internal sealed unsafe partial class TestGame(
         }
     }
 
-    // Not inlined, so that nothing keeps the window from the garbage collector
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void OpenAndCloseWindow()
     {
@@ -719,7 +699,6 @@ internal sealed unsafe partial class TestGame(
         return string.Create(CultureInfo.InvariantCulture, $"{value.X:0.##},{value.Y:0.##}");
     }
 
-    // What rumbles
     private enum RumbleMotors
     {
         Both,

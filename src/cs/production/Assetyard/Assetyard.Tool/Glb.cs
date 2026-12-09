@@ -7,12 +7,8 @@ using System.Text.Json.Nodes;
 
 namespace bottlenoselabs.Assetyard;
 
-/// <summary>
-///     Reads and writes binary glTF (.glb): its JSON, and its binary chunk, the bytes of buffer 0.
-/// </summary>
 internal static class Glb
 {
-    // "glTF" and the version. Then each chunk: its length, its type ("JSON" or "BIN") and its bytes
     private const uint Magic = 0x46546C67;
     private const uint Version = 2;
     private const uint JsonChunkType = 0x4E4F534A;
@@ -20,11 +16,6 @@ internal static class Glb
     private const int HeaderLength = 12;
     private const int ChunkHeaderLength = 8;
 
-    /// <summary>
-    ///     Reads a model's JSON, and its binary chunk, which a model without vertices or images doesn't have.
-    /// </summary>
-    /// <exception cref="FormatException">It isn't binary glTF 2.0.</exception>
-    /// <exception cref="JsonException">Its JSON can't be read.</exception>
     public static (JsonObject Root, byte[] Binary) Read(byte[] glb)
     {
         if (glb.Length < HeaderLength + ChunkHeaderLength ||
@@ -63,9 +54,6 @@ internal static class Glb
         return (root, glb.AsSpan(binaryStart + ChunkHeaderLength, binaryLength).ToArray());
     }
 
-    /// <summary>
-    ///     Writes a model: its JSON, and its binary chunk, padded as glTF needs.
-    /// </summary>
     public static byte[] Write(JsonObject root, byte[] binary)
     {
         using var jsonStream = new MemoryStream();
@@ -87,10 +75,6 @@ internal static class Glb
         return glb;
     }
 
-    /// <summary>
-    ///     Gets the bytes of a buffer view in buffer 0.
-    /// </summary>
-    /// <exception cref="FormatException">The view isn't inside the binary chunk.</exception>
     public static ReadOnlySpan<byte> GetBytes(byte[] binary, JsonNode view)
     {
         var offset = view["byteOffset"]?.GetValue<int>() ?? 0;
@@ -103,9 +87,6 @@ internal static class Glb
         return binary.AsSpan(offset, length);
     }
 
-    /// <summary>
-    ///     Adds an extension to the model's extensionsUsed, and to its extensionsRequired when it can't be read without it.
-    /// </summary>
     public static void AddExtension(
         JsonObject root,
         string extension,
@@ -127,31 +108,21 @@ internal static class Glb
         }
     }
 
-    /// <summary>
-    ///     Gets whether the model uses an extension.
-    /// </summary>
     public static bool UsesExtension(JsonObject root, string extension)
     {
         return root["extensionsUsed"] is JsonArray list && list.Any(item => item?.GetValue<string>() == extension);
     }
 
-    /// <summary>
-    ///     Gets whether the model's bytes are all in its binary chunk: one buffer, without a URI.
-    /// </summary>
     public static bool IsOneBuffer(JsonObject root)
     {
         return root["buffers"] is JsonArray { Count: 1 } buffers && buffers[0]?["uri"] == null;
     }
 
-    /// <summary>
-    ///     Rounds a length up to a multiple of 4: chunks, and vertices in buffer views, start at one.
-    /// </summary>
     public static int PadToFour(int length)
     {
         return (length + 3) / 4 * 4;
     }
 
-    // glTF pads the JSON with spaces, and the binary chunk with zeros
     private static void WriteChunk(
         Span<byte> destination,
         uint type,

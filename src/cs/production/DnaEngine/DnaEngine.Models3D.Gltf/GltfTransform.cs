@@ -3,9 +3,6 @@
 
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
-/// <summary>
-///     Where a node is, relative to its parent.
-/// </summary>
 internal record struct GltfTransform(
     Vector3 Translation,
     Quaternion Rotation,

@@ -5,11 +5,6 @@ using System.Runtime.InteropServices;
 
 namespace bottlenoselabs.Assetyard;
 
-/// <summary>
-///     Reads from SPIR-V what SDL_shadercross doesn't say: how large a shader's uniform buffers are, and how many slots it needs for its
-///     textures and storage buffers when it doesn't use all of them. The numbers are from the SPIR-V
-///     specification: https://registry.khronos.org/SPIR-V/specs/unified1/SPIRV.html.
-/// </summary>
 internal sealed class SpirvResources
 {
     private const int HeaderLength = 5;
@@ -17,7 +12,6 @@ internal sealed class SpirvResources
     private const uint UniformStorageClass = 2;
     private const uint StorageBufferStorageClass = 12;
 
-    // Each instruction that says what a type, constant or variable is, by the identifier it gives it
     private readonly Dictionary<uint, uint[]> _instructions = [];
     private readonly List<uint> _uniformVariables = [];
     private readonly List<uint> _constantVariables = [];
@@ -26,11 +20,6 @@ internal sealed class SpirvResources
     private readonly Dictionary<(uint Target, Decoration Decoration), uint> _decorations = [];
     private readonly Dictionary<(uint Struct, uint Member, Decoration Decoration), uint> _memberDecorations = [];
 
-    /// <summary>
-    ///     Initializes a new instance of the <see cref="SpirvResources" /> class.
-    /// </summary>
-    /// <param name="spirv">The shader's code.</param>
-    /// <param name="onlyUsed">Whether to leave out what the shader declares, but doesn't use.</param>
     public SpirvResources(byte[] spirv, bool onlyUsed)
     {
         ReadOnlySpan<uint> words = MemoryMarshal.Cast<byte, uint>(spirv);
@@ -91,19 +80,12 @@ internal sealed class SpirvResources
         Offset = 35
     }
 
-    /// <summary>
-    ///     Gets the size in bytes of what's in each uniform buffer, by its slot: up to the end of its last field, without padding after it.
-    ///     It's 0 for a slot that the shader doesn't have.
-    /// </summary>
-    /// <param name="space">The HLSL space of the stage's uniform buffers. The SPIR-V can also have those of the shader's other stages.</param>
     public int[] GetUniformSizes(uint space)
     {
         var sizes = new List<int>();
         foreach (var variable in _uniformVariables)
         {
-            // [opcode, pointer type, identifier, storage class], then the pointer's [opcode, identifier, storage class, type]
             var type = _instructions[_instructions[variable][1]][3];
-            // Storage buffers can have the same storage class, but aren't a Block then
             if (!_decorations.ContainsKey((type, Decoration.Block)) ||
                 _decorations[(variable, Decoration.DescriptorSet)] != space)
             {
@@ -122,33 +104,18 @@ internal sealed class SpirvResources
         return [.. sizes];
     }
 
-    /// <summary>
-    ///     Gets how many slots a shader needs for its textures with a sampler: up to the last one that it uses. SDL_shadercross only counts
-    ///     those that it uses, and those after one that it doesn't would have no slot then.
-    /// </summary>
-    /// <param name="space">The HLSL space of the stage's textures and samplers.</param>
     public uint GetSamplerSlotCount(uint space)
     {
         return GetRegisterCount(space, Operation.TypeSampler);
     }
 
-    /// <summary>
-    ///     Gets how many registers a shader needs for its textures, with or without a sampler: up to the last one that it uses.
-    /// </summary>
-    /// <param name="space">The HLSL space of the textures.</param>
     public uint GetTextureRegisterCount(uint space)
     {
         return GetRegisterCount(space, Operation.TypeImage);
     }
 
-    /// <summary>
-    ///     Gets how many registers a shader needs for its textures and storage buffers together, up to the last storage buffer that it uses:
-    ///     they share their numbers, and the storage buffers are last. It's 0 without storage buffers.
-    /// </summary>
-    /// <param name="space">The HLSL space of the stage's textures and storage buffers.</param>
     public uint GetStorageBufferRegisterCount(uint space)
     {
-        // Older SPIR-V has them with the uniform buffers, as a BufferBlock
         return _uniformVariables
             .Where(variable => _decorations.ContainsKey((_instructions[_instructions[variable][1]][3], Decoration.BufferBlock)))
             .Concat(_storageVariables)
@@ -184,7 +151,6 @@ internal sealed class SpirvResources
                 _instructions[words[1]] = words.ToArray();
                 break;
 
-            // Their type comes before their identifier
             case Operation.Constant:
                 _instructions[words[2]] = words.ToArray();
                 break;
@@ -203,7 +169,6 @@ internal sealed class SpirvResources
                 _storageVariables.Add(words[2]);
                 break;
 
-            // Only these take a variable: the others take what they give
             case Operation.Store:
                 _usedVariables.Add(words[1]);
                 break;
@@ -238,7 +203,6 @@ internal sealed class SpirvResources
         return size;
     }
 
-    // Matrices are laid out by the struct they're in, also when they're in an array
     private uint GetSize(
         uint type,
         uint parent,

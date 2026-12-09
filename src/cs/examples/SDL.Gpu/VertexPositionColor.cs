@@ -6,9 +6,6 @@ using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu;
 
-/// <summary>
-///     A vertex with a color. Shaders get the color's bytes as numbers from 0 to 1.
-/// </summary>
 [GpuVertex]
 internal partial struct VertexPositionColor(Vector3 position, Rgba8U color)
 {

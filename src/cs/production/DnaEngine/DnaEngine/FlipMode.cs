@@ -3,29 +3,14 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Defines the flip modes for rendering surfaces and textures.
-/// </summary>
 [PublicAPI]
 public enum FlipMode
 {
-    /// <summary>
-    ///     No flip.
-    /// </summary>
     None = 0,
 
-    /// <summary>
-    ///     Flip horizontally.
-    /// </summary>
     Horizontal = 1,
 
-    /// <summary>
-    ///     Flip vertically.
-    /// </summary>
     Vertical = 2,
 
-    /// <summary>
-    ///     Flip horizontally and vertically.
-    /// </summary>
     HorizontalAndVertical = Horizontal | Vertical
 }

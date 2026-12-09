@@ -3,8 +3,5 @@
 
 namespace bottlenoselabs.Assetyard.Shaders;
 
-/// <summary>
-///     The parameter of a shader's constructor with what the game pushes for <c>ComputeMain</c>. The first one is slot 0, the next one slot 1.
-/// </summary>
 [AttributeUsage(AttributeTargets.Parameter)]
 public sealed class ComputeUniformsAttribute : Attribute;

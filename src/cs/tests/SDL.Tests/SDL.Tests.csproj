@@ -1,7 +1,3 @@
-<!--
-  Unit tests for bottlenoselabs.SDL, the bindings, from source. `dotnet test` runs them, from src/cs. They don't need a window or a GPU,
-  but do need this computer's native library in lib/ (ext/build-sdl.sh), and are skipped without it.
--->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>

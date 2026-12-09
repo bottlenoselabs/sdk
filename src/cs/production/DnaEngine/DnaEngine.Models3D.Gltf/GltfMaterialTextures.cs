@@ -3,9 +3,6 @@
 
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
-/// <summary>
-///     The textures of a material in the .glb file; <c>null</c> for those it doesn't have.
-/// </summary>
 internal sealed record GltfMaterialTextures(
     GltfTexture? BaseColor,
     GltfTexture? MetallicRoughness,

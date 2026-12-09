@@ -3,59 +3,24 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Parameters for creating a <see cref="GpuGraphicsShader" />.
-/// </summary>
 [PublicAPI]
 public class GpuGraphicsShaderOptions : GpuBaseShaderOptions
 {
-    /// <summary>
-    ///     Gets or sets the <see cref="GpuGraphicsShaderStage" /> of the shader.
-    /// </summary>
     public GpuGraphicsShaderStage Stage { get; set; }
 
-    /// <summary>
-    ///     Gets or sets the number of samplers used in the shader.
-    /// </summary>
     public int SamplerCount { get; set; }
 
-    /// <summary>
-    ///     Gets or sets the number of uniform buffers used in the shader.
-    /// </summary>
     public int UniformBufferCount { get; set; }
 
-    /// <summary>
-    ///     Gets or sets the number of storage buffers used in the shader.
-    /// </summary>
     public int StorageBufferCount { get; set; }
 
-    /// <summary>
-    ///     Gets or sets the number of storage textures used in the shader.
-    /// </summary>
     public int StorageTextureCount { get; set; }
 
-    /// <summary>
-    ///     Initializes a new instance of the <see cref="GpuGraphicsShaderOptions" /> class.
-    /// </summary>
-    /// <param name="allocator">
-    ///     The allocator to use for temporary interoperability allocations. If <c>null</c>, a
-    ///     <see cref="ArenaNativeAllocator" /> is used with a capacity of 1 KB.
-    /// </param>
     public GpuGraphicsShaderOptions(INativeAllocator? allocator = null)
         : base(allocator)
     {
     }
 
-    /// <summary>
-    ///     Sets the properties of a <see cref="GpuGraphicsShaderOptions" /> instance using a specified loaded file path
-    ///     of a graphics shader file.
-    /// </summary>
-    /// <param name="file">The loaded file of the graphics shader.</param>
-    /// <returns>
-    ///     <c>true</c> if the options was successfully set using the <paramref name="file" />; otherwise,
-    ///     <c>false</c>.
-    /// </returns>
-    /// <exception cref="InvalidOperationException"><paramref name="file" /> has no data.</exception>
     public override bool TrySetFromFile(NativeFile file)
     {
         if (!base.TrySetFromFile(file))
@@ -75,7 +40,6 @@ public class GpuGraphicsShaderOptions : GpuBaseShaderOptions
         return true;
     }
 
-    /// <inheritdoc />
     protected override void OnReset()
     {
         base.OnReset();
@@ -89,7 +53,6 @@ public class GpuGraphicsShaderOptions : GpuBaseShaderOptions
 
     private static GpuGraphicsShaderStage? TryGetShaderStageFromFileName(string fileName)
     {
-        // NOTE: Auto-detect the shader stage from the file name for convenience
         if (fileName.Contains(".vert.", StringComparison.CurrentCultureIgnoreCase))
         {
             return GpuGraphicsShaderStage.Vertex;

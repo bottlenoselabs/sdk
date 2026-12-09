@@ -1,27 +1,18 @@
-<!--
-  bottlenoselabs.ImGui: C# bindings for Dear ImGui, 1:1 with its C API (ext/dcimgui), in the bottlenoselabs.ImGui.Interop class.
-  Interop/Generated/ is written by bindgen/ImGui/bindgen.sh; don't edit it by hand. Doesn't use SDL: it references
-  SDL's bindings only for the types that bindings share (../Runtime). Needs the native library that ext/build-imgui.sh builds.
--->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>bottlenoselabs.ImGui</RootNamespace>
-    <!-- Games publish with NativeAOT: report trimming and NativeAOT problems when this library builds, not when a game publishes -->
     <IsAotCompatible>true</IsAotCompatible>
-    <!-- Inside the bottlenoselabs.DnaEngine package (../../DnaEngine/Package), not a package of its own -->
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
-  <!-- Generated code: written by c2cs, so not held to this repository's code style or documentation rules -->
   <ItemGroup>
     <Compile Update="Interop/Generated/**/*.cs">
       <Link>Interop/Generated/%(RecursiveDir)%(Filename)%(Extension)</Link>
     </Compile>
   </ItemGroup>
 
-  <!-- The types that c2cs's bindings share (CBool, CString, ...), which SDL's bindings have. Only those: nothing here uses SDL -->
   <ItemGroup>
     <ProjectReference Include="../SDL/SDL.csproj" />
   </ItemGroup>

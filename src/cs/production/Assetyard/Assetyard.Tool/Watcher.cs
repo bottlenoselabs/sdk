@@ -8,18 +8,10 @@ using System.Text.Json;
 
 namespace bottlenoselabs.Assetyard;
 
-/// <summary>
-///     Cooks every asset, then each one again when its raw file changes, until Ctrl+C. A running game in Debug reloads what
-///     changed.
-/// </summary>
 internal static class Watcher
 {
-    // Editors often save with several file events in a row; cook once they stop
     private static readonly TimeSpan QuietTime = TimeSpan.FromMilliseconds(200);
 
-    /// <summary>
-    ///     Cooks and watches until it's stopped. Returns false if another Assetyard already watches one of the projects.
-    /// </summary>
     public static bool Run(IReadOnlyList<AssetProject> projects, ShaderCross shaderCross)
     {
         var locks = new List<FileStream>();
@@ -49,8 +41,6 @@ internal static class Watcher
         }
     }
 
-    // Two would cook each change twice, into the same temporary files. The operating system lets go of the file when the process ends,
-    // however it does. Not in the Assets folder, where it would be one more file to ignore
     private static FileStream? TryLock(AssetProject project)
     {
         var name = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(project.RawPath)))[..16];
@@ -67,7 +57,6 @@ internal static class Watcher
 
     private static void Watch(IReadOnlyList<AssetProject> projects, ShaderCross shaderCross)
     {
-        // Stop on Ctrl+C (SIGINT), and on SIGTERM, which terminals and tools use to stop a process
         using var stop = new ManualResetEventSlim();
         using var interrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, Stop);
         using var terminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, Stop);
@@ -80,7 +69,6 @@ internal static class Watcher
         var changes = new Changes();
         if (Log.IsJson)
         {
-            // On a thread of its own, which doesn't keep the process running: reading blocks
             new Thread(() => ReadRequests(projects, changes, stop)) { IsBackground = true }.Start();
         }
 
@@ -108,7 +96,6 @@ internal static class Watcher
                 Log.Info($"Watching {project.RawPath}");
             }
 
-            // After the watchers are there, so a file that's saved while everything cooks is cooked again
             Cooker.CookAll(projects, shaderCross);
             if (Log.IsJson)
             {
@@ -127,7 +114,6 @@ internal static class Watcher
                     Cook(batch, shaderCross);
                 }
 
-                // Also those outside of Assets/Raw, which nothing else watches, such as a struct that the game has too
                 foreach (var shader in ShaderCooker.GetShadersWithChangedIncludes())
                 {
                     Cooker.Cook(projects.First(project => shader.StartsWith(project.RawPath, StringComparison.Ordinal)), shader, shaderCross);
@@ -170,7 +156,6 @@ internal static class Watcher
             }
         }
 
-        // Whoever started this is gone
         stop.Set();
     }
 
@@ -180,7 +165,6 @@ internal static class Watcher
         {
             if (Directory.Exists(path))
             {
-                // A folder that was added or moved in: cook what's in it
                 foreach (var file in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
                 {
                     Cooker.Cook(project, file, shaderCross);
@@ -190,12 +174,10 @@ internal static class Watcher
             {
                 if (ShaderCooker.IsInclude(path))
                 {
-                    // Any shader in the project can include it
                     Cooker.CookShaders(project, shaderCross);
                 }
                 else if (ModelCooker.IsInclude(path))
                 {
-                    // Any model script in the project can include it
                     Cooker.CookModelScripts(project);
                 }
                 else if (FontCooker.IsSettings(path))
@@ -213,12 +195,10 @@ internal static class Watcher
             }
             else if (FontCooker.IsSettings(path))
             {
-                // Without its settings, the font has only the characters every font has
                 CookFontOfSettings(project, path, shaderCross);
             }
             else if (TextureCooker.IsSettings(path))
             {
-                // Without its settings, the image is copied as it is
                 CookImageOfSettings(project, path, shaderCross);
             }
             else
@@ -226,7 +206,6 @@ internal static class Watcher
                 Cooker.DeleteCooked(project, path);
             }
 
-            // Also when it was deleted, so the error says which models need it
             foreach (var script in ModelCooker.GetScriptsWithTexture(path))
             {
                 ModelCooker.Cook(project, script);
@@ -258,9 +237,6 @@ internal static class Watcher
         }
     }
 
-    /// <summary>
-    ///     Changed paths, collected from the file system watchers' threads, and when the last one came in.
-    /// </summary>
     private sealed class Changes
     {
         private readonly Lock _lock = new();

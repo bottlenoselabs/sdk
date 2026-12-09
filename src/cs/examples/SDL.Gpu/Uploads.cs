@@ -7,15 +7,8 @@ using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu;
 
-/// <summary>
-///     Gives data to the GPU. The CPU can't write to the GPU's buffers and textures: it writes to a transfer buffer, and the GPU copies
-///     from it in a copy pass.
-/// </summary>
 internal static class Uploads
 {
-    /// <summary>
-    ///     Creates a buffer with items in it, such as vertices or indices.
-    /// </summary>
     public static bool TryCreateBuffer<T>(
         this GpuDevice device,
         ReadOnlySpan<T> items,
@@ -39,14 +32,10 @@ internal static class Uploads
         copyPass.End();
         commandBuffer.Submit();
 
-        // SDL keeps it until the GPU has copied it
         transferBuffer.Dispose();
         return true;
     }
 
-    /// <summary>
-    ///     Gets the pixels of an image in the game's assets: red, green, blue and alpha of each.
-    /// </summary>
     public static bool TryLoadPixels(
         this Game game,
         string path,
@@ -66,10 +55,6 @@ internal static class Uploads
         }
     }
 
-    /// <summary>
-    ///     Creates a texture from an image in the game's assets, for shaders to sample. With more than one mip map level, the GPU makes the
-    ///     others, which are smaller, from the image.
-    /// </summary>
     public static bool TryLoadTexture(
         this Game game,
         string path,
@@ -79,7 +64,6 @@ internal static class Uploads
     {
         texture = null;
 
-        // The same as R8G8B8A8 on the GPU: SDL names these by the bytes of a whole number, whose first byte is the last one in the name
         if (!game.FileSystem.TryLoadImage(game.Assets.GetFullPath(path), out var image, PixelFormat.Abgr8888))
         {
             return false;
@@ -124,9 +108,6 @@ internal static class Uploads
         }
     }
 
-    /// <summary>
-    ///     Creates a texture with several images of the same size from the game's assets: an array, or the six sides of a cube.
-    /// </summary>
     public static bool TryLoadTexture(
         this Game game,
         GpuTextureType type,
@@ -188,9 +169,6 @@ internal static class Uploads
         return texture != null;
     }
 
-    /// <summary>
-    ///     Creates a texture from a photo in the game's assets that has colors brighter than white.
-    /// </summary>
     public static bool TryLoadHdrTexture(
         this Game game,
         string path,

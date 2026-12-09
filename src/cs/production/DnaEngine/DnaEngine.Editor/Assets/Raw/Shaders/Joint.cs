@@ -7,10 +7,6 @@ using static bottlenoselabs.Assetyard.Shaders.Shader;
 
 namespace bottlenoselabs.DnaEngine.Editor;
 
-/// <summary>
-///     How a joint of a pose moves vertices: the first 3 columns of a <see cref="Matrix4x4" />, as the last one is always the same. Each has
-///     what one of the new position's values is made of.
-/// </summary>
 internal record struct Joint(
     Vector4 X,
     Vector4 Y,
@@ -25,9 +21,6 @@ internal record struct Joint(
         return new Vector3(x, y, z);
     }
 
-    /// <summary>
-    ///     Turns a normal. It stays at right angles to a stretched surface, with the matrix's cofactors. Its length changes.
-    /// </summary>
     public readonly Vector3 TransformNormal(Vector3 normal)
     {
         var cofactorsX = Cross(Y.XYZ, Z.XYZ);

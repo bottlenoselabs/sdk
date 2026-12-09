@@ -3,9 +3,4 @@
 
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
-/// <summary>
-///     An image of a .glb file, and how to read it.
-/// </summary>
-/// <param name="Image">The index of the image in <see cref="GltfModel.Images" />.</param>
-/// <param name="Sampler">How to read it.</param>
 internal sealed record GltfTexture(int Image, GltfSampler Sampler);

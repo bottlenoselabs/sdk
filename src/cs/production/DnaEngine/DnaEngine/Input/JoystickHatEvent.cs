@@ -3,25 +3,13 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     A hat of a <see cref="Joystick" /> was pressed or released.
-/// </summary>
 [PublicAPI]
 public readonly record struct JoystickHatEvent
 {
-    /// <summary>
-    ///     The joystick.
-    /// </summary>
     public readonly Joystick Joystick;
 
-    /// <summary>
-    ///     The hat's index.
-    /// </summary>
     public readonly int Hat;
 
-    /// <summary>
-    ///     The directions that it's pressed in now.
-    /// </summary>
     public readonly JoystickHat Value;
 
     internal JoystickHatEvent(

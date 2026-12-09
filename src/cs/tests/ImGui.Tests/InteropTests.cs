@@ -8,7 +8,7 @@ using static bottlenoselabs.ImGui.Interop;
 
 namespace bottlenoselabs.ImGui.Tests;
 
-[Collection("ImGui")] // It has one context for the process, so its tests can't run at the same time
+[Collection("ImGui")]
 public sealed unsafe class InteropTests : IDisposable
 {
     private readonly ImGuiContext* _context;
@@ -19,7 +19,7 @@ public sealed unsafe class InteropTests : IDisposable
 
         _context = ImGui_CreateContext(null);
         var io = ImGui_GetIO();
-        io->IniFilename = default; // Don't save window positions
+        io->IniFilename = default;
         io->DisplaySize = new Vector2(1280, 720);
         io->BackendFlags |= ImGuiBackendFlags.ImGuiBackendFlags_RendererHasTextures;
     }
@@ -153,7 +153,6 @@ public sealed unsafe class InteropTests : IDisposable
         ImGui_End();
         ImGui_Render();
 
-        // What a renderer does, without a GPU: say that each texture was created or updated
         var textures = ImGui_GetDrawData()->Textures;
         for (var i = 0; i < textures->Size; i++)
         {

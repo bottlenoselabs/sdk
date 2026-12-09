@@ -6,9 +6,5 @@ using System.Runtime.InteropServices;
 
 namespace bottlenoselabs.DnaEngine.UI;
 
-/// <summary>
-///     Where a panel's boxes are drawn: from the panel's units to clip space.
-/// </summary>
-/// <param name="Transform">The panel's transform, then the camera's view and projection.</param>
 [StructLayout(LayoutKind.Sequential)]
 internal readonly record struct UIVertexUniforms(Matrix4x4 Transform);

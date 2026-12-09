@@ -5,15 +5,6 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Represents a file system using SDL.
-/// </summary>
-/// <remarks>
-///     <para>
-///         It's recommended to use <see cref="NativeFileSystem" /> instead of .NET's APIs for IO because
-///         <see cref="NativeFileSystem" /> uses SDL internally which is guaranteed to be work across SDL platforms.
-///     </para>
-/// </remarks>
 public sealed unsafe class NativeFileSystem : Disposable
 {
     private readonly ArenaNativeAllocator _filePathAllocator;
@@ -25,20 +16,6 @@ public sealed unsafe class NativeFileSystem : Disposable
         _poolFile = new Pool<NativeFile>(logger, () => new NativeFile(this), "Files", isEnabledTrackLeaks: isEnabledPoolLeakTracking);
     }
 
-    /// <summary>
-    ///     Attempts to load a file given a specified file path.
-    /// </summary>
-    /// <param name="filePath">
-    ///     The path to the file. If the path is relative, it is assumed to be relative to
-    ///     <see cref="AppContext.BaseDirectory" />.
-    /// </param>
-    /// <param name="file">The resulting file if successfully loaded; otherwise, <c>null</c>.</param>
-    /// <returns><c>true</c> if the file was successfully loaded; otherwise, <c>false</c>.</returns>
-    /// <remarks>
-    ///     <para>
-    ///         <see cref="TryLoadFile" /> is not thread safe.
-    ///     </para>
-    /// </remarks>
     public bool TryLoadFile(
         string filePath,
         out NativeFile file)
@@ -62,11 +39,6 @@ public sealed unsafe class NativeFileSystem : Disposable
         return createdFile != null;
     }
 
-    /// <summary>
-    ///     Creates a queue that loads files in the background.
-    /// </summary>
-    /// <returns>The queue.</returns>
-    /// <exception cref="NativeFunctionFailedException">Native function failed.</exception>
     public NativeFileQueue CreateQueue()
     {
         var handle = SDL_CreateAsyncIOQueue();
@@ -78,20 +50,6 @@ public sealed unsafe class NativeFileSystem : Disposable
         return new NativeFileQueue(this, handle);
     }
 
-    /// <summary>
-    ///     Attempts to load the sound of a WAV file.
-    /// </summary>
-    /// <param name="filePath">
-    ///     The path to the file. If the path is relative, it is assumed to be relative to
-    ///     <see cref="AppContext.BaseDirectory" />.
-    /// </param>
-    /// <param name="audio">The sound if successfully loaded; otherwise, <c>null</c>.</param>
-    /// <returns><c>true</c> if the sound was successfully loaded; otherwise, <c>false</c>.</returns>
-    /// <remarks>
-    ///     <para>
-    ///         <see cref="TryLoadAudio" /> is not thread safe.
-    ///     </para>
-    /// </remarks>
     public bool TryLoadAudio(string filePath, [NotNullWhen(true)] out AudioData? audio)
     {
         SDL_AudioSpec spec;
@@ -112,30 +70,6 @@ public sealed unsafe class NativeFileSystem : Disposable
         return true;
     }
 
-    /// <summary>
-    ///     Attempts to load a file as an image and create a new <see cref="Surface" /> instance given the specified
-    ///     file path.
-    /// </summary>
-    /// <param name="filePath">
-    ///     The path to the file. If the path is relative, it is assumed to be relative to
-    ///     <see cref="AppContext.BaseDirectory" />.
-    /// </param>
-    /// <param name="surface">The resulting surface if successfully loaded; otherwise, <c>null</c>.</param>
-    /// <param name="desiredPixelFormat">
-    ///     The desired pixel format of the image. If the image after loaded is not already in this pixel format, the
-    ///     image will attempt to be converted to this pixel format. Use <c>null</c> to disable conversion and have the
-    ///     image in the same pixel format as the file format.
-    /// </param>
-    /// <returns><c>true</c> if the image was successfully loaded; otherwise, <c>false</c>.</returns>
-    /// <exception cref="ArgumentException">Invalid <paramref name="desiredPixelFormat" />.</exception>
-    /// <remarks>
-    ///     <para>
-    ///         Loads BMP and PNG files.
-    ///     </para>
-    ///     <para>
-    ///         <see cref="TryLoadImage(string, out Surface?, PixelFormat?)" /> is not thread safe.
-    ///     </para>
-    /// </remarks>
     public bool TryLoadImage(
         string filePath,
         [NotNullWhen(true)] out Surface? surface,
@@ -151,22 +85,6 @@ public sealed unsafe class NativeFileSystem : Disposable
         return TryCreateSurface(surfacePointer, nameof(SDL_LoadSurface), desiredPixelFormat, out surface);
     }
 
-    /// <summary>
-    ///     Attempts to create a new <see cref="Surface" /> instance from an image file that's loaded already, such as with a
-    ///     <see cref="NativeFileQueue" />.
-    /// </summary>
-    /// <param name="file">The file. It isn't needed for the surface anymore after this.</param>
-    /// <param name="surface">The resulting surface if the file is an image; otherwise, <c>null</c>.</param>
-    /// <param name="desiredPixelFormat">
-    ///     The desired pixel format of the image. Use <c>null</c> to have the image in the same pixel format as the file format.
-    /// </param>
-    /// <returns><c>true</c> if the file is an image; otherwise, <c>false</c>.</returns>
-    /// <exception cref="ArgumentException">Invalid <paramref name="desiredPixelFormat" />.</exception>
-    /// <remarks>
-    ///     <para>
-    ///         Reads BMP and PNG files.
-    ///     </para>
-    /// </remarks>
     public bool TryLoadImage(
         NativeFile file,
         [NotNullWhen(true)] out Surface? surface,
@@ -185,18 +103,6 @@ public sealed unsafe class NativeFileSystem : Disposable
         return TryCreateSurface(SDL_LoadSurface_IO(stream, true), nameof(SDL_LoadSurface_IO), desiredPixelFormat, out surface);
     }
 
-    /// <summary>
-    ///     Attempts to load a file as a graphics shader and create a new <see cref="GpuGraphicsShader" /> instance
-    ///     using the specified file path.
-    /// </summary>
-    /// <param name="filePath">
-    ///     The path to the file. If the path is relative, it is assumed to be relative to
-    ///     <see cref="AppContext.BaseDirectory" />.
-    /// </param>
-    /// <param name="device">The <see cref="GpuDevice" /> instance.</param>
-    /// <param name="options">The <see cref="GpuGraphicsShaderOptions" /> instance.</param>
-    /// <param name="shader">If successful, a new <see cref="GpuGraphicsShader" /> instance; otherwise, <c>null</c>.</param>
-    /// <returns><c>true</c> if the shader was successfully created; otherwise, <c>false</c>.</returns>
     public bool TryLoadGraphicsShader(
         string filePath,
         GpuDevice device,
@@ -227,18 +133,6 @@ public sealed unsafe class NativeFileSystem : Disposable
         return true;
     }
 
-    /// <summary>
-    ///     Attempts to load a file as a compute shader and create a new <see cref="GpuComputeShader" /> instance
-    ///     using the specified file path.
-    /// </summary>
-    /// <param name="filePath">
-    ///     The path to the file. If the path is relative, it is assumed to be relative to
-    ///     <see cref="AppContext.BaseDirectory" />.
-    /// </param>
-    /// <param name="device">The <see cref="GpuDevice" /> instance.</param>
-    /// <param name="options">The <see cref="GpuComputeShaderOptions" /> instance.</param>
-    /// <param name="shader">If successful, a new <see cref="GpuComputeShader" /> instance; otherwise, <c>null</c>.</param>
-    /// <returns><c>true</c> if the shader was successfully created; otherwise, <c>false</c>.</returns>
     public bool TryLoadComputeShader(
         string filePath,
         GpuDevice device,
@@ -269,7 +163,6 @@ public sealed unsafe class NativeFileSystem : Disposable
         return true;
     }
 
-    /// <inheritdoc />
     protected override void Dispose(bool isDisposing)
     {
         _poolFile.Dispose();
@@ -293,7 +186,6 @@ public sealed unsafe class NativeFileSystem : Disposable
         return isSuccess;
     }
 
-    // Takes over the data. It's null if the file system is disposed
     internal NativeFile? CreateFile(
         string filePath,
         IntPtr data,

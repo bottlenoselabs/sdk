@@ -1,11 +1,9 @@
 <Project>
 
-  <!-- Custom settings -->
   <PropertyGroup>
     <IsEnabledAnalyzers Condition=" '$(IsEnabledAnalyzers)' == '' ">true</IsEnabledAnalyzers>
   </PropertyGroup>
 
-  <!-- MSBuild settings -->
   <PropertyGroup Condition=" '$(IsEnabledAnalyzers)' == 'true' ">
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
@@ -16,12 +14,10 @@
     <TreatWarningsAsErrors>$(_IsContinuousIntegration)</TreatWarningsAsErrors>
   </PropertyGroup>
 
-  <!-- Analyzer and code style rules -->
   <ItemGroup Condition=" '$(IsEnabledAnalyzers)' == 'true' ">
     <GlobalAnalyzerConfigFiles Include="$(MSBuildThisFileDirectory)CodeAnalysis.globalconfig" Link="Properties/CodeAnalysis.globalconfig" />
   </ItemGroup>
 
-  <!-- Our own analyzers, and their fixes. Only in the packed SDK: this repository's projects have them from source (Sdk.Analyzers/FromSource.targets) -->
   <ItemGroup Condition=" '$(IsEnabledAnalyzers)' == 'true' ">
     <Analyzer Include="$(MSBuildThisFileDirectory)Analyzers/*.dll" />
   </ItemGroup>

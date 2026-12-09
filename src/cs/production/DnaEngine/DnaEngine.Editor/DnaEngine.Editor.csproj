@@ -1,32 +1,21 @@
-<!--
-  Package bottlenoselabs.DnaEngine.Editor: tools for making a game, shown over it while it runs in Debug, with DnaEngine.ImGui. So far: its
-  assets, and a viewer for its models. Assetyard cooks the assets in a process of its own, which this starts, so neither it nor what it
-  needs is part of the game. Depends on the bottlenoselabs.DnaEngine package (../Package), whose assemblies it uses.
--->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>bottlenoselabs.DnaEngine.Editor</RootNamespace>
-    <!-- Games publish with NativeAOT: report trimming and NativeAOT problems when this library builds, not when a game publishes -->
     <IsAotCompatible>true</IsAotCompatible>
     <IsPackable>true</IsPackable>
     <PackageDescription>An editor for games made with DNA Engine, shown over the game while it runs in Debug: its assets, cooked by Assetyard while you change them, and a viewer for its 3D models.</PackageDescription>
     <PackageTags>game;engine;editor;tools;ImGui;assets</PackageTags>
-    <!-- This package's own readme, not the repository's -->
     <_UseRepositoryPackageReadme>false</_UseRepositoryPackageReadme>
-    <!-- To give the GPU the shaders -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
-  <!-- The model viewer's. Cooked by Assetyard from Assets/Raw, and committed, as DnaEngine.ImGui's are. See CONTRIBUTING.md -->
   <ItemGroup>
     <Compile Remove="Assets/Raw/**/*" />
     <EmbeddedResource Include="Assets/Cooked/Shaders/*.shader" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 
-  <!-- PrivateAssets: these are in the bottlenoselabs.DnaEngine package, which this one depends on instead. Private="false": that package's
-       own assembly is empty, and isn't in it -->
   <ItemGroup>
     <ProjectReference Include="../DnaEngine.ImGui/DnaEngine.ImGui.csproj" PrivateAssets="all" />
     <ProjectReference Include="../DnaEngine.Models3D.Gltf/DnaEngine.Models3D.Gltf.csproj" PrivateAssets="all" />

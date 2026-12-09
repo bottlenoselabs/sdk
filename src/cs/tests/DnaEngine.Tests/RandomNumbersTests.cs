@@ -3,15 +3,11 @@
 
 namespace bottlenoselabs.DnaEngine.Tests;
 
-/// <summary>
-///     The random numbers of a game, which come from a seed.
-/// </summary>
 public sealed class RandomNumbersTests
 {
     [Fact]
     public void ASeedHasTheSameNumbersOnEveryPlatform()
     {
-        // From a reference of xoshiro256** and SplitMix64 apart from the engine's. Games make worlds from seeds, so these don't change
         Assert.Equal([1291202458, 1605832635, 221233742], Take(new RandomNumbers(0), 3, static random => random.Next()));
         Assert.Equal([0, 2, 4, 5, 5, 4, 4, 5, 4, 3], Take(new RandomNumbers(42), 10, static random => random.Next(6)));
         Assert.Equal([-9, -3, 3, 8, 9], Take(new RandomNumbers(42), 5, static random => random.Next(-10, 10)));
@@ -54,7 +50,6 @@ public sealed class RandomNumbersTests
             Assert.True(random.NextDouble() is >= 0 and < 1);
         }
 
-        // As with .NET's Random
         Assert.Equal(0, random.Next(0));
         Assert.Equal(5, random.Next(5, 5));
         Assert.Throws<ArgumentOutOfRangeException>(() => random.Next(-1));
@@ -64,7 +59,6 @@ public sealed class RandomNumbersTests
     [Fact]
     public void EachNumberIsAsLikely()
     {
-        // The same numbers each time, so this can't fail by chance
         var random = new RandomNumbers(13);
         var counts = new int[10];
         for (var i = 0; i < 100_000; i++)
@@ -85,7 +79,6 @@ public sealed class RandomNumbersTests
         Assert.NotEqual(Enumerable.Range(0, 50), values);
         Assert.Equal(Enumerable.Range(0, 50), values.Order());
 
-        // With one value or none, there's nothing to do
         random.Shuffle<int>([]);
         int[] single = [1];
         random.Shuffle(single);
@@ -99,7 +92,6 @@ public sealed class RandomNumbersTests
         var bytes = new byte[13];
         var values = new int[8];
 
-        // Once for what .NET makes the first times
         TakeMany(random, bytes, values);
         var start = GC.GetAllocatedBytesForCurrentThread();
         TakeMany(random, bytes, values);

@@ -1,19 +1,13 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from examples/input/03-gamepad-polling of SDL: see README.md
 using System.Numerics;
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Input;
 
-/// <summary>
-///     Shows what's pressed on the first gamepad, on a picture of one, by asking for it in each frame. All gamepads have the same buttons here,
-///     so games usually use this, and not <see cref="JoystickPolling" />.
-/// </summary>
 internal sealed class GamepadPolling(Game game) : RendererExample(game)
 {
-    // Where the buttons are in the picture. There are others, such as on the back, but these are enough here
     private static readonly (GamepadButton Button, RectangleF Rectangle)[] Buttons =
     [
         (GamepadButton.South, new RectangleF(497, 266, 38, 38)),
@@ -34,7 +28,6 @@ internal sealed class GamepadPolling(Game game) : RendererExample(game)
         (GamepadButton.Misc1, new RectangleF(310, 286, 23, 27))
     ];
 
-    // Sticks and triggers can be a little off 0 when nobody touches them
     private const float SmallestMove = 0.03f;
 
     private static readonly TimeSpan TimeAfterMove = TimeSpan.FromSeconds(0.5);
@@ -45,7 +38,6 @@ internal sealed class GamepadPolling(Game game) : RendererExample(game)
 
     public override bool TryStart()
     {
-        // The picture fills the window, also when it has another shape
         Renderer.SetLogicalSize(Width, Height, LogicalPresentation.Stretch);
         return TryLoadTexture("Images/gamepad_front.png", out _texture);
     }
@@ -94,7 +86,6 @@ internal sealed class GamepadPolling(Game game) : RendererExample(game)
         DrawCenteredText(gamepad.Name, Width / 2, Height - Renderer2D.DebugTextCharacterSize - 2);
     }
 
-    // A square while the stick moves, and for half a second after that
     private void DrawStick(
         Vector2 stick,
         Vector2 center,
@@ -112,7 +103,6 @@ internal sealed class GamepadPolling(Game game) : RendererExample(game)
         }
     }
 
-    // A bar that grows upwards
     private void DrawTrigger(float trigger, float x)
     {
         if (trigger > SmallestMove)

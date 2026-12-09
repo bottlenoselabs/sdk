@@ -64,7 +64,6 @@ public sealed unsafe class GuiTests : IDisposable
         var box = Click(0.5f, Show);
         Assert.Equal(0, changes);
 
-        // The list is below the box, with each item about as high as a line of text
         var style = ImGui_GetStyle();
         var lineHeight = ImGui_GetTextLineHeightWithSpacing();
         ClickAt(new Vector2(box.X, box.Y + (ImGui_GetFrameHeight() / 2) + style->WindowPadding.Y + (lineHeight * 1.5f)), Show);
@@ -90,7 +89,6 @@ public sealed unsafe class GuiTests : IDisposable
         Show();
         Assert.False(isOpen);
 
-        // As the arrow in its title does. It isn't collapsed again by the next frames
         ImGui_SetWindowCollapsedStr("Viewer"u8, false, ImGuiCond.ImGuiCond_Always);
         Show();
         Show();
@@ -140,7 +138,6 @@ public sealed unsafe class GuiTests : IDisposable
         var size = 0L;
         for (var i = 0; i < 2; i++)
         {
-            // The first time, there's also what .NET only does once
             RunFrame(() =>
             {
                 var start = GC.GetAllocatedBytesForCurrentThread();
@@ -180,7 +177,6 @@ public sealed unsafe class GuiTests : IDisposable
                     Gui.PopId();
                 }
 
-                // The table's last item is its own; the click is for the second button
                 var (minimum, maximum) = (ImGui_GetItemRectMin(), ImGui_GetItemRectMax());
                 Gui.EndTable();
                 ImGui_SetCursorScreenPos(minimum);
@@ -215,7 +211,7 @@ public sealed unsafe class GuiTests : IDisposable
         RunFrame(Show);
         ImGuiIO_AddMouseButtonEvent(io, 0, true);
         RunFrame(Show);
-        ImGuiIO_AddMousePosEvent(io, imagePosition.X + 250, imagePosition.Y + 60); // Outside of it
+        ImGuiIO_AddMousePosEvent(io, imagePosition.X + 250, imagePosition.Y + 60);
         RunFrame(Show);
         ImGuiIO_AddMouseButtonEvent(io, 0, false);
         RunFrame(Show);
@@ -272,7 +268,6 @@ public sealed unsafe class GuiTests : IDisposable
         Assert.Equal(new Vector2(100, 50), position);
     }
 
-    // Returns where it clicked: at a part of the control's width
     private static Vector2 Click(float x, Action showControl)
     {
         var position = Vector2.Zero;

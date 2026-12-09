@@ -6,10 +6,6 @@ using System.Collections.Immutable;
 
 namespace bottlenoselabs.DnaEngine.SourceGenerators;
 
-/// <summary>
-///     An immutable array that compares by its items, so incremental generators can tell when their models are unchanged.
-/// </summary>
-/// <typeparam name="T">The item type.</typeparam>
 internal readonly struct EquatableArray<T>(ImmutableArray<T> items) : IEquatable<EquatableArray<T>>, IEnumerable<T>
     where T : IEquatable<T>
 {

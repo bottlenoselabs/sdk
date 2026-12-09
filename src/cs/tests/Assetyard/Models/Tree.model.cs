@@ -1,14 +1,12 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// An organic shape: a trunk and branches from a skeleton of edges, smoothed, with leaves of uneven spheres
 #:package bottlenoselabs.Assetyard.Models3D.Blender@*-*
 #:include Palette.cs
 
 using System.Numerics;
 using bottlenoselabs.Assetyard.Models3D.Blender;
 
-// The same tree every time it's cooked
 var random = new Random(7);
 var trunk = new Mesh();
 var tips = new List<Vector3>();

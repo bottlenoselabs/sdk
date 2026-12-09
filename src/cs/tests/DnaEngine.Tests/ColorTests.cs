@@ -3,9 +3,6 @@
 
 namespace bottlenoselabs.DnaEngine.Tests;
 
-/// <summary>
-///     The colors with a name.
-/// </summary>
 public sealed class ColorTests
 {
     [Fact]

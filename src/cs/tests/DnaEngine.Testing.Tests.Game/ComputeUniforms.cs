@@ -5,22 +5,13 @@ using System.Numerics;
 
 namespace bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
-/// <summary>
-///     What Compute.shader.cs is given.
-/// </summary>
 internal readonly record struct ComputeUniforms(
     Matrix4x4 Transform,
     Vector3 Tint,
     uint ItemCount)
 {
-    /// <summary>
-    ///     How many threads are in a group.
-    /// </summary>
     public const int ThreadsPerGroup = 3;
 
-    /// <summary>
-    ///     Gets the ones that the game uses.
-    /// </summary>
     public static ComputeUniforms Create()
     {
         var transform = new Matrix4x4(

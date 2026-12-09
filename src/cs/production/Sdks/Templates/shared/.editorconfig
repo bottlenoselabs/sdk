@@ -1,7 +1,5 @@
-# This file is the top-most EditorConfig file
 root = true
 
-# All Files
 [*]
 charset = utf-8
 indent_style = space
@@ -9,55 +7,39 @@ indent_size = 4
 insert_final_newline = true
 trim_trailing_whitespace = true
 
-# Visual Studio Solution Files
 [*.sln]
 indent_style = tab
 
-# Visual Studio XML Project Files
 [*.{csproj,vbproj,vcxproj.filters,proj,projitems,shproj}]
 indent_size = 2
 
-# XML Configuration Files
 [*.{slnx,xml,config,props,targets,nuspec,resx,ruleset,vsixmanifest,vsct}]
 indent_size = 2
 
-# JSON Files
 [*.{json,json5,webmanifest}]
 indent_size = 2
 
-# YAML Files
 [*.{yml,yaml}]
 indent_size = 2
 
-# Markdown Files
 [*.md]
 trim_trailing_whitespace = false
 
-# Web Files
 [*.{htm,html,js,jsm,ts,tsx,css,sass,scss,less,svg,vue}]
 indent_size = 2
 
-# Batch Files
 [*.{cmd,bat}]
 end_of_line = crlf
 
-# Bash Files
 [*.sh]
 end_of_line = lf
 
-# Makefiles
 [Makefile]
 indent_style = tab
 
-# C# Files
 [*.cs]
 insert_final_newline = true
-# Analyzer and code style rules come from the bottlenoselabs.Sdk.* packages; change a rule's severity here, for example:
-# dotnet_diagnostic.CA1515.severity = suggestion
-# To require a header on every C# file, set `file_header_template`
 
-# For JetBrains Rider, ReSharper and `jb cleanupcode`, so they format code as the analyzers want it. Other tools ignore these
-# Lines aren't wrapped by length, and what a person put on separate lines stays there
 resharper_csharp_max_line_length = 10000
 resharper_xmldoc_max_line_length = 10000
 resharper_csharp_keep_existing_arrangement = true
@@ -66,8 +48,6 @@ resharper_csharp_new_line_before_while = true
 resharper_csharp_blank_lines_after_start_comment = 0
 resharper_csharp_blank_lines_around_local_method = 0
 csharp_indent_case_contents_when_block = true
-# 3 or more parameters of a primary constructor each get their own line (BLSTYLE0001). There's no such setting for methods here, because it
-# would also split the parameters of lambdas
 csharp_max_primary_constructor_parameters_on_line = 2
 resharper_csharp_wrap_primary_constructor_parameters_style = chop_if_long
 resharper_csharp_wrap_after_primary_constructor_declaration_lpar = true

@@ -8,24 +8,17 @@ using bottlenoselabs.DnaEngine;
 
 namespace Outpost;
 
-/// <summary>
-///     The outpost's room, of blocks that are lit from above: a floor, walls, a ceiling, crates, a terminal and the reactor's door. It's drawn with
-///     depth, so the user interface in it is hidden behind what's closer.
-/// </summary>
 internal sealed class Scene : IDisposable
 {
-    // Meters, with y up; the camera looks along -z
     public static readonly Vector3 TerminalScreenCenter = new(-1.6f, 1.45f, 1.2f);
     public static readonly Quaternion TerminalRotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, 0.45f);
     public static readonly Vector3 CratePosition = new(1.9f, 0.5f, 0.4f);
     public static readonly Vector3 ReactorDoorPosition = new(2.2f, 1.3f, -4.9f);
     public static readonly Vector3 BackCratePosition = new(-0.6f, 0.45f, -3.9f);
 
-    // The room's floor, from x and z the least to the most, inside its walls
     private static readonly Vector2 RoomMinimum = new(-5, -5);
     private static readonly Vector2 RoomMaximum = new(6, 6);
 
-    // What can't be walked through, on the floor: circles around the crates and the terminal's desk
     private static readonly (Vector2 Center, float Radius)[] Obstacles =
     [
         (new Vector2(CratePosition.X, CratePosition.Z), 0.7f),
@@ -76,7 +69,6 @@ internal sealed class Scene : IDisposable
         }
         finally
         {
-            // What was made, if the scene wasn't
             pipeline?.Dispose();
             vertexBuffer?.Dispose();
         }
@@ -96,9 +88,6 @@ internal sealed class Scene : IDisposable
         _vertexBuffer.Dispose();
     }
 
-    /// <summary>
-    ///     Moves a place on the floor, of something this far across, out of the walls and what's in the room.
-    /// </summary>
     public static Vector2 PushOutOfObstacles(Vector2 position, float radius)
     {
         foreach (var (center, obstacleRadius) in Obstacles)
@@ -116,7 +105,6 @@ internal sealed class Scene : IDisposable
         return Vector2.Clamp(position, RoomMinimum + new Vector2(radius), RoomMaximum - new Vector2(radius));
     }
 
-    // The terminal's screen, in front of its monitor, from the screen's space to the world's
     public static Matrix4x4 CreateTerminalScreenTransform()
     {
         return Matrix4x4.CreateFromQuaternion(TerminalRotation) * Matrix4x4.CreateTranslation(TerminalScreenCenter);
@@ -138,22 +126,18 @@ internal sealed class Scene : IDisposable
         AddBlock(vertices, Matrix4x4.CreateScale(0.2f, 4, 11.4f) * Matrix4x4.CreateTranslation(RoomMinimum.X - 0.1f, 2, 0.5f), WallColor);
         AddBlock(vertices, Matrix4x4.CreateScale(0.2f, 4, 11.4f) * Matrix4x4.CreateTranslation(RoomMaximum.X + 0.1f, 2, 0.5f), WallColor);
 
-        // The terminal: a desk, and a monitor whose screen is the user interface
         AddBlock(vertices, Matrix4x4.CreateScale(1.4f, 0.9f, 0.7f) * Matrix4x4.CreateTranslation(0, -1, -0.3f) * terminal, MetalColor);
         AddBlock(vertices, Matrix4x4.CreateScale(1.3f, 0.9f, 0.1f) * Matrix4x4.CreateTranslation(0, 0, -0.06f) * terminal, MetalColor);
         AddBlock(vertices, Matrix4x4.CreateScale(0.1f, 0.4f, 0.1f) * Matrix4x4.CreateTranslation(0, -0.6f, -0.1f) * terminal, MetalColor);
 
-        // Crates, one in front of the reactor's door, which hides part of the ring on the floor in front of it
         AddBlock(vertices, Matrix4x4.CreateScale(1) * Matrix4x4.CreateTranslation(CratePosition), CrateColor);
         AddBlock(vertices, Matrix4x4.CreateScale(0.6f) * Matrix4x4.CreateRotationY(0.4f) * Matrix4x4.CreateTranslation(CratePosition + new Vector3(0.1f, 0.8f, 0)), CrateColor);
         AddBlock(vertices, Matrix4x4.CreateScale(0.9f) * Matrix4x4.CreateRotationY(-0.3f) * Matrix4x4.CreateTranslation(BackCratePosition), CrateColor);
 
-        // The reactor's door, in the back wall
         AddBlock(vertices, Matrix4x4.CreateScale(1.6f, 2.6f, 0.2f) * Matrix4x4.CreateTranslation(ReactorDoorPosition), DoorColor);
         return [.. vertices];
     }
 
-    // A block is a cube from -0.5 to 0.5, transformed: six faces of two triangles each
     private static void AddBlock(
         List<SceneVertex> vertices,
         Matrix4x4 transform,
@@ -162,7 +146,6 @@ internal sealed class Scene : IDisposable
         ReadOnlySpan<Vector3> normals = [Vector3.UnitX, -Vector3.UnitX, Vector3.UnitY, -Vector3.UnitY, Vector3.UnitZ, -Vector3.UnitZ];
         foreach (var normal in normals)
         {
-            // Two directions along the face, at right angles to its normal and each other
             var across = MathF.Abs(normal.Y) > 0 ? Vector3.UnitX : Vector3.UnitY;
             var along = Vector3.Cross(normal, across);
             var center = normal / 2;
@@ -217,7 +200,6 @@ internal sealed class Scene : IDisposable
         }
         finally
         {
-            // The pipeline keeps what it needs of them
             vertexShader?.Dispose();
             fragmentShader?.Dispose();
         }
@@ -241,7 +223,6 @@ internal sealed class Scene : IDisposable
             return false;
         }
 
-        // SDL keeps the buffer until the GPU has copied it
         using (transferBuffer)
         {
             bytes.CopyTo(transferBuffer.MapAsSpan());

@@ -1,7 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from Examples/DepthSampler.c of SDL_gpu_examples: see README.md
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using bottlenoselabs.DnaEngine;
@@ -9,15 +8,10 @@ using static bottlenoselabs.SDL.Interop;
 
 namespace Examples.SDL.Gpu.Examples;
 
-/// <summary>
-///     Draws a cube with few pixels, so they stand out, and then outlines where the depth of the pixels changes a lot.
-/// </summary>
 internal sealed class DepthSampler(Game game) : GpuExample(game)
 {
-    // All GPUs can draw and read this one
     private const GpuTextureFormat DepthFormat = GpuTextureFormat.D16_UNORM;
 
-    // From the camera. Nothing nearer or further is drawn
     private const float NearPlane = 20;
     private const float FarPlane = 60;
 
@@ -62,7 +56,6 @@ internal sealed class DepthSampler(Game game) : GpuExample(game)
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
-            // The window is minimized, for example: nothing to draw into this frame
             commandBuffer.Submit();
             return;
         }
@@ -86,7 +79,6 @@ internal sealed class DepthSampler(Game game) : GpuExample(game)
         _outlineFragmentShader?.Dispose();
     }
 
-    // The camera goes around the cube
     private void DrawScene(GpuCommandBuffer commandBuffer)
     {
         const float fieldOfView = 75 * MathF.PI / 180;
@@ -98,7 +90,6 @@ internal sealed class DepthSampler(Game game) : GpuExample(game)
         commandBuffer.PushVertexShaderUniformData(view * projection);
         commandBuffer.PushFragmentShaderUniformData(new Vector2(NearPlane, FarPlane));
 
-        // Both textures are kept, for the outline
         var depthTarget = new GpuRenderTargetInfoDepthStencil
         {
             Texture = _depthTexture,
@@ -152,7 +143,6 @@ internal sealed class DepthSampler(Game game) : GpuExample(game)
         pipelineOptions.IsEnabledDepthStencilRenderTarget = true;
         pipelineOptions.DepthStencilRenderTargetFormat = DepthFormat;
 
-        // Only what's nearer than what was drawn before
         pipelineOptions.DepthStencilState.IsEnabledDepthTest = true;
         pipelineOptions.DepthStencilState.IsEnabledDepthWrite = true;
         pipelineOptions.DepthStencilState.CompareOp = GpuCompareOp.Less;
@@ -169,7 +159,6 @@ internal sealed class DepthSampler(Game game) : GpuExample(game)
         };
         pipelineOptions.SetRenderTargetColor(Window.Swapchain!);
 
-        // Where the scene has nothing, the window's color stays
         var blendState = pipelineOptions.ColorRenderTargets[0].BlendState;
         blendState.IsEnabledBlend = true;
         blendState.SourceColorBlendFactor = GpuBlendFactor.One;
@@ -181,7 +170,6 @@ internal sealed class DepthSampler(Game game) : GpuExample(game)
         return Device.TryCreateGraphicsPipeline(pipelineOptions, out _outlinePipeline);
     }
 
-    // A quarter of the window's width and height
     private bool TryCreateTexture(
         GpuTextureFormat format,
         GpuTextureUsages usage,

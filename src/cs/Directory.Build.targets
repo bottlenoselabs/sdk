@@ -3,8 +3,6 @@
   <Import Project="$(MSBuildThisFileDirectory)production/Sdks/Content/Sdk.targets" />
   <Import Project="$(MSBuildThisFileDirectory)production/Sdks/Sdk.Analyzers/FromSource.targets" Condition=" '$(_HasSdkAnalyzersFromSource)' != 'true' " />
 
-  <!-- Shaders in C# are single-file apps. CA2266 wants those to start with #!, to run as commands, and CA1812 wants something to create the
-       shader, which the GPU does. The analyzers are those that the bottlenoselabs.Assetyard.Shaders package brings, from source -->
   <PropertyGroup Condition=" '$(FileBasedProgram)' == 'true' AND $(MSBuildProjectName.Contains('.shader')) ">
     <NoWarn>$(NoWarn);CA1812;CA2266</NoWarn>
   </PropertyGroup>
@@ -12,8 +10,6 @@
     <ProjectReference Include="$(MSBuildThisFileDirectory)production/Assetyard/Assetyard.Shaders.Analyzers/Assetyard.Shaders.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
-  <!-- Icon, readme and license text of this repository's packages. The MIT license has to come with every copy. Packages with only other
-       people's code set _UseRepositoryPackageLicense to false, and have those licenses -->
   <ItemGroup Condition=" '$(IsPackable)' == 'true' ">
     <None Include="$(MSBuildThisFileDirectory)icon.png" Pack="true" PackagePath="" Visible="false" />
     <None Include="$(MSBuildThisFileDirectory)PACKAGE-README.md" Pack="true" PackagePath="README.md" Visible="false" Condition=" '$(_UseRepositoryPackageReadme)' != 'false' " />

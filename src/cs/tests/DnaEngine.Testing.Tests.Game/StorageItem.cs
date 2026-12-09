@@ -5,9 +5,6 @@ using System.Numerics;
 
 namespace bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
-/// <summary>
-///     What's in a storage buffer of Storage.shader.cs. Its fields, and the items, are where HLSL would put padding before them.
-/// </summary>
 internal record struct StorageItem(
     float Scale,
     Vector3 Color,
@@ -15,9 +12,6 @@ internal record struct StorageItem(
     Matrix4x4 Transform,
     Vector4 Vector);
 
-/// <summary>
-///     A struct in <see cref="StorageItem" />.
-/// </summary>
 internal record struct StorageItemDetails(
     Vector2 Offset,
     uint Index,

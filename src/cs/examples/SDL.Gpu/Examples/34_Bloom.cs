@@ -1,7 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from Examples/Bloom.c of SDL_gpu_examples: see README.md
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using bottlenoselabs.DnaEngine;
@@ -9,16 +8,10 @@ using static bottlenoselabs.SDL.Interop;
 
 namespace Examples.SDL.Gpu.Examples;
 
-/// <summary>
-///     Makes a glow around everything that's brighter than white. It draws the picture to smaller and smaller textures, then back to the larger
-///     ones with a blur, and mixes a bit of that with the picture.
-/// </summary>
 internal sealed class Bloom(Game game) : GpuExample(game)
 {
-    // More than 0 to 1 for each color, and shaders can sample and blend it on all GPUs
     private const GpuTextureFormat Format = GpuTextureFormat.R16G16B16A16_FLOAT;
 
-    // The first has half the width and height of the picture, the next half of that, and so on
     private readonly GpuTexture?[] _smallerTextures = new GpuTexture?[5];
     private GpuGraphicsShader? _vertexShader;
     private GpuGraphicsShader? _downsampleShader;
@@ -33,10 +26,8 @@ internal sealed class Bloom(Game game) : GpuExample(game)
     private int _radius = 4;
     private int _weight = 10;
 
-    // In texture coordinates, so it's the same part of the picture in textures of all sizes
     private float Radius => _radius / 100f;
 
-    // How much of the result is the glow
     private float Weight => _weight / 1000f;
 
     public override string Status => $"radius {Radius:0.00} (Left and Right), weight {Weight:0.000} (Down and Up)";
@@ -51,7 +42,6 @@ internal sealed class Bloom(Game game) : GpuExample(game)
             return false;
         }
 
-        // Only upsampling adds to what's there already
         if (!TryCreatePipeline(_downsampleShader, isAdding: false, out _downsamplePipeline) ||
             !TryCreatePipeline(_upsampleShader, isAdding: true, out _upsamplePipeline) ||
             !TryCreatePipeline(_mixShader, isAdding: false, out _mixPipeline))
@@ -59,7 +49,6 @@ internal sealed class Bloom(Game game) : GpuExample(game)
             return false;
         }
 
-        // A photo of a church, whose windows are much brighter than white. A game would draw its world instead
         if (!Game.TryLoadHdrTexture("Images/memorial.hdr", out _picture))
         {
             return false;
@@ -111,12 +100,10 @@ internal sealed class Bloom(Game game) : GpuExample(game)
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
-            // The window is minimized, for example: nothing to draw into this frame
             commandBuffer.Submit();
             return;
         }
 
-        // To smaller and smaller textures
         var source = _picture!;
         foreach (var smallerTexture in _smallerTextures)
         {
@@ -125,7 +112,6 @@ internal sealed class Bloom(Game game) : GpuExample(game)
             source = smallerTexture!;
         }
 
-        // And back: each is blurred, and added to the next larger one
         commandBuffer.PushFragmentShaderUniformData(Radius);
         for (var i = _smallerTextures.Length - 1; i > 0; i--)
         {
@@ -135,7 +121,6 @@ internal sealed class Bloom(Game game) : GpuExample(game)
         commandBuffer.PushFragmentShaderUniformData(Weight);
         DrawTexture(commandBuffer, _mixPipeline!, _result!, _picture!);
 
-        // Everything brighter than white is white now. A game would use tone mapping here, which keeps more of the colors
         commandBuffer.BlitTexture(new GpuBlitInfo
         {
             Source = new GpuBlitInfoTextureRegion
@@ -156,7 +141,6 @@ internal sealed class Bloom(Game game) : GpuExample(game)
 
     public override void OnStop()
     {
-        // For the other examples
         _ = Window.TrySetSize(640, 480);
         foreach (var smallerTexture in _smallerTextures)
         {
@@ -175,7 +159,6 @@ internal sealed class Bloom(Game game) : GpuExample(game)
         _mixShader?.Dispose();
     }
 
-    // Draws one texture over all of another one
     private void DrawTexture(
         GpuCommandBuffer commandBuffer,
         GpuGraphicsPipeline pipeline,

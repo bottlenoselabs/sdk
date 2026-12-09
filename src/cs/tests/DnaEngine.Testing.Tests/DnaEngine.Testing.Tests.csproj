@@ -1,11 +1,8 @@
-<!-- Tests for DnaEngine.Testing, and with it for the games: they run, without showing a window. `dotnet test` runs them, from src/cs.
-     Without the native SDL library in lib/, or a GPU for the games that need one, those are skipped -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>bottlenoselabs.DnaEngine.Testing.Tests</RootNamespace>
-    <!-- For the lines that start with #: in shaders -->
     <Features>$(Features);FileBasedProgram</Features>
   </PropertyGroup>
 
@@ -18,15 +15,12 @@
     <ProjectReference Include="../../production/DnaEngine/DnaEngine.Testing/DnaEngine.Testing.csproj" />
   </ItemGroup>
 
-  <!-- The engine's text, for the test game's text scene, and SDL_ttf, to compare that text with how SDL_ttf draws it, in the font the
-       game cooks: KenVector Future by Kenney (www.kenney.nl), under CC0 -->
   <ItemGroup>
     <ProjectReference Include="../../production/DnaEngine/DnaEngine.Text/DnaEngine.Text.csproj" />
     <None Include="$(_NativeLibraryDirectory)/SDL_ttf/*SDL3_ttf.*" CopyToOutputDirectory="PreserveNewest" Visible="false" />
     <None Include="../SDL.Ttf.Tests/Assets/KenVectorFuture.ttf" Link="Assets/KenVectorFuture.ttf" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- The shaders of Lava, Diorama, the editor's model viewer, ImGui, text and the test game, to run them on the CPU -->
   <ItemGroup>
     <ProjectReference Include="../../production/Assetyard/Assetyard.Shaders/Assetyard.Shaders.csproj" />
     <ProjectReference Include="../../production/Assetyard/Assetyard.Shaders.Analyzers/Assetyard.Shaders.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
@@ -39,7 +33,6 @@
     <Compile Include="../DnaEngine.Testing.Tests.Game/Compute*Uniforms.cs;../DnaEngine.Testing.Tests.Game/MatrixUniforms.cs;../DnaEngine.Testing.Tests.Game/TexturePixels.cs;../DnaEngine.Testing.Tests.Game/StorageItem*.cs;../DnaEngine.Testing.Tests.Game/TextScene.cs;../DnaEngine.Testing.Tests.Game/Assets/Raw/Shaders/*.cs" LinkBase="TestGame" />
   </ItemGroup>
 
-  <!-- The games, and Assetyard to cook a shader: built with the tests, but not part of them. Games finds them by these names -->
   <ItemGroup>
     <ProjectReference Include="../../production/Assetyard/Assetyard.Tool/Assetyard.Tool.csproj" ReferenceOutputAssembly="false" OutputItemType="_GameAssembly" />
     <ProjectReference Include="../DnaEngine.Testing.Tests.Game/DnaEngine.Testing.Tests.Game.csproj" ReferenceOutputAssembly="false" OutputItemType="_GameAssembly" />

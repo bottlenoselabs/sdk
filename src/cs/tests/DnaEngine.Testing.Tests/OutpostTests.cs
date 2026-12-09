@@ -6,10 +6,6 @@ using System.Numerics;
 
 namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
-/// <summary>
-///     Outpost, whose user interface has each of the four types of game UI: the terminal's screen in the world, the HUD on the screen,
-///     markers at places in the world, and the inventory's hologram.
-/// </summary>
 public sealed class OutpostTests
 {
     [Fact]
@@ -19,7 +15,6 @@ public sealed class OutpostTests
 
         var screenshot = game.TakeScreenshot();
 
-        // The terminal's green screen, the HUD's red health bar and heart, and the reactor's amber marker and ring
         Assert.True(Count(screenshot, IsGreen) > 5000, $"{Count(screenshot, IsGreen)} green pixels");
         Assert.True(Count(screenshot, IsRed) > 500, $"{Count(screenshot, IsRed)} red pixels");
         Assert.True(Count(screenshot, IsAmber) > 500, $"{Count(screenshot, IsAmber)} amber pixels");
@@ -62,7 +57,6 @@ public sealed class OutpostTests
         game.Press(KeyboardKey.Tab);
         game.Step(2);
 
-        // A medkit heals 25
         game.Press(KeyboardKey.Return);
         game.Step(2);
 
@@ -89,7 +83,6 @@ public sealed class OutpostTests
         using var game = Start();
         LookAtVentButton(game);
 
-        // Without moving the mouse, which would look away
         game.MouseDown();
         game.Step();
         game.MouseUp();
@@ -107,7 +100,6 @@ public sealed class OutpostTests
 
         Walk(game, KeyboardKey.W, 30);
 
-        // Half a second at 3 meters a second, along -z
         var end = GetPosition(game);
         Assert.Equal(start.X, end.X, 0.01f);
         Assert.Equal(start.Y - 1.5f, end.Y, 0.1f);
@@ -118,10 +110,8 @@ public sealed class OutpostTests
     {
         using var game = Start();
 
-        // Long enough to cross the room twice
         Walk(game, KeyboardKey.D, 300);
 
-        // The right wall is at x = 6, and the player is 0.3 across
         Assert.Equal(5.7f, GetPosition(game).X, 0.01f);
     }
 
@@ -135,7 +125,6 @@ public sealed class OutpostTests
         game.Step();
         var turned = GetLook(game);
 
-        // To the right, and up
         Assert.True(turned.X > start.X + 0.3f, $"{start} to {turned}");
         Assert.True(turned.Y > start.Y + 0.1f, $"{start} to {turned}");
     }
@@ -225,12 +214,10 @@ public sealed class OutpostTests
         game.Step(2);
         var start = GetHologramYaw(game);
 
-        // About 0.2 radians: looking past it
         game.MoveMouseBy(50, 0);
         game.Step(10);
         var afterLookingPast = GetHologramYaw(game);
 
-        // About 1.2 radians: turned away, so it follows
         game.MoveMouseBy(250, 0);
         game.Step(90);
 
@@ -295,7 +282,6 @@ public sealed class OutpostTests
         game.Press(KeyboardKey.Down);
         game.Step();
         var focused = game.SendCommand("focused");
-        // Only down: the game exits before the key would be up
         game.KeyDown(KeyboardKey.Return);
         game.WaitUntil(() => game.HasExited, TimeSpan.FromSeconds(10));
 
@@ -372,11 +358,9 @@ public sealed class OutpostTests
     [Fact]
     public void FramesMakeNoGarbage()
     {
-        // With every panel, as the hologram is open, and texts that change, as the reactor gets hotter
         using var game = Start();
         game.Press(KeyboardKey.Tab);
 
-        // With .NET's own once, such as for what it compiles while the game runs: that's over at some point, and garbage of each frame isn't
         var sizes = new List<long>();
         do
         {
@@ -386,7 +370,6 @@ public sealed class OutpostTests
         }
         while (sizes[^1] >= 100 && sizes.Count < 60);
 
-        // Less than a byte a frame: what's left is of the commands that ask for it
         Assert.True(sizes[^1] < 100, $"Bytes for each 100 frames: {string.Join(", ", sizes)}");
     }
 
@@ -419,19 +402,16 @@ public sealed class OutpostTests
         game.Step();
     }
 
-    // Where the player stands: x, and z as y
     private static Vector2 GetPosition(GameDriver game)
     {
         var values = game.SendCommand("position").Split(' ').Select(value => float.Parse(value, CultureInfo.InvariantCulture)).ToArray();
         return new Vector2(values[0], values[1]);
     }
 
-    // Turns until the terminal's button is in the middle of the window, where the mouse points while it looks around
     private static void LookAtVentButton(GameDriver game)
     {
         var middle = new Vector2(640, 360);
 
-        // The mouse turns about 0.004 radians a pixel, and the window shows about 0.0015 radians a pixel in its middle
         const float mousePerWindowPixel = 0.36f;
         for (var i = 0; i < 8; i++)
         {
@@ -452,7 +432,6 @@ public sealed class OutpostTests
         return float.Parse(game.SendCommand("hologram-yaw"), CultureInfo.InvariantCulture);
     }
 
-    // How far the player has turned to the right, and looks up, in radians
     private static Vector2 GetLook(GameDriver game)
     {
         var parts = game.SendCommand("look").Split(' ');
@@ -464,7 +443,6 @@ public sealed class OutpostTests
         return long.Parse(game.SendCommand("allocated"), CultureInfo.InvariantCulture);
     }
 
-    // Classic HUD, the third button of the pause menu
     private static void SetClassicHud(GameDriver game)
     {
         game.Press(KeyboardKey.Escape);
@@ -479,7 +457,6 @@ public sealed class OutpostTests
         game.Step(2);
     }
 
-    // The top half of the screen's right edge, where only the screen effects are red
     private static int CountAtRightEdge(GameImage image, Func<Rgba8U, bool> isColor)
     {
         var count = 0;

@@ -1,22 +1,15 @@
 <Project>
 
-  <!-- The model scripts in the games' Assets/Raw are single-file C# apps, which get this file too, and don't use SDL. CA2266 wants them
-       to start with #!, to run as commands; Assetyard runs them -->
   <PropertyGroup Condition=" '$(FileBasedProgram)' == 'true' ">
     <NoWarn>$(NoWarn);CA2266</NoWarn>
   </PropertyGroup>
 
-  <!-- The analyzers that the bottlenoselabs.Assetyard.Shaders package brings to a shader in C#, from source -->
   <ItemGroup Condition=" '$(FileBasedProgram)' == 'true' AND $(MSBuildProjectName.Contains('.shader')) ">
     <ProjectReference Include="$(MSBuildThisFileDirectory)../production/Assetyard/Assetyard.Shaders.Analyzers/Assetyard.Shaders.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
-  <!-- The analyzers that the packed SDKs have. Model scripts don't have them: Assetyard builds those while games do, and both would write the analyzers -->
   <Import Project="$(MSBuildThisFileDirectory)../production/Sdks/Sdk.Analyzers/FromSource.targets" Condition=" '$(FileBasedProgram)' != 'true' OR $(MSBuildProjectName.Contains('.shader')) " />
 
-  <!-- What the bottlenoselabs.DnaEngine and bottlenoselabs.DnaEngine.Editor packages bring, from source: their projects, the source
-       generators (which the package carries as analyzers), and the native libraries that ext/build-sdl.sh, ext/build-ttf.sh and
-       ext/build-imgui.sh build into lib/<runtime identifier>/SDL/, SDL_ttf/ and imgui/ -->
   <Import Project="$(MSBuildThisFileDirectory)../production/DnaEngine/Package/Package.props" Condition=" '$(FileBasedProgram)' != 'true' " />
   <ItemGroup Condition=" '$(FileBasedProgram)' != 'true' ">
     <ProjectReference Include="@(EngineProject)" />
@@ -28,16 +21,12 @@
     <_SdlNativeLibraryDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../lib'))</_SdlNativeLibraryDirectory>
   </PropertyGroup>
 
-  <!-- The games, and the test game, have their developer commands in every build: tests use them, and CI tests in Release -->
   <PropertyGroup>
     <IsEnabledDeveloperCommands Condition=" '$(IsEnabledDeveloperCommands)' == '' ">true</IsEnabledDeveloperCommands>
   </PropertyGroup>
 
-  <!-- Whether the native ImGui library is copied, and whether there are developer commands, as the package decides them -->
   <Import Project="$(MSBuildThisFileDirectory)../production/DnaEngine/Package/buildTransitive/bottlenoselabs.DnaEngine.targets" />
 
-  <!-- Native libraries stay next to the game's executable, also when it's one file without NativeAOT, where the engine loads them from:
-       as the packages' runtimes/<runtime identifier>/native/ files do. In a target, because the runtime identifier (the one being published for, or this computer's) is only known by then -->
   <Target Name="_CopySdlNativeLibraryFromSource" BeforeTargets="AssignTargetPaths" Condition=" '$(FileBasedProgram)' != 'true' ">
     <PropertyGroup>
       <_SdlNativeRuntimeIdentifier>$(RuntimeIdentifier)</_SdlNativeRuntimeIdentifier>
@@ -55,7 +44,6 @@
       <_TtfNativeLibraryFromSource Include="$(_SdlNativeLibraryDirectory)/$(_SdlNativeRuntimeIdentifier)/SDL_ttf/*SDL3_ttf.*" />
       <None Include="@(_TtfNativeLibraryFromSource)" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     </ItemGroup>
-    <!-- A message, not a warning: CI builds before it downloads the native libraries, and warnings are errors -->
     <Message Condition=" '@(_SdlNativeLibraryFromSource)' == '' " Importance="high" Text="$(MSBuildProjectName): no native SDL library in lib/$(_SdlNativeRuntimeIdentifier)/SDL/, so the game won't start. Build it with: ext/build-sdl.sh $(_SdlNativeRuntimeIdentifier)" />
     <Message Condition=" '@(_TtfNativeLibraryFromSource)' == '' " Importance="high" Text="$(MSBuildProjectName): no native SDL_ttf library in lib/$(_SdlNativeRuntimeIdentifier)/SDL_ttf/, so the game can't show text. Build it with: ext/build-ttf.sh $(_SdlNativeRuntimeIdentifier)" />
     <Message Condition=" '$(IsEnabledImGui)' == 'true' AND '@(_ImGuiNativeLibraryFromSource)' == '' " Importance="high" Text="$(MSBuildProjectName): no native ImGui library in lib/$(_SdlNativeRuntimeIdentifier)/imgui/, so the game can't have development tools. Build it with: ext/build-imgui.sh $(_SdlNativeRuntimeIdentifier)" />

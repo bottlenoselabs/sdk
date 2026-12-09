@@ -1,25 +1,18 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from Examples/TextureTypeTest.c of SDL_gpu_examples: see README.md
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu.Examples;
 
-/// <summary>
-///     Copies an image and its smaller version from each type of texture to each type. The original is on the left and the copy on the right,
-///     and they always look the same. It's a test of SDL, more than an example of what to do.
-/// </summary>
 internal sealed class TextureTypeTest(Game game) : GpuExample(game)
 {
-    // Each level of the textures has four images, in two rows
     private const int ImageCount = 4;
     private const int LevelCount = 2;
     private const int LargeImageSize = 32;
 
-    // Which layer of each level is used, or which slice of a 3D texture. Its second level only has one
     private static readonly ImmutableArray<(string Name, GpuTextureType Type, int LayerCount, int[] Layers)> Types =
     [
         ("2D", GpuTextureType.TwoDimensional, 1, [0, 0]),
@@ -48,7 +41,6 @@ internal sealed class TextureTypeTest(Game game) : GpuExample(game)
             }
         }
 
-        // The small version of each image comes after its large one
         var images = new byte[ImageCount * LevelCount][];
         for (var i = 0; i < ImageCount; i++)
         {
@@ -79,7 +71,6 @@ internal sealed class TextureTypeTest(Game game) : GpuExample(game)
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
-            // The window is minimized, for example: nothing to draw into this frame
             commandBuffer.Submit();
             return;
         }
@@ -101,7 +92,6 @@ internal sealed class TextureTypeTest(Game game) : GpuExample(game)
 
         copyPass.End();
 
-        // Both levels of both textures, next to each other
         for (var level = 0; level < LevelCount; level++)
         {
             var left = level * 128;
@@ -121,7 +111,6 @@ internal sealed class TextureTypeTest(Game game) : GpuExample(game)
         }
     }
 
-    // Where one of the four images is
     private static GpuTextureLocation GetLocation(
         GpuTexture texture,
         int typeIndex,
@@ -142,7 +131,6 @@ internal sealed class TextureTypeTest(Game game) : GpuExample(game)
         };
     }
 
-    // Twice as large as they are
     private static void Blit(
         GpuCommandBuffer commandBuffer,
         GpuTexture texture,
@@ -167,7 +155,6 @@ internal sealed class TextureTypeTest(Game game) : GpuExample(game)
                 Bounds = new Rectangle { X = left, Width = size * 2, Height = size * 2 }
             },
 
-            // The first one clears the window
             LoadOperation = left == 0 ? GpuRenderTargetLoadOperation.Clear : GpuRenderTargetLoadOperation.Load,
             ClearColor = Rgba32F.Black,
             FilterMode = GpuSamplerFilterMode.Nearest
@@ -190,7 +177,6 @@ internal sealed class TextureTypeTest(Game game) : GpuExample(game)
         return Device.TryCreateTexture(textureOptions, out texture);
     }
 
-    // All images into all of the textures that are copied from
     private bool TryUpload(byte[][] images)
     {
         if (!Device.TryCreateUploadTransferBuffer(images.Sum(pixels => pixels.Length), out var transferBuffer))
@@ -224,7 +210,6 @@ internal sealed class TextureTypeTest(Game game) : GpuExample(game)
         }
     }
 
-    // The last image from each of those textures, to compare it with what was uploaded
     private bool TryDownload(byte[][] images)
     {
         byte[] expected = [.. images[^2], .. images[^1]];

@@ -6,52 +6,31 @@ using bottlenoselabs.DnaEngine;
 
 namespace bottlenoselabs.Assetyard;
 
-/// <summary>
-///     Cooks images into textures, <c>&lt;name&gt;.png</c> to <c>&lt;name&gt;.texture</c>, a <see cref="TextureFile" />: those with
-///     settings, <c>&lt;name&gt;.png.json</c>, which say what the image holds, whether to compress it, and whether to make mipmaps. An
-///     image without settings is copied as it is, for the game to load as an image, such as a cursor.
-/// </summary>
 internal static class TextureCooker
 {
-    // An image's settings are named after the whole file, extension too, as raw assets keep theirs: Rock.png.json
     private const string SettingsExtension = ".json";
 
     private const string PngExtension = ".png";
 
-    // Images that settings can be for. Only PNG ones are cooked; settings for the others fail with an error that says so
     private static readonly string[] ImageExtensions =
         [PngExtension, ".jpg", ".jpeg", ".tga", ".bmp", ".gif", ".webp", ".tif", ".tiff", ".psd", ".exr", ".hdr"];
 
-    /// <summary>
-    ///     Gets whether <paramref name="path" /> is the settings of an image, such as <c>&lt;name&gt;.png.json</c>, so it isn't cooked itself.
-    /// </summary>
     public static bool IsSettings(string path)
     {
         return path.EndsWith(SettingsExtension, StringComparison.OrdinalIgnoreCase) && IsImage(path[..^SettingsExtension.Length]);
     }
 
-    /// <summary>
-    ///     Gets the image that the settings at <paramref name="settingsPath" /> are for, or null when there's none.
-    /// </summary>
     public static string? GetImageOfSettings(string settingsPath)
     {
         var image = settingsPath[..^SettingsExtension.Length];
         return File.Exists(image) ? image : null;
     }
 
-    /// <summary>
-    ///     Gets whether <paramref name="path" /> is an image with settings, which is cooked into a texture.
-    /// </summary>
     public static bool HasSettings(string path)
     {
         return IsImage(path) && File.Exists(path + SettingsExtension);
     }
 
-    /// <summary>
-    ///     Cooks an image with settings. Returns true when it cooked, false when it failed, after logging why and leaving the previous
-    ///     cooked file as it was, and null when it cooked to the same file as before, which isn't written again, so a running game doesn't
-    ///     reload it.
-    /// </summary>
     public static bool? Cook(AssetProject project, string rawPath)
     {
         Log.Cooking(project, rawPath);
@@ -100,9 +79,6 @@ internal static class TextureCooker
         return Write(project, rawPath, texture);
     }
 
-    /// <summary>
-    ///     Deletes what an image was cooked into, after it was deleted or renamed: its texture, or its copy.
-    /// </summary>
     public static void DeleteCooked(AssetProject project, string rawPath)
     {
         var copyPath = project.GetCookedPath(rawPath);
@@ -118,13 +94,8 @@ internal static class TextureCooker
         }
     }
 
-    /// <summary>
-    ///     Deletes the texture that a PNG image was cooked into, after its settings were deleted: it's copied as it is now. Returns whether
-    ///     there was one.
-    /// </summary>
     public static bool DeleteTexture(AssetProject project, string rawPath)
     {
-        // Only PNG images are cooked, so the texture of an image of another format with the same name is that PNG image's
         var texturePath = CookedPath(project, rawPath);
         if (!rawPath.EndsWith(PngExtension, StringComparison.OrdinalIgnoreCase) || !File.Exists(texturePath))
         {
@@ -135,15 +106,11 @@ internal static class TextureCooker
         return true;
     }
 
-    /// <summary>
-    ///     Gets whether <paramref name="path" /> is an image, which can have settings.
-    /// </summary>
     public static bool IsImage(string path)
     {
         return !AssetProject.IsHidden(path) && ImageExtensions.Any(extension => path.EndsWith(extension, StringComparison.OrdinalIgnoreCase));
     }
 
-    // {"kind": "normal", "compressed": true, "mipmaps": true}, each optional: an empty object is a compressed color image with mipmaps
     private static Settings ReadSettings(string settingsPath)
     {
         var settingsName = Path.GetFileName(settingsPath);
@@ -213,7 +180,6 @@ internal static class TextureCooker
         string rawPath,
         TextureFile texture)
     {
-        // The image was copied as it is before it had settings
         var copyPath = project.GetCookedPath(rawPath);
         if (File.Exists(copyPath))
         {
@@ -226,7 +192,6 @@ internal static class TextureCooker
         var bytes = stream.ToArray();
         if (File.Exists(cookedPath) && File.ReadAllBytes(cookedPath).AsSpan().SequenceEqual(bytes))
         {
-            // Said anyway: after an error, it's how the user knows the texture cooks again
             Log.Unchanged(project, rawPath);
             return null;
         }
@@ -245,7 +210,6 @@ internal static class TextureCooker
         return cookedPath[..^Path.GetExtension(cookedPath).Length] + TextureFile.Extension;
     }
 
-    // What an image's settings say, or the defaults for what they leave out
     private readonly record struct Settings(
         TextureKind Kind,
         bool IsCompressed,

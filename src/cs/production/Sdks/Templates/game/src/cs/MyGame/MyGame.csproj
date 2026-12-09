@@ -1,8 +1,6 @@
-<!-- bottlenoselabs.Sdk.GameApp sets the output type, the target framework, the Assets folder and the engine; see https://github.com/bottlenoselabs/sdk -->
 <Project Sdk="bottlenoselabs.Sdk.GameApp">
 
   <ItemGroup>
-    <!-- Log to the console; Debug builds keep a console window open next to the game -->
     <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="11.0.0" />
   </ItemGroup>
 

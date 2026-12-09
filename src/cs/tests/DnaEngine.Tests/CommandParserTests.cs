@@ -5,9 +5,6 @@ using System.Globalization;
 
 namespace bottlenoselabs.DnaEngine.Tests;
 
-/// <summary>
-///     How commands read their arguments and write their output: as in English, on every computer.
-/// </summary>
 public sealed class CommandParserTests
 {
     [Fact]
@@ -16,13 +13,11 @@ public sealed class CommandParserTests
         var culture = CultureInfo.CurrentCulture;
         try
         {
-            // Where a comma separates decimals
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
 
             Assert.Equal(0.5f, CommandParser.ParseNumber<float>("0.5", "factor", "float"));
             Assert.Equal(-1e3, CommandParser.ParseNumber<double>(" -1E3 ", "factor", "double"));
 
-            // Not 5, with a comma as a separator of thousands
             var exception = Assert.Throws<ArgumentException>(() => CommandParser.ParseNumber<float>("0,5", "factor", "float"));
             Assert.Equal("factor can't be '0,5': it's of type float.", exception.Message);
             Assert.Throws<ArgumentException>(() => CommandParser.ParseNumber<int>("1,000", "count", "int"));

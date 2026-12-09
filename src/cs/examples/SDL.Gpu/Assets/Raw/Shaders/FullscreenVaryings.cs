@@ -4,9 +4,6 @@
 using System.Numerics;
 using bottlenoselabs.Assetyard.Shaders;
 
-/// <summary>
-///     From the vertex shader to the fragment shader, for those that draw over a whole texture.
-/// </summary>
 internal struct FullscreenVaryings
 {
     public Vector2 TexCoord;
@@ -14,9 +11,6 @@ internal struct FullscreenVaryings
     [Position]
     public Vector4 Position;
 
-    /// <summary>
-    ///     Gets a corner of one triangle that covers the whole texture: two of its corners are outside of it.
-    /// </summary>
     public static FullscreenVaryings GetCorner(uint id)
     {
         var texCoord = Vector2.Zero;

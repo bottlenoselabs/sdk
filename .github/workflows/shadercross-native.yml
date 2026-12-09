@@ -1,21 +1,3 @@
-# Builds the SDL_shadercross command line tool and libraries for every platform from the ext/SDL_shadercross submodule, with
-# ext/build-shadercross.sh, checks them with ext/test-shadercross.sh, and uploads each as an artifact named
-# `SDL_shadercross-native-<runtime identifier>` holding lib/<runtime identifier>/SDL_shadercross/, like native-library.yml. Used by this
-# repository's main workflow.
-#
-# Each platform is only built when its inputs change: the SDL_shadercross commit and the build script. A finished build comes from,
-# in order:
-#   1. the store: an asset of the `native-builds` release (ext/native-store.sh), which never expires and every branch can read;
-#   2. an Actions cache, which GitHub deletes after 7 days unused;
-#   3. a build, which is slow: DirectXShaderCompiler is built from source for macOS (about 40 minutes each) and Linux.
-# The job that looks them up downloads the stored platforms, all together, and uploads them as one artifact,
-# `SDL_shadercross-native-stored`, with a `<runtime identifier>/` folder each; ext/native-artifacts.sh puts both kinds back. Every build
-# is saved to the cache, each platform on its own, even if another platform fails. Runs on the default branch also put builds into the
-# store, including ones they found only in the cache. Pull requests only read the store, so code that wasn't reviewed never puts
-# binaries there.
-#
-# The store and caches are only read and written on Linux runners: a stored or cached platform needs no Windows or macOS runner.
-
 name: "SDL_shadercross native"
 
 on:
@@ -26,14 +8,13 @@ permissions:
 
 jobs:
 
-  # Which platforms are stored or cached, and the build matrices for the others. The stored ones are downloaded here, all together
   find-job:
     name: "Find stored builds"
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
-      actions: read # List the repository's caches
+      actions: read
     outputs:
       keys: ${{ steps.lookup.outputs.KEYS }}
       assets: ${{ steps.lookup.outputs.ASSETS }}
@@ -56,10 +37,6 @@ jobs:
           BUILD_SCRIPT_HASH: ${{ hashFiles('ext/build-shadercross.sh') }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          # The commits the submodules are pinned to, read without cloning them. Linux is built on Ubuntu 22.04 (see linux-build-job)
-          # Not SDL's commit: updating SDL doesn't need SDL_shadercross and DXC built again. The tool keeps the SDL it was built
-          # with, and apps that use the bottlenoselabs.SDL.ShaderCross.Native library load bottlenoselabs.SDL.Native's newer SDL,
-          # which SDL 3's stable binary interface allows
           SHADERCROSS_COMMIT="$(git ls-tree HEAD ext/SDL_shadercross | awk '{ print $3 }')"
 
           keys='{}'; assets='{}'; cached='[]'; missing='[]'; build='[]'; linux_build='[]'
@@ -72,7 +49,6 @@ jobs:
             if ./ext/native-store.sh has "$asset"; then
               source=store
             else
-              # A run can restore caches saved on its own branch or on the default branch
               for ref in "$GITHUB_REF" "refs/heads/$DEFAULT_BRANCH"; do
                 if [[ -n "$(gh api "repos/$GITHUB_REPOSITORY/actions/caches?key=$key&ref=$ref" --jq ".actions_caches[] | select(.key == \"$key\") | .id" | head -n 1)" ]]; then
                   source=cache
@@ -89,7 +65,6 @@ jobs:
             else
               echo "$rid: not cached, will build ($key)"
               missing="$(jq -c --arg p "$rid" '. + [$p]' <<< "$missing")"
-              # Where it builds: the runner, and the SDL_shadercross submodules it needs (Windows uses Microsoft's prebuilt DXC)
               case "$rid" in
                 win-*) runner=windows-latest; submodules=external/SPIRV-Cross ;;
                 osx-*) runner=macos-latest; submodules=--recursive ;;
@@ -123,17 +98,14 @@ jobs:
           path: "${{ runner.temp }}/stored"
           if-no-files-found: error
 
-  # Platforms found only in a cache, such as ones an earlier run of this pull request built: to an artifact each, and, on the default
-  # branch, into the store
   cached-job:
-    # No matrix values in the name, so a skipped job reads well
     name: "From the cache"
     needs: [find-job]
     if: ${{ needs.find-job.outputs.cached != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: write # Put builds into the store, on the default branch
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -161,8 +133,6 @@ jobs:
           if-no-files-found: error
 
       - name: "Put into the store"
-        # Only on the default branch: pull requests don't write to the store. The cache was saved from an artifact, and artifacts
-        # lose the executable permission; the store's .tar.gz keeps it
         if: ${{ github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -172,13 +142,11 @@ jobs:
           [[ -f "lib/$RID/SDL_shadercross/shadercross" ]] && chmod +x "lib/$RID/SDL_shadercross/shadercross"
           ./ext/native-store.sh upload "$ASSET" "lib/$RID/SDL_shadercross"
 
-  # Windows and macOS platforms that aren't stored or cached; Linux is built in linux-build-job
   build-job:
     name: "Build"
     needs: [find-job]
     if: ${{ needs.find-job.outputs.build != '[]' }}
     runs-on: ${{ matrix.os }}
-    # macOS builds DirectXShaderCompiler from source
     timeout-minutes: 150
     strategy:
       fail-fast: false
@@ -197,12 +165,10 @@ jobs:
           SUBMODULES: ${{ matrix.submodules }}
         run: |
           git submodule update --init --depth 1 ext/SDL ext/SDL_shadercross
-          # shellcheck disable=SC2086 # SUBMODULES is either a path or --recursive
+          # shellcheck disable=SC2086
           git -C ext/SDL_shadercross submodule update --init --depth 1 $SUBMODULES
 
       - name: "Install Rosetta"
-        # The Intel Mac build runs on an Apple Silicon runner: DirectXShaderCompiler builds tools for Intel that it runs to build itself,
-        # and the test runs the tool
         if: ${{ matrix.rid == 'osx-x64' }}
         run: sudo /usr/sbin/softwareupdate --install-rosetta --agree-to-license
 
@@ -212,7 +178,6 @@ jobs:
         run: ./ext/build-shadercross.sh "$RID"
 
       - name: "Test"
-        # An Arm64 Windows build can't run on an x64 runner
         if: ${{ matrix.rid != 'win-arm64' }}
         env:
           RID: ${{ matrix.rid }}
@@ -225,15 +190,12 @@ jobs:
           path: "lib/${{ matrix.rid }}/SDL_shadercross"
           if-no-files-found: error
 
-  # Linux platforms that aren't stored or cached
   linux-build-job:
     name: "Build on Linux"
     needs: [find-job]
     if: ${{ needs.find-job.outputs.linux-build != '[]' }}
     runs-on: ${{ matrix.os }}
-    # Built on an old distribution so the tool runs on newer ones, like native-library.yml
     container: "ubuntu:22.04"
-    # Builds DirectXShaderCompiler from source
     timeout-minutes: 150
     strategy:
       fail-fast: false
@@ -245,7 +207,6 @@ jobs:
     steps:
 
       - name: "Install build dependencies"
-        # Git for the submodules; Python for building DirectXShaderCompiler; patchelf for the folder's library paths
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends git ca-certificates build-essential cmake \
@@ -258,10 +219,9 @@ jobs:
         env:
           SUBMODULES: ${{ matrix.submodules }}
         run: |
-          # The container runs as root, but the workspace belongs to the runner's user
           git config --global --add safe.directory '*'
           git submodule update --init --depth 1 ext/SDL ext/SDL_shadercross
-          # shellcheck disable=SC2086 # SUBMODULES is either a path or --recursive
+          # shellcheck disable=SC2086
           git -C ext/SDL_shadercross submodule update --init --depth 1 $SUBMODULES
 
       - name: "Build"
@@ -278,7 +238,6 @@ jobs:
         env:
           RID: ${{ matrix.rid }}
         run: |
-          # The newest glibc symbol version any file needs; it must not exceed Ubuntu 22.04's, like native-library.yml
           NEWEST="$(cat lib/"$RID"/SDL_shadercross/shadercross lib/"$RID"/SDL_shadercross/*.so* | grep -aoE 'GLIBC_2\.[0-9]+(\.[0-9]+)?' | sort -uV | tail -n 1)"
           echo "lib/$RID/SDL_shadercross needs up to $NEWEST"
           if [[ "$(printf '%s\n' "$NEWEST" GLIBC_2.35 | sort -V | tail -n 1)" != "GLIBC_2.35" ]]; then
@@ -293,8 +252,6 @@ jobs:
           path: "lib/${{ matrix.rid }}/SDL_shadercross"
           if-no-files-found: error
 
-  # Each platform that was built and passed, saved on its own, from Linux, even if another platform failed: to the cache, and on
-  # the default branch to the store
   save-job:
     name: "Save the builds"
     needs: [find-job, build-job, linux-build-job]
@@ -302,7 +259,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: write # Put builds into the store, on the default branch
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -314,7 +271,6 @@ jobs:
 
       - name: "Download"
         id: download
-        # Missing when this platform's build failed: then there's nothing to save
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -329,7 +285,6 @@ jobs:
           key: ${{ fromJSON(needs.find-job.outputs.keys)[matrix.rid] }}
 
       - name: "Into the store"
-        # Only on the default branch: pull requests don't write to the store. Artifact downloads lose the executable permission
         if: ${{ steps.download.outcome == 'success' && github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
         shell: bash
         env:

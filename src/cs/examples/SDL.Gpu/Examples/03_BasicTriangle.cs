@@ -1,14 +1,10 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from Examples/BasicTriangle.c of SDL_gpu_examples: see README.md
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu.Examples;
 
-/// <summary>
-///     Draws a triangle without any vertices: the shader makes them. Keys show only its lines, or a part of it.
-/// </summary>
 internal sealed class BasicTriangle(Game game) : GpuExample(game)
 {
     private GpuGraphicsShader? _vertexShader;
@@ -41,7 +37,6 @@ internal sealed class BasicTriangle(Game game) : GpuExample(game)
             return false;
         }
 
-        // What is drawn is part of a pipeline, so lines need another one
         pipelineOptions.RasterizerState.FillMode = GpuGraphicsPipelineFillMode.Line;
         return Device.TryCreateGraphicsPipeline(pipelineOptions, out _linePipeline);
     }
@@ -67,7 +62,6 @@ internal sealed class BasicTriangle(Game game) : GpuExample(game)
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
-            // The window is minimized, for example: nothing to draw into this frame
             commandBuffer.Submit();
             return;
         }
@@ -84,7 +78,6 @@ internal sealed class BasicTriangle(Game game) : GpuExample(game)
         var (halfWidth, halfHeight) = (swapchainTexture.Width / 2, swapchainTexture.Height / 2);
         if (_hasSmallViewport)
         {
-            // Everything is drawn smaller, in the middle of the window
             renderPass.SetViewport(new GpuViewport
             {
                 X = halfWidth / 2f,
@@ -98,7 +91,6 @@ internal sealed class BasicTriangle(Game game) : GpuExample(game)
 
         if (_hasScissorRectangle)
         {
-            // Only pixels in the window's bottom right are drawn
             renderPass.SetScissorRectangle(new Rectangle { X = halfWidth, Y = halfHeight, Width = halfWidth, Height = halfHeight });
         }
 

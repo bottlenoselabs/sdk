@@ -48,7 +48,6 @@ public sealed class ShaderFileTests
     public void NumbersThatCannotBeRightAreDamage()
     {
         var data = Write();
-        // The number of stages
         data.AsSpan(8, 4).Fill(0xFF);
 
         Assert.Throws<InvalidDataException>(() => ShaderFile.Read(data));

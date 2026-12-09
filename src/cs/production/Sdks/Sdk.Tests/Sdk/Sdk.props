@@ -1,6 +1,5 @@
 <Project>
 
-  <!-- Shared SDK content: content/ inside the NuGet package, or production/Sdks/Content/ in this repository -->
   <PropertyGroup>
     <BottlenoseLabsSdkName>bottlenoselabs.Sdk.Tests</BottlenoseLabsSdkName>
     <_BottlenoseLabsSdkContentDirectoryPath Condition="Exists('$(MSBuildThisFileDirectory)../content/Sdk.props')">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../content'))</_BottlenoseLabsSdkContentDirectoryPath>
@@ -9,10 +8,8 @@
 
   <Import Project="$(_BottlenoseLabsSdkContentDirectoryPath)/Sdk.props" />
 
-  <!-- Tests -->
   <Import Project="$(_BottlenoseLabsSdkContentDirectoryPath)/Tests/Tests.props" />
 
-  <!-- Wrapped Sdk: our props come first, then Microsoft.NET.Sdk -->
   <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
 
 </Project>

@@ -1,8 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Puts each instance in its own cell of a grid
-// Changed from a shader of SDL_gpu_examples: see README.md
 #:project ../../../../../production/Assetyard/Assetyard.Shaders/Assetyard.Shaders.csproj
 #:property OutputType=Library
 
@@ -19,12 +17,10 @@ internal sealed class InstancedIndexedShader : Shader
         var column = instanceId % ColumnCount;
         var row = instanceId / ColumnCount;
 
-        // The window goes from (-1, -1) at its bottom left to (1, 1) at its top right, so it's 2 wide
         var bottomLeft = new Vector2(-1, -1);
         var cell = new Vector2(column, row);
         var cellCenter = bottomLeft + ((cell + new Vector2(0.5f)) * CellSize);
 
-        // The triangle is 2 wide too
         var scale = CellSize / 2;
         var position = cellCenter + (vertex.Position.XY * scale);
 

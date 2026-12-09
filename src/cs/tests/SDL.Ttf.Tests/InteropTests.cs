@@ -16,7 +16,6 @@ public sealed unsafe class InteropTests : IDisposable
 
     public InteropTests()
     {
-        // Skipped without the library, but a library that doesn't load is a failure
         var libraryFileName = OperatingSystem.IsWindows() ? "SDL3_ttf.dll" : OperatingSystem.IsMacOS() ? "libSDL3_ttf.dylib" : "libSDL3_ttf.so";
         Assert.SkipUnless(
             File.Exists(Path.Combine(AppContext.BaseDirectory, libraryFileName)),
@@ -104,7 +103,6 @@ public sealed unsafe class InteropTests : IDisposable
     [Fact]
     public void TextCanGoFromRightToLeft()
     {
-        // Only with HarfBuzz, which writing such as Arabic needs
         Assert.True(TTF_SetFontDirection(_font, TTF_Direction.TTF_DIRECTION_RTL), CString.ToString(SDL_GetError()));
         Assert.Equal(TTF_Direction.TTF_DIRECTION_RTL, TTF_GetFontDirection(_font));
     }

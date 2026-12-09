@@ -1,4 +1,3 @@
-<!-- The back end: bottlenoselabs.Sdk.WebApi wraps Microsoft.NET.Sdk.Web and compiles Release with NativeAOT; see https://github.com/bottlenoselabs/sdk -->
 <Project Sdk="bottlenoselabs.Sdk.WebApi">
 
   <PropertyGroup>

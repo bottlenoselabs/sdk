@@ -1,15 +1,11 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from Examples/Blit2DArray.c of SDL_gpu_examples: see README.md
 using System.Numerics;
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu.Examples;
 
-/// <summary>
-///     Copies the two images of a texture to another one with half the size, and draws both textures: the copy is on the right.
-/// </summary>
 internal sealed class Blit2DArray(Game game) : GpuExample(game)
 {
     private const int LayerCount = 2;
@@ -47,13 +43,11 @@ internal sealed class Blit2DArray(Game game) : GpuExample(game)
 
         ReadOnlySpan<VertexPositionTexture> vertices =
         [
-            // The left half of the window
             new(new Vector3(-1, 1, 0), new Vector2(0, 0)),
             new(new Vector3(0, 1, 0), new Vector2(1, 0)),
             new(new Vector3(0, -1, 0), new Vector2(1, 1)),
             new(new Vector3(-1, -1, 0), new Vector2(0, 1)),
 
-            // The right half
             new(new Vector3(0, 1, 0), new Vector2(0, 0)),
             new(new Vector3(1, 1, 0), new Vector2(1, 0)),
             new(new Vector3(1, -1, 0), new Vector2(1, 1)),
@@ -79,7 +73,6 @@ internal sealed class Blit2DArray(Game game) : GpuExample(game)
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
-            // The window is minimized, for example: nothing to draw into this frame
             commandBuffer.Submit();
             return;
         }
@@ -116,7 +109,6 @@ internal sealed class Blit2DArray(Game game) : GpuExample(game)
 
     private bool TryCopy(GpuTexture source)
     {
-        // Copying with another size draws, so it's a render target
         using var textureOptions = new GpuTextureOptions
         {
             Type = GpuTextureType.TwoDimensionalArray,

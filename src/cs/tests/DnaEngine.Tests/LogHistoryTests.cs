@@ -6,9 +6,6 @@ using Microsoft.Extensions.Logging;
 
 namespace bottlenoselabs.DnaEngine.Tests;
 
-/// <summary>
-///     The newest messages that an application logged, which the developer menu's console shows.
-/// </summary>
 public sealed class LogHistoryTests
 {
     [Fact]
@@ -42,7 +39,6 @@ public sealed class LogHistoryTests
             history.Add(LogLevel.Information, "Game", "Another.");
         }
 
-        // Until it's too old to keep
         Assert.False(history.TryGet(0, out _));
         Assert.True(history.TryGet(1, out var second));
         Assert.Equal("Another.", second.Message);
@@ -52,7 +48,6 @@ public sealed class LogHistoryTests
     [Fact]
     public void AddingMakesNoGarbage()
     {
-        // A message in a frame only costs its own string
         var history = new LogHistory();
         const string Message = "A message of a frame.";
         history.Add(LogLevel.Information, "Game", Message);

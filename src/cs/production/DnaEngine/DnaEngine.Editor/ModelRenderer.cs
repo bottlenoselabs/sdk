@@ -7,7 +7,6 @@ using static bottlenoselabs.SDL.Interop;
 
 namespace bottlenoselabs.DnaEngine.Editor;
 
-// Draws a model into a texture, for the editor to show. With its own shaders, because the game's can need anything
 internal sealed unsafe class ModelRenderer : IDisposable
 {
     private const GpuTextureFormat ColorFormat = GpuTextureFormat.R8G8B8A8_UNORM;
@@ -22,7 +21,6 @@ internal sealed unsafe class ModelRenderer : IDisposable
         _device = device;
     }
 
-    // What was drawn last, once there's a size
     public GpuTexture? Texture => _texture;
 
     public static bool TryCreate(GpuDevice device, [NotNullWhen(true)] out ModelRenderer? renderer)
@@ -89,7 +87,6 @@ internal sealed unsafe class ModelRenderer : IDisposable
         var viewProjection = camera.GetViewProjection(model.BoundsMin, model.BoundsMax, aspectRatio);
         var cameraPosition = camera.GetPosition(model.BoundsMin, model.BoundsMax, aspectRatio);
         GpuGraphicsPipeline? boundPipeline = null;
-        // What's see-through comes last, over everything else
         for (var pass = 0; pass < 2; pass++)
         {
             var isBlended = pass == 1;

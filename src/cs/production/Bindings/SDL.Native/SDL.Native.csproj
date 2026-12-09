@@ -1,11 +1,3 @@
-<!--
-  Package bottlenoselabs.SDL.Native: the native SDL library for every platform, at runtimes/<runtime identifier>/native/, where .NET
-  picks the one for the platform an app runs or is published for. Built by ext/build-sdl.sh into lib/<runtime identifier>/SDL/.
-
-  Libraries missing from lib/ are left out (a computer can only build its own platform), even all of them: the package always packs,
-  because bottlenoselabs.SDL depends on it. Set RequireSdlNativeLibraries to true, as releases do, to fail unless all six
-  are there.
--->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -15,13 +7,11 @@
     <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <DebugType>none</DebugType>
-    <NoWarn>$(NoWarn);NU5128</NoWarn> <!-- No lib/ folder, on purpose: native libraries only -->
-    <!-- The package holds SDL, so it carries SDL's license, not this repository's -->
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
     <PackageLicenseExpression>Zlib</PackageLicenseExpression>
     <_UseRepositoryPackageLicense>false</_UseRepositoryPackageLicense>
     <Copyright />
     <PackageTags>SDL;SDL3;native</PackageTags>
-    <!-- This package's own readme, not the repository's -->
     <_UseRepositoryPackageReadme>false</_UseRepositoryPackageReadme>
     <_LibraryDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../../lib'))</_LibraryDirectory>
     <_SdlSourcePath>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../../ext/SDL'))</_SdlSourcePath>
@@ -40,7 +30,6 @@
     <IsPackable>true</IsPackable>
   </PropertyGroup>
 
-  <!-- The SDL version, read from the submodule's SDL_version.h, for the package description -->
   <PropertyGroup Condition=" Exists('$(_SdlSourcePath)/include/SDL3/SDL_version.h') ">
     <_SdlVersionHeader>$([System.IO.File]::ReadAllText('$(_SdlSourcePath)/include/SDL3/SDL_version.h'))</_SdlVersionHeader>
     <_SdlMajorVersion>$([System.Text.RegularExpressions.Regex]::Replace($([System.Text.RegularExpressions.Regex]::Match($(_SdlVersionHeader), 'define SDL_MAJOR_VERSION\s+\d+').Value), '[^0-9]', ''))</_SdlMajorVersion>
@@ -49,7 +38,6 @@
     <SdlVersion>$(_SdlMajorVersion).$(_SdlMinorVersion).$(_SdlMicroVersion)</SdlVersion>
   </PropertyGroup>
 
-  <!-- SDL's copyright, from the first line of its license -->
   <PropertyGroup Condition=" Exists('$(_SdlSourcePath)/LICENSE.txt') ">
     <Copyright>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(_SdlSourcePath)/LICENSE.txt')), 'Copyright[^&lt;\r\n]*').Value.Trim())</Copyright>
   </PropertyGroup>
@@ -63,7 +51,6 @@
     <None Include="$(_SdlSourcePath)/LICENSE.txt" Pack="true" PackagePath="SDL-LICENSE.txt" Condition=" Exists('$(_SdlSourcePath)/LICENSE.txt') " />
   </ItemGroup>
 
-  <!-- Which libraries are built; in a target, because item conditions on file paths aren't allowed during evaluation -->
   <Target Name="_FindSdlNativeLibraries">
     <ItemGroup>
       <_SdlNativeLibraryFile Include="@(SdlNativeLibrary->'$(_LibraryDirectory)/%(Identity)/SDL/%(LibraryFileName)')" RuntimeIdentifier="%(Identity)" />

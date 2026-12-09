@@ -3,11 +3,6 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     A copy of how a <see cref="GpuGraphicsPipeline" /> was created, including the arrays it points to, so the pipeline can be
-///     created again with new shaders when they're hot reloaded. The options it was created from may have been reused or disposed
-///     since.
-/// </summary>
 internal sealed unsafe class GpuGraphicsPipelineDescription : IDisposable
 {
     private SDL_GPUGraphicsPipelineCreateInfo _info;
@@ -21,9 +16,6 @@ internal sealed unsafe class GpuGraphicsPipelineDescription : IDisposable
         _info.target_info.color_target_descriptions = Copy(info.target_info.color_target_descriptions, _info.target_info.num_color_targets);
     }
 
-    /// <summary>
-    ///     Gets the creation info with <paramref name="vertexShader" /> and <paramref name="fragmentShader" />.
-    /// </summary>
     public SDL_GPUGraphicsPipelineCreateInfo WithShaders(SDL_GPUShader* vertexShader, SDL_GPUShader* fragmentShader)
     {
         var info = _info;

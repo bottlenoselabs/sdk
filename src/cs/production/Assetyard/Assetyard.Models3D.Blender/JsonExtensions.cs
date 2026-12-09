@@ -6,9 +6,6 @@ using System.Text.Json;
 
 namespace bottlenoselabs.Assetyard.Models3D.Blender;
 
-/// <summary>
-///     Writes vectors and rotations as JSON arrays.
-/// </summary>
 internal static class JsonExtensions
 {
     public static void WriteVector(this Utf8JsonWriter json, Vector3 value)
@@ -20,7 +17,6 @@ internal static class JsonExtensions
         json.WriteEndArray();
     }
 
-    // In Blender's order: W first
     public static void WriteRotation(this Utf8JsonWriter json, Quaternion value)
     {
         json.WriteStartArray();

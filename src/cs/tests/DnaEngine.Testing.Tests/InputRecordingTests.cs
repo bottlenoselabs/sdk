@@ -6,9 +6,6 @@ using System.Globalization;
 
 namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
-/// <summary>
-///     A recording of what a player does in a game, and its replay, as of a play test that went wrong.
-/// </summary>
 public sealed class InputRecordingTests : IDisposable
 {
     private static readonly TimeSpan FrameTime = TimeSpan.FromSeconds(1.0 / 60);
@@ -41,13 +38,11 @@ public sealed class InputRecordingTests : IDisposable
             random = game.SendCommand("random");
         }
 
-        // Next to the log file
         Assert.Equal(Path.ChangeExtension(logPath, ".dnainput"), path);
         Assert.Contains(
             ReadLines(logPath),
             line => line.EndsWith($" info DnaEngine: Input is recorded to \"{Path.GetFileName(path)}\", for at most 15 minutes.", StringComparison.Ordinal));
 
-        // With the same times, events, and random numbers, also of what the game asked of the mouse and the clipboard
         using var replay = Replay(path);
         var replayLogPath = replay.SendCommand("log-file");
         Assert.True(replay.IsReplayingInput);
@@ -60,7 +55,6 @@ public sealed class InputRecordingTests : IDisposable
         Assert.StartsWith("12345 ", random, StringComparison.Ordinal);
         Assert.Contains("polled 10,20 Copied ✓ ", events, StringComparison.Ordinal);
 
-        // Then the game is the test's again
         replay.KeyDown(KeyboardKey.A);
         replay.Step();
         Assert.Contains("key down A", replay.SendCommand("events").Split('\n'));
@@ -81,7 +75,6 @@ public sealed class InputRecordingTests : IDisposable
             game.Press(KeyboardKey.A);
         }
 
-        // Each step is a frame of the recording, until it ends: then the test's own. The first has what happens as the window opens
         using var replay = Replay(path);
         replay.Step();
         replay.SendCommand("events");
@@ -99,7 +92,6 @@ public sealed class InputRecordingTests : IDisposable
     [Fact]
     public async Task AReplayThatSomeoneWatchesGoesAtThePaceOfTheRecording()
     {
-        // Of 2 seconds, after which the player closed the game
         string path;
         string recordingLogPath;
         using (var game = Record())
@@ -111,7 +103,6 @@ public sealed class InputRecordingTests : IDisposable
             Assert.Equal(0, game.WaitForExit());
         }
 
-        // Without a test, as someone runs the game to watch it. Hidden all the same, as tests run while people work
         var gamePath = Games.GetPath("DnaEngine.Testing.Tests.Game");
         var isAssembly = Path.GetExtension(gamePath) == ".dll";
         var startInfo = new ProcessStartInfo(isAssembly ? "dotnet" : gamePath)
@@ -152,7 +143,6 @@ public sealed class InputRecordingTests : IDisposable
 
         Assert.True(process.ExitCode == 0, $"{await output}\n{await errors}");
 
-        // From when it started to replay until the replayed close, by the times in its log file
         var lines = ReadLines(Directory.GetFiles(_directory, "*.log").Single(logPath => logPath != recordingLogPath));
         var replayTime = GetTime(lines, " info DnaEngine: The application exited.") - GetTime(lines, " info DnaEngine: Input is replayed from ");
         Assert.True(replayTime >= FrameTime * 119, $"The replay took {replayTime.TotalSeconds} s:\n{string.Join('\n', lines)}");
@@ -175,7 +165,6 @@ public sealed class InputRecordingTests : IDisposable
         var logPath = replay.SendCommand("log-file");
         var replayException = Assert.Throws<InvalidOperationException>(() => replay.Replay());
 
-        // The test game's own, after the engine wrote the exception
         Assert.Contains("exit code 70", replayException.Message, StringComparison.Ordinal);
         var lines = ReadLines(logPath);
         var index = Array.FindIndex(lines, static line => line.EndsWith(" crit DnaEngine: Unhandled exception. The application ends.", StringComparison.Ordinal));
@@ -205,7 +194,6 @@ public sealed class InputRecordingTests : IDisposable
     [Fact]
     public void RecordingAndReplayingMakeNoGarbage()
     {
-        // As a player plays: a frame with the mouse moving, and a frame without
         string path;
         using (var game = Record())
         {
@@ -213,7 +201,6 @@ public sealed class InputRecordingTests : IDisposable
             game.WindowId = game.GetWindows()[0].Id;
             game.SendCommand("without-mouse-moves");
 
-            // With enough frames for the replay to stop making .NET's own garbage too
             var sizes = new List<long>();
             do
             {
@@ -228,11 +215,9 @@ public sealed class InputRecordingTests : IDisposable
             }
             while ((sizes[^1] >= 100 || sizes.Count < 15) && sizes.Count < 30);
 
-            // Less than a byte a frame: what's left is of the commands that ask for it
             Assert.True(sizes[^1] < 100, $"Bytes for each 100 frames that are recorded: {string.Join(", ", sizes)}");
         }
 
-        // Not to its end, which makes garbage of its own
         using var replay = Replay(path);
         replay.SendCommand("without-mouse-moves");
         var replayedSizes = new List<long>();
@@ -250,7 +235,6 @@ public sealed class InputRecordingTests : IDisposable
     [Fact]
     public void CommandsOfTheCommandLineRunAfterTheGameStartsAndAReplayRunsThoseOfTheRecording()
     {
-        // As a play test that starts where it's needed: before the first frame, and logged with what they say
         string path;
         string logPath;
         using (var game = Record(commands: ["without-mouse-moves", "echo \"Grüße ✓\""]))
@@ -268,7 +252,6 @@ public sealed class InputRecordingTests : IDisposable
         Assert.Contains(lines, static line => line.EndsWith(" info Command: > echo \"Grüße ✓\"", StringComparison.Ordinal));
         Assert.Contains(lines, static line => line.EndsWith(" info Command: Grüße ✓", StringComparison.Ordinal));
 
-        // Those of the recording, not its own, so that it goes as the run did: the mouse moves of the recording aren't written down
         using var replay = Replay(path, commands: ["echo \"Not this one.\""]);
         var replayLogPath = replay.SendCommand("log-file");
         replay.Replay();
@@ -278,7 +261,6 @@ public sealed class InputRecordingTests : IDisposable
         Assert.DoesNotContain(replayLines, static line => line.Contains("Not this one.", StringComparison.Ordinal));
     }
 
-    // Of all that's recorded, each in its own frame
     private static void Play(GameDriver game)
     {
         game.Step();
@@ -318,14 +300,12 @@ public sealed class InputRecordingTests : IDisposable
         game.Step(10);
     }
 
-    // Since the game started, at the start of the line with the text
     private static TimeSpan GetTime(string[] lines, string text)
     {
         var line = lines.First(line => line.Contains(text, StringComparison.Ordinal));
         return TimeSpan.ParseExact(line[..12], @"hh\:mm\:ss\.fff", CultureInfo.InvariantCulture);
     }
 
-    // While the game runs
     private static string[] ReadLines(string path)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
@@ -333,7 +313,6 @@ public sealed class InputRecordingTests : IDisposable
         return reader.ReadToEnd().Split('\n');
     }
 
-    // Each command after --command
     private static string[] GetArguments(string[]? commands)
     {
         return ["renderer", .. (commands ?? []).SelectMany(static command => new[] { "--command", command })];

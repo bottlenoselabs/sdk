@@ -8,10 +8,6 @@ using bottlenoselabs.DnaEngine;
 
 namespace bottlenoselabs.Assetyard.Tests;
 
-/// <summary>
-///     Compressing the textures of cooked models: which images are compressed, to what, and the .glb file around them. The models are
-///     made here. Compressing needs bc7enc next to the tests (ext/build-bc7enc.sh), and is skipped without it.
-/// </summary>
 public sealed class ModelTexturesTests
 {
     private const uint Magic = 0x46546C67;
@@ -30,10 +26,8 @@ public sealed class ModelTexturesTests
         var normal = model.AddImage("Normal", 8, 8);
         var vertexView = model.AddView([.. Enumerable.Range(0, 36).Select(value => (byte)value)]);
         var occlusion = model.AddImage("Occlusion", 8, 4);
-        // Occlusion, roughness and metallic in one image, as glTF has them
         var occlusionRoughnessMetallic = model.AddImage("OcclusionRoughnessMetallic", 4, 4);
         var glow = model.AddImage("Glow", 4, 8);
-        // Shown sharp by one material, and smooth by another
         var pixelArt = model.AddImage("PixelArt", 8, 8);
         var odd = model.AddImage("Odd", 6, 6);
         var photo = model.AddImage("Photo", "image/jpeg", "not really a JPEG image"u8.ToArray());
@@ -85,7 +79,6 @@ public sealed class ModelTexturesTests
             Assert.True(
                 (format, width, height, TextureFile.GetLevelCount(width, height)) == (texture.Format, texture.Width, texture.Height, texture.LevelCount),
                 $"{name} is {texture.Format}, {texture.Width} by {texture.Height}, with {texture.LevelCount} levels");
-            // Its texture names it in the extension, and not as its source: programs without the extension can't read it
             Assert.Null(textures[image]!["source"]);
             Assert.Equal(image, textures[image]!["extensions"]![TextureFile.GltfExtension]!["source"]!.GetValue<int>());
         }
@@ -114,7 +107,6 @@ public sealed class ModelTexturesTests
         ];
         Assert.Equal(expectedWarnings, warnings);
 
-        // The buffer views follow each other in the buffer, each from a multiple of 4, as vertices need
         var end = 0;
         foreach (var view in views)
         {
@@ -129,13 +121,11 @@ public sealed class ModelTexturesTests
     [Fact]
     public void ModelsWithoutTexturesToCompressStayTheSame()
     {
-        // No images, and no binary chunk
         var model = new TestModel();
         var glb = model.CreateGlb(model.CreateJson("""{ "asset": { "version": "2.0" } }"""));
         Assert.Same(glb, ModelTextures.Compress(glb, [], out var error));
         Assert.Null(error);
 
-        // Images that are only shown sharp, or not at all
         model = new TestModel();
         model.AddImage("PixelArt", 8, 8);
         model.AddImage("Unused", 8, 8);
@@ -153,7 +143,6 @@ public sealed class ModelTexturesTests
         Assert.Same(glb, ModelTextures.Compress(glb, warnings, out error));
         Assert.Empty(warnings);
 
-        // Images in another file, which only a .gltf file has
         root = model.CreateJson("""{ "textures": [{ "source": 0 }], "materials": [{ "normalTexture": { "index": 0 } }] }""");
         root["buffers"]![0]!["uri"] = "Model.bin";
         glb = model.CreateGlb(root);
@@ -183,7 +172,6 @@ public sealed class ModelTexturesTests
         return binary.AsSpan(view["byteOffset"]!.GetValue<int>(), view["byteLength"]!.GetValue<int>()).ToArray();
     }
 
-    // Checks the header and chunks of a .glb file, and returns its JSON and binary chunk
     private static (JsonObject Root, byte[] Binary) ReadGlb(byte[] glb)
     {
         Assert.Equal(Magic, BinaryPrimitives.ReadUInt32LittleEndian(glb));
@@ -194,29 +182,19 @@ public sealed class ModelTexturesTests
         var binaryStart = 20 + jsonLength;
         var binaryLength = BinaryPrimitives.ReadInt32LittleEndian(glb.AsSpan(binaryStart));
         Assert.Equal(BinaryChunkType, BinaryPrimitives.ReadUInt32LittleEndian(glb.AsSpan(binaryStart + 4)));
-        // Chunks are a multiple of 4 bytes long, and the binary chunk is the last
         Assert.True(jsonLength % 4 == 0 && binaryLength % 4 == 0, $"The chunks are {jsonLength} and {binaryLength} bytes long");
         Assert.Equal(glb.Length, binaryStart + 8 + binaryLength);
         var root = Assert.IsType<JsonObject>(JsonNode.Parse(glb.AsSpan(20, jsonLength)));
         return (root, glb.AsSpan(binaryStart + 8, binaryLength).ToArray());
     }
 
-    /// <summary>
-    ///     A model's buffer views, of PNG images and other bytes, in one buffer: its JSON names them.
-    /// </summary>
     private sealed class TestModel
     {
         private readonly JsonArray _images = [];
         private readonly TestRandom _random = new(1);
 
-        /// <summary>
-        ///     Gets the bytes of each buffer view.
-        /// </summary>
         public List<byte[]> Views { get; } = [];
 
-        /// <summary>
-        ///     Gets the buffer view of each image.
-        /// </summary>
         public List<int> ImageViews { get; } = [];
 
         public int AddView(byte[] bytes)
@@ -225,7 +203,6 @@ public sealed class ModelTexturesTests
             return Views.Count - 1;
         }
 
-        // A PNG image of random pixels
         public int AddImage(
             string name,
             int width,
@@ -249,7 +226,6 @@ public sealed class ModelTexturesTests
             return _images.Count - 1;
         }
 
-        // The JSON, with the images, the buffer views, and the buffer, which the views fill one after the other, each from a multiple of 4
         public JsonObject CreateJson(string json)
         {
             var root = JsonNode.Parse(json)!.AsObject();
@@ -276,7 +252,6 @@ public sealed class ModelTexturesTests
             return CreateGlb(Encoding.UTF8.GetBytes(root.ToJsonString()));
         }
 
-        // A .glb file: its header, the JSON padded with spaces, and the views padded with zeros, in a binary chunk when there are any
         public byte[] CreateGlb(byte[] json)
         {
             using var binary = new MemoryStream();

@@ -1,28 +1,21 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from examples/input/01-joystick-polling of SDL: see README.md
 using bottlenoselabs.DnaEngine;
 using static bottlenoselabs.SDL.Interop;
 
 namespace Examples.SDL.Input;
 
-/// <summary>
-///     Shows what's pressed on the first joystick, by asking for it in each frame. That's simple, but misses a button that's pressed and released
-///     within one frame. For what each button of a gamepad is, see <see cref="GamepadPolling" />.
-/// </summary>
 internal sealed class JoystickPolling(Game game) : RendererExample(game)
 {
     private const float PartSize = 30;
 
-    // A color for each axis, button and hat
     private readonly Rgba8U[] _colors = new Rgba8U[64];
 
     private Size WindowSize => Game.Window.Size;
 
     public override bool TryStart()
     {
-        // This uses the window's own size
         Renderer.SetLogicalSize(0, 0, LogicalPresentation.Disabled);
         for (var i = 0; i < _colors.Length; i++)
         {
@@ -37,7 +30,6 @@ internal sealed class JoystickPolling(Game game) : RendererExample(game)
         Renderer.DrawColor = Rgba8U.Black;
         Renderer.Clear();
 
-        // Joysticks can be connected and disconnected at any time
         var joystick = Game.Joysticks.Count == 0 ? null : Game.Joysticks[0];
         if (joystick != null)
         {
@@ -52,7 +44,6 @@ internal sealed class JoystickPolling(Game game) : RendererExample(game)
         Renderer.Present();
     }
 
-    // Bars that go from the center to the left or right. What each of them is on the joystick isn't known
     private void DrawAxes(Joystick joystick)
     {
         var y = (WindowSize.Height - (joystick.AxesCount * PartSize)) / 2;
@@ -66,7 +57,6 @@ internal sealed class JoystickPolling(Game game) : RendererExample(game)
         }
     }
 
-    // Squares at the top, which have a color when they're pressed
     private void DrawButtons(Joystick joystick)
     {
         var x = (WindowSize.Width - (joystick.ButtonsCount * PartSize)) / 2;
@@ -81,7 +71,6 @@ internal sealed class JoystickPolling(Game game) : RendererExample(game)
         }
     }
 
-    // Crosses at the bottom
     private void DrawHats(Joystick joystick)
     {
         const float Part = PartSize / 3;
@@ -93,7 +82,6 @@ internal sealed class JoystickPolling(Game game) : RendererExample(game)
             Renderer.RenderRectangleFill(new RectangleF(x, y + Part, PartSize, Part));
             Renderer.RenderRectangleFill(new RectangleF(x + Part, y, Part, PartSize));
 
-            // Two of them at once are a diagonal
             Renderer.DrawColor = _colors[i % _colors.Length];
             var hat = joystick.GetHat(i);
             if (hat.HasFlag(JoystickHat.Up))

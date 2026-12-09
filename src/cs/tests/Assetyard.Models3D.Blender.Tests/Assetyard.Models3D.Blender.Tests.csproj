@@ -1,5 +1,3 @@
-<!-- Unit tests for bottlenoselabs.Assetyard.Models3D.Blender, from source. `dotnet test` runs them, from src/cs. Those that run Blender are
-     skipped on computers without it, such as CI's -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>

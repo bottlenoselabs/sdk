@@ -5,7 +5,6 @@ using System.Numerics;
 
 namespace bottlenoselabs.DnaEngine.ImGui;
 
-// The same as ImDrawVert, with what the GPU needs to know about it
 [StructLayout(LayoutKind.Sequential)]
 internal struct ImGuiVertex : IGpuVertex
 {

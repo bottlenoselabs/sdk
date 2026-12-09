@@ -3,9 +3,6 @@
 
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
-/// <summary>
-///     How an animation changes between keyframes.
-/// </summary>
 internal enum GltfInterpolation
 {
     Linear,

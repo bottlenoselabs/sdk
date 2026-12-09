@@ -11,21 +11,6 @@ using static bottlenoselabs.SDL.Ttf.Interop;
 
 namespace bottlenoselabs.DnaEngine.Text;
 
-/// <summary>
-///     A text in a font, made with <see cref="GpuFont.CreateText" />, and drawn with a <see cref="TextRenderer" />. It's laid out again only
-///     when it changes, so make it once and keep it from frame to frame. Changing what it says, with
-///     <see cref="SetString(ref DefaultInterpolatedStringHandler)" />, makes no garbage.
-/// </summary>
-/// <remarks>
-///     <para>
-///         Its coordinates start at the top left corner of its first line, with x to the right and y down, in units of the game's
-///         choosing: pixels on the screen, or meters in a 3D world. An em, the font's size, is <see cref="Size" /> units.
-///     </para>
-///     <para>
-///         SDL_ttf lays it out, with HarfBuzz: kerning, and writing such as Arabic. Glyphs that aren't in the font's cooked atlas are left
-///         out, and a warning is logged.
-///     </para>
-/// </remarks>
 [PublicAPI]
 public sealed unsafe class GpuText : Disposable
 {
@@ -34,7 +19,6 @@ public sealed unsafe class GpuText : Disposable
 
     private TTF_Text* _text;
 
-    // What it says, and the same in UTF-8 for SDL_ttf. They only grow, so changing what it says makes no garbage once they're big enough
     private char[] _characters = [];
     private int _length;
     private byte[] _utf8 = [];
@@ -55,19 +39,10 @@ public sealed unsafe class GpuText : Disposable
         SetString(value);
     }
 
-    /// <summary>
-    ///     Gets the font.
-    /// </summary>
     public GpuFont Font { get; }
 
-    /// <summary>
-    ///     Gets what it says. Lines end with <c>\n</c>.
-    /// </summary>
     public ReadOnlySpan<char> String => _characters.AsSpan(0, _length);
 
-    /// <summary>
-    ///     Gets or sets how many units an em is: the font's size. 16 at first.
-    /// </summary>
     public float Size
     {
         get => _size;
@@ -80,7 +55,6 @@ public sealed unsafe class GpuText : Disposable
             }
 
             _size = value;
-            // The wrap width is in units, so it's a different number of ems
             if (_wrapWidth > 0)
             {
                 SetWrapWidth();
@@ -88,10 +62,6 @@ public sealed unsafe class GpuText : Disposable
         }
     }
 
-    /// <summary>
-    ///     Gets or sets how wide lines can be, in units, before the rest of the words goes on the next line. 0, at first, wraps lines only
-    ///     where the text has <c>\n</c>.
-    /// </summary>
     public float WrapWidth
     {
         get => _wrapWidth;
@@ -109,20 +79,10 @@ public sealed unsafe class GpuText : Disposable
         }
     }
 
-    /// <summary>
-    ///     Gets how wide it is, in units.
-    /// </summary>
     public float Width => LayOut().X * _size;
 
-    /// <summary>
-    ///     Gets how high it is, in units: from the top of its first line to the bottom of its last.
-    /// </summary>
     public float Height => LayOut().Y * _size;
 
-    /// <summary>
-    ///     Changes what it says. Lines end with <c>\n</c>.
-    /// </summary>
-    /// <param name="value">What it says.</param>
     public void SetString(ReadOnlySpan<char> value)
     {
         ObjectDisposedException.ThrowIf(IsDisposed, this);
@@ -150,20 +110,12 @@ public sealed unsafe class GpuText : Disposable
         _isLaidOut = false;
     }
 
-    /// <summary>
-    ///     Changes what it says to a text with values in it, such as <c>$"Score: {points}"</c>. It doesn't become a string, so it makes no
-    ///     garbage.
-    /// </summary>
-    /// <param name="value">What it says.</param>
     public void SetString(ref DefaultInterpolatedStringHandler value)
     {
         SetString(value.Text);
         value.Clear();
     }
 
-    /// <summary>
-    ///     Gets the vertices of its glyphs, six for each, in ems.
-    /// </summary>
     internal ReadOnlySpan<TextVertex> Vertices
     {
         get
@@ -173,17 +125,14 @@ public sealed unsafe class GpuText : Disposable
         }
     }
 
-    // After hot reload: the same text in the new font
     internal void SetFont(GpuFontResources resources)
     {
         TTF_SetTextFont(_text, resources.Font);
         _isLaidOut = false;
     }
 
-    /// <inheritdoc />
     protected override void Dispose(bool isDisposing)
     {
-        // Its font keeps it until it's disposed, so it's never finalized while the font is open
         if (!isDisposing)
         {
             return;
@@ -201,7 +150,6 @@ public sealed unsafe class GpuText : Disposable
         _isLaidOut = false;
     }
 
-    // Its size in ems
     private Vector2 LayOut()
     {
         ObjectDisposedException.ThrowIf(IsDisposed, this);

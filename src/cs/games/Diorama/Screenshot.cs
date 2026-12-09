@@ -7,10 +7,6 @@ using static bottlenoselabs.SDL.Interop;
 
 namespace Diorama;
 
-/// <summary>
-///     Draws a frame into a texture instead of the window, and saves it to a .bmp file, with SDL's bindings directly; the idiomatic API
-///     can't read textures back.
-/// </summary>
 internal static unsafe class Screenshot
 {
     public static bool TrySave(

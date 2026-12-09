@@ -3,7 +3,6 @@
 
 namespace bottlenoselabs.DnaEngine.Text;
 
-// Logged with the application's logger: apart from the IDs of DnaEngine, DnaEngine.Models3D.Gltf (1000) and DnaEngine.ImGui (2000)
 internal static class LogEventId
 {
     public const int FontLoadFailed = 3000;

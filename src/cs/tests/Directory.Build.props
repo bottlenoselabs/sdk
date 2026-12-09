@@ -2,8 +2,6 @@
 
   <Import Project="../Directory.Build.props" />
 
-  <!-- This repository's test projects have the settings of bottlenoselabs.Sdk.Tests, from source. Not the other projects and files here, such as
-       a game for the tests to play -->
   <PropertyGroup>
     <_IsTests Condition=" $(MSBuildProjectName.EndsWith('.Tests')) ">true</_IsTests>
   </PropertyGroup>

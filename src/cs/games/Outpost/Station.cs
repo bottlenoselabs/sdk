@@ -3,22 +3,17 @@
 
 namespace Outpost;
 
-/// <summary>
-///     What the game is about: the player's health, ammo, items and skills, and the reactor, which gets hotter until it's vented.
-/// </summary>
 internal sealed class Station
 {
     public const float MaximumTemperature = 1200;
     public const int MaximumHealth = 100;
 
-    // Above it, the reactor hurts the player every few seconds, but never kills them: it's a demo
     public const float RadiationTemperature = 1100;
     public const int LowHealth = 40;
     private const int RadiationDamage = 6;
     private const int LeastHealth = 10;
     private static readonly TimeSpan RadiationInterval = TimeSpan.FromSeconds(2);
 
-    // Kelvins per second
     private const float Heating = 4;
     private const float VentCooling = 180;
     private const float LowestTemperature = 420;
@@ -36,19 +31,10 @@ internal sealed class Station
 
     public int VentCount { get; private set; }
 
-    /// <summary>
-    ///     Gets how long the game has run, not counting while it's paused.
-    /// </summary>
     public TimeSpan Time { get; private set; }
 
-    /// <summary>
-    ///     Gets how long ago the player's health went up or down. It starts at 0, so the HUD shows it at first.
-    /// </summary>
     public TimeSpan SinceHealthChanged { get; private set; }
 
-    /// <summary>
-    ///     Gets how long ago the player was hurt.
-    /// </summary>
     public TimeSpan SinceHurt { get; private set; } = TimeSpan.FromHours(1);
 
     public bool IsHealthLow => Health < LowHealth;
@@ -161,9 +147,6 @@ internal sealed class Station
     }
 }
 
-/// <summary>
-///     Something in the inventory.
-/// </summary>
 internal sealed class Item(
     string name,
     string category,
@@ -188,9 +171,6 @@ internal sealed class Item(
     public int Count { get; set; } = count;
 }
 
-/// <summary>
-///     A skill of the tree, which needs another one learned first.
-/// </summary>
 internal sealed class Skill(
     string name,
     string firstLine,
@@ -208,7 +188,6 @@ internal sealed class Skill(
 
     public Icon Icon { get; } = icon;
 
-    // The index of the skill it needs, or -1
     public int Requires { get; } = requires;
 
     public int Level { get; set; } = level;

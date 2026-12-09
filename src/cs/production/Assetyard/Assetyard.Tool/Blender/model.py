@@ -1,22 +1,16 @@
 # Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 # Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-"""Makes the model that a .model.cs script describes as JSON, with bottlenoselabs.Assetyard.Models3D.Blender (Model.cs), in Blender's
-scene.
-"""
-
 import os
 
 import bpy
 
 from modifiers import add_modifier
 
-# Also in Model.cs
 FORMAT = 5
 
 
 def build(description, folder):
-    """Textures' paths are relative to folder."""
     if description["format"] != FORMAT:
         raise ValueError(
             "the script's bottlenoselabs.Assetyard.Models3D.Blender package is for another version of Assetyard; use the same version of both"
@@ -25,13 +19,11 @@ def build(description, folder):
     scene = bpy.context.scene
     scene.render.fps = description["frames_per_second"]
     materials = {item["name"]: create_material(item, folder) for item in description["materials"]}
-    # Modifiers such as a boolean join meshes, and what comes from one without colors would be black: so all meshes have them, or none
     has_colors = any(item["mesh"]["face_colors"] is not None for item in description["objects"] if "mesh" in item)
     objects = {}
     for item in description["objects"]:
         data = create_armature(item) if "bones" in item else create_mesh(item, materials, has_colors)
         result = bpy.data.objects.new(item["name"], data)
-        # Blender shortens long names
         if result.name != item["name"]:
             raise ValueError(f"{item['name']}: the name is too long for Blender")
         scene.collection.objects.link(result)
@@ -41,7 +33,6 @@ def build(description, folder):
         result.scale = item["scale"]
         objects[item["name"]] = result
 
-    # What refers to other objects, once they all exist
     for item in description["objects"]:
         result = objects[item["name"]]
         if item["parent"] is not None:
@@ -51,7 +42,6 @@ def build(description, folder):
         else:
             finish_mesh_object(result, item, objects)
 
-    # The exporter doesn't apply modifiers when there are shape keys (cook_model.py)
     if any(item.get("shape_keys") for item in description["objects"]):
         apply_modifiers([item for item in objects.values() if item.type == "MESH"])
 
@@ -72,7 +62,6 @@ def create_material(item, folder):
     if item["normal_texture"] is not None:
         add_normal_texture(material, shader.inputs["Normal"], item, folder)
 
-    # In the channels where glTF has them. The exporter puts different images together into one
     if item["roughness_texture"] is not None:
         add_channel_texture(material, shader.inputs["Roughness"], item, "roughness_texture", "Green", folder)
     if item["metallic_texture"] is not None:
@@ -93,7 +82,6 @@ def create_material(item, folder):
 
 
 def add_alpha(material, alpha_input, item, folder):
-    """Adds the nodes that the glTF exporter recognizes as see-through, or as having holes."""
     alpha_input.default_value = item["opacity"]
     if item["texture"] is None:
         return
@@ -119,7 +107,6 @@ def add_alpha(material, alpha_input, item, folder):
 
 
 def get_gltf_output():
-    """Gets the node group that the glTF exporter finds occlusion by: Blender's own shader has none."""
     name = "glTF Material Output"
     group = bpy.data.node_groups.get(name)
     if group is None:
@@ -133,12 +120,10 @@ def load_image(item, name, color_space, folder):
     path = os.path.normpath(os.path.join(folder, name))
     if not os.path.isfile(path):
         raise ValueError(f"the material {item['name']}: there's no texture at {path}")
-    # Materials share an image, so it's in the .glb file once
     for image in bpy.data.images:
         if image.filepath == path and image.colorspace_settings.name == color_space:
             return image
     image = bpy.data.images.load(path)
-    # Blender only finds out that a file isn't an image when something needs its size
     if 0 in image.size:
         raise ValueError(f"the material {item['name']}: Blender can't read the texture {path}")
     image.colorspace_settings.name = color_space
@@ -179,7 +164,6 @@ def add_color_texture(material, color_input, item, folder):
         tree.links.new(texture.outputs["Color"], color_input)
         return
 
-    # What the glTF exporter recognizes as a texture times a color
     mix = tree.nodes.new("ShaderNodeMix")
     mix.data_type = "RGBA"
     mix.blend_type = "MULTIPLY"
@@ -200,7 +184,6 @@ def create_mesh(item, materials, has_colors):
     if source["face_uvs"] is not None:
         mesh.uv_layers.new(name="UVMap").data.foreach_set("uv", source["face_uvs"])
     if has_colors:
-        # cook_model.py exports the active one
         colors = mesh.color_attributes.new(name="Color", type="FLOAT_COLOR", domain="CORNER")
         colors.data.foreach_set("color", source["face_colors"] or [1.0] * (len(mesh.loops) * 4))
         mesh.color_attributes.active_color = colors
@@ -211,7 +194,6 @@ def create_mesh(item, materials, has_colors):
 
 def finish_mesh_object(result, item, objects):
     result.hide_render = not item["exported"]
-    # Before the modifiers, which refer to them by name
     for source in item["vertex_groups"]:
         group = result.vertex_groups.new(name=source["name"])
         for vertex, weight in source["weights"]:
@@ -225,7 +207,6 @@ def finish_mesh_object(result, item, objects):
 
     radii = item["mesh"]["skin_radii"]
     if radii:
-        # Adding a skin modifier gives the mesh these
         if not result.data.skin_vertices:
             raise ValueError(f"{item['name']}: the mesh has skin radii, but the object has no SkinModifier")
         vertices = result.data.skin_vertices[0].data
@@ -252,12 +233,10 @@ def add_shape_keys(result, keys):
 
 
 def apply_modifiers(objects):
-    """Applies the modifiers of objects to each of their shapes, except those that make a skeleton move them."""
     armatures = [modifier for item in objects for modifier in item.modifiers if modifier.type == "ARMATURE"]
     for modifier in armatures:
         modifier.show_viewport = False
 
-    # All meshes before any object changes: modifiers can use other objects
     applied = []
     for item in objects:
         if all(modifier.type == "ARMATURE" for modifier in item.modifiers):
@@ -307,7 +286,6 @@ def create_armature(item):
 
 
 def add_bones(result, bones):
-    # Bones can only be added in edit mode
     bpy.context.view_layer.objects.active = result
     bpy.ops.object.mode_set(mode="EDIT")
     edit_bones = result.data.edit_bones
@@ -317,7 +295,6 @@ def add_bones(result, bones):
             raise ValueError(f"{item['name']}: the bone's name is too long for Blender")
         bone.head = item["head"]
         bone.tail = item["tail"]
-        # A bone's parent was added before it
         if item["parent"] is not None:
             bone.parent = edit_bones[item["parent"]]
     bpy.ops.object.mode_set(mode="OBJECT")
@@ -326,9 +303,7 @@ def add_bones(result, bones):
 
 
 def add_animation(item, objects, frames_per_second):
-    """Adds an action, with a track for each object it moves: the glTF exporter makes one animation of all the tracks of an action."""
     action = bpy.data.actions.new(item["name"])
-    # Blender animates shape keys apart from the object that has them
     owners = list(dict.fromkeys((track["object"], track["shape_key"] is not None) for track in item["tracks"]))
     for name, has_shape_keys in owners:
         owner = objects[name].data.shape_keys if has_shape_keys else objects[name]
@@ -344,7 +319,6 @@ def add_animation(item, objects, frames_per_second):
             for keyframe in track["keyframes"]:
                 setattr(target, prop, keyframe["value"])
                 target.keyframe_insert(prop, frame=round(keyframe["time"] * frames_per_second))
-            # Keyframes are the animation's only: the model itself stays as it was
             setattr(target, prop, before)
 
         slot = animation.action_slot

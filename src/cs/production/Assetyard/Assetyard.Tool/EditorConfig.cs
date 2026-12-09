@@ -8,14 +8,8 @@ using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace bottlenoselabs.Assetyard;
 
-/// <summary>
-///     Reads the .editorconfig files for a shader, so its warnings are the same as in an editor.
-/// </summary>
 internal static class EditorConfig
 {
-    /// <summary>
-    ///     Gets the options for each file, from the .editorconfig files in its folder and those above it.
-    /// </summary>
     public static Dictionary<SyntaxTree, AnalyzerConfigOptionsResult> Read(IEnumerable<SyntaxTree> trees)
     {
         var files = trees.Where(tree => tree.FilePath.Length > 0).ToList();
@@ -32,15 +26,11 @@ internal static class EditorConfig
             }
         }
 
-        // It stops at a file with `root = true` itself
         var configs = AnalyzerConfigSet.Create(configPaths.Select(path => AnalyzerConfig.Parse(File.ReadAllText(path), path)).ToList());
         return files.ToDictionary(file => file, file => configs.GetOptionsForSourcePath(file.FilePath));
     }
 }
 
-/// <summary>
-///     The options of analyzers, such as <c>assetyard_shader_max_calculations</c>.
-/// </summary>
 internal sealed class EditorConfigOptions(IReadOnlyDictionary<SyntaxTree, AnalyzerConfigOptionsResult> files) : AnalyzerConfigOptionsProvider
 {
     public override AnalyzerConfigOptions GlobalOptions { get; } = new Options(ImmutableDictionary<string, string>.Empty);
@@ -64,9 +54,6 @@ internal sealed class EditorConfigOptions(IReadOnlyDictionary<SyntaxTree, Analyz
     }
 }
 
-/// <summary>
-///     The severities of warnings: <c>dotnet_diagnostic.(ID).severity</c>.
-/// </summary>
 internal sealed class EditorConfigSeverities(IReadOnlyDictionary<SyntaxTree, AnalyzerConfigOptionsResult> files) : SyntaxTreeOptionsProvider
 {
     public override GeneratedKind IsGenerated(SyntaxTree tree, CancellationToken cancellationToken)

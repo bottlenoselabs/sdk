@@ -1,16 +1,11 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from Examples/TriangleMSAA.c of SDL_gpu_examples: see README.md
 using System.Diagnostics.CodeAnalysis;
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu.Examples;
 
-/// <summary>
-///     Draws a triangle with smooth edges: the GPU looks at several places in each pixel, and mixes what it finds there. Keys change how many
-///     places, and the picture is twice as large as it was drawn, to see the edges.
-/// </summary>
 internal sealed class TriangleMSAA(Game game) : GpuExample(game)
 {
     private const int TextureWidth = 640;
@@ -18,8 +13,6 @@ internal sealed class TriangleMSAA(Game game) : GpuExample(game)
 
     private static readonly int[] AllSamplesCounts = [1, 2, 4, 8];
 
-    // The ones that the GPU can do. Each has its own pipeline and texture, at the same index: a pipeline can only draw into textures with the
-    // same number of samples
     private readonly List<int> _samplesCounts = [];
     private readonly GpuGraphicsPipeline?[] _pipelines = new GpuGraphicsPipeline?[AllSamplesCounts.Length];
     private readonly GpuTexture?[] _textures = new GpuTexture?[AllSamplesCounts.Length];
@@ -73,12 +66,10 @@ internal sealed class TriangleMSAA(Game game) : GpuExample(game)
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
-            // The window is minimized, for example: nothing to draw into this frame
             commandBuffer.Submit();
             return;
         }
 
-        // With several samples per pixel, resolving mixes them into a texture with one, which can be copied to the window
         var texture = _textures[_index]!;
         var isResolved = _samplesCounts[_index] > 1;
         var renderPass = commandBuffer.BeginRenderPass(null, new GpuRenderTargetInfoColor
@@ -93,7 +84,6 @@ internal sealed class TriangleMSAA(Game game) : GpuExample(game)
         renderPass.DrawPrimitives(3, 1, 0, 0);
         renderPass.End();
 
-        // Only the middle of the top half
         commandBuffer.BlitTexture(new GpuBlitInfo
         {
             Source = new GpuBlitInfoTextureRegion
@@ -140,7 +130,6 @@ internal sealed class TriangleMSAA(Game game) : GpuExample(game)
 
     private bool TryCreateTexture(int samplesCount, [NotNullWhen(true)] out GpuTexture? texture)
     {
-        // Shaders can't sample a texture with several samples per pixel, and copying to the window does that
         using var textureOptions = new GpuTextureOptions
         {
             Type = GpuTextureType.TwoDimensional,

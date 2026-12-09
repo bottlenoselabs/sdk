@@ -381,15 +381,13 @@ The package has analyzers, so your editor shows these while you write. `assetyar
 | `BLSHADER0102` | There's a calculation in a result of `? :`. Use `if`, or give both results names first |
 | `BLSHADER0103` | A main function isn't `public`, so a test can't call it |
 
-The package also has the [code style rules](https://github.com/bottlenoselabs/sdk/blob/main/docs/reference.md#parameters-on-their-own-lines) of our SDKs, for shaders and the files they include:
+The package also has the [code style rule](https://github.com/bottlenoselabs/sdk/blob/main/docs/reference.md#parameters-on-their-own-lines) of our SDKs, for shaders and the files they include:
 
 | ID | What it says |
 | --- | --- |
 | `BLSTYLE0001` | A declaration with 3 or more parameters doesn't have each on its own line |
-| `BLSTYLE0101` | XML documentation has an element without text |
-| `BLSTYLE0102` | XML documentation has no `<summary>` |
 
-Projects that use the package to run a shader on the CPU, such as for tests, don't get these three.
+Projects that use the package to run a shader on the CPU, such as for tests, don't get it.
 
 A shader with warnings is still cooked. Change them in `.editorconfig`, or turn one off for some lines with `#pragma warning disable`. Errors can't be turned off:
 

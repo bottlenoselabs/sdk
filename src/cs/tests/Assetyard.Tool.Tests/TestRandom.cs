@@ -3,26 +3,15 @@
 
 namespace bottlenoselabs.Assetyard.Tests;
 
-/// <summary>
-///     Numbers that look random, and are the same for the same seed each time: for images without a pattern, whose tests always see
-///     the same pixels. With SplitMix64, from Sebastiano Vigna. Not for security.
-/// </summary>
-/// <param name="seed">The seed.</param>
 internal sealed class TestRandom(ulong seed)
 {
     private ulong _state = seed;
 
-    /// <summary>
-    ///     Gets a number from 0 to less than a maximum. Some are a little more likely than others, which tests don't mind.
-    /// </summary>
     public int Next(int maxValue)
     {
         return (int)(NextUInt64() % (ulong)maxValue);
     }
 
-    /// <summary>
-    ///     Fills bytes with random values.
-    /// </summary>
     public void NextBytes(Span<byte> bytes)
     {
         for (var i = 0; i < bytes.Length; i++)

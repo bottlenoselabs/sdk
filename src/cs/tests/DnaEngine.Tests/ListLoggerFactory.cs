@@ -6,9 +6,6 @@ using Microsoft.Extensions.Logging;
 
 namespace bottlenoselabs.DnaEngine.Tests;
 
-/// <summary>
-///     A logger factory that keeps the providers that are added to it, and the messages of its loggers, for an application to log to.
-/// </summary>
 internal sealed class ListLoggerFactory : ILoggerFactory, ILogger
 {
     public List<ILoggerProvider> Providers { get; } = [];

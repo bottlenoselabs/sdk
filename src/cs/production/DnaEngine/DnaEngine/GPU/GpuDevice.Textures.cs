@@ -5,35 +5,16 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Textures loaded from cooked assets, and hot reload.
-/// </summary>
 public sealed partial class GpuDevice
 {
-    // Vulkan needs each level to start at a multiple of its block's or pixel's length, and of 4
     private const int LevelAlignment = 16;
 
     private readonly List<GpuTexture> _assetTextures = [];
 
-    // The compressed formats that this GPU can't read, and that were decompressed: said once each
     private readonly HashSet<TextureFileFormat> _decompressedFormats = [];
 
-    /// <summary>
-    ///     Gets or sets a value indicating whether compressed textures are decompressed on the CPU even when the GPU can read them: for
-    ///     testing what GPUs without them get.
-    /// </summary>
     internal bool IsDecompressingTextures { get; set; }
 
-    /// <summary>
-    ///     Attempts to load a texture from the cooked assets, as Assetyard cooks it: a <c>.texture</c> file, usually compressed, with its
-    ///     mipmaps. A GPU that can't read the compressed format, such as many phones', gets it decompressed, which takes more of its memory.
-    ///     With hot reload, the texture is reloaded when its asset is cooked again.
-    /// </summary>
-    /// <param name="name">
-    ///     The texture's path relative to <see cref="Assets.Directory" />, without its extension: <c>Textures/Stone</c>.
-    /// </param>
-    /// <param name="texture">If successful, the texture, for shaders to sample; otherwise, <c>null</c>.</param>
-    /// <returns><c>true</c> if the texture was loaded; otherwise, <c>false</c>, and the reason is logged.</returns>
     public bool TryLoadTexture(string name, [NotNullWhen(true)] out GpuTexture? texture)
     {
         texture = TryReadTextureAsset(name, out var file) ? CreateTexture(name, file, null, null) : null;
@@ -47,22 +28,6 @@ public sealed partial class GpuDevice
         return true;
     }
 
-    /// <summary>
-    ///     Attempts to create a texture from the contents of a <c>.texture</c> file that Assetyard cooked. For libraries that have textures
-    ///     in other files, such as models; games use <see cref="TryLoadTexture(string, out GpuTexture?)" />.
-    /// </summary>
-    /// <param name="name">What to call the texture, when it fails and in tools that capture the GPU's frames.</param>
-    /// <param name="cookedTexture">The file's contents.</param>
-    /// <param name="texture">If successful, the texture, for shaders to sample; otherwise, <c>null</c>.</param>
-    /// <param name="commandBuffer">
-    ///     The command buffer that copies the texture to the GPU, which the caller submits; or <c>null</c>, for one that's submitted now.
-    /// </param>
-    /// <param name="isSrgb">
-    ///     Whether the GPU reads the texture's colors as sRGB, and makes them linear for shaders: <c>true</c> for colors that are seen,
-    ///     and <c>false</c> for data such as roughness. Or <c>null</c>, for what Assetyard cooked it for. Only for textures with red, green,
-    ///     blue and alpha.
-    /// </param>
-    /// <returns><c>true</c> if the texture was created; otherwise, <c>false</c>, and the reason is logged.</returns>
     public bool TryCreateTexture(
         string name,
         byte[] cookedTexture,
@@ -91,7 +56,6 @@ public sealed partial class GpuDevice
         _assetTextures.Remove(texture);
     }
 
-    // The format with its colors in sRGB or not; formats without colors don't have that
     private static TextureFileFormat GetFormat(TextureFileFormat format, bool? isSrgb)
     {
         return (format, isSrgb) switch
@@ -109,7 +73,6 @@ public sealed partial class GpuDevice
         return (offset + LevelAlignment - 1) / LevelAlignment * LevelAlignment;
     }
 
-    // The texture; or null, after logging why
     private GpuTexture? CreateTexture(
         string name,
         TextureFile file,
@@ -151,19 +114,16 @@ public sealed partial class GpuDevice
                 return null;
             }
 
-            // The caller's now
             var created = texture;
             texture = null;
             return created;
         }
         finally
         {
-            // IDisposable's: GpuTexture's own Dispose, which ignores swapchain textures, hides it, and CA2000 doesn't count that one
             ((IDisposable?)texture)?.Dispose();
         }
     }
 
-    // Every level from one transfer buffer, decompressed first when the texture's format isn't the file's
     private bool TryUpload(
         TextureFile file,
         TextureFileFormat fileFormat,
@@ -235,7 +195,6 @@ public sealed partial class GpuDevice
         }
         finally
         {
-            // SDL keeps the buffer until the GPU has copied it
             transferBuffer?.Dispose();
         }
     }
@@ -256,11 +215,9 @@ public sealed partial class GpuDevice
 
         foreach (var texture in textures)
         {
-            // Disposed with the previous texture, after the exchange
             using var reloaded = CreateTexture(name, file, null, null);
             if (reloaded == null)
             {
-                // The previous one stays in use
                 LogTextureReloadFailed(name);
                 return;
             }

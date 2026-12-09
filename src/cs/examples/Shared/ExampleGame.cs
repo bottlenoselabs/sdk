@@ -7,14 +7,6 @@ using Microsoft.Extensions.Logging;
 
 namespace Examples;
 
-/// <summary>
-///     Shows one example at a time, and goes to the others with the keys. A game for a kind of examples creates the window and what they draw with.
-/// </summary>
-/// <param name="options">The application's options.</param>
-/// <param name="examples">All examples, in order.</param>
-/// <param name="firstExample">The index of the example to start with.</param>
-/// <param name="arguments">What's after the name of the first example in the command line.</param>
-/// <typeparam name="TGame">The game itself, which its examples get.</typeparam>
 internal abstract partial class ExampleGame<TGame>(
     ApplicationOptions options,
     ImmutableArray<ExampleInfo<TGame>> examples,
@@ -27,25 +19,12 @@ internal abstract partial class ExampleGame<TGame>(
     private Example? _example;
     private Size _exampleWindowSize = new() { Width = Example.Width, Height = Example.Height };
 
-    /// <summary>
-    ///     Gets or sets the window that the examples draw into.
-    /// </summary>
     public Window Window { get; protected set; } = null!;
 
-    /// <summary>
-    ///     Gets what's after the name of the first example in the command line, which is only for that one.
-    /// </summary>
     public ImmutableArray<string> Arguments => _hasChanged ? [] : arguments;
 
-    /// <summary>
-    ///     Gets the process's exit code: 1 if the game ended because something doesn't work here.
-    /// </summary>
     public int ExitCode { get; private set; }
 
-    /// <summary>
-    ///     Stops the example, because it doesn't work here. If it's the first one, the program ends, as SDL's do. Someone who goes through all of
-    ///     them can go on with the next, if the game has something to show instead.
-    /// </summary>
     public void FailExample()
     {
         var example = examples[_index];
@@ -62,32 +41,20 @@ internal abstract partial class ExampleGame<TGame>(
         ShowStatus();
     }
 
-    /// <summary>
-    ///     Gets what to log when an example doesn't work here.
-    /// </summary>
     protected virtual string GetFailedMessage(string title)
     {
         return $"{title} doesn't work here.";
     }
 
-    /// <summary>
-    ///     Creates what's shown instead of an example that doesn't work here, or <c>null</c> to end the program.
-    /// </summary>
     protected virtual Example? CreateFailedExample(string name)
     {
         return null;
     }
 
-    /// <summary>
-    ///     Is called before an example is created, to change back what the last one could have changed.
-    /// </summary>
     protected virtual void OnExampleStarting()
     {
     }
 
-    /// <summary>
-    ///     Starts the current example. A game calls it once, when it has what the examples need.
-    /// </summary>
     protected void StartExample()
     {
         StopExample();
@@ -104,18 +71,12 @@ internal abstract partial class ExampleGame<TGame>(
         }
     }
 
-    /// <summary>
-    ///     Stops the current example, if there's one.
-    /// </summary>
     protected void StopExample()
     {
         _example?.OnStop();
         _example = null;
     }
 
-    /// <summary>
-    ///     Ends the program with a message and exit code 1.
-    /// </summary>
     protected void ExitWithError(string message)
     {
         LogError(Logger, message);
@@ -299,7 +260,6 @@ internal abstract partial class ExampleGame<TGame>(
         Window.Title = status.Length == 0 ? title : $"{title}: {status}";
     }
 
-    // Only if the last example had another one, so that the window stays as the user wants it
     private void SetWindowSize(Size size)
     {
         if (size != _exampleWindowSize)

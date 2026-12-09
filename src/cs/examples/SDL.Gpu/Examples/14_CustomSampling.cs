@@ -1,15 +1,11 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from Examples/CustomSampling.c of SDL_gpu_examples: see README.md
 using System.Numerics;
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu.Examples;
 
-/// <summary>
-///     Draws an image without a sampler: the shader reads its pixels itself, and can mix each with those around it.
-/// </summary>
 internal sealed class CustomSampling(Game game) : GpuExample(game)
 {
     private GpuGraphicsShader? _vertexShader;
@@ -52,7 +48,6 @@ internal sealed class CustomSampling(Game game) : GpuExample(game)
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
-            // The window is minimized, for example: nothing to draw into this frame
             commandBuffer.Submit();
             return;
         }
@@ -69,7 +64,6 @@ internal sealed class CustomSampling(Game game) : GpuExample(game)
         renderPass.BindPipeline(_pipeline);
         renderPass.BindFragmentStorageTexture(_texture);
 
-        // One triangle that covers the window, which the shader makes
         renderPass.DrawPrimitives(3, 1, 0, 0);
         renderPass.End();
         commandBuffer.Submit();

@@ -1,19 +1,3 @@
-# Reusable: publish a C# game with NativeAOT once per platform (runtime identifier), and upload each build as an artifact.
-# NativeAOT can't compile for another operating system, so each runtime identifier runs on a runner of its operating system.
-#
-# Usage from another repository:
-#
-#   jobs:
-#     publish:
-#       uses: bottlenoselabs/sdk/.github/workflows/cs-game-publish.yml@<tag>
-#       with:
-#         project: ./src/cs/MyGame/MyGame.csproj
-#         runtime-identifiers: '["win-x64", "win-arm64", "osx-arm64", "osx-x64", "linux-x64", "linux-arm64"]'
-#
-# Each artifact is named `<artifact-name>-<runtime identifier>` and holds one archive: `.zip` for Windows, `.tar.gz` otherwise.
-# With bottlenoselabs.Sdk.GameApp the archive holds <name>.exe (Windows), <name>.app (macOS), or one <name>.AppImage file (Linux).
-# The archive keeps the executable permission on macOS and Linux, which uploading the folder directly would lose.
-
 name: "C# game publish"
 
 on:
@@ -84,7 +68,6 @@ jobs:
           RUNTIME_IDENTIFIERS: ${{ inputs.runtime-identifiers }}
           RUNNERS: ${{ inputs.runners }}
         run: |
-          # Default runners: Windows Arm64 cross-compiles on x64, macOS builds both architectures, Linux Arm64 needs an Arm runner
           INCLUDE="$(jq -c -n --argjson rids "$RUNTIME_IDENTIFIERS" --argjson overrides "$RUNNERS" '
             {
               "win-x64": "windows-latest",
@@ -131,8 +114,6 @@ jobs:
           path: ${{ inputs.download-path }}
 
       - name: "Cook assets"
-        # Repositories with Assetyard in their tool manifest: cook every Assets/Raw into Assets/Cooked, which the build copies into
-        # the game. Assets/Cooked isn't committed, so CI cooks it
         run: |
           if [[ -f .config/dotnet-tools.json ]] && grep -qi '"bottlenoselabs.assetyard"' .config/dotnet-tools.json; then
             dotnet tool restore
@@ -161,12 +142,10 @@ jobs:
             --output "$RUNNER_TEMP/publish/$RID" "${VERSION_ARGUMENTS[@]}"
 
       - name: "AppImage"
-        # bottlenoselabs.Sdk.GameApp publishes <name>.AppDir on Linux; turn it into one <name>.AppImage file that runs on most distributions
         if: ${{ startsWith(matrix.rid, 'linux-') }}
         env:
           RID: ${{ matrix.rid }}
         run: |
-          # Pinned releases, checked against their SHA-256 digests: appimagetool 1.9.1 and the AppImage type 2 runtime 20251108
           case "$RID" in
             linux-x64)
               ARCH="x86_64"
@@ -185,7 +164,6 @@ jobs:
           esac
           TOOL="$RUNNER_TEMP/appimagetool"
           RUNTIME="$RUNNER_TEMP/appimage-runtime"
-          # GitHub's release downloads sometimes fail for a moment, even with non-standard status codes: retry on any error
           curl --fail --silent --show-error --location --retry 3 --retry-all-errors --output "$TOOL" "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-$ARCH.AppImage"
           curl --fail --silent --show-error --location --retry 3 --retry-all-errors --output "$RUNTIME" "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-$ARCH"
           echo "$TOOL_SHA256  $TOOL" | sha256sum --check --strict
@@ -199,7 +177,6 @@ jobs:
             exit 1
           fi
           NAME="$(basename "$APPDIR" .AppDir)"
-          # Extract-and-run: runners have no FUSE to mount appimagetool itself
           ARCH="$ARCH" "$TOOL" --appimage-extract-and-run --no-appstream --runtime-file "$RUNTIME" "$APPDIR" "$NAME.AppImage"
           rm -rf "$APPDIR"
 

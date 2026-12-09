@@ -1,16 +1,12 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from Examples/TexturedAnimatedQuad.c of SDL_gpu_examples: see README.md
 using System.Numerics;
 using bottlenoselabs.DnaEngine;
 using static bottlenoselabs.SDL.Interop;
 
 namespace Examples.SDL.Gpu.Examples;
 
-/// <summary>
-///     Draws the same image four times, with its own matrix and color each time. They change while it runs.
-/// </summary>
 internal sealed class TexturedAnimatedQuad(Game game) : GpuExample(game)
 {
     private GpuGraphicsShader? _vertexShader;
@@ -40,7 +36,6 @@ internal sealed class TexturedAnimatedQuad(Game game) : GpuExample(game)
         pipelineOptions.SetVertexAttributes<VertexPositionTexture>();
         pipelineOptions.SetVertexBufferDescription<VertexPositionTexture>();
 
-        // See-through pixels are mixed with what's behind them
         var blendState = pipelineOptions.ColorRenderTargets[0].BlendState;
         blendState.IsEnabledBlend = true;
         blendState.SourceColorBlendFactor = GpuBlendFactor.SourceAlpha;
@@ -63,7 +58,6 @@ internal sealed class TexturedAnimatedQuad(Game game) : GpuExample(game)
         ];
         ReadOnlySpan<ushort> indices = [0, 1, 2, 0, 2, 3];
 
-        // Without other values, samplers are for sharp pixels
         using var samplerOptions = new GpuSamplerOptions();
         return Device.TryCreateBuffer(vertices, GpuDataBufferUsages.Vertex, out _vertexBuffer) &&
                Device.TryCreateBuffer(indices, GpuDataBufferUsages.Index, out _indexBuffer) &&
@@ -81,7 +75,6 @@ internal sealed class TexturedAnimatedQuad(Game game) : GpuExample(game)
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
-            // The window is minimized, for example: nothing to draw into this frame
             commandBuffer.Submit();
             return;
         }
@@ -98,7 +91,6 @@ internal sealed class TexturedAnimatedQuad(Game game) : GpuExample(game)
         renderPass.BindIndexBuffer(_indexBuffer);
         renderPass.BindFragmentSampler(_texture, _sampler);
 
-        // One radian in a second
         var angle = (float)_time.TotalSeconds;
         var (sin, cos) = MathF.SinCos(angle);
         DrawQuad(commandBuffer, renderPass, new Vector2(-0.5f, -0.5f), angle, 0.5f + (sin * 0.5f));
@@ -127,7 +119,6 @@ internal sealed class TexturedAnimatedQuad(Game game) : GpuExample(game)
         float angle,
         float green)
     {
-        // Uniforms are for the next draw calls, until they're pushed again
         var transform = Matrix4x4.CreateRotationZ(angle) * Matrix4x4.CreateTranslation(new Vector3(position, 0));
         commandBuffer.PushVertexShaderUniformData(transform);
         commandBuffer.PushFragmentShaderUniformData(new Vector4(1, green, 1, 1));

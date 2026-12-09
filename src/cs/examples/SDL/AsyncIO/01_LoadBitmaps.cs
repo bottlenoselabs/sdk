@@ -1,14 +1,10 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from examples/asyncio/01-load-bitmaps of SDL: see README.md
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.AsyncIO;
 
-/// <summary>
-///     Loads images in the background, and draws each as soon as it's there.
-/// </summary>
 internal sealed class LoadBitmaps(Game game) : RendererExample(game)
 {
     private static readonly Dictionary<string, RectangleF> Rectangles = new()
@@ -27,7 +23,6 @@ internal sealed class LoadBitmaps(Game game) : RendererExample(game)
         _queue = Game.FileSystem.CreateQueue();
         foreach (var path in Rectangles.Keys)
         {
-            // Without one of them, the others are still drawn
             _ = _queue.TryLoad(path);
         }
 
@@ -45,13 +40,11 @@ internal sealed class LoadBitmaps(Game game) : RendererExample(game)
 
     public override void OnUpdate(TimeSpan deltaTime)
     {
-        // They can be done in any order
         if (!_queue!.TryTake(out var path, out var file) || file == null)
         {
             return;
         }
 
-        // Only reading the file is done in the background, as textures are for the main thread
         using (file)
         {
             if (Game.FileSystem.TryLoadImage(file, out var surface))

@@ -1,14 +1,12 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Samples a texture in each of its rows, in another way. TextureTests compares them with the CPU
 #:project ../../../../../production/Assetyard/Assetyard.Shaders/Assetyard.Shaders.csproj
 #:property OutputType=Library
 
 using System.Numerics;
 using bottlenoselabs.Assetyard.Shaders;
 
-// The unused one is here to test that those after it still have the right slots
 #pragma warning disable CS9113
 internal sealed class TexturesShader(
     StorageTexture2D unusedPixels,
@@ -21,7 +19,6 @@ internal sealed class TexturesShader(
 {
     public const int RowCount = 5;
 
-    // A triangle that covers the whole window
     public Varyings VertexMain([VertexId] uint id)
     {
         var texCoord = Vector2.Zero;
@@ -46,7 +43,6 @@ internal sealed class TexturesShader(
 
     public Vector4 FragmentMain(Varyings input)
     {
-        // Also outside of the texture, on all sides
         var texCoord = (input.TexCoord * 3) - Vector2.One;
         var color = GetColor(input.TexCoord.Y * RowCount, texCoord);
         return new Vector4(color.XYZ, 1);
@@ -57,7 +53,6 @@ internal sealed class TexturesShader(
         return texture.Sample(new Vector2(texCoord.Y, texCoord.X));
     }
 
-    // The size is that of TexturePixels.cs
     private static Vector4 ReadWrapped(StorageTexture2D texture, Vector2 texCoord)
     {
         var wrapped = texCoord - Floor(texCoord);

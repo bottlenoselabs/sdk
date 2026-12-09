@@ -6,35 +6,20 @@ using System.Text.Json.Nodes;
 
 namespace bottlenoselabs.Assetyard;
 
-/// <summary>
-///     Reads glTF accessors: what their elements are, and the elements themselves.
-/// </summary>
 internal static class GltfAccessors
 {
-    /// <summary>
-    ///     The component types: OpenGL's numbers for them.
-    /// </summary>
     public const int Byte = 5120;
 
-    /// <inheritdoc cref="Byte" />
     public const int UnsignedByte = 5121;
 
-    /// <inheritdoc cref="Byte" />
     public const int Short = 5122;
 
-    /// <inheritdoc cref="Byte" />
     public const int UnsignedShort = 5123;
 
-    /// <inheritdoc cref="Byte" />
     public const int UnsignedInt = 5125;
 
-    /// <inheritdoc cref="Byte" />
     public const int Float = 5126;
 
-    /// <summary>
-    ///     Gets the size of a component type, in bytes.
-    /// </summary>
-    /// <exception cref="FormatException">It isn't one of glTF's.</exception>
     public static int GetComponentSize(int componentType)
     {
         return componentType switch
@@ -46,10 +31,6 @@ internal static class GltfAccessors
         };
     }
 
-    /// <summary>
-    ///     Gets the number of components of an accessor type, such as 3 for VEC3.
-    /// </summary>
-    /// <exception cref="FormatException">It isn't one of glTF's.</exception>
     public static int GetComponentCount(string type)
     {
         return type switch
@@ -65,9 +46,6 @@ internal static class GltfAccessors
         };
     }
 
-    /// <summary>
-    ///     Gets the size of an element in a buffer view, in bytes. Each column of a matrix starts at a multiple of 4 bytes.
-    /// </summary>
     public static int GetElementSize(int componentType, string type)
     {
         var componentSize = GetComponentSize(componentType);
@@ -83,10 +61,6 @@ internal static class GltfAccessors
         return columns * (columns > 1 ? Glb.PadToFour(columnSize) : columnSize);
     }
 
-    /// <summary>
-    ///     Reads an accessor's elements, one after the other, with sparse ones in their places. All zeros when it has no buffer view.
-    /// </summary>
-    /// <exception cref="FormatException">The accessor isn't valid glTF, or isn't inside the binary chunk.</exception>
     public static byte[] Read(
         JsonNode accessor,
         JsonArray bufferViews,
@@ -120,10 +94,6 @@ internal static class GltfAccessors
         return elements;
     }
 
-    /// <summary>
-    ///     Gets each component as a float: as it is, or normalized from an integer as glTF says.
-    /// </summary>
-    /// <exception cref="FormatException">The components aren't floats or normalized integers.</exception>
     public static float[] ToFloats(
         ReadOnlySpan<byte> elements,
         int componentType,
@@ -153,10 +123,6 @@ internal static class GltfAccessors
         return numbers;
     }
 
-    /// <summary>
-    ///     Gets indices, of 1, 2 or 4 bytes each, as 4 bytes.
-    /// </summary>
-    /// <exception cref="FormatException">They aren't unsigned integers.</exception>
     public static uint[] ToIndices(ReadOnlySpan<byte> elements, int componentType)
     {
         var size = GetComponentSize(componentType);
@@ -176,40 +142,27 @@ internal static class GltfAccessors
         return indices;
     }
 
-    /// <summary>
-    ///     Gets an accessor's number of elements.
-    /// </summary>
     public static int GetCount(JsonNode accessor)
     {
         var count = accessor["count"]?.GetValue<int>() ?? 0;
         return count > 0 ? count : throw new FormatException("an accessor has no elements");
     }
 
-    /// <summary>
-    ///     Gets an accessor's component type.
-    /// </summary>
     public static int GetComponentType(JsonNode accessor)
     {
         return accessor["componentType"]?.GetValue<int>() ?? throw new FormatException("an accessor has no component type");
     }
 
-    /// <summary>
-    ///     Gets an accessor's type, such as VEC3.
-    /// </summary>
     public static string GetAccessorType(JsonNode accessor)
     {
         return accessor["type"]?.GetValue<string>() ?? throw new FormatException("an accessor has no type");
     }
 
-    /// <summary>
-    ///     Gets whether an accessor's integers are normalized.
-    /// </summary>
     public static bool IsNormalized(JsonNode accessor)
     {
         return accessor["normalized"]?.GetValue<bool>() ?? false;
     }
 
-    // Each sparse element: its index, and its value, which takes the place of the element there
     private static void ReadSparse(
         JsonNode sparse,
         JsonArray bufferViews,

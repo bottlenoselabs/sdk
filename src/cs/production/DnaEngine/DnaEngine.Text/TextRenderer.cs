@@ -11,34 +11,9 @@ using static bottlenoselabs.SDL.Interop;
 
 namespace bottlenoselabs.DnaEngine.Text;
 
-/// <summary>
-///     Draws texts with the GPU, sharp at any size and angle: on the screen, or in a 3D world. It has its own shader.
-/// </summary>
-/// <remarks>
-///     Each frame, <see cref="Add(GpuText, Matrix4x4, in TextStyle)" /> the texts to draw, then <see cref="TryUpload" /> them before the
-///     render pass, and <see cref="Draw(GpuRenderPass, Matrix4x4)" /> them in it.
-/// </remarks>
-/// <example>
-///     <code>
-///     // Once
-///     device.TryLoadFont("Fonts/Title.font", out var font);
-///     TextRenderer.TryCreate(device, window.Swapchain!.TextureFormat, out var textRenderer);
-///     var score = font.CreateText("Score: 0");
-///     score.Size = 32;
-///
-///     // Each frame
-///     score.SetString($"Score: {points}");
-///     textRenderer.Add(score, Matrix4x4.CreateTranslation(20, 20, 0), Rgba32F.White);
-///     textRenderer.TryUpload(commandBuffer);
-///     // In the render pass
-///     textRenderer.Draw(renderPass, TextRenderer.CreateScreenProjection(width, height));
-///     </code>
-/// </example>
 [PublicAPI]
 public sealed class TextRenderer : Disposable
 {
-    // The distances in the atlas reach half of its distance range out of the glyphs. Effects stop a pixel before that, where they
-    // would be cut off
     private const float EffectMargin = 1;
 
     private readonly GpuDevice _device;
@@ -57,32 +32,11 @@ public sealed class TextRenderer : Disposable
         _isLinearTarget = IsSrgb(colorFormat);
     }
 
-    /// <summary>
-    ///     Makes a projection for texts on the screen, or in a texture: units are pixels, from the top left corner.
-    /// </summary>
-    /// <param name="width">The width of the window or texture, in pixels.</param>
-    /// <param name="height">The height of the window or texture, in pixels.</param>
-    /// <returns>The projection, for <see cref="Draw(GpuRenderPass, Matrix4x4)" />.</returns>
     public static Matrix4x4 CreateScreenProjection(float width, float height)
     {
         return Matrix4x4.CreateOrthographicOffCenter(0, width, height, 0, 0, 1);
     }
 
-    /// <summary>
-    ///     Attempts to create a text renderer.
-    /// </summary>
-    /// <param name="device">The device to draw with.</param>
-    /// <param name="colorFormat">The format of the texture to draw in, such as a window's <see cref="GpuSwapchain.TextureFormat" />.</param>
-    /// <param name="renderer">If successful, the renderer; otherwise, <c>null</c>.</param>
-    /// <param name="depthFormat">
-    ///     The format of the render pass's depth texture, if it has one. Texts are then hidden behind what's closer, as in a 3D world, but
-    ///     don't hide what's drawn after them: draw them after everything else.
-    /// </param>
-    /// <param name="isDepthTested">
-    ///     Whether texts are hidden behind what's closer, with a <paramref name="depthFormat" />. Without, texts are over everything, such as
-    ///     those on the screen in the same render pass as a 3D world.
-    /// </param>
-    /// <returns><c>true</c> if the renderer was created; otherwise, <c>false</c>.</returns>
     public static bool TryCreate(
         GpuDevice device,
         GpuTextureFormat colorFormat,
@@ -103,12 +57,6 @@ public sealed class TextRenderer : Disposable
         return false;
     }
 
-    /// <summary>
-    ///     Adds a text to draw in one color.
-    /// </summary>
-    /// <param name="text">The text.</param>
-    /// <param name="transform">Where to draw it: for example, a translation to where its top left corner is.</param>
-    /// <param name="color">Its color.</param>
     public void Add(
         GpuText text,
         Matrix4x4 transform,
@@ -117,15 +65,6 @@ public sealed class TextRenderer : Disposable
         Add(text, transform, new TextStyle(color));
     }
 
-    /// <summary>
-    ///     Adds a text to draw.
-    /// </summary>
-    /// <param name="text">The text.</param>
-    /// <param name="transform">
-    ///     Where to draw it: for example, a translation to where its top left corner is. Its y goes down, so in a 3D world where y is up,
-    ///     start with <c>Matrix4x4.CreateScale(1, -1, 1)</c>.
-    /// </param>
-    /// <param name="style">How to draw it.</param>
     public void Add(
         GpuText text,
         Matrix4x4 transform,
@@ -136,7 +75,6 @@ public sealed class TextRenderer : Disposable
 
         if (_isUploaded)
         {
-            // A new frame
             _items.Clear();
             _isUploaded = false;
         }
@@ -144,11 +82,6 @@ public sealed class TextRenderer : Disposable
         _items.Add(new Item(text, transform, style));
     }
 
-    /// <summary>
-    ///     Attempts to copy the texts that were added to the GPU, before the render pass.
-    /// </summary>
-    /// <param name="commandBuffer">The command buffer of the frame.</param>
-    /// <returns><c>true</c> if the texts can be drawn; otherwise, <c>false</c>.</returns>
     public bool TryUpload(GpuCommandBuffer commandBuffer)
     {
         ArgumentNullException.ThrowIfNull(commandBuffer);
@@ -173,7 +106,6 @@ public sealed class TextRenderer : Disposable
             return false;
         }
 
-        // Cycled: the GPU can still be drawing the previous frame with what the buffers had
         var destination = MemoryMarshal.Cast<byte, TextVertex>(_transferBuffer!.MapAsSpan(true));
         foreach (var item in _items)
         {
@@ -187,29 +119,11 @@ public sealed class TextRenderer : Disposable
         return true;
     }
 
-    /// <summary>
-    ///     Draws the texts, in the order they were added. Then the next <see cref="Add(GpuText, Matrix4x4, in TextStyle)" /> starts a new
-    ///     frame.
-    /// </summary>
-    /// <param name="renderPass">The render pass, of a texture in the color format that the renderer was created with.</param>
-    /// <param name="viewProjection">
-    ///     The camera's view and projection, multiplied, or <see cref="CreateScreenProjection" /> for texts on the screen.
-    /// </param>
     public void Draw(GpuRenderPass renderPass, Matrix4x4 viewProjection)
     {
         Draw(renderPass, viewProjection, 0, _items.Count);
     }
 
-    /// <summary>
-    ///     Draws some of the texts, in the order they were added, such as those of one panel of a user interface, before what's drawn over
-    ///     them.
-    /// </summary>
-    /// <param name="renderPass">The render pass, of a texture in the color format that the renderer was created with.</param>
-    /// <param name="viewProjection">
-    ///     The camera's view and projection, multiplied, or <see cref="CreateScreenProjection" /> for texts on the screen.
-    /// </param>
-    /// <param name="firstText">The first text to draw: 0 for the first that was added in this frame.</param>
-    /// <param name="textCount">How many texts to draw.</param>
     public void Draw(
         GpuRenderPass renderPass,
         Matrix4x4 viewProjection,
@@ -239,7 +153,6 @@ public sealed class TextRenderer : Disposable
         }
     }
 
-    /// <inheritdoc />
     protected override void Dispose(bool isDisposing)
     {
         if (!isDisposing)
@@ -262,7 +175,6 @@ public sealed class TextRenderer : Disposable
         var style = item.Style;
         var commandBuffer = renderPass.CommandBuffer;
 
-        // Ems are the text's size in units, and the atlas has the distances in its pixels
         var atlasPixelsPerEm = resources.Size;
         var maximumEffect = (resources.DistanceRange / 2) - EffectMargin;
         var outlineWidth = Math.Clamp(style.OutlineWidth * atlasPixelsPerEm, 0, maximumEffect);
@@ -298,7 +210,6 @@ public sealed class TextRenderer : Disposable
         renderPass.DrawPrimitives(item.VertexCount, 1, item.FirstVertex, 0);
     }
 
-    // Colors are sRGB. A texture in an sRGB format turns linear ones into sRGB when it's drawn in, so it needs them linear
     private Vector4 ToShaderColor(Rgba32F color)
     {
         var vector = new Vector4(color.R, color.G, color.B, color.A);
@@ -310,7 +221,6 @@ public sealed class TextRenderer : Disposable
         return new Vector4(ToLinear(color.R), ToLinear(color.G), ToLinear(color.B), color.A);
     }
 
-    // sRGB is a curve, with a straight line for the darkest colors
     private static float ToLinear(float srgb)
     {
         return srgb <= 0.04045f ? srgb / 12.92f : MathF.Pow((srgb + 0.055f) / 1.055f, 2.4f);
@@ -335,7 +245,6 @@ public sealed class TextRenderer : Disposable
         _transferBuffer = null;
         _vertexBuffer = null;
 
-        // More than needed now, so that a longer text doesn't make new buffers every time
         _vertexCapacity = Math.Max(vertexCount + (vertexCount / 2), 6 * 256);
         return _device.TryCreateDataBuffer<TextVertex>(_vertexCapacity, out _vertexBuffer, "Text vertices") &&
                _device.TryCreateUploadTransferBuffer(_vertexCapacity * Unsafe.SizeOf<TextVertex>(), out _transferBuffer);
@@ -362,7 +271,6 @@ public sealed class TextRenderer : Disposable
         options.SetRenderTargetColor(colorFormat);
         options.SetVertexAttributes<TextVertex>();
         options.SetVertexBufferDescription<TextVertex>();
-        // Texts can be seen from behind, in 3D
         options.RasterizerState.CullMode = GpuGraphicsPipelineCullMode.None;
         if (depthFormat != GpuTextureFormat.Invalid)
         {
@@ -372,7 +280,6 @@ public sealed class TextRenderer : Disposable
             options.DepthStencilState.CompareOp = GpuCompareOp.LessOrEqual;
         }
 
-        // The shader's colors are premultiplied by their alpha, so the outline's edge blends into the glyphs' without a dark seam
         var blendState = options.ColorRenderTargets[0].BlendState;
         blendState.IsEnabledBlend = true;
         blendState.SourceColorBlendFactor = GpuBlendFactor.One;
@@ -394,7 +301,6 @@ public sealed class TextRenderer : Disposable
 
     private bool TryCreateSampler()
     {
-        // Linear: the distances between the atlas's pixels are what keeps the edges sharp
         using var options = new GpuSamplerOptions
         {
             MagnificationFilterMode = GpuSamplerFilterMode.Linear,

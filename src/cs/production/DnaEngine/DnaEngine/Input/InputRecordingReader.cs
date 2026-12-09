@@ -6,59 +6,28 @@ using System.Text;
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Reads a recording of input, from <see cref="InputRecorder" />: all of it at once, into memory that doesn't move, so that events can point
-///     to their text in it.
-/// </summary>
 internal sealed unsafe class InputRecordingReader
 {
     private readonly byte[] _bytes;
     private readonly int _end;
     private readonly int _firstRecord;
 
-    /// <summary>
-    ///     Gets the seed of <see cref="Application.Random" /> in the recorded run.
-    /// </summary>
     public long RandomSeed { get; }
 
-    /// <summary>
-    ///     Gets when the recording started, in UTC.
-    /// </summary>
     public DateTime StartTime { get; }
 
-    /// <summary>
-    ///     Gets what ran and where, as at the start of its log file.
-    /// </summary>
     public string Description { get; }
 
-    /// <summary>
-    ///     Gets the IDs of the windows that the recorded run created, in the order it created them.
-    /// </summary>
     public ImmutableArray<uint> WindowIds { get; }
 
-    /// <summary>
-    ///     Gets the commands that the recorded run ran when it started, in order: a replay runs these instead of its own.
-    /// </summary>
     public ImmutableArray<string> StartCommands { get; }
 
-    /// <summary>
-    ///     Gets the number of frames.
-    /// </summary>
     public int FrameCount { get; }
 
-    /// <summary>
-    ///     Gets the application's time of all frames together.
-    /// </summary>
     public TimeSpan Time { get; }
 
-    /// <summary>
-    ///     Gets why the recording ended, or <c>null</c> if it ended with its application, such as in a crash.
-    /// </summary>
     public InputRecordingEnd? EndReason { get; }
 
-    /// <summary>
-    ///     Gets where the records start, for <see cref="TryRead" />.
-    /// </summary>
     public int FirstRecord => _firstRecord;
 
     private InputRecordingReader(byte[] bytes)
@@ -89,7 +58,6 @@ internal sealed unsafe class InputRecordingReader
         Description = Encoding.UTF8.GetString(bytes, headerSize, descriptionLength);
         _firstRecord = headerSize + descriptionLength;
 
-        // All at once, so that a replay doesn't fail halfway. A record that's cut off is of a run that ended while it wrote, and the end
         _end = bytes.Length;
         var windowIds = ImmutableArray.CreateBuilder<uint>();
         var startCommands = ImmutableArray.CreateBuilder<string>();
@@ -119,13 +87,6 @@ internal sealed unsafe class InputRecordingReader
         StartCommands = startCommands.ToImmutable();
     }
 
-    /// <summary>
-    ///     Reads a recording.
-    /// </summary>
-    /// <param name="path">Its file.</param>
-    /// <returns>The reader.</returns>
-    /// <exception cref="IOException">The file can't be read.</exception>
-    /// <exception cref="InvalidDataException">The file isn't a recording that this version of the engine can replay.</exception>
     public static InputRecordingReader Read(string path)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
@@ -134,18 +95,11 @@ internal sealed unsafe class InputRecordingReader
             throw new InvalidDataException($"It's larger than a recording can be: {stream.Length} bytes.");
         }
 
-        // Where the garbage collector doesn't move it
         var bytes = GC.AllocateUninitializedArray<byte>((int)stream.Length, pinned: true);
         stream.ReadExactly(bytes);
         return new InputRecordingReader(bytes);
     }
 
-    /// <summary>
-    ///     Reads a recording from memory, such as in a test.
-    /// </summary>
-    /// <param name="bytes">The recording.</param>
-    /// <returns>The reader.</returns>
-    /// <exception cref="InvalidDataException">It isn't a recording that this version of the engine can replay.</exception>
     public static InputRecordingReader Read(ReadOnlySpan<byte> bytes)
     {
         var pinnedBytes = GC.AllocateUninitializedArray<byte>(bytes.Length, pinned: true);
@@ -153,13 +107,6 @@ internal sealed unsafe class InputRecordingReader
         return new InputRecordingReader(pinnedBytes);
     }
 
-    /// <summary>
-    ///     Reads the record at a position, and moves past it.
-    /// </summary>
-    /// <param name="position">Where the record starts, from <see cref="FirstRecord" />.</param>
-    /// <param name="record">The record.</param>
-    /// <returns><c>true</c> if there's one; otherwise, <c>false</c> at the end.</returns>
-    /// <exception cref="InvalidDataException">There's something at the position that isn't a record.</exception>
     public bool TryRead(ref int position, out InputRecord record)
     {
         record = default;
@@ -283,11 +230,6 @@ internal sealed unsafe class InputRecordingReader
         return true;
     }
 
-    /// <summary>
-    ///     Gets the event of a record, as it was recorded.
-    /// </summary>
-    /// <param name="record">The record, of an event.</param>
-    /// <returns>The event, which points to its text in the recording.</returns>
     public SDL_Event GetEvent(in InputRecord record)
     {
         var e = default(SDL_Event);
@@ -326,27 +268,16 @@ internal sealed unsafe class InputRecordingReader
         }
     }
 
-    /// <summary>
-    ///     Gets a pointer to a text in the recording, which ends with a 0, such as a joystick's name.
-    /// </summary>
-    /// <param name="offset">Where the text starts.</param>
-    /// <returns>The pointer, which stays valid as long as the reader.</returns>
     public byte* GetPointer(int offset)
     {
         return (byte*)Unsafe.AsPointer(ref _bytes[offset]);
     }
 
-    /// <summary>
-    ///     Gets the text of a record, such as the clipboard's, or a command's.
-    /// </summary>
-    /// <param name="record">The record.</param>
-    /// <returns>The text.</returns>
     public string GetText(in InputRecord record)
     {
         return Encoding.UTF8.GetString(_bytes, record.Text, record.TextLength);
     }
 
-    // Of what's left of the file, and never further
     private ref struct Reader(
         byte[] bytes,
         int position,
@@ -470,7 +401,6 @@ internal sealed unsafe class InputRecordingReader
             return true;
         }
 
-        // Returns where the text starts. It ends with a 0
         public bool TryReadText(out int text)
         {
             text = -1;
@@ -519,9 +449,6 @@ internal sealed unsafe class InputRecordingReader
     }
 }
 
-/// <summary>
-///     A record of an input recording, from <see cref="InputRecordingReader.TryRead" />.
-/// </summary>
 internal readonly record struct InputRecord(
     InputRecordKind Kind,
     SDL_EventType EventType = default,
@@ -531,29 +458,14 @@ internal readonly record struct InputRecord(
     SDL_TouchDeviceType TouchDeviceType = SDL_TouchDeviceType.SDL_TOUCH_DEVICE_INVALID,
     InputRecordingJoystick Joystick = default)
 {
-    /// <summary>
-    ///     Gets the time of a frame.
-    /// </summary>
     public TimeSpan DeltaTime { get; init; }
 
-    /// <summary>
-    ///     Gets SDL's ID of a window that was created.
-    /// </summary>
     public uint WindowId { get; init; }
 
-    /// <summary>
-    ///     Gets where the mouse was.
-    /// </summary>
     public Vector2 MousePosition { get; init; }
 
-    /// <summary>
-    ///     Gets the length of the clipboard's text, or of a command, in bytes.
-    /// </summary>
     public int TextLength { get; init; }
 
-    /// <summary>
-    ///     Gets why the recording ended.
-    /// </summary>
     public InputRecordingEnd EndReason { get; init; }
 
     public long JobsScheduledCount { get; init; }

@@ -1,5 +1,3 @@
-<!-- bottlenoselabs.Sdk.GameApp from source, imported by path instead of <Project Sdk="bottlenoselabs.Sdk.GameApp">, so changes to the SDK
-     show up without packing it -->
 <Project>
 
   <Import Project="../../production/Sdks/Sdk.GameApp/Sdk/Sdk.props" />
@@ -10,11 +8,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Log to the console; Debug builds keep a console window open next to the game -->
     <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="11.0.0" />
   </ItemGroup>
 
-  <!-- In Debug, the editor runs Assetyard from source too: built with the game, and not part of it. Other games install it -->
   <ItemGroup Condition=" '$(Configuration)' == 'Debug' ">
     <ProjectReference Include="../../production/Assetyard/Assetyard.Tool/Assetyard.Tool.csproj" ReferenceOutputAssembly="false" OutputItemType="_AssetyardAssembly" />
   </ItemGroup>

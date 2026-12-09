@@ -7,10 +7,6 @@ using System.Text;
 
 namespace bottlenoselabs.Assetyard;
 
-/// <summary>
-///     Reads PNG images in every format of the specification (https://www.w3.org/TR/png-3/) as 8-bit red, green, blue and alpha, and
-///     writes them in that format: the images that Assetyard cooks into textures, and what it gives bc7enc to compress.
-/// </summary>
 internal static class Png
 {
     private const int ColorTypeGray = 0;
@@ -19,14 +15,12 @@ internal static class Png
     private const int ColorTypeGrayAlpha = 4;
     private const int ColorTypeRgba = 6;
 
-    // Length, type and CRC
     private const int ChunkFrameLength = 12;
 
     private static readonly uint[] CrcTable = CreateCrcTable();
 
     private static ReadOnlySpan<byte> Signature => [0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A];
 
-    // An interlaced image has its pixels in 7 passes. Each starts at another pixel of every square of 8 by 8, and steps over the others
     private static ReadOnlySpan<byte> PassStartX => [0, 4, 0, 2, 0, 1, 0];
 
     private static ReadOnlySpan<byte> PassStartY => [0, 0, 4, 0, 2, 0, 1];
@@ -35,19 +29,11 @@ internal static class Png
 
     private static ReadOnlySpan<byte> PassStepY => [8, 8, 8, 4, 4, 2, 2];
 
-    /// <summary>
-    ///     Gets whether a file is a PNG image, from how it starts.
-    /// </summary>
     public static bool IsPng(ReadOnlySpan<byte> file)
     {
         return file.StartsWith(Signature);
     }
 
-    /// <summary>
-    ///     Reads an image. Throws <see cref="InvalidDataException" /> when it isn't a PNG image, is damaged, or is larger than
-    ///     <paramref name="maximumSize" /> pixels wide or high.
-    /// </summary>
-    /// <returns>Its width, height, and pixels from the top left: red, green, blue and alpha for each.</returns>
     public static (int Width, int Height, byte[] Pixels) Read(ReadOnlySpan<byte> file, int maximumSize)
     {
         if (!IsPng(file))
@@ -104,7 +90,6 @@ internal static class Png
             }
             else if ((type[0] & 0x20) == 0)
             {
-                // Chunks whose type starts with a capital letter are needed to show the image
                 throw new InvalidDataException($"It has a chunk of the type {Encoding.ASCII.GetString(type)}, which isn't in the PNG specification.");
             }
         }
@@ -117,7 +102,6 @@ internal static class Png
                 throw Damaged();
             }
 
-            // Opacity for each color of the palette, as far as it goes
             for (var i = 0; i < Math.Min(transparency.Length, palette.Length / 4); i++)
             {
                 palette[(i * 4) + 3] = transparency[i];
@@ -150,13 +134,6 @@ internal static class Png
         return (image.Width, image.Height, pixels);
     }
 
-    /// <summary>
-    ///     Writes an image of 8-bit red, green, blue and alpha, without compressing it: for a tool to read once, at once.
-    /// </summary>
-    /// <param name="stream">Where to write it.</param>
-    /// <param name="width">Its width in pixels.</param>
-    /// <param name="height">Its height in pixels.</param>
-    /// <param name="pixels">Its pixels from the top left: red, green, blue and alpha for each.</param>
     public static void Write(
         Stream stream,
         int width,
@@ -171,7 +148,6 @@ internal static class Png
         BinaryPrimitives.WriteInt32BigEndian(header[4..], height);
         header[8] = 8;
         header[9] = ColorTypeRgba;
-        // Deflate and adaptive filters, the only ones there are, and not interlaced
         header[10..].Clear();
         WriteChunk(stream, "IHDR"u8, header);
         using var imageData = new MemoryStream();
@@ -179,7 +155,6 @@ internal static class Png
         {
             for (var y = 0; y < height; y++)
             {
-                // Each row starts with its filter: none
                 zlib.WriteByte(0);
                 zlib.Write(pixels.Slice(y * rowLength, rowLength));
             }
@@ -207,7 +182,6 @@ internal static class Png
             ColorTypeRgb or ColorTypeGrayAlpha or ColorTypeRgba => bitDepth is 8 or 16,
             _ => false
         };
-        // Deflate and adaptive filters are the only ones there are; 1 is interlaced
         if (width == 0 || height == 0 || !isValidDepth || data[10] != 0 || data[11] != 0 || data[12] > 1)
         {
             throw Damaged();
@@ -221,7 +195,6 @@ internal static class Png
         return new Header((int)width, (int)height, bitDepth, colorType, data[12] == 1);
     }
 
-    // Red, green, blue and alpha for each color: opaque, unless a tRNS chunk says otherwise
     private static byte[] ReadPalette(ReadOnlySpan<byte> data)
     {
         if (data.Length % 3 != 0 || data.Length == 0 || data.Length > 256 * 3)
@@ -239,7 +212,6 @@ internal static class Png
         return palette;
     }
 
-    // The one gray or color that's transparent, from a tRNS chunk, in the image's own bit depth; or null
     private static ushort[]? ReadColorKey(Header image, ReadOnlySpan<byte> transparency)
     {
         var channelCount = image.ColorType switch
@@ -279,7 +251,6 @@ internal static class Png
         return filtered;
     }
 
-    // The pixels of one pass, or of the whole image when it isn't interlaced: rows that each start with their filter
     private static void ReadPass(
         Header image,
         byte[]? palette,
@@ -289,7 +260,6 @@ internal static class Png
         Span<byte> pixels)
     {
         var rowLength = GetRowLength(image, pass.Width);
-        // How far back the same byte of the pixel to the left is
         var pixelStep = Math.Max(1, GetChannelCount(image.ColorType) * image.BitDepth / 8);
         var previousRow = Span<byte>.Empty;
         for (var y = 0; y < pass.Height; y++)
@@ -310,7 +280,6 @@ internal static class Png
         }
     }
 
-    // Each byte was stored as the difference to what's to its left, above it, or both; the first row has nothing above it
     private static void Unfilter(
         byte filter,
         Span<byte> row,
@@ -335,7 +304,6 @@ internal static class Png
         }
     }
 
-    // Of the three neighbors, the one nearest to left + above - aboveLeft
     private static int PaethPredictor(
         int left,
         int above,
@@ -411,7 +379,6 @@ internal static class Png
         }
     }
 
-    // One channel of a pixel, in the image's own bit depth. Depths under 8 only have one channel, and pack pixels from the high bits
     private static int ReadSample(
         Header image,
         ReadOnlySpan<byte> row,
@@ -432,7 +399,6 @@ internal static class Png
         }
     }
 
-    // Palette indices aren't values, so they're never scaled
     private static byte ToByte(Header image, int sample)
     {
         return image.BitDepth switch
@@ -504,7 +470,6 @@ internal static class Png
         stream.Write(number);
     }
 
-    // The CRC-32 of zlib and PNG, of a chunk's type and data
     private static uint ComputeCrc(ReadOnlySpan<byte> type, ReadOnlySpan<byte> data)
     {
         var crc = 0xFFFFFFFFu;
@@ -550,7 +515,6 @@ internal static class Png
         int ColorType,
         bool IsInterlaced);
 
-    // Where a pass's pixels are in the image, and how many there are across and down
     private readonly record struct Pass(
         int StartX,
         int StartY,

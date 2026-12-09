@@ -6,9 +6,6 @@ using bottlenoselabs.Assetyard.Shaders;
 
 namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
-/// <summary>
-///     What only the fragment stage of C# shaders can do, and whole numbers in vertices.
-/// </summary>
 public sealed class FragmentTests
 {
     [Fact]
@@ -20,7 +17,6 @@ public sealed class FragmentTests
         game.Step(2);
         var screenshot = game.TakeScreenshot();
 
-        // The shader's scaled coordinates go from 0 to 100 and 20 in the window
         var change = new Vector2(100, 20) / new Vector2(screenshot.Width, screenshot.Height);
         Vector3[] expected =
         [
@@ -39,7 +35,6 @@ public sealed class FragmentTests
             AssertColor(expected[column], screenshot.GetPixel(x, screenshot.Height / 2), column);
         }
 
-        // Near the top, the pixels of one column are discarded: there's what was behind it
         var discardedX = (int)(6.5f * screenshot.Width / FragmentsShader.ColumnCount);
         AssertColor(Vector3.Zero, screenshot.GetPixel(discardedX, 2), 6);
         AssertColor(Vector3.One, screenshot.GetPixel(discardedX + (screenshot.Width / FragmentsShader.ColumnCount), 2), 7);

@@ -11,7 +11,6 @@ public sealed class InputTests : IDisposable
 
     public InputTests()
     {
-        // Without what happens as the window opens
         _game.Step();
         _game.SendCommand("events");
     }
@@ -143,7 +142,6 @@ public sealed class InputTests : IDisposable
         _game.Step();
         AssertEvents("camera approved Approved True");
 
-        // Open it again: the event is for the new one
         Assert.Equal(Info, _game.SendCommand("open-camera"));
         _game.Step();
         AssertEvents("camera approved Approved True");
@@ -180,7 +178,6 @@ public sealed class InputTests : IDisposable
         _game.TypeText("Héllo 👋");
         AssertEvents("text Héllo 👋 True");
 
-        // Again, as when the cursor moves
         Assert.Equal("True True True", _game.SendCommand("start-text"));
         Assert.Equal("False", _game.SendCommand("stop-text"));
         Assert.Throws<InvalidOperationException>(() => _game.TypeText("Hello"));
@@ -264,7 +261,6 @@ public sealed class InputTests : IDisposable
             "mouse up Left 10,30 mouse -1",
             "finger 1 10,30 0 up canceled");
 
-        // It can touch the screen again
         _game.TouchDown(0, 10, 20);
     }
 
@@ -283,7 +279,6 @@ public sealed class InputTests : IDisposable
         _game.Step(2);
         AssertEvents("gamepad added Test gamepad 1 1");
 
-        // SDL first says where all of them are
         gamepad.MoveLeftStick(0.1f, 0.1f);
         _game.Step();
         _game.SendCommand("events");
@@ -312,7 +307,6 @@ public sealed class InputTests : IDisposable
         _game.Step(2);
         Assert.Equal(default, gamepad.GetRumble());
 
-        // Too much is as much as it can
         Assert.Equal("True True True", _game.SendCommand("rumble", "both", "1", "0.2", "60000"));
         Assert.Equal("True True True", _game.SendCommand("rumble", "triggers", "0.4", "2", "60000"));
         Assert.Equal(new GameRumble(1, 0.2f, 0.4f, 1), gamepad.GetRumble());
@@ -320,7 +314,6 @@ public sealed class InputTests : IDisposable
         Assert.Equal("True True True", _game.SendCommand("rumble", "triggers", "0", "0", "0"));
         Assert.Equal(new GameRumble(1, 0.2f, 0, 0), gamepad.GetRumble());
 
-        // It ends by itself, also if it's shorter than SDL can have it
         Assert.Equal("True True True", _game.SendCommand("rumble", "both", "0.6", "0.6", "0.1"));
         Assert.Equal(new GameRumble(0.6f, 0.6f, 0, 0), gamepad.GetRumble());
         _game.WaitUntil(() => gamepad.GetRumble() == default, TimeSpan.FromSeconds(20));
@@ -338,7 +331,6 @@ public sealed class InputTests : IDisposable
         _game.Step(2);
         AssertEvents("joystick added Test joystick 2 3 1");
 
-        // SDL first says where an axis was
         joystick.MoveAxis(1, 0.1f);
         _game.Step();
         _game.SendCommand("events");
@@ -353,7 +345,6 @@ public sealed class InputTests : IDisposable
         string[] expected = ["joystick 2 down True", "joystick 2 up False", "joystick axis 1 -1 -32767 -1", "joystick hat 0 Up, Right Up, Right"];
         Assert.Equal(expected.Order(), events.Order());
 
-        // SDL's joysticks for tests don't have these, so the game sends them to itself
         _game.SendCommand("ball-and-battery");
         _game.Step();
         AssertEvents("joystick ball 1 5,-7", "joystick battery Charging 80", "joystick battery Unknown unknown");

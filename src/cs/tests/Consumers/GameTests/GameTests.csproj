@@ -1,4 +1,3 @@
-<!-- Tests that play a game, with DnaEngine.Testing from the engine's package -->
 <Project Sdk="bottlenoselabs.Sdk.Tests">
 
   <PropertyGroup>
@@ -9,7 +8,6 @@
     <PackageReference Include="bottlenoselabs.DnaEngine" Version="$(BottlenoseLabsSdkVersion)" />
   </ItemGroup>
 
-  <!-- The game: built with the tests, but not part of them. GameAppTests finds it by this name -->
   <ItemGroup>
     <ProjectReference Include="../GameApp/GameApp.csproj" ReferenceOutputAssembly="false" OutputItemType="_GameAssembly" />
   </ItemGroup>

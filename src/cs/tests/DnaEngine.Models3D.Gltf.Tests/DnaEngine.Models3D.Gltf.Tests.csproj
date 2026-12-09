@@ -1,4 +1,3 @@
-<!-- Unit tests for DnaEngine.Models3D.Gltf, from source. `dotnet test` runs them, from src/cs. They don't need a GPU -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -7,7 +6,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Cooked with Blender from tests/Assetyard/Models, for reading .glb files on computers without it -->
     <None Update="Models/*.glb" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

@@ -1,14 +1,5 @@
 <Project>
 
-  <!--
-    Imported by GameApp.targets. Publishing puts the license texts of what's in the game in its Licenses folder, because most licenses have to
-    come with every copy:
-      Licenses/<package>/: of each package with files in the game, also those that the project adds itself
-      Licenses/dotnet/:    of .NET, which is compiled into the game, or next to it
-      Licenses/:           the files in the project's own Licenses folder, such as for fonts and sounds
-    Set `IsEnabledPublishLicenses` to `false` to leave them all out, such as to show them in the game instead.
-  -->
-
   <ItemGroup>
     <None Remove="Licenses/**/*" />
     <None Include="Licenses/**/*" CopyToPublishDirectory="PreserveNewest" Condition=" '$(IsEnabledPublishLicenses)' == 'true' " />
@@ -19,7 +10,6 @@
           DependsOnTargets="ResolvePackageAssets;ResolveFrameworkReferences"
           Condition=" '$(IsEnabledPublishLicenses)' == 'true' ">
 
-    <!-- The packages with files in the game, and their folders: the path of one of their files, without its path in the package -->
     <ItemGroup>
       <_GameLicensePackageFile Include="@(RuntimeCopyLocalItems);@(NativeCopyLocalItems);@(RuntimeTargetsCopyLocalItems)" Condition=" '%(NuGetPackageId)' != '' AND '%(PathInPackage)' != '' " />
       <_GameLicensePackageFile Update="@(_GameLicensePackageFile)">
@@ -28,7 +18,6 @@
       <_GameLicensePackage Include="@(_GameLicensePackageFile->'%(NuGetPackageId)')" PackageDirectory="%(_GameLicensePackageFile.PackageDirectory)" KeepDuplicates="false" KeepMetadata="PackageDirectory" />
     </ItemGroup>
 
-    <!-- .NET itself, when it's in the game. .NET also finds runtimes that the game doesn't use, such as ASP.NET's -->
     <ItemGroup>
       <_GameLicenseRuntime Include="@(ResolvedRuntimePack->'%(FrameworkName)')" />
       <_GameLicenseUnusedRuntime Include="@(_GameLicenseRuntime)" Exclude="@(FrameworkReference)" />
@@ -37,7 +26,6 @@
       <_GameLicensePackage Include="%(_GameLicenseRuntime.Identity)" PackageDirectory="%(_GameLicenseRuntime.PackageDirectory)/" Condition=" '%(_GameLicenseRuntime.Identity)' != '' AND '%(_GameLicenseRuntime.Identity)' != 'Microsoft.NETCore.App' " />
     </ItemGroup>
 
-    <!-- Each package's license files. The names differ, and so does their case, which matters on Linux -->
     <ItemGroup>
       <_GameLicenseFile Include="%(_GameLicensePackage.PackageDirectory)*LICENSE*;%(_GameLicensePackage.PackageDirectory)*License*;%(_GameLicensePackage.PackageDirectory)*license*;%(_GameLicensePackage.PackageDirectory)*LICENCE*;%(_GameLicensePackage.PackageDirectory)*NOTICE*;%(_GameLicensePackage.PackageDirectory)*Notice*;%(_GameLicensePackage.PackageDirectory)licenses/**/*"
                         Exclude="%(_GameLicensePackage.PackageDirectory)*.nupkg*;%(_GameLicensePackage.PackageDirectory)*.nuspec"

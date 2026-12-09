@@ -3,9 +3,6 @@
 
 namespace bottlenoselabs.DnaEngine.UI.Tests;
 
-/// <summary>
-///     The lines of the developer menu's pages, which come from the commands' pages, and how it changes numbers.
-/// </summary>
 public sealed class DeveloperMenuItemTests
 {
     [Fact]
@@ -123,13 +120,11 @@ public sealed class DeveloperMenuItemTests
     }
 
     [Theory]
-    // On a step, off one, and nearly on one, as 0.1 + 0.2 is
     [InlineData(0.35, 1, 0.4)]
     [InlineData(0.37, 1, 0.4)]
     [InlineData(0.37, -1, 0.35)]
     [InlineData(0.30000000000000004, 1, 0.35)]
     [InlineData(0.30000000000000004, -1, 0.25)]
-    // Not past the range
     [InlineData(0.98, 1, 1)]
     [InlineData(0.02, -1, 0)]
     public void ANumberChangesToTheNextStepInsideItsRange(

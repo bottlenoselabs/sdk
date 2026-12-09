@@ -1,7 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from examples/demo/03-infinite-monkeys of SDL: see README.md
 using System.Globalization;
 using System.Text;
 using bottlenoselabs.DnaEngine;
@@ -10,18 +9,12 @@ using static bottlenoselabs.SDL.Interop;
 
 namespace Examples.SDL.Demo;
 
-/// <summary>
-///     Monkeys that hit random keys until they've typed a text. Add <c>--monkeys</c> and a number for more or fewer of them, and the path of a
-///     text file for another text.
-/// </summary>
 internal sealed partial class InfiniteMonkeys(Game game) : RendererExample(game)
 {
     private const int CharacterSize = Renderer2D.DebugTextCharacterSize;
 
-    // The rows below the text
     private const int OtherRowsCount = 4;
 
-    // From the first letter to the last button before caps lock. It has all that type something, and a few others
     private const KeyboardButton FirstButton = KeyboardButton.A;
     private const KeyboardButton LastButton = KeyboardButton.Slash;
 
@@ -73,16 +66,13 @@ internal sealed partial class InfiniteMonkeys(Game game) : RendererExample(game)
     private Size _windowSize;
     private int _columnsCount;
 
-    // The last rows of what's typed. When it's full, the next row takes the place of the oldest one
     private List<Rune>[] _rows = [];
     private int _row;
 
-    // The last character that each monkey got right. If there are many monkeys, several share a place
     private Rune[] _monkeyCharacters = [];
 
     public override bool TryStart()
     {
-        // As many rows and columns as the window has room for
         Renderer.SetLogicalSize(0, 0, LogicalPresentation.Disabled);
 
         var arguments = Game.Arguments;
@@ -99,7 +89,6 @@ internal sealed partial class InfiniteMonkeys(Game game) : RendererExample(game)
 
         if (arguments.Length == 0)
         {
-            // Git can have changed the ends of the lines in this file
             _text = Encoding.UTF8.GetBytes(DefaultText.ReplaceLineEndings("\n"));
             return true;
         }
@@ -126,7 +115,6 @@ internal sealed partial class InfiniteMonkeys(Game game) : RendererExample(game)
 
         for (var monkey = 0; monkey < _monkeysCount && TryFindNextCharacter(out var character); monkey++)
         {
-            // All monkeys try the same character, until one gets it right
             if (HitRandomKey() != (KeyboardKey)character.Value)
             {
                 continue;
@@ -166,7 +154,6 @@ internal sealed partial class InfiniteMonkeys(Game game) : RendererExample(game)
             y = (_rows.Length + 3) * CharacterSize;
         }
 
-        // How much is done
         Renderer.DrawColor = new Rgba8U(0, 255, 0, 255);
         var progress = _text.Length == 0 ? 0 : (float)_typedLength / _text.Length;
         Renderer.RenderRectangleFill(new RectangleF(0, y, progress * _columnsCount * CharacterSize, CharacterSize));
@@ -188,7 +175,6 @@ internal sealed partial class InfiniteMonkeys(Game game) : RendererExample(game)
         Array.Fill(_monkeyCharacters, new Rune(' '));
     }
 
-    // Returns false if the text is done
     private bool TryFindNextCharacter(out Rune character)
     {
         while (_typedLength < _text.Length)
@@ -199,7 +185,6 @@ internal sealed partial class InfiniteMonkeys(Game game) : RendererExample(game)
                 return true;
             }
 
-            // The monkeys get this one for free
             TypeNextCharacter();
         }
 
@@ -209,7 +194,6 @@ internal sealed partial class InfiniteMonkeys(Game game) : RendererExample(game)
 
     private static bool CanMonkeyType(Rune character)
     {
-        // Monkeys can hold shift, but nothing else
         return Keyboard.TryGetButton((KeyboardKey)character.Value, out var button, out var modifiers) &&
                button is >= FirstButton and <= LastButton &&
                (modifiers & ~KeyboardModifiers.Shift) == KeyboardModifiers.None;

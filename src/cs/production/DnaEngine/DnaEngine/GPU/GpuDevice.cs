@@ -5,9 +5,6 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Represents a context for rendering 3D graphics and running computations.
-/// </summary>
 [PublicAPI]
 public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
 {
@@ -18,27 +15,12 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
     private readonly ILogger<GpuDevice> _logger;
     private readonly Pool<GpuCommandBuffer> _poolCommandBuffer;
 
-    /// <summary>
-    ///     Gets the <see cref="GpuDriver " />.
-    /// </summary>
     public GpuDriver Driver { get; }
 
-    /// <summary>
-    ///     Gets the supported <see cref="GpuShaderFormats" />.
-    /// </summary>
-    /// <returns>The supported <see cref="GpuShaderFormats" />.</returns>
     public GpuShaderFormats SupportedShaderFormats { get; }
 
-    /// <summary>
-    ///     Gets the supported depth-stencil <see cref="GpuTextureFormat" />.
-    /// </summary>
-    /// <returns>The supported depth-stencil <see cref="GpuTextureFormat" />.</returns>
     public GpuTextureFormat SupportedDepthStencilTargetFormat { get; }
 
-    /// <summary>
-    ///     Gets how many frames the GPU can have left to draw before
-    ///     <see cref="GpuCommandBuffer.TryGetSwapchainTexture" /> waits for it. See <see cref="TrySetAllowedFramesInFlight" />.
-    /// </summary>
     public int AllowedFramesInFlight { get; private set; } = 2;
 
     internal GpuDevice(
@@ -89,7 +71,6 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
                     break;
                 case Platform.macOS:
                 case Platform.iOS:
-                    // MSL: the Metal source that Assetyard cooks
                     shaderFormats |= GpuShaderFormats.MSL | GpuShaderFormats.MetalLib;
                     break;
                 case Platform.Linux:
@@ -188,12 +169,6 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         }
     }
 
-    /// <summary>
-    ///     Attempts to claim the specified <see cref="Window" /> instance and associate it with the device. If
-    ///     successful, creates a <see cref="GpuSwapchain" /> instance associated with the device and the window.
-    /// </summary>
-    /// <param name="window">The <see cref="Window" /> instance to claim.</param>
-    /// <returns><c>true</c> if the window was successfully claimed; otherwise, <c>false</c>.</returns>
     public bool TryClaimWindow(Window window)
     {
         if (window.IsClaimed)
@@ -213,11 +188,6 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         return true;
     }
 
-    /// <summary>
-    ///     Releases the specified <see cref="Window" /> instance from the device, destroying the
-    ///     <see cref="GpuSwapchain" /> instance associated with the device and window.
-    /// </summary>
-    /// <param name="window">The <see cref="Window" /> instance.</param>
     public void ReleaseWindow(Window window)
     {
         if (!window.IsClaimed)
@@ -229,17 +199,6 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         window.Swapchain = null;
     }
 
-    /// <summary>
-    ///     Attempts to change how many frames the GPU can have left to draw before <see cref="GpuCommandBuffer.TryGetSwapchainTexture" /> waits
-    ///     for it.
-    /// </summary>
-    /// <param name="count">
-    ///     How many, from 1 to 3. With fewer, the screen shows sooner what the player does. With more, the CPU waits less for the GPU.
-    /// </param>
-    /// <returns><c>true</c> if it was successfully changed; otherwise, <c>false</c>.</returns>
-    /// <remarks>
-    ///     <para>It waits until the GPU has drawn everything.</para>
-    /// </remarks>
     public bool TrySetAllowedFramesInFlight(int count)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
@@ -254,24 +213,6 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         return true;
     }
 
-    /// <summary>
-    ///     Acquires a <see cref="GpuCommandBuffer" /> pooled instance associated with the device.
-    /// </summary>
-    /// <remarks>
-    ///     <para>
-    ///         In multi-threading scenarios, calling <see cref="GetCommandBuffer" /> is safe. However, the returned
-    ///         <see cref="GpuCommandBuffer" /> is not thread-safe; it must only be used and submitted on
-    ///         the thread it was acquired on.
-    ///     </para>
-    ///     <para>
-    ///         It is valid to acquire multiple <see cref="GpuCommandBuffer" /> instances on the same thread at once.
-    ///         It's even a common design pattern to acquire two command buffers per frame: one for render and compute
-    ///         passes and the other for copy passes and other preparatory work such as generating mipmaps. Interleaving
-    ///         commands between the two command buffers reduces the total amount of passes overall which improves
-    ///         rendering performance.
-    ///     </para>
-    /// </remarks>
-    /// <returns>A pooled <see cref="GpuCommandBuffer" /> instance.</returns>
     public GpuCommandBuffer GetCommandBuffer()
     {
         var handle = SDL_AcquireGPUCommandBuffer(HandleTyped);
@@ -285,12 +226,6 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         return commandBuffer;
     }
 
-    /// <summary>
-    ///     Attempts to create a new <see cref="GpuGraphicsShader" /> instance.
-    /// </summary>
-    /// <param name="options">The parameters for creating the shader.</param>
-    /// <param name="graphicsShader">If successful, a new <see cref="GpuGraphicsShader" /> instance; otherwise, <c>null</c>.</param>
-    /// <returns><c>true</c> if the shader was successfully created; otherwise, <c>false</c>.</returns>
     public bool TryCreateGraphicsShader(
         GpuGraphicsShaderOptions options,
         [NotNullWhen(true)] out GpuGraphicsShader? graphicsShader)
@@ -320,12 +255,6 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         return true;
     }
 
-    /// <summary>
-    ///     Attempts to create a new <see cref="GpuComputeShader" /> instance.
-    /// </summary>
-    /// <param name="options">The parameters for creating the shader.</param>
-    /// <param name="computeShader">If successful, a new <see cref="GpuComputeShader" /> instance; otherwise, <c>null</c>.</param>
-    /// <returns><c>true</c> if the shader was successfully created; otherwise, <c>false</c>.</returns>
     public bool TryCreateComputeShader(
         GpuComputeShaderOptions options,
         [NotNullWhen(true)] out GpuComputeShader? computeShader)
@@ -357,16 +286,6 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         return true;
     }
 
-    /// <summary>
-    ///     Attempts to create a new <see cref="GpuGraphicsPipeline" /> instance.
-    /// </summary>
-    /// <param name="options">The parameters for creating the pipeline.</param>
-    /// <param name="pipeline">
-    ///     If successful, a new <see cref="GpuGraphicsPipeline" /> instance; otherwise, <c>null</c>.
-    /// </param>
-    /// <returns><c>true</c> if the pipeline was successfully created; otherwise, <c>false</c>.</returns>
-    /// <exception cref="InvalidOperationException">The vertex shader or fragment shader is <c>null</c>.</exception>
-    /// <exception cref="ArgumentException">Sample count must be 1, 2, 4, or 8.</exception>
     public bool TryCreateGraphicsPipeline(
         GpuGraphicsPipelineOptions options,
         [NotNullWhen(true)] out GpuGraphicsPipeline? pipeline)
@@ -463,7 +382,6 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
             targetInfo.has_depth_stencil_target = options.IsEnabledDepthStencilRenderTarget;
         }
 
-        // A copy, so the pipeline can be created again when its shaders are hot reloaded
         var description = new GpuGraphicsPipelineDescription(in info);
         var handle = SDL_CreateGPUGraphicsPipeline(HandleTyped, &info);
         if (handle == null)
@@ -479,19 +397,6 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         return true;
     }
 
-    /// <summary>
-    ///     Attempts to create a new <see cref="GpuDataBuffer" /> instance.
-    /// </summary>
-    /// <param name="elementCount">
-    ///     The maximum number of <typeparamref name="TElement" /> elements the buffer can hold.
-    /// </param>
-    /// <param name="buffer">
-    ///     If successful, a new <see cref="GpuDataBuffer" /> instance; otherwise, <c>null</c>.
-    /// </param>
-    /// <param name="name">The optional name of the data buffer.</param>
-    /// <param name="usages">What the data buffer is used for: vertices, unless set.</param>
-    /// <typeparam name="TElement">The type of data buffer element.</typeparam>
-    /// <returns><c>true</c> if the data buffer was successfully created; otherwise, <c>false</c>.</returns>
     public bool TryCreateDataBuffer<TElement>(
         int elementCount,
         [NotNullWhen(true)] out GpuDataBuffer? buffer,
@@ -553,16 +458,6 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         return true;
     }
 
-    /// <summary>
-    ///     Attempts to create a new transfer <see cref="GpuTransferBuffer" /> instance, for giving data to the GPU.
-    /// </summary>
-    /// <param name="size">
-    ///     The size of the transfer buffer in bytes.
-    /// </param>
-    /// <param name="transferBuffer">
-    ///     If successful, a new <see cref="GpuTransferBuffer" /> instance; otherwise, <c>null</c>.
-    /// </param>
-    /// <returns><c>true</c> if the transfer buffer was successfully created; otherwise, <c>false</c>.</returns>
     public bool TryCreateUploadTransferBuffer(
         int size,
         [NotNullWhen(true)] out GpuTransferBuffer? transferBuffer)
@@ -570,16 +465,6 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         return TryCreateTransferBuffer(SDL_GPUTransferBufferUsage.SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, size, out transferBuffer);
     }
 
-    /// <summary>
-    ///     Attempts to create a new transfer <see cref="GpuTransferBuffer" /> instance, for getting data from the GPU.
-    /// </summary>
-    /// <param name="size">
-    ///     The size of the transfer buffer in bytes.
-    /// </param>
-    /// <param name="transferBuffer">
-    ///     If successful, a new <see cref="GpuTransferBuffer" /> instance; otherwise, <c>null</c>.
-    /// </param>
-    /// <returns><c>true</c> if the transfer buffer was successfully created; otherwise, <c>false</c>.</returns>
     public bool TryCreateDownloadTransferBuffer(
         int size,
         [NotNullWhen(true)] out GpuTransferBuffer? transferBuffer)
@@ -587,14 +472,6 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         return TryCreateTransferBuffer(SDL_GPUTransferBufferUsage.SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD, size, out transferBuffer);
     }
 
-    /// <summary>
-    ///     Gets a value indicating whether the GPU can have textures of a format. Compressed formats are usually only on some: the BC ones on
-    ///     computers, and the ASTC ones on phones and Macs with Apple's chips.
-    /// </summary>
-    /// <param name="format">The format of the texture.</param>
-    /// <param name="type">The type of the texture.</param>
-    /// <param name="usages">What the texture is used for.</param>
-    /// <returns><c>true</c> if the GPU can have them; otherwise, <c>false</c>.</returns>
     public bool IsTextureFormatSupported(
         GpuTextureFormat format,
         GpuTextureType type,
@@ -607,27 +484,11 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
             (uint)usages);
     }
 
-    /// <summary>
-    ///     Gets a value indicating whether the GPU can draw into textures of a format with this many samples per pixel.
-    /// </summary>
-    /// <param name="format">The format of the texture.</param>
-    /// <param name="samplesCount">The number of samples per pixel: 1, 2, 4 or 8.</param>
-    /// <returns><c>true</c> if the GPU can do it; otherwise, <c>false</c>.</returns>
-    /// <exception cref="ArgumentException">Sample count must be 1, 2, 4, or 8.</exception>
     public bool IsSamplesCountSupported(GpuTextureFormat format, int samplesCount)
     {
         return SDL_GPUTextureSupportsSampleCount(HandleTyped, (SDL_GPUTextureFormat)format, GetSampleCount(samplesCount));
     }
 
-    /// <summary>
-    ///     Attempts to create a new <see cref="GpuTexture" /> instance.
-    /// </summary>
-    /// <param name="options">The parameters for creating a texture.</param>
-    /// <param name="texture">
-    ///     If successful, a new <see cref="GpuTexture" /> instance; otherwise, <c>null</c>.
-    /// </param>
-    /// <returns><c>true</c> if the texture was successfully created; otherwise, <c>false</c>.</returns>
-    /// <exception cref="ArgumentException">Sample count must be 1, 2, 4, 8.</exception>
     public bool TryCreateTexture(
         GpuTextureOptions options,
         [NotNullWhen(true)] out GpuTexture? texture)
@@ -672,14 +533,6 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         return true;
     }
 
-    /// <summary>
-    ///     Attempts to create a new <see cref="GpuSampler" /> instance.
-    /// </summary>
-    /// <param name="options">The parameters for creating a sampler.</param>
-    /// <param name="sampler">
-    ///     If successful, a new <see cref="GpuSampler" /> instance; otherwise, <c>null</c>.
-    /// </param>
-    /// <returns><c>true</c> if the sampler was successfully created; otherwise, <c>false</c>.</returns>
     public bool TryCreateSampler(
         GpuSamplerOptions options,
         [NotNullWhen(true)] out GpuSampler? sampler)
@@ -691,7 +544,7 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         samplerCreateInfo.address_mode_u = (SDL_GPUSamplerAddressMode)options.AddressModeU;
         samplerCreateInfo.address_mode_v = (SDL_GPUSamplerAddressMode)options.AddressModeV;
         samplerCreateInfo.address_mode_w = (SDL_GPUSamplerAddressMode)options.AddressModeW;
-        samplerCreateInfo.mip_lod_bias = 0.0f; // FIXME: This is only used in DirectX12/Vulkan and not cross-platform?
+        samplerCreateInfo.mip_lod_bias = 0.0f;
         samplerCreateInfo.max_anisotropy = options.MaximumAnisotropy;
         samplerCreateInfo.compare_op = (SDL_GPUCompareOp)options.DepthCompareOp;
         samplerCreateInfo.min_lod = options.MinimumLevelOfDetailClamp;
@@ -742,7 +595,6 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         SDL_EndGPUComputePass(handle);
     }
 
-    /// <inheritdoc />
     protected override void Dispose(bool isDisposing)
     {
         PoolRenderPass.Dispose();

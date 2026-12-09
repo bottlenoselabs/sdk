@@ -16,7 +16,6 @@ public sealed class GameAppTests
         game.Step(5);
         Assert.Equal("5", game.SendCommand("frames"));
 
-        // The frame it exits in
         game.Step(5);
         Assert.Equal(0, game.WaitForExit());
     }

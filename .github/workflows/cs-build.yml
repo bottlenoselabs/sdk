@@ -1,13 +1,3 @@
-# Reusable: build and test a .NET solution on each operating system.
-#
-# Usage from another repository:
-#
-#   jobs:
-#     build:
-#       uses: bottlenoselabs/sdk/.github/workflows/cs-build.yml@<tag>
-#       with:
-#         path: ./src/cs
-
 name: "C# build"
 
 on:
@@ -98,8 +88,6 @@ jobs:
         run: bash -euo pipefail -c "$SCRIPT"
 
       - name: "Cook assets"
-        # Repositories with Assetyard in their tool manifest: cook every Assets/Raw into Assets/Cooked, which the build copies into
-        # the game. Assets/Cooked isn't committed, so CI cooks it
         run: |
           if [[ -f .config/dotnet-tools.json ]] && grep -qi '"bottlenoselabs.assetyard"' .config/dotnet-tools.json; then
             dotnet tool restore

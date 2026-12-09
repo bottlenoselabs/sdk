@@ -6,14 +6,8 @@ using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu;
 
-/// <summary>
-///     A cube from -10 to 10 on the GPU, with a color for each side.
-/// </summary>
 internal sealed class Cube
 {
-    /// <summary>
-    ///     How many indices there are to draw: two triangles for each side.
-    /// </summary>
     public const int IndexCount = 36;
 
     private GpuDataBuffer? _vertexBuffer;
@@ -21,7 +15,6 @@ internal sealed class Cube
 
     public bool TryCreate(GpuDevice device)
     {
-        // Corners are in three sides, whose colors are different. So each side has its own four
         ReadOnlySpan<VertexPositionColor> vertices =
         [
             new(new Vector3(-10, -10, -10), Rgba8U.Red),
@@ -67,9 +60,6 @@ internal sealed class Cube
                device.TryCreateBuffer(indices, GpuDataBufferUsages.Index, out _indexBuffer);
     }
 
-    /// <summary>
-    ///     Draws it with the pipeline that's bound.
-    /// </summary>
     public void Draw(GpuRenderPass renderPass)
     {
         renderPass.BindVertexBuffer(_vertexBuffer);

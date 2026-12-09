@@ -1,15 +1,11 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from examples/misc/01-power of SDL: see README.md
 using System.Globalization;
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Misc;
 
-/// <summary>
-///     Shows whether the computer is plugged in, and how full its battery is.
-/// </summary>
 internal sealed class Power(Game game) : RendererExample(game)
 {
     private static readonly RectangleF Frame = new(100, 200, 440, 80);

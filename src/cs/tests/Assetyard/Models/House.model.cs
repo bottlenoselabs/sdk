@@ -1,7 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// A building and the terrain it stands on: walls, a roof, and a hilly grid that's flat under the house
 #:package bottlenoselabs.Assetyard.Models3D.Blender@*-*
 #:include Palette.cs
 

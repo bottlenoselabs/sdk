@@ -1,8 +1,5 @@
 <Project>
 
-  <!-- No Compilation.targets: tests run with the JIT, and xUnit finds them with reflection, which NativeAOT doesn't allow -->
-
-  <!-- Wrapped Sdk: Microsoft.NET.Sdk, then our targets come last -->
   <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
 
   <Import Project="$(_BottlenoseLabsSdkContentDirectoryPath)/Sdk.targets" />

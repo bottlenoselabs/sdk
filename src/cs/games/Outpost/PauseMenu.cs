@@ -7,10 +7,6 @@ using bottlenoselabs.DnaEngine.UI;
 
 namespace Outpost;
 
-/// <summary>
-///     Non-diegetic: the pause menu, outside the game. Unlike the hologram, which is part of the world and lets it go on, it stops the
-///     game. It has the settings for accessibility, and what the keys do.
-/// </summary>
 internal sealed class PauseMenu
 {
     public const int Panel = 40;
@@ -37,10 +33,6 @@ internal sealed class PauseMenu
         IsOpen = false;
     }
 
-    /// <summary>
-    ///     Describes the menu, if it's open.
-    /// </summary>
-    /// <returns>Whether Quit was pressed.</returns>
     public bool Describe(
         GameUI ui,
         Settings settings,
@@ -52,7 +44,6 @@ internal sealed class PauseMenu
             return false;
         }
 
-        // The game, darker behind the menu
         ui.Style = Styles.Hud;
         ui.BeginPanel(ShadePanel, UIPlacement.OnScreen(Vector2.Zero, screenSize), screenSize, Shade);
         ui.EndPanel();
@@ -86,7 +77,6 @@ internal sealed class PauseMenu
         return isQuitPressed;
     }
 
-    // With an ID of its own, so the focus stays on it when its text changes
     private static bool Button(
         GameUI ui,
         int id,

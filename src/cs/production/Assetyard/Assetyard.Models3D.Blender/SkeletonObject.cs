@@ -6,9 +6,6 @@ using System.Text.Json;
 
 namespace bottlenoselabs.Assetyard.Models3D.Blender;
 
-/// <summary>
-///     Bones that move the meshes that have this as their <see cref="MeshObject.Skeleton" />: Blender's armature.
-/// </summary>
 public sealed class SkeletonObject : ModelObject
 {
     private readonly List<Bone> _bones = [];
@@ -18,18 +15,8 @@ public sealed class SkeletonObject : ModelObject
     {
     }
 
-    /// <summary>
-    ///     Gets the bones.
-    /// </summary>
     public IReadOnlyList<Bone> Bones => _bones;
 
-    /// <summary>
-    ///     Adds a bone.
-    /// </summary>
-    /// <param name="name">The bone's name, unique in the skeleton.</param>
-    /// <param name="head">Where the bone starts, and turns around, relative to the skeleton.</param>
-    /// <param name="tail">Where the bone ends, relative to the skeleton.</param>
-    /// <param name="parent">The bone that this one moves with.</param>
     public Bone AddBone(
         string name,
         Vector3 head,
@@ -47,7 +34,6 @@ public sealed class SkeletonObject : ModelObject
             throw new ArgumentException($"{parent.Name} isn't a bone of {Name}", nameof(parent));
         }
 
-        // Blender removes bones without a length
         if (Vector3.Distance(head, tail) < 0.0001f)
         {
             throw new ArgumentException($"The bone {name} has no length", nameof(tail));

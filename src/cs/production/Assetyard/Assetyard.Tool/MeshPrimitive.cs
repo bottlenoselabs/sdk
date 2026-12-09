@@ -5,25 +5,12 @@ using System.Buffers.Binary;
 
 namespace bottlenoselabs.Assetyard;
 
-/// <summary>
-///     The triangles of a mesh that use one material, a glTF primitive, with their vertices and morph targets. <see cref="Optimize" />
-///     makes it ready for the GPU, with meshoptimizer: it merges vertices that are the same, makes levels of detail, orders the triangles
-///     and vertices for the GPU's caches, and compresses it all.
-/// </summary>
 internal sealed class MeshPrimitive
 {
-    /// <summary>
-    ///     The fewest triangles that a level of detail is made for: below that, drawing fewer triangles saves too little.
-    /// </summary>
     public const int MinimumLevelTriangles = 64;
 
-    /// <summary>
-    ///     The most levels of detail, after the primitive itself: each has about half the triangles of the one before.
-    /// </summary>
     public const int MaximumLevels = 7;
 
-    // How much a change in an attribute counts in the simplifier, compared to moving the vertex by as much in the units of the model.
-    // From meshoptimizer's documentation: a little for normals, and fully for colors, which have no texture to keep them
     private const float NormalWeight = 0.5f;
     private const float ColorWeight = 1f;
 
@@ -35,30 +22,14 @@ internal sealed class MeshPrimitive
     private const string JointsPrefix = "JOINTS_";
     private const string WeightsPrefix = "WEIGHTS_";
 
-    /// <summary>
-    ///     Gets the attributes of the vertices, the primitive's own and its morph targets'.
-    /// </summary>
     public required IReadOnlyList<VertexStream> Streams { get; init; }
 
-    /// <summary>
-    ///     Gets the triangles: three indices of vertices each.
-    /// </summary>
     public required uint[] Indices { get; init; }
 
-    /// <summary>
-    ///     Gets the number of vertices.
-    /// </summary>
     public required int VertexCount { get; init; }
 
-    /// <summary>
-    ///     Gets whether the levels of detail keep the vertices at the mesh's open edges where they are: when the mesh has other primitives,
-    ///     which can meet this one there.
-    /// </summary>
     public required bool LocksBorder { get; init; }
 
-    /// <summary>
-    ///     Optimizes and compresses the primitive.
-    /// </summary>
     public OptimizedPrimitive Optimize()
     {
         var mergeRemap = MergeVertices(out var vertexCount);
@@ -68,8 +39,6 @@ internal sealed class MeshPrimitive
         MeshOptimizer.OptimizeVertexCache(indices, vertexCount);
         var levels = MakeLevelsOfDetail(streams, indices, vertexCount);
 
-        // The vertices in the order that the triangles first use them, from those of the coarsest level of detail, so each level uses as
-        // few of them as it can, from the start
         var allIndices = levels.AsEnumerable().Reverse().SelectMany(level => level.Indices).Concat(indices).ToArray();
         var fetchRemap = new uint[vertexCount];
         vertexCount = MeshOptimizer.OptimizeVertexFetchRemap(fetchRemap, allIndices, vertexCount);
@@ -87,8 +56,6 @@ internal sealed class MeshPrimitive
             isQuantized);
     }
 
-    // Each vertex's index in the vertices that are left: those that are the same in every stream are one vertex, those that no triangle
-    // uses are left out (uint.MaxValue), and the others are in the order that the triangles first use them
     private uint[] MergeVertices(out int vertexCount)
     {
         var remap = new uint[VertexCount];
@@ -115,8 +82,6 @@ internal sealed class MeshPrimitive
         return remap;
     }
 
-    // Versions with half the triangles of the one before, as long as the simplifier can make one that has much fewer, and the error
-    // of each: how far its triangles are from the primitive's, in the units of the model, at most
     private List<LevelOfDetail> MakeLevelsOfDetail(
         List<VertexStream> streams,
         uint[] indices,
@@ -142,8 +107,6 @@ internal sealed class MeshPrimitive
             options |= MeshOptimizer.SimplifyOptions.Regularize;
         }
 
-        // Each level is simplified from the one before, which meshoptimizer's documentation says keeps attributes better and changes
-        // less from level to level, so the errors add up
         var previous = indices;
         var error = 0f;
         while (levels.Count < MaximumLevels)
@@ -158,7 +121,6 @@ internal sealed class MeshPrimitive
             var levelOptions = levels.Count > 0 ? options | MeshOptimizer.SimplifyOptions.Sparse : options;
             var count = MeshOptimizer.SimplifyWithAttributes(simplified, previous, positions, attributes, weights, targetTriangles * 3, levelOptions, out var levelError);
 
-            // Stuck, such as at the mesh's seams: a level with as many triangles as the one before saves nothing
             if (count == 0 || count > previous.Length * 3 / 4)
             {
                 break;
@@ -174,7 +136,6 @@ internal sealed class MeshPrimitive
         return levels;
     }
 
-    // Normals, and colors multiplied by their alpha, for each vertex; and how much each counts
     private static (float[] Attributes, float[] Weights) GetSimplifierAttributes(List<VertexStream> streams, int vertexCount)
     {
         var normal = streams.FirstOrDefault(stream => stream.Target < 0 && stream.Semantic == Normal && stream.Type == "VEC3" && stream.HasFloats);
@@ -219,7 +180,6 @@ internal sealed class MeshPrimitive
         return (attributes, weights.ToArray());
     }
 
-    // Each attribute with the filter and the precision that suit it; as it is, when it's something else
     private static EncodedAccessor Encode(
         VertexStream stream,
         int vertexCount,
@@ -232,8 +192,6 @@ internal sealed class MeshPrimitive
         {
             if (semantic == Position && isFloat && type == "VEC3")
             {
-                // Each position's components share an exponent: positions that are the same in other primitives stay the same, so
-                // there are no cracks between them
                 return MeshEncoding.EncodeExponential(stream.ToFloats(), vertexCount, type, MeshEncoding.PositionBits, MeshOptimizer.ExponentMode.SharedVector, isVertex: true, hasBounds: true);
             }
 
@@ -264,7 +222,6 @@ internal sealed class MeshPrimitive
         }
         else if (isFloat)
         {
-            // How much morph targets move each vertex
             if (semantic == Position && type == "VEC3")
             {
                 return MeshEncoding.EncodeExponential(stream.ToFloats(), vertexCount, type, MeshEncoding.PositionBits, MeshOptimizer.ExponentMode.SharedVector, isVertex: true, hasBounds: true);
@@ -281,12 +238,9 @@ internal sealed class MeshPrimitive
             }
         }
 
-        // Vertices were merged and left out, so the bounds may not be the same
         return MeshEncoding.EncodeUnchanged(stream.Elements, vertexCount, stream.ComponentType, type, stream.IsNormalized, isVertex: true, keepsBounds: false);
     }
 
-    // X, Y, Z and W of each vector, for the octahedral filter, with Z pointing forward when it's no direction at all; or null, when they
-    // aren't numbers
     private static float[]? GetUnitVectors(float[] numbers, int components)
     {
         if (GetFinite(numbers) == null)
@@ -309,7 +263,6 @@ internal sealed class MeshPrimitive
         return vectors;
     }
 
-    // Red, green, blue and alpha of each color, for the color filter; or null, when some aren't from 0 to 1, which it can't keep
     private static float[]? GetColors(float[] numbers, int components)
     {
         if (numbers.Any(number => !(number is >= 0 and <= 1)))
@@ -331,14 +284,11 @@ internal sealed class MeshPrimitive
         return colors;
     }
 
-    // The exponential filter only takes finite numbers
     private static float[]? GetFinite(float[] numbers)
     {
         return numbers.All(float.IsFinite) ? numbers : null;
     }
 
-    // Skin weights as 16-bit normalized integers, which glTF says add up to exactly 65535 for each vertex; or null, when they don't add
-    // up to more than 0, which a vertex without bones does in some models
     private static byte[]? QuantizeWeights(float[] weights)
     {
         var quantized = new byte[weights.Length * sizeof(ushort)];
@@ -362,7 +312,6 @@ internal sealed class MeshPrimitive
                 return null;
             }
 
-            // Rounding leaves the sum a little off, which the largest weight makes up for
             var total = 0;
             var largest = 0;
             for (var i = 0; i < 4; i++)
@@ -405,10 +354,8 @@ internal sealed class MeshPrimitive
         return indices.Select(index => remap[index]).ToArray();
     }
 
-    // A level of detail: its triangles, and how far they are from the primitive's
     private sealed record LevelOfDetail(uint[] Indices, float Error);
 
-    // Vertices are the same when their bytes are the same in every stream
     private sealed class VertexComparer(IReadOnlyList<VertexStream> streams) : IEqualityComparer<int>
     {
         public bool Equals(int x, int y)
@@ -437,16 +384,6 @@ internal sealed class MeshPrimitive
     }
 }
 
-/// <summary>
-///     A vertex attribute of a primitive, or of one of its morph targets: what glTF says it is, and each vertex's value.
-/// </summary>
-/// <param name="Accessor">The index of its accessor.</param>
-/// <param name="Target">The index of its morph target, or -1 when it's the primitive's own.</param>
-/// <param name="Semantic">Its name, such as POSITION or TEXCOORD_0.</param>
-/// <param name="ComponentType">Its component type: one of <see cref="GltfAccessors" />' constants.</param>
-/// <param name="Type">Its accessor's type, such as VEC3.</param>
-/// <param name="IsNormalized">Whether its components are normalized integers.</param>
-/// <param name="Elements">Each vertex's value, one after the other.</param>
 internal sealed record VertexStream(
     int Accessor,
     int Target,
@@ -456,41 +393,22 @@ internal sealed record VertexStream(
     bool IsNormalized,
     byte[] Elements)
 {
-    /// <summary>
-    ///     Gets the size of each vertex's value, in bytes.
-    /// </summary>
     public int ElementSize => GltfAccessors.GetElementSize(ComponentType, Type);
 
-    /// <summary>
-    ///     Gets whether its components are floats, or integers that stand for them.
-    /// </summary>
     public bool HasFloats => ComponentType == GltfAccessors.Float || IsNormalized;
 
-    /// <summary>
-    ///     Gets a vertex's value.
-    /// </summary>
     public ReadOnlySpan<byte> GetElement(int vertex)
     {
         var size = ElementSize;
         return Elements.AsSpan(vertex * size, size);
     }
 
-    /// <summary>
-    ///     Gets each component as a float.
-    /// </summary>
     public float[] ToFloats()
     {
         return GltfAccessors.ToFloats(Elements, ComponentType, IsNormalized);
     }
 }
 
-/// <summary>
-///     A primitive that <see cref="MeshPrimitive.Optimize" /> optimized and compressed.
-/// </summary>
-/// <param name="Attributes">Its vertices' attributes and its morph targets', by the index of their accessors.</param>
-/// <param name="Indices">Its triangles.</param>
-/// <param name="LevelsOfDetail">The triangles of each of its levels of detail, and how far they are from its own, in the units of the model.</param>
-/// <param name="IsQuantized">Whether its normals or tangents are integers, which glTF needs KHR_mesh_quantization for.</param>
 internal sealed record OptimizedPrimitive(
     IReadOnlyDictionary<int, EncodedAccessor> Attributes,
     EncodedAccessor Indices,

@@ -1,20 +1,3 @@
-# Composite action: pack NuGet packages, push them to NuGet.org with trusted publishing, and create a tagged GitHub release.
-#
-# Why an action and not a reusable workflow: NuGet.org matches the trusted publishing policy against the workflow that contains the
-# job doing the login (the `job_workflow_ref` claim). An action runs as steps inside the caller's own job, so the policy names the
-# caller's workflow file, for example `release.yml`, in the caller's repository. A reusable workflow in this repository could never
-# match a policy for another repository. See https://github.com/NuGet/NuGetGallery/issues/11000.
-#
-# Usage, in a job that grants `contents: write` and `id-token: write`:
-#
-#   steps:
-#     - uses: bottlenoselabs/sdk/.github/actions/cs-release@<tag>
-#       with:
-#         path: ./src/cs
-#         pre-release: ${{ inputs.pre-release }}
-#         version: ${{ inputs.version }}
-#         nuget-user: ${{ secrets.NUGET_USER }}
-
 name: "C# release"
 description: "Pack NuGet packages, push them to NuGet.org with trusted publishing, and create a tagged GitHub release"
 
@@ -51,7 +34,6 @@ runs:
   steps:
 
     - name: "Only release from the default branch"
-      # NuGet.org packages are permanent, so only release reviewed code
       if: ${{ inputs.push == 'true' }}
       shell: bash
       env:
@@ -65,7 +47,6 @@ runs:
     - name: "Clone Git repository"
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
-        # Keep files earlier steps of the job put in the workspace, such as native libraries to pack
         clean: false
 
     - name: "Set up .NET"
@@ -81,7 +62,6 @@ runs:
         IS_PRERELEASE: ${{ inputs.pre-release }}
         GH_TOKEN: ${{ inputs.github-token }}
       run: |
-        # Year and month without zero padding so the Git tag matches the version NuGet normalizes to. Tags from GitHub: the clone has none
         MONTH="$(date -u +'%y.%-m')"
         TAGS="$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$MONTH." --jq '.[].ref | ltrimstr("refs/tags/")')"
         VERSION="$("$GITHUB_ACTION_PATH/version.sh" "$IS_PRERELEASE" "$VERSION_INPUT" "$MONTH" <<< "$TAGS")"
@@ -116,8 +96,6 @@ runs:
       run: dotnet nuget push "./nupkg/*.nupkg" --source https://api.nuget.org/v3/index.json --skip-duplicate --api-key "$NUGET_API_KEY"
 
     - name: "Release notes"
-      # GitHub's generated notes, since the previous release of this repository's versions: the newest release whose tag starts
-      # with `v`. Left to GitHub, the notes start from the newest release of any tag, such as one that only stores CI's builds
       if: ${{ inputs.push == 'true' }}
       id: release-notes
       shell: bash

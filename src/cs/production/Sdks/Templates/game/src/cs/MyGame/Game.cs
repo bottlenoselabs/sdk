@@ -3,13 +3,10 @@ using bottlenoselabs.DnaEngine;
 
 namespace MyGame;
 
-/// <summary>
-///     The game: SDL calls <see cref="OnUpdate" /> and then <see cref="OnDraw" /> once per frame until the window is closed.
-/// </summary>
 internal sealed class Game(ApplicationOptions options) : Application(options)
 {
     private const float SquareSize = 64;
-    private const float SquareSpeed = 240; // Pixels per second
+    private const float SquareSpeed = 240;
 
     private Window _window = null!;
     private Vector2 _squarePosition;
@@ -31,7 +28,6 @@ internal sealed class Game(ApplicationOptions options) : Application(options)
 
     protected override void OnUpdate(TimeSpan deltaTime)
     {
-        // Move the square, and bounce it off the edges of the window
         _squarePosition += _squareVelocity * (float)deltaTime.TotalSeconds;
         var maximum = new Vector2(_window.Size.Width - SquareSize, _window.Size.Height - SquareSize);
         if (_squarePosition.X < 0 || _squarePosition.X > maximum.X)

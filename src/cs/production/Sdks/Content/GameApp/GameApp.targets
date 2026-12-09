@@ -1,12 +1,5 @@
 <Project>
 
-  <!-- Imported by bottlenoselabs.Sdk.GameApp last, after Microsoft.NET.Sdk's targets -->
-
-  <!-- Assets, copied to the output and publish folders as Assets/ (GameAssetsDirectory), keeping the folder structure:
-       - Assets/Cooked: what Assetyard cooks; its contents go into Assets/ itself, so the game loads Assets/Shaders/Sprite.shader;
-       - Assets/Raw: what Assetyard cooks from; never copied, but still shown in IDEs;
-       - anything else in Assets/: copied as it is, for games that don't use Assetyard.
-       Assetyard writes through *.assetyard-tmp files, which are never copied. -->
   <PropertyGroup Condition=" '$(GameAssetsDirectory)' != '' ">
     <_GameAssetsRawDirectory>$(GameAssetsDirectory)/Raw</_GameAssetsRawDirectory>
     <_GameAssetsCookedDirectory>$(GameAssetsDirectory)/Cooked</_GameAssetsCookedDirectory>
@@ -23,17 +16,13 @@
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </None>
     <None Include="$(_GameAssetsRawDirectory)/**/*" />
-    <!-- C# in it is scripts that Assetyard runs to make models, not part of the game -->
     <Compile Remove="$(_GameAssetsRawDirectory)/**/*" />
   </ItemGroup>
 
-  <!-- Debug: the game loads its assets straight from the project's Assets/Cooked, and reloads the ones `assetyard watch` cooks
-       again while it runs (bottlenoselabs.SDL's Assets class reads this). Release builds load the copy next to the executable -->
   <ItemGroup Condition=" '$(GameAssetsDirectory)' != '' AND '$(Configuration)' == 'Debug' ">
     <AssemblyMetadata Include="bottlenoselabs.Assets.CookedDirectory" Value="$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/$(_GameAssetsCookedDirectory)'))" />
   </ItemGroup>
 
-  <!-- Raw assets that were never cooked: the game would run without them -->
   <Target Name="_CheckGameAssetsCooked" BeforeTargets="Build" Condition=" '$(GameAssetsDirectory)' != '' ">
     <Message
       Condition=" Exists('$(MSBuildProjectDirectory)/$(_GameAssetsRawDirectory)') AND !Exists('$(MSBuildProjectDirectory)/$(_GameAssetsCookedDirectory)') "
@@ -41,8 +30,6 @@
       Text="$(MSBuildProjectName): $(_GameAssetsRawDirectory) has never been cooked, so the game has none of those assets. Cook them with: dotnet assetyard cook (or assetyard watch while the game runs)" />
   </Target>
 
-  <!-- The engine and its editor, and SDL with them: implicit, like the packages Microsoft.NET.Sdk adds, so central package management leaves
-       them alone. The bottlenoselabs/sdk repository's own games use them from source instead (src/cs/games/Directory.Build.targets) -->
   <ItemGroup Condition=" '$(_BottlenoseLabsUseDnaEngineFromSource)' != 'true' ">
     <PackageReference Include="bottlenoselabs.DnaEngine" Version="$(DnaEnginePackageVersion)" IsImplicitlyDefined="true" />
     <PackageReference Include="bottlenoselabs.DnaEngine.Editor" Version="$(DnaEnginePackageVersion)" IsImplicitlyDefined="true" />
@@ -52,16 +39,12 @@
     <Error Text="DnaEnginePackageVersion is empty. The bottlenoselabs.Sdk.GameApp package sets it to its own version; set it in the project to use the SDK from source." />
   </Target>
 
-  <!-- Runtime marshalling off: P/Invoke calls into native libraries (such as SDL) pass blittable types straight through, with no hidden conversions or allocations.
-       Set `IsEnabledRuntimeMarshalling` to `true` to turn it back on. -->
   <ItemGroup Condition=" '$(IsEnabledRuntimeMarshalling)' != 'true' ">
     <AssemblyAttribute Include="System.Runtime.CompilerServices.DisableRuntimeMarshallingAttribute" />
   </ItemGroup>
 
-  <!-- The license texts of what's in the game, on publish -->
   <Import Project="$(MSBuildThisFileDirectory)Licenses.targets" />
 
-  <!-- Icon, Windows manifest, and the platform's app format on publish -->
   <Import Project="$(MSBuildThisFileDirectory)Packaging/Packaging.targets" />
 
 </Project>

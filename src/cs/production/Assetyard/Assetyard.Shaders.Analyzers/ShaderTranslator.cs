@@ -8,10 +8,6 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace bottlenoselabs.Assetyard.Shaders.Analyzers;
 
-/// <summary>
-///     Translates a shader in C# to HLSL: its uniforms, the structs and functions that its stages use, and the stages. This part is for
-///     what's declared; the other part is for the code in functions.
-/// </summary>
 internal sealed partial class ShaderTranslator
 {
     private const string LibraryNamespace = "bottlenoselabs.Assetyard.Shaders";
@@ -28,7 +24,6 @@ internal sealed partial class ShaderTranslator
     private const string StorageTextureType = "Texture2D<float4>";
     private const string WritableTextureType = "RWTexture2D<float4>";
 
-    // Without it, Vulkan would only take textures with 4 floats for each pixel. Textures that are only written can have any format then
     private const string WritableTextureAttribute = "[[vk::image_format(\"unknown\")]]";
     private const int RegisterSize = 16;
     private const int MaximumThreadsPerGroup = 1024;
@@ -36,7 +31,6 @@ internal sealed partial class ShaderTranslator
     private readonly CSharpCompilation _compilation;
     private readonly INamedTypeSymbol _shader;
 
-    // Each part of the HLSL, in the order it's needed
     private readonly StringBuilder _uniforms = new();
     private readonly StringBuilder _resources = new();
     private readonly StringBuilder _structs = new();
@@ -48,15 +42,12 @@ internal sealed partial class ShaderTranslator
     private readonly HashSet<string> _usedGlobalNames = new(StringComparer.Ordinal);
     private readonly Dictionary<ISymbol, ShaderStage> _uniformStages = new(SymbolEqualityComparer.Default);
 
-    // The textures and storage buffers in the shader's constructor
     private readonly Dictionary<ISymbol, ShaderStage> _resourceStages = new(SymbolEqualityComparer.Default);
     private readonly HashSet<ISymbol> _usedResources = new(SymbolEqualityComparer.Default);
 
-    // The functions that read and write storage buffers, and write textures
     private readonly HashSet<string> _storageFunctions = new(StringComparer.Ordinal);
     private readonly HashSet<ISymbol> _structsWithSemantics = new(SymbolEqualityComparer.Default);
 
-    // What FragmentMain returns, when that's more than a color
     private readonly HashSet<ISymbol> _fragmentOutputs = new(SymbolEqualityComparer.Default);
     private readonly HashSet<ISymbol> _structsInProgress = new(SymbolEqualityComparer.Default);
     private readonly Queue<IMethodSymbol> _pendingMethods = new();
@@ -64,7 +55,6 @@ internal sealed partial class ShaderTranslator
     private readonly List<(DiagnosticDescriptor Descriptor, Location Location, string Message)> _errors = [];
     private readonly List<IOperation> _bodies = [];
 
-    // What each function uses, with where
     private readonly Dictionary<IMethodSymbol, List<(ISymbol Symbol, Location Location)>> _uses = new(SymbolEqualityComparer.Default);
 
     private ShaderTranslator(CSharpCompilation compilation, INamedTypeSymbol shader)
@@ -73,9 +63,6 @@ internal sealed partial class ShaderTranslator
         _shader = shader;
     }
 
-    /// <summary>
-    ///     Gets the classes in a file that are shaders.
-    /// </summary>
     public static IReadOnlyList<INamedTypeSymbol> FindShaders(SemanticModel model, CancellationToken cancellationToken)
     {
         return model.SyntaxTree.GetRoot(cancellationToken)
@@ -87,9 +74,6 @@ internal sealed partial class ShaderTranslator
             .ToList();
     }
 
-    /// <summary>
-    ///     Translates a shader, as far as that's possible: the result says what isn't.
-    /// </summary>
     public static ShaderTranslation Translate(
         CSharpCompilation compilation,
         INamedTypeSymbol shader,
@@ -116,7 +100,6 @@ internal sealed partial class ShaderTranslator
         return new ShaderException(descriptor, symbol.Locations.FirstOrDefault(location => location.IsInSource) ?? symbol.Locations[0], message);
     }
 
-    // Goes on after an error, to find those of other functions too
     private void Try(Action action)
     {
         try
@@ -125,7 +108,6 @@ internal sealed partial class ShaderTranslator
         }
         catch (ShaderException exception)
         {
-            // Two functions can use the same struct that has something wrong in it
             var error = (exception.Descriptor, exception.Location, exception.Message);
             if (!_errors.Contains(error))
             {
@@ -162,7 +144,6 @@ internal sealed partial class ShaderTranslator
             Try(() => throw Error(Diagnostics.ComputeWithOtherStages, computeMain, "a compute shader has no other stages: put ComputeMain in a file of its own"));
         }
 
-        // They have their names in HLSL, whatever else there is
         foreach (var (stage, _) in entryPoints)
         {
             _usedGlobalNames.Add($"{stage}Main");
@@ -199,7 +180,6 @@ internal sealed partial class ShaderTranslator
         return new ShaderTranslation(hlsl.ToString(), _errors, [.. entryPoints.Select(entryPoint => entryPoint.Method)], _bodies);
     }
 
-    // What the game gives to the shader: the parameters of its constructor
     private void AddResources()
     {
         if (_shader.InstanceConstructors.Length != 1)
@@ -248,7 +228,6 @@ internal sealed partial class ShaderTranslator
 
     private ShaderStage GetResourceStage(ITypeSymbol type)
     {
-        // A compute shader has no other stages
         if (IsWritable(type) || _shader.GetMembers("ComputeMain").Length > 0)
         {
             return ShaderStage.Compute;
@@ -257,15 +236,11 @@ internal sealed partial class ShaderTranslator
         return IsTexture(type) || IsStorageTexture(type) ? ShaderStage.Fragment : ShaderStage.Vertex;
     }
 
-    // SDL has the fragment stage's textures in space2, each with the sampler that has the same number. What the vertex or compute stage reads
-    // is in space0, and what the compute stage changes in space1. The game has slots from 0 for each kind. SDL_shadercross takes the first
-    // textures for those with a sampler, so they're before the others
     private void AddResourceDeclarations()
     {
         var parameters = _shader.InstanceConstructors.SelectMany(constructor => constructor.Parameters).Where(_resourceStages.ContainsKey);
         foreach (var parameter in parameters.OrderBy(parameter => IsStorageTexture(parameter.Type)))
         {
-            // Its register can be that of a storage buffer
             if (_resourceStages[parameter] == ShaderStage.Compute && !_usedResources.Contains(parameter))
             {
                 continue;
@@ -296,8 +271,6 @@ internal sealed partial class ShaderTranslator
         }
     }
 
-    // Textures with a sampler, those without one, and storage buffers share their registers in this order. In a compute shader, SDL only knows
-    // of those of each kind up to the last one that the shader uses
     private int GetFirstRegister(IParameterSymbol resource)
     {
         var stage = _resourceStages[resource];
@@ -320,13 +293,11 @@ internal sealed partial class ShaderTranslator
         return IsStorageTexture(type) ? 1 : 0;
     }
 
-    // Those of the same kind, by their slot. All textures with a sampler are one kind
     private List<IParameterSymbol> GetResources(ITypeSymbol type)
     {
         return _shader.InstanceConstructors[0].Parameters.Where(parameter => IsResource(parameter.Type) && (parameter.Type.Name == type.Name || (IsTexture(parameter.Type) && IsTexture(type)))).ToList();
     }
 
-    // A cbuffer with the same layout as the C# struct, whatever that is: packoffset says where each field is
     private void AddUniforms(
         IParameterSymbol parameter,
         ShaderStage stage,
@@ -352,7 +323,6 @@ internal sealed partial class ShaderTranslator
         _uniforms.Append("};\n\n");
     }
 
-    // Where SDL has them
     private static int GetUniformSpace(ShaderStage stage)
     {
         return stage switch
@@ -386,7 +356,6 @@ internal sealed partial class ShaderTranslator
                     $"{symbol.Name} is a matrix at byte {offset}, and GPUs need those at a multiple of {RegisterSize} bytes: put matrices first");
             }
 
-            // .NET has a matrix's rows one after the other in memory
             _uniforms.Append($"    row_major {hlslType} {name} : packoffset(c{offset / RegisterSize});\n");
             return;
         }
@@ -481,7 +450,6 @@ internal sealed partial class ShaderTranslator
             throw Error(Diagnostics.MainFunctionParameters, method, "ComputeMain takes [ThreadId], which is a uint or a UInt2, or nothing");
         }
 
-        // Each row would have the same numbers
         if (method.Parameters.Any(parameter => GetBuiltInType(parameter.Type) == "uint") && GetThreadsPerGroup(method).Y > 1)
         {
             throw Error(Diagnostics.MainFunctionParameters, method, "with rows of threads in a group, [ThreadId] is a UInt2");
@@ -597,19 +565,16 @@ internal sealed partial class ShaderTranslator
         }
 
         var signature = $"{GetTypeName(method.ReturnType, method)} {_globalNames[method]}({string.Join(", ", parameters)})";
-        // HLSL needs a function before what calls it
         _prototypes.Append(signature).Append(";\n");
         AddFunctionBody(method, signature);
     }
 
-    // Goes through everything a stage calls: for uniforms of the other stage, and for functions that call themselves
     private void CheckUses(
         ShaderStage stage,
         IMethodSymbol method,
         HashSet<ISymbol> callers,
         HashSet<ISymbol> checkedMethods)
     {
-        // A function with an error may not have been read
         if (!_uses.TryGetValue(method, out var uses) || !checkedMethods.Add(method))
         {
             return;
@@ -658,7 +623,6 @@ internal sealed partial class ShaderTranslator
         callers.Remove(method);
     }
 
-    // In the order they're in memory. The fields of properties and of a record struct's parameters have those as their symbol
     private static List<(ISymbol Symbol, ITypeSymbol Type)> GetFields(ITypeSymbol type, ISymbol usedBy)
     {
         if (!IsStruct(type))
@@ -739,7 +703,6 @@ internal sealed partial class ShaderTranslator
         return IsWritableStorageBuffer(type) ? "RWByteAddressBuffer" : "ByteAddressBuffer";
     }
 
-    // One that can be written too
     private static bool IsStorageBuffer(ITypeSymbol? type)
     {
         return IsLibraryType(type, StorageBufferClass) || IsWritableStorageBuffer(type);
@@ -750,7 +713,6 @@ internal sealed partial class ShaderTranslator
         return IsLibraryType(type, WritableStorageBufferClass);
     }
 
-    // One with a sampler
     private static bool IsTexture(ITypeSymbol? type)
     {
         return IsLibraryType(type, TextureClass) || IsTextureArray(type) || IsLibraryType(type, TextureCubeClass);
@@ -761,13 +723,11 @@ internal sealed partial class ShaderTranslator
         return IsLibraryType(type, TextureArrayClass);
     }
 
-    // The classes have the same names as in HLSL
     private static string GetTextureType(ITypeSymbol type)
     {
         return $"{type.Name}<float4>";
     }
 
-    // One without a sampler, that can only be read
     private static bool IsStorageTexture(ITypeSymbol? type)
     {
         return IsLibraryType(type, StorageTextureClass);
@@ -820,7 +780,6 @@ internal sealed partial class ShaderTranslator
 
     private string GetStructWithSemantics(ITypeSymbol type, ISymbol usedBy)
     {
-        // Stages come before functions, so a struct isn't written yet when it's the first time that it needs them
         if (_structsWithSemantics.Add(type) && _globalNames.ContainsKey(type))
         {
             throw Error(Diagnostics.StageField, usedBy, $"{type.Name} is also in another struct of a stage");
@@ -860,7 +819,6 @@ internal sealed partial class ShaderTranslator
             throw Error(Diagnostics.UnsupportedStruct, type, "a struct in a shader needs fields");
         }
 
-        // First the structs in it, which HLSL needs before this one
         var fieldTypes = fields.Select(field => GetTypeName(field.Type, field.Symbol)).ToList();
         var name = GetGlobalName(type, type.Name);
         _structs.Append($"struct {name}\n{{\n");
@@ -884,7 +842,6 @@ internal sealed partial class ShaderTranslator
                 }
 
                 semantic = isPosition ? " : SV_Position" : $" : TEXCOORD{texCoord++}";
-                // Whole numbers can't be mixed between the corners of a triangle
                 interpolation = fieldTypes[i] is "int" or "uint" or "uint2" or "uint4" ? "nointerpolation " : string.Empty;
             }
 
@@ -897,7 +854,6 @@ internal sealed partial class ShaderTranslator
         }
 
         _structs.Append("};\n\n");
-        // HLSL has no expression that makes a struct, so there's a function that does
         _structs.Append($"{name} {GetCreatorName(name)}({string.Join(", ", fields.Select((field, i) => $"{fieldTypes[i]} {GetFieldName(field.Symbol)}"))})\n{{\n");
         _structs.Append($"    {name} result;\n");
         foreach (var field in fields)
@@ -909,15 +865,12 @@ internal sealed partial class ShaderTranslator
         return name;
     }
 
-    // The function that reads a type from a storage buffer. It reads each field from where C# has it: a StructuredBuffer would have padding
-    // that C# doesn't, and not the same for each GPU API
     private string GetLoader(
         ITypeSymbol type,
         ISymbol usedBy,
         string bufferType)
     {
         var typeName = GetTypeName(type, usedBy);
-        // HLSL has functions with the same name for both types of buffers
         var name = $"Load_{typeName}";
         if (!_storageFunctions.Add($"{name}({bufferType})"))
         {
@@ -942,12 +895,10 @@ internal sealed partial class ShaderTranslator
             code.Append("    return result;\n");
         }
 
-        // After those of its fields, which HLSL needs before this one
         _structs.Append(code).Append("}\n\n");
         return name;
     }
 
-    // The function that writes a type to a storage buffer, as GetLoader's reads it
     private string GetStorer(ITypeSymbol type, ISymbol usedBy)
     {
         var typeName = GetTypeName(type, usedBy);
@@ -976,7 +927,6 @@ internal sealed partial class ShaderTranslator
         return name;
     }
 
-    // A function, as HLSL gives a value to both sides of an assignment in another order than C# does for arguments
     private string GetTextureWriter()
     {
         const string name = "Store_Pixel";
@@ -996,7 +946,6 @@ internal sealed partial class ShaderTranslator
             "float2" or "uint2" => "    buffer_.Store2(address, asuint(value));\n",
             "float3" => "    buffer_.Store3(address, asuint(value));\n",
             "float4" or "uint4" => "    buffer_.Store4(address, asuint(value));\n",
-            // .NET has a matrix's rows one after the other in memory
             _ => string.Concat(Enumerable.Range(0, 4).Select(row => $"    buffer_.Store4(address + {row * 16}u, asuint(value[{row}]));\n"))
         };
     }
@@ -1013,12 +962,10 @@ internal sealed partial class ShaderTranslator
             "float2" => "asfloat(buffer_.Load2(address))",
             "float3" => "asfloat(buffer_.Load3(address))",
             "float4" => "asfloat(buffer_.Load4(address))",
-            // .NET has a matrix's rows one after the other in memory
             _ => "float4x4(asfloat(buffer_.Load4(address)), asfloat(buffer_.Load4(address + 16u)), asfloat(buffer_.Load4(address + 32u)), asfloat(buffer_.Load4(address + 48u)))"
         };
     }
 
-    // All that can be in one has a size and alignment of 4 bytes or a multiple, so C# has no padding between fields
     private int GetStorageSize(ITypeSymbol type, ISymbol usedBy)
     {
         if (type.SpecialType == SpecialType.System_Boolean)
@@ -1026,7 +973,6 @@ internal sealed partial class ShaderTranslator
             throw Error(Diagnostics.StorageType, usedBy, "a bool can't be in a storage buffer: use a uint");
         }
 
-        // It also finds structs without fields, or with themselves in it
         GetTypeName(type, usedBy);
         return GetBuiltInType(type) != null ? GetSize(type) : GetFields(type, usedBy).Sum(field => GetStorageSize(field.Type, field.Symbol));
     }
@@ -1041,7 +987,6 @@ internal sealed partial class ShaderTranslator
         return $"Create_{structName}";
     }
 
-    // Two classes can have functions with the same name, and HLSL has no classes to keep them apart
     private string GetGlobalName(ISymbol symbol, string name)
     {
         if (_globalNames.TryGetValue(symbol, out var globalName))

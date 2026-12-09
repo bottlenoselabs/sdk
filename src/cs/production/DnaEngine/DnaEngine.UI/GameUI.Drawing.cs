@@ -9,7 +9,6 @@ using static bottlenoselabs.SDL.Interop;
 
 namespace bottlenoselabs.DnaEngine.UI;
 
-// Each box is two triangles, and each panel draws its boxes, a batch for each image in a row, then its texts over them
 public sealed partial class GameUI
 {
     private readonly List<int> _drawOrder = [];
@@ -26,11 +25,6 @@ public sealed partial class GameUI
     private int _vertexCapacity;
     private bool _isUploaded;
 
-    /// <summary>
-    ///     Ends the frame, and attempts to copy its panels to the GPU, before the render pass.
-    /// </summary>
-    /// <param name="commandBuffer">The command buffer of the frame.</param>
-    /// <returns><c>true</c> if the panels can be drawn; otherwise, <c>false</c>.</returns>
     public bool TryUpload(GpuCommandBuffer commandBuffer)
     {
         ArgumentNullException.ThrowIfNull(commandBuffer);
@@ -55,7 +49,6 @@ public sealed partial class GameUI
                 return false;
             }
 
-            // Cycled: the GPU can still be drawing the previous frame with what the buffers had
             var destination = MemoryMarshal.Cast<byte, UIVertex>(_transferBuffer!.MapAsSpan(true));
             _vertices.AsSpan(0, vertexCount).CopyTo(destination);
             _transferBuffer.Unmap();
@@ -67,13 +60,6 @@ public sealed partial class GameUI
         return _depthTestedTextRenderer!.TryUpload(commandBuffer) && _overlayTextRenderer!.TryUpload(commandBuffer);
     }
 
-    /// <summary>
-    ///     Draws the panels: those in the world that are hidden behind what's closer first, then the others in the order they were begun.
-    ///     Draw them after the world.
-    /// </summary>
-    /// <param name="renderPass">
-    ///     The render pass, of the window's texture, and of a depth texture in the format the user interface was created with, if it was.
-    /// </param>
     public void Draw(GpuRenderPass renderPass)
     {
         ArgumentNullException.ThrowIfNull(renderPass);
@@ -105,7 +91,6 @@ public sealed partial class GameUI
         }
     }
 
-    // The panels that are depth tested first, so what's over them isn't hidden by them
     private void SortPanels()
     {
         _drawOrder.Clear();
@@ -176,7 +161,6 @@ public sealed partial class GameUI
         }
     }
 
-    // The rectangle is bigger than the box by its glow, and a unit more for its smooth edge
     private void WriteVertices(
         in UIBox box,
         float opacity,
@@ -219,7 +203,6 @@ public sealed partial class GameUI
         _transferBuffer = null;
         _vertexBuffer = null;
 
-        // More than needed now, so that a bigger user interface doesn't make new buffers every time
         _vertexCapacity = Math.Max(vertexCount + (vertexCount / 2), 6 * 256);
         return _device.TryCreateDataBuffer<UIVertex>(_vertexCapacity, out _vertexBuffer, "UI vertices") &&
                _device.TryCreateUploadTransferBuffer(_vertexCapacity * Unsafe.SizeOf<UIVertex>(), out _transferBuffer);
@@ -270,7 +253,6 @@ public sealed partial class GameUI
         options.SetRenderTargetColor(colorFormat);
         options.SetVertexAttributes<UIVertex>();
         options.SetVertexBufferDescription<UIVertex>();
-        // Panels can be seen from behind, in 3D
         options.RasterizerState.CullMode = GpuGraphicsPipelineCullMode.None;
         if (depthFormat != GpuTextureFormat.Invalid)
         {
@@ -280,7 +262,6 @@ public sealed partial class GameUI
             options.DepthStencilState.CompareOp = GpuCompareOp.LessOrEqual;
         }
 
-        // The shader's colors are premultiplied by their alpha, so a border's edge blends into the fill without a dark seam
         var blendState = options.ColorRenderTargets[0].BlendState;
         blendState.IsEnabledBlend = true;
         blendState.SourceColorBlendFactor = GpuBlendFactor.One;
@@ -313,7 +294,6 @@ public sealed partial class GameUI
         return _device.TryCreateSampler(options, out _sampler);
     }
 
-    // Boxes without an image sample this, so they're drawn with the same shader
     private bool TryCreateWhiteTexture()
     {
         using var options = new GpuTextureOptions
@@ -332,7 +312,6 @@ public sealed partial class GameUI
             return false;
         }
 
-        // SDL keeps the buffer until the GPU has copied it
         using (transferBuffer)
         {
             if (!_device.TryCreateTexture(options, out _whiteTexture))
@@ -354,13 +333,11 @@ public sealed partial class GameUI
         }
     }
 
-    // The boxes of a panel in a row with the same image
     private readonly record struct UIBatch(
         GpuTexture Texture,
         int FirstVertex,
         int VertexCount);
 
-    // Makes the vertices at a box's rectangle's corners
     private readonly record struct UIBoxCorners(
         Vector2 Center,
         Vector2 HalfSize,
@@ -373,7 +350,6 @@ public sealed partial class GameUI
     {
         public UIVertex Create(Vector2 fromCenter)
         {
-            // Turned by the box's direction, for lines
             var turned = new Vector2(
                 (fromCenter.X * Direction.X) - (fromCenter.Y * Direction.Y),
                 (fromCenter.X * Direction.Y) + (fromCenter.Y * Direction.X));

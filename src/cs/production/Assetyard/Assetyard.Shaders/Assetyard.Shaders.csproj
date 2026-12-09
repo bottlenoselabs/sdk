@@ -1,7 +1,3 @@
-<!--
-  bottlenoselabs.Assetyard.Shaders: the library that shaders in C# use. Assetyard translates them to HLSL (Assetyard.Tool/ShaderTranslator.cs),
-  so nothing here runs on the GPU: [Hlsl] says what each function is in HLSL, and its body is for running a shader on the CPU, in tests.
--->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -11,9 +7,7 @@
     <IsPackable>true</IsPackable>
     <PackageDescription>Write shaders for SDL's GPU API in C#, with the vectors of System.Numerics. Assetyard (bottlenoselabs.Assetyard) translates them to HLSL and cooks them for Vulkan, Metal and Direct3D 12.</PackageDescription>
     <PackageTags>assets;game;shaders;HLSL;SPIR-V;MSL;DXIL;SDL</PackageTags>
-    <!-- This package's own readme, not the repository's -->
     <_UseRepositoryPackageReadme>false</_UseRepositoryPackageReadme>
-    <!-- The analyzers in build/CodeStyle/, which aren't for projects to reference -->
     <NoWarn>$(NoWarn);NU5100</NoWarn>
   </PropertyGroup>
 
@@ -22,7 +16,6 @@
     <None Include="build/bottlenoselabs.Assetyard.Shaders.props;build/bottlenoselabs.Assetyard.Shaders.targets" Pack="true" PackagePath="build/" />
   </ItemGroup>
 
-  <!-- The analyzers, which compilers load from the package's analyzers/ folder: built first, but not referenced -->
   <ItemGroup>
     <ProjectReference Include="../Assetyard.Shaders.Analyzers/Assetyard.Shaders.Analyzers.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>
@@ -35,8 +28,6 @@
     </ItemGroup>
   </Target>
 
-  <!-- The SDKs' code style rules and their fixes, which build/bottlenoselabs.Assetyard.Shaders.targets adds to shaders only. Built first, because
-       src/cs/Directory.Build.targets references them -->
   <Target Name="_PackCodeStyleAnalyzers" BeforeTargets="_GetPackageFiles">
     <MSBuild Projects="../../Sdks/Sdk.Analyzers/Sdk.Analyzers.csproj;../../Sdks/Sdk.Analyzers.CodeFixes/Sdk.Analyzers.CodeFixes.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
       <Output TaskParameter="TargetOutputs" ItemName="_CodeStyleAssembly" />

@@ -1,5 +1,3 @@
-<!-- bottlenoselabs.Sdk.GameApp from source, imported by path instead of <Project Sdk="bottlenoselabs.Sdk.GameApp">, so changes to the SDK
-     show up without packing it -->
 <Project>
 
   <Import Project="../../production/Sdks/Sdk.GameApp/Sdk/Sdk.props" />
@@ -17,8 +15,6 @@
     <_SdlTestDirectory>$(MSBuildThisFileDirectory)../../../../ext/SDL/test/</_SdlTestDirectory>
   </PropertyGroup>
 
-  <!-- These don't have to be cooked, so they're only copied. The WAV files have licenses of their own (see README.md), so they aren't in this
-       repository: they're copied from SDL's, a submodule, if it's there -->
   <ItemGroup>
     <Content Include="Images/*;Sounds/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="$(_SdlTestDirectory)sample.wav;$(_SdlTestDirectory)sword.wav" Condition="Exists('$(_SdlTestDirectory)')" Link="Sounds/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

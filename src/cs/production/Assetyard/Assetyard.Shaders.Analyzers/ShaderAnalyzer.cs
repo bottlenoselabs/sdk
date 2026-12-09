@@ -10,10 +10,6 @@ using Microsoft.CodeAnalysis.Text;
 
 namespace bottlenoselabs.Assetyard.Shaders.Analyzers;
 
-/// <summary>
-///     Checks the shaders in <c>.shader.cs</c> files: translates them, as Assetyard does to cook them, and reports what's wrong. Also warns
-///     about code that's hard to read, in all the functions that a shader uses.
-/// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class ShaderAnalyzer : DiagnosticAnalyzer
 {
@@ -21,10 +17,8 @@ public sealed class ShaderAnalyzer : DiagnosticAnalyzer
     private const string MaximumCalculationsOption = "assetyard_shader_max_calculations";
     private const int DefaultMaximumCalculations = 3;
 
-    /// <inheritdoc />
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => Diagnostics.All;
 
-    /// <inheritdoc />
     public override void Initialize(AnalysisContext context)
     {
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
@@ -78,7 +72,6 @@ public sealed class ShaderAnalyzer : DiagnosticAnalyzer
             : DefaultMaximumCalculations;
     }
 
-    // Not when the file has errors of C# itself: those come first, and the same code would have two
     private static void ReportError(
         SemanticModelAnalysisContext context,
         DiagnosticDescriptor descriptor,
@@ -87,7 +80,7 @@ public sealed class ShaderAnalyzer : DiagnosticAnalyzer
     {
         var model = location.SourceTree == context.SemanticModel.SyntaxTree || location.SourceTree == null
             ? context.SemanticModel
-#pragma warning disable RS1030 // The shader's functions can be in other files
+#pragma warning disable RS1030
             : context.SemanticModel.Compilation.GetSemanticModel(location.SourceTree);
 #pragma warning restore RS1030
         if (model.GetDiagnostics(cancellationToken: context.CancellationToken).All(diagnostic => diagnostic.Severity != DiagnosticSeverity.Error))

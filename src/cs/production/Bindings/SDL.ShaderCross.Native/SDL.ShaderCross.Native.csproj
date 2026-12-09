@@ -1,13 +1,3 @@
-<!--
-  Package bottlenoselabs.SDL.ShaderCross.Native: the native SDL_shadercross library for every platform, with the DirectXShaderCompiler
-  and SPIRV-Cross libraries it loads, at runtimes/<runtime identifier>/native/, for .NET apps that compile shaders while they run.
-  Load it with [LibraryImport("SDL3_shadercross")]. It depends on bottlenoselabs.SDL.Native for SDL itself, and loads it by the
-  same file name, so an app has one SDL.
-
-  Built by ext/build-shadercross.sh into lib/<runtime identifier>/SDL_shadercross/, next to the command line tool that Assetyard
-  carries; this package leaves out the tool and SDL. Like SDL.Native, runtime identifiers missing from lib/ are left out, and
-  RequireShaderCrossTools makes that an error, as releases do.
--->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -16,28 +6,21 @@
     <EnableDefaultItems>false</EnableDefaultItems>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <DebugType>none</DebugType>
-    <NoWarn>$(NoWarn);NU5128</NoWarn> <!-- No lib/ folder, on purpose: native libraries only -->
-    <!-- SDL_shadercross: zlib. SPIRV-Cross: Apache 2.0. DirectXShaderCompiler: LLVM's University of Illinois/NCSA license, with SPIRV-Tools
-         (Apache 2.0), SPIRV-Headers and DirectX-Headers (MIT) in it. All by others, so without this repository's license and copyright -->
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
     <PackageLicenseExpression>Zlib AND Apache-2.0 AND NCSA AND MIT</PackageLicenseExpression>
     <_UseRepositoryPackageLicense>false</_UseRepositoryPackageLicense>
     <Copyright />
     <PackageTags>SDL;SDL3;shaders;HLSL;SPIR-V;MSL;DXIL;shadercross;native</PackageTags>
-    <!-- This package's own readme, not the repository's -->
     <_UseRepositoryPackageReadme>false</_UseRepositoryPackageReadme>
     <_LibraryDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../../lib'))</_LibraryDirectory>
     <IsPackable>true</IsPackable>
     <PackageDescription>The native SDL_shadercross library for Windows, macOS and Linux (x64 and Arm64), with DirectXShaderCompiler and SPIRV-Cross: compile HLSL or SPIR-V shaders to SPIR-V, MSL and DXIL for SDL's GPU API while an app runs. Load it with [LibraryImport("SDL3_shadercross")]; SDL itself comes from bottlenoselabs.SDL.Native. Built from https://github.com/libsdl-org/SDL_shadercross by https://github.com/bottlenoselabs/sdk.</PackageDescription>
   </PropertyGroup>
 
-  <!-- SDL: the native library this one loads, by the same file name, so the package depends on it -->
   <ItemGroup>
     <ProjectReference Include="../SDL.Native/SDL.Native.csproj" />
   </ItemGroup>
 
-  <!-- Each runtime identifier it's packed for, and its library's file name. The same runtime identifiers as bottlenoselabs.SDL.Native,
-       so both packages' files end up in the same runtimes/<rid>/native/ folder of an app's build output, where SDL_shadercross finds
-       SDL next to itself -->
   <ItemGroup>
     <ShaderCrossNativeLibrary Include="win-x64" LibraryFileName="SDL3_shadercross.dll" />
     <ShaderCrossNativeLibrary Include="win-arm64" LibraryFileName="SDL3_shadercross.dll" />
@@ -51,7 +34,6 @@
     <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="README.md" />
   </ItemGroup>
 
-  <!-- Which runtime identifiers are built; in a target, because item conditions on file paths aren't allowed during evaluation -->
   <Target Name="_FindShaderCrossNativeLibraries">
     <ItemGroup>
       <_ShaderCrossNativeLibrary Include="@(ShaderCrossNativeLibrary->'$(_LibraryDirectory)/%(Identity)/SDL_shadercross/%(LibraryFileName)')" RuntimeIdentifier="%(Identity)" />
@@ -64,13 +46,10 @@
     <Error Condition=" '$(RequireShaderCrossTools)' == 'true' AND '@(_ShaderCrossNativeLibraryMissing)' != '' " Text="Missing SDL_shadercross libraries: @(_ShaderCrossNativeLibraryMissing->'%(RuntimeIdentifier)', ', '). Build each with ext/build-shadercross.sh &lt;runtime identifier&gt; on its operating system." />
     <Message Condition=" '@(_ShaderCrossNativeLibraryMissing)' != '' " Importance="high" Text="$(MSBuildProjectName): packing without @(_ShaderCrossNativeLibraryMissing->'%(RuntimeIdentifier)', ', '), which aren't built in lib/" />
     <ItemGroup>
-      <!-- Every library in each built folder, but not the command line tool, and not SDL: that's bottlenoselabs.SDL.Native's -->
       <_ShaderCrossNativeFile Include="$(_LibraryDirectory)/%(_ShaderCrossNativeLibraryFound.RuntimeIdentifier)/SDL_shadercross/*" RuntimeIdentifier="%(_ShaderCrossNativeLibraryFound.RuntimeIdentifier)" />
       <_ShaderCrossNativeFile Remove="@(_ShaderCrossNativeFile)" Condition=" '%(Filename)%(Extension)' == 'shadercross' OR '%(Filename)%(Extension)' == 'shadercross.exe' OR '%(Filename)%(Extension)' == 'SDL3.dll' OR '%(Filename)%(Extension)' == 'libSDL3.dylib' OR '%(Filename)%(Extension)' == 'libSDL3.so' " />
       <None Include="@(_ShaderCrossNativeFile)" Pack="true" PackagePath="runtimes/%(_ShaderCrossNativeFile.RuntimeIdentifier)/native/" />
     </ItemGroup>
-    <!-- The licenses, once, from the last runtime identifier that's built: Linux in releases, which has the most, because
-         DirectXShaderCompiler is built from source there -->
     <PropertyGroup>
       <_ShaderCrossLicensesDirectory Condition=" '@(_ShaderCrossNativeLibraryFound)' != '' ">$(_LibraryDirectory)/%(_ShaderCrossNativeLibraryFound.RuntimeIdentifier)/SDL_shadercross/licenses</_ShaderCrossLicensesDirectory>
     </PropertyGroup>

@@ -8,19 +8,8 @@ using Microsoft.Extensions.Logging;
 
 namespace Examples;
 
-/// <summary>
-///     Starts a game with the example that the command line says.
-/// </summary>
 internal static class ExampleProgram
 {
-    /// <summary>
-    ///     Runs a game until it ends.
-    /// </summary>
-    /// <param name="arguments">The command line: the name of the first example, or its number if there are no categories, and what's for that example.</param>
-    /// <param name="examples">All examples of the game.</param>
-    /// <param name="createGame">Creates the game, with the index of the first example and the arguments that are for it.</param>
-    /// <typeparam name="TGame">The game.</typeparam>
-    /// <returns>The process's exit code.</returns>
     public static int Run<TGame>(
         ImmutableArray<string> arguments,
         ImmutableArray<ExampleInfo<TGame>> examples,
@@ -41,7 +30,6 @@ internal static class ExampleProgram
         return game.ExitCode;
     }
 
-    // -1 if there's none
     private static int FindExample<TGame>(ImmutableArray<ExampleInfo<TGame>> examples, string nameOrNumber)
     {
         for (var i = 0; i < examples.Length; i++)

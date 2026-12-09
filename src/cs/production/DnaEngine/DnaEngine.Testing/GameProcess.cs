@@ -6,9 +6,6 @@ using System.Globalization;
 
 namespace bottlenoselabs.DnaEngine.Testing;
 
-/// <summary>
-///     Starts the process of a game, and keeps what it logs.
-/// </summary>
 internal sealed class GameProcess : IDisposable
 {
     private readonly Process _process;
@@ -39,7 +36,6 @@ internal sealed class GameProcess : IDisposable
         GameDriverOptions options,
         string pipeName)
     {
-        // A game that was built but not published can be just a .dll
         var isAssembly = Path.GetExtension(filePath).Equals(".dll", StringComparison.OrdinalIgnoreCase);
         var startInfo = new ProcessStartInfo(isAssembly ? "dotnet" : filePath)
         {
@@ -60,7 +56,6 @@ internal sealed class GameProcess : IDisposable
             startInfo.ArgumentList.Add(argument);
         }
 
-        // Only what the test asks for, and not what whoever runs the tests has for their own runs of games
         startInfo.Environment.Remove(ApplicationOptions.RecordInputVariable);
         startInfo.Environment.Remove(ApplicationOptions.ReplayInputVariable);
         foreach (var (name, value) in options.Environment)
@@ -96,9 +91,6 @@ internal sealed class GameProcess : IDisposable
         return gameProcess;
     }
 
-    /// <summary>
-    ///     Waits for the process to exit, and for the last of what it logs.
-    /// </summary>
     public bool WaitForExit(TimeSpan timeout)
     {
         if (!_process.WaitForExit(timeout))
@@ -106,7 +98,6 @@ internal sealed class GameProcess : IDisposable
             return false;
         }
 
-        // Only this waits for the output too. A process that the game started and left behind can hold it open, so not for long
         using var outputTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
         try
         {
@@ -114,7 +105,6 @@ internal sealed class GameProcess : IDisposable
         }
         catch (OperationCanceledException)
         {
-            // What's there is enough
         }
 
         return true;
@@ -128,7 +118,6 @@ internal sealed class GameProcess : IDisposable
         }
         catch (InvalidOperationException)
         {
-            // It just exited
         }
     }
 

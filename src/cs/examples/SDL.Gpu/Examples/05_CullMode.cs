@@ -1,15 +1,11 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from Examples/CullMode.c of SDL_gpu_examples: see README.md
 using System.Numerics;
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu.Examples;
 
-/// <summary>
-///     Draws two triangles whose vertices go around in opposite directions, with each way to leave out front or back faces.
-/// </summary>
 internal sealed class CullMode(Game game) : GpuExample(game)
 {
     private static readonly (GpuGraphicsPipelineFrontFace FrontFace, GpuGraphicsPipelineCullMode CullMode, string Name)[] Modes =
@@ -59,12 +55,10 @@ internal sealed class CullMode(Game game) : GpuExample(game)
 
         ReadOnlySpan<VertexPositionColor> vertices =
         [
-            // Counter-clockwise: bottom left, bottom right, top
             new(new Vector3(-1, -1, 0), Rgba8U.Red),
             new(new Vector3(1, -1, 0), Rgba8U.Lime),
             new(new Vector3(0, 1, 0), Rgba8U.Blue),
 
-            // Clockwise: top, bottom right, bottom left
             new(new Vector3(0, 1, 0), Rgba8U.Red),
             new(new Vector3(1, -1, 0), Rgba8U.Lime),
             new(new Vector3(-1, -1, 0), Rgba8U.Blue)
@@ -89,7 +83,6 @@ internal sealed class CullMode(Game game) : GpuExample(game)
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
-            // The window is minimized, for example: nothing to draw into this frame
             commandBuffer.Submit();
             return;
         }
@@ -104,7 +97,6 @@ internal sealed class CullMode(Game game) : GpuExample(game)
         renderPass.BindPipeline(_pipelines[_mode]);
         renderPass.BindVertexBuffer(_vertexBuffer);
 
-        // The counter-clockwise triangle in the left half of the window, and the clockwise one in the right half
         var viewport = new GpuViewport { Width = swapchainTexture.Width / 2f, Height = swapchainTexture.Height, MaxDepth = 1 };
         renderPass.SetViewport(viewport);
         renderPass.DrawPrimitives(3, 1, 0, 0);

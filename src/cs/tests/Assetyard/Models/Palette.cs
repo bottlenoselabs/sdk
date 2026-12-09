@@ -4,9 +4,6 @@
 using System.Numerics;
 using bottlenoselabs.Assetyard.Models3D.Blender;
 
-/// <summary>
-///     Colors that the model scripts share, with #:include.
-/// </summary>
 internal static class Palette
 {
     public static Material Wood { get; } = new("Wood", new Vector3(0.45f, 0.26f, 0.12f));

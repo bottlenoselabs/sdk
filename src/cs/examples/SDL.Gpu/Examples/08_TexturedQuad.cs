@@ -1,15 +1,11 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from Examples/TexturedQuad.c of SDL_gpu_examples: see README.md
 using System.Numerics;
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu.Examples;
 
-/// <summary>
-///     Draws an image on two triangles, with each kind of sampler.
-/// </summary>
 internal sealed class TexturedQuad(Game game) : GpuExample(game)
 {
     private readonly Samplers _samplers = new();
@@ -44,7 +40,6 @@ internal sealed class TexturedQuad(Game game) : GpuExample(game)
             return false;
         }
 
-        // Further than the texture goes, to see what the samplers do there
         ReadOnlySpan<VertexPositionTexture> vertices =
         [
             new(new Vector3(-1, 1, 0), new Vector2(0, 0)),
@@ -69,7 +64,6 @@ internal sealed class TexturedQuad(Game game) : GpuExample(game)
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
-            // The window is minimized, for example: nothing to draw into this frame
             commandBuffer.Submit();
             return;
         }

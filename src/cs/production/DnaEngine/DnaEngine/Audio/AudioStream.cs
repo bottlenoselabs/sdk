@@ -5,28 +5,14 @@ using System.Buffers;
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Sound that's played as it's put in, one after the other. It's changed into what the device wants, so it can be made of anything.
-///     Get one from <see cref="Application.TryOpenAudioStream" />, or several for one device from <see cref="AudioDevice.CreateStream" />.
-/// </summary>
-/// <remarks>
-///     <para>It can be used on any thread. It stops when it's disposed.</para>
-/// </remarks>
 [PublicAPI]
 public sealed unsafe class AudioStream : NativeHandleTyped<SDL_AudioStream>
 {
     private readonly AudioStreamCallback? _callback;
     private GCHandle _callbackHandle;
 
-    /// <summary>
-    ///     Gets what the sound that's put in is made of.
-    /// </summary>
     public AudioSpec Spec { get; }
 
-    /// <summary>
-    ///     Gets the number of bytes that were put in and aren't played yet. It's 0 when everything was sent to the device, which is a moment
-    ///     before it's heard.
-    /// </summary>
     public int QueuedSize
     {
         get
@@ -41,9 +27,6 @@ public sealed unsafe class AudioStream : NativeHandleTyped<SDL_AudioStream>
         }
     }
 
-    /// <summary>
-    ///     Gets or sets how loud it is. 1 doesn't change it, and 0 is silent.
-    /// </summary>
     public float Gain
     {
         get => SDL_GetAudioStreamGain(HandleTyped);
@@ -69,7 +52,6 @@ public sealed unsafe class AudioStream : NativeHandleTyped<SDL_AudioStream>
             return;
         }
 
-        // It also keeps the stream from the garbage collector while SDL can call it
         _callbackHandle = GCHandle.Alloc(this);
         var isSuccess = SDL_SetAudioStreamGetCallback(
             handle, new SDL_AudioStreamCallback(&OnNeeded), (void*)GCHandle.ToIntPtr(_callbackHandle));
@@ -79,10 +61,6 @@ public sealed unsafe class AudioStream : NativeHandleTyped<SDL_AudioStream>
         }
     }
 
-    /// <summary>
-    ///     Plays the device that the stream is for. One from <see cref="Application.TryOpenAudioStream" /> is paused until then.
-    /// </summary>
-    /// <exception cref="NativeFunctionFailedException">Native function failed.</exception>
     public void Resume()
     {
         if (!SDL_ResumeAudioStreamDevice(HandleTyped))
@@ -91,10 +69,6 @@ public sealed unsafe class AudioStream : NativeHandleTyped<SDL_AudioStream>
         }
     }
 
-    /// <summary>
-    ///     Pauses the device that the stream is for, with its other streams if it has any.
-    /// </summary>
-    /// <exception cref="NativeFunctionFailedException">Native function failed.</exception>
     public void Pause()
     {
         if (!SDL_PauseAudioStreamDevice(HandleTyped))
@@ -103,12 +77,6 @@ public sealed unsafe class AudioStream : NativeHandleTyped<SDL_AudioStream>
         }
     }
 
-    /// <summary>
-    ///     Puts sound at the end of what the stream has. It's copied.
-    /// </summary>
-    /// <param name="samples">The samples, in the format of <see cref="Spec" />, with one for each channel after the other.</param>
-    /// <typeparam name="T">The type of a sample, such as <see cref="float" />, or <see cref="byte" /> for the bytes of any format.</typeparam>
-    /// <exception cref="NativeFunctionFailedException">Native function failed, such as when a channel has fewer samples than another.</exception>
     public void Put<T>(ReadOnlySpan<T> samples)
         where T : unmanaged
     {
@@ -122,17 +90,6 @@ public sealed unsafe class AudioStream : NativeHandleTyped<SDL_AudioStream>
         }
     }
 
-    /// <summary>
-    ///     Puts sound at the end of what the stream has, from channels that are apart. It's copied.
-    /// </summary>
-    /// <param name="channels">
-    ///     The bytes of each channel's samples, in the format of <see cref="Spec" />. A channel that's empty is silent, and the others have the
-    ///     same size.
-    /// </param>
-    /// <exception cref="ArgumentException">
-    ///     There's another number of channels than the stream has, all are empty, or they have other sizes.
-    /// </exception>
-    /// <exception cref="NativeFunctionFailedException">Native function failed.</exception>
     public void PutChannels(params ReadOnlySpan<ReadOnlyMemory<byte>> channels)
     {
         if (channels.Length != Spec.ChannelsCount)
@@ -167,7 +124,6 @@ public sealed unsafe class AudioStream : NativeHandleTyped<SDL_AudioStream>
         {
             for (var i = 0; i < channels.Length; i++)
             {
-                // Without data the pointer is null, which is silence for SDL
                 pins[i] = channels[i].IsEmpty ? default : channels[i].Pin();
                 pointers[i] = pins[i].Pointer;
             }
@@ -186,11 +142,6 @@ public sealed unsafe class AudioStream : NativeHandleTyped<SDL_AudioStream>
         }
     }
 
-    /// <summary>
-    ///     Says that nothing comes after what was put in, at least for a moment. Without it, the stream can keep the last few samples until
-    ///     there are more, to get from one frequency to another.
-    /// </summary>
-    /// <exception cref="NativeFunctionFailedException">Native function failed.</exception>
     public void Flush()
     {
         if (!SDL_FlushAudioStream(HandleTyped))
@@ -199,10 +150,6 @@ public sealed unsafe class AudioStream : NativeHandleTyped<SDL_AudioStream>
         }
     }
 
-    /// <summary>
-    ///     Removes what was put in and isn't played yet.
-    /// </summary>
-    /// <exception cref="NativeFunctionFailedException">Native function failed.</exception>
     public void Clear()
     {
         if (!SDL_ClearAudioStream(HandleTyped))
@@ -211,10 +158,8 @@ public sealed unsafe class AudioStream : NativeHandleTyped<SDL_AudioStream>
         }
     }
 
-    /// <inheritdoc />
     protected override void Dispose(bool isDisposing)
     {
-        // After this SDL doesn't call the callback anymore
         SDL_DestroyAudioStream(HandleTyped);
         if (_callbackHandle.IsAllocated)
         {

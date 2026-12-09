@@ -3,35 +3,17 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Defines the blend modes used for rendering options.
-/// </summary>
 [PublicAPI]
 [Flags]
 public enum BlendMode
 {
-    /// <summary>
-    ///     No blending.
-    /// </summary>
     None = 0,
 
-    /// <summary>
-    ///     Alpha blending.
-    /// </summary>
     Alpha = 1 << 0,
 
-    /// <summary>
-    ///     Additive blending.
-    /// </summary>
     Add = 1 << 1,
 
-    /// <summary>
-    ///     Color modulate.
-    /// </summary>
     Modulate = 1 << 2,
 
-    /// <summary>
-    ///     Color multiply.
-    /// </summary>
     Multiply = 1 << 3
 }

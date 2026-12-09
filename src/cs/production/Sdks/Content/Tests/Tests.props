@@ -1,17 +1,11 @@
 <Project>
 
-  <!-- Imported by bottlenoselabs.Sdk.Tests before the project file; the project can override any of it -->
-
   <PropertyGroup>
-    <!-- xUnit v3 test projects are executables -->
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
-    <!-- CS1591: tests are named for what they check, and XML documentation would only repeat that. The documentation file itself stays on,
-         because the check for unnecessary usings needs it. CA2007 wants ConfigureAwait(false), which xUnit says not to use in tests -->
-    <NoWarn>$(NoWarn);CS1591;CA2007</NoWarn>
+    <NoWarn>$(NoWarn);CA2007</NoWarn>
   </PropertyGroup>
 
-  <!-- xUnit (https://xunit.net): every test project references it. Set `XunitPackageVersion` to use another version -->
   <PropertyGroup>
     <XunitPackageVersion>4.0.3</XunitPackageVersion>
   </PropertyGroup>

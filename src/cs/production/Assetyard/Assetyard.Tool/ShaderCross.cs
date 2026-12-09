@@ -3,9 +3,6 @@
 
 namespace bottlenoselabs.Assetyard;
 
-/// <summary>
-///     The SDL_shadercross command line tool, in shadercross/ next to Assetyard: each Assetyard package carries its platform's.
-/// </summary>
 internal sealed class ShaderCross
 {
     private ShaderCross(string path)
@@ -13,14 +10,8 @@ internal sealed class ShaderCross
         Path = path;
     }
 
-    /// <summary>
-    ///     Gets the full path of the tool.
-    /// </summary>
     public string Path { get; }
 
-    /// <summary>
-    ///     Finds the tool, or logs why it can't. The ASSETYARD_SHADERCROSS environment variable can point to another one.
-    /// </summary>
     public static ShaderCross? Find()
     {
         var fileName = OperatingSystem.IsWindows() ? "shadercross.exe" : "shadercross";
@@ -36,7 +27,6 @@ internal sealed class ShaderCross
             return null;
         }
 
-        // NuGet doesn't always keep the executable permission when it extracts a package
         if (!OperatingSystem.IsWindows())
         {
             var mode = File.GetUnixFileMode(path);
@@ -49,9 +39,6 @@ internal sealed class ShaderCross
         return new ShaderCross(path);
     }
 
-    /// <summary>
-    ///     Runs the tool, and returns whether it succeeded, and what it wrote to its error output.
-    /// </summary>
     public (bool IsSuccess, string Errors) Run(IEnumerable<string> arguments)
     {
         var (isSuccess, _, errors) = Tool.Run(Path, arguments);

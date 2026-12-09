@@ -3,53 +3,21 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Parameters for creating a shader.
-/// </summary>
 public abstract class GpuBaseShaderOptions : BaseOptions
 {
-    /// <summary>
-    ///     Gets or sets the data byte pointer of the shader's code.
-    /// </summary>
     public IntPtr DataPointer { get; set; }
 
-    /// <summary>
-    ///     Gets or sets the data byte size of the shader's code.
-    /// </summary>
     public int DataSize { get; set; }
 
-    /// <summary>
-    ///     Gets or sets the <see cref="GpuShaderFormats" /> of the shader.
-    /// </summary>
     public GpuShaderFormats Format { get; set; }
 
-    /// <summary>
-    ///     Gets or sets the function name of the shader's entry point.
-    /// </summary>
     public string? EntryPoint { get; set; }
 
-    /// <summary>
-    ///     Initializes a new instance of the <see cref="GpuBaseShaderOptions" /> class.
-    /// </summary>
-    /// <param name="allocator">
-    ///     The allocator to use for temporary interoperability allocations. If <c>null</c>, a
-    ///     <see cref="ArenaNativeAllocator" /> is used with a capacity of 1 KB.
-    /// </param>
     protected GpuBaseShaderOptions(INativeAllocator? allocator = null)
         : base(allocator)
     {
     }
 
-    /// <summary>
-    ///     Sets the properties of a <see cref="GpuBaseShaderOptions" /> instance using a specified loaded file path
-    ///     of a shader file.
-    /// </summary>
-    /// <param name="file">The loaded file of the shader.</param>
-    /// <returns>
-    ///     <c>true</c> if the options was successfully set using the <paramref name="file" />; otherwise,
-    ///     <c>false</c>.
-    /// </returns>
-    /// <exception cref="InvalidOperationException"><paramref name="file" /> has no data.</exception>
     public virtual bool TrySetFromFile(NativeFile file)
     {
         if (!file.HasData)
@@ -78,7 +46,6 @@ public abstract class GpuBaseShaderOptions : BaseOptions
         return true;
     }
 
-    /// <inheritdoc />
     protected override void OnReset()
     {
         DataPointer = IntPtr.Zero;
@@ -105,7 +72,6 @@ public abstract class GpuBaseShaderOptions : BaseOptions
 
     private static GpuShaderFormats? TryGetFormatSingleFromFileName(string fileName)
     {
-        // NOTE: Auto-detect the shader format from the file name for convenience
         if (fileName.EndsWith(".spv", StringComparison.InvariantCultureIgnoreCase))
         {
             return GpuShaderFormats.SPIRV;
@@ -131,7 +97,6 @@ public abstract class GpuBaseShaderOptions : BaseOptions
             return null;
         }
 
-        // NOTE: We want multiple driver / preferred formats to be checked before others.
         if ((format & GpuShaderFormats.SPIRV) != 0)
         {
             return GpuShaderFormats.SPIRV;

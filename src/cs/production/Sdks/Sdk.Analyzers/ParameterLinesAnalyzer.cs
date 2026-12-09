@@ -9,18 +9,11 @@ using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace bottlenoselabs.Sdk.Analyzers;
 
-/// <summary>
-///     Warns about declarations with many parameters that aren't each on their own line. Lambdas aren't declarations: they're part of a statement.
-/// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class ParameterLinesAnalyzer : DiagnosticAnalyzer
 {
-    /// <summary>
-    ///     The ID of the diagnostic.
-    /// </summary>
     public const string DiagnosticId = "BLSTYLE0001";
 
-    // The settings of JetBrains' formatter, so it and this analyzer agree
     private const string MaximumOption = "csharp_max_formal_parameters_on_line";
     private const string PrimaryConstructorMaximumOption = "csharp_max_primary_constructor_parameters_on_line";
     private const int DefaultMaximum = 2;
@@ -34,21 +27,15 @@ public sealed class ParameterLinesAnalyzer : DiagnosticAnalyzer
         isEnabledByDefault: true,
         helpLinkUri: "https://github.com/bottlenoselabs/sdk/blob/main/docs/reference.md#parameters-on-their-own-lines");
 
-    /// <inheritdoc />
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => [Descriptor];
 
-    /// <inheritdoc />
     public override void Initialize(AnalysisContext context)
     {
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
         context.EnableConcurrentExecution();
-        // Not for each parameter list: the compiler then leaves out partial methods that a source generator implements, such as for logging
         context.RegisterSyntaxTreeAction(Analyze);
     }
 
-    /// <summary>
-    ///     Gets whether a parameter is on another line than the parenthesis or comma before it.
-    /// </summary>
     internal static bool IsOnNewLine(ParameterSyntax parameter)
     {
         var separator = parameter.GetFirstToken().GetPreviousToken();
@@ -73,7 +60,6 @@ public sealed class ParameterLinesAnalyzer : DiagnosticAnalyzer
         }
     }
 
-    // What the declaration is called, or null when it isn't one
     private static SyntaxToken? GetName(SyntaxNode? declaration)
     {
         return declaration switch

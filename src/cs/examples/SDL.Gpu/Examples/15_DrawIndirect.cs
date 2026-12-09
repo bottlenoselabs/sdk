@@ -1,16 +1,12 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from Examples/DrawIndirect.c of SDL_gpu_examples: see README.md
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu.Examples;
 
-/// <summary>
-///     Draws a square and two triangles on top of it. How many vertices to draw is in a buffer on the GPU, and not in the code that draws.
-/// </summary>
 internal sealed class DrawIndirect(Game game) : GpuExample(game)
 {
     private GpuGraphicsShader? _vertexShader;
@@ -44,18 +40,15 @@ internal sealed class DrawIndirect(Game game) : GpuExample(game)
 
         ReadOnlySpan<VertexPositionColor> vertices =
         [
-            // The square, which covers the window
             new(new Vector3(-1, -1, 0), Rgba8U.Red),
             new(new Vector3(1, -1, 0), Rgba8U.Lime),
             new(new Vector3(1, 1, 0), Rgba8U.Blue),
             new(new Vector3(-1, 1, 0), Rgba8U.White),
 
-            // The triangle on the right
             new(new Vector3(1, -1, 0), Rgba8U.Lime),
             new(new Vector3(0, -1, 0), Rgba8U.Blue),
             new(new Vector3(0.5f, 1, 0), Rgba8U.Red),
 
-            // The triangle on the left
             new(new Vector3(-1, -1, 0), Rgba8U.Lime),
             new(new Vector3(0, -1, 0), Rgba8U.Blue),
             new(new Vector3(-0.5f, 1, 0), Rgba8U.Red)
@@ -80,7 +73,6 @@ internal sealed class DrawIndirect(Game game) : GpuExample(game)
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
-            // The window is minimized, for example: nothing to draw into this frame
             commandBuffer.Submit();
             return;
         }
@@ -96,7 +88,6 @@ internal sealed class DrawIndirect(Game game) : GpuExample(game)
         renderPass.BindVertexBuffer(_vertexBuffer);
         renderPass.BindIndexBuffer(_indexBuffer);
 
-        // The triangles come after the square in the buffer
         var trianglesOffset = Unsafe.SizeOf<GpuIndexedIndirectDrawCommand>();
         renderPass.DrawPrimitivesIndexedIndirect(_drawBuffer);
         renderPass.DrawPrimitivesIndirect(_drawBuffer, trianglesOffset, 2);
@@ -114,7 +105,6 @@ internal sealed class DrawIndirect(Game game) : GpuExample(game)
         _fragmentShader?.Dispose();
     }
 
-    // What's in the buffer, in this order
     private struct DrawCommands
     {
         public GpuIndexedIndirectDrawCommand Square;

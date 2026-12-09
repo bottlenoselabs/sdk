@@ -19,7 +19,6 @@ public sealed class PaddlesTests
         game.Step(6);
         game.KeyUp(KeyboardKey.W);
         game.Step();
-        // 520 pixels a second, for 6 frames of 1/60 s
         Assert.Equal(start - 52, GetLeftPaddle(game), tolerance: 0.1f);
 
         game.KeyDown(KeyboardKey.S);
@@ -31,7 +30,6 @@ public sealed class PaddlesTests
     public void TheComputerWinsWhenNobodyPlays()
     {
         using var game = Start();
-        // Out of the way
         game.KeyDown(KeyboardKey.S);
         game.StepUntil(() => game.SendCommand("score") == "0-7", AWholeGame);
 
@@ -46,7 +44,6 @@ public sealed class PaddlesTests
         game.StepUntil(
             () =>
             {
-                // Follows the ball, and hits it with a different part of the paddle each time
                 var ball = game.SendCommand("ball").Split(' ').Select(Parse).ToArray();
                 var target = ball[1] - 45 + (40 * MathF.Sin(ball[1]));
                 var distance = target - GetLeftPaddle(game);

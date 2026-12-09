@@ -5,21 +5,10 @@ using System.Buffers.Binary;
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Decompresses textures on the CPU, for GPUs that can't read their compressed formats, such as many phones'. They then get the
-///     uncompressed format with the same channels: four times as many bytes for BC7, and twice as many for BC4 and BC5.
-/// </summary>
-/// <remarks>
-///     <para>
-///         From the formats' specification: "BC4", "BC5" and "BC7" in Direct3D's documentation, which are "RGTC" and "BPTC" in Khronos' Data
-///         Format Specification. A block's bits are numbered from the lowest of its first byte.
-///     </para>
-/// </remarks>
 internal static class TextureDecoder
 {
     private const int BlockPixelCount = TextureFile.BlockSize * TextureFile.BlockSize;
 
-    // BC7's 8 modes, from mode 0
     private static readonly Bc7Mode[] Bc7Modes =
     [
         new(SubsetCount: 3, PartitionBits: 4, RotationBits: 0, IndexSelectionBits: 0, ColorBits: 4, AlphaBits: 0, PBits: Bc7PBits.EachEndpoint, IndexBits: 3, SecondIndexBits: 0),
@@ -36,21 +25,17 @@ internal static class TextureDecoder
     {
         None,
 
-        // A P-bit for each endpoint, as the lowest bit of each of its channels
         EachEndpoint,
 
-        // A P-bit for each subset, shared by its two endpoints
         EachSubset
     }
 
-    // How far from the first endpoint to the second each index is, in 64ths, by the number of bits of the index
     private static ReadOnlySpan<byte> Bc7Weights2 => [0, 21, 43, 64];
 
     private static ReadOnlySpan<byte> Bc7Weights3 => [0, 9, 18, 27, 37, 46, 55, 64];
 
     private static ReadOnlySpan<byte> Bc7Weights4 => [0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64];
 
-    // The subset of each pixel, from the top left, for each of the 64 partitions of the modes with 2 subsets
     private static ReadOnlySpan<byte> Bc7Partitions2 =>
     [
         0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1,
@@ -119,7 +104,6 @@ internal static class TextureDecoder
         0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1
     ];
 
-    // The same for the modes with 3 subsets
     private static ReadOnlySpan<byte> Bc7Partitions3 =>
     [
         0, 0, 1, 1, 0, 0, 1, 1, 0, 2, 2, 1, 2, 2, 2, 2,
@@ -188,8 +172,6 @@ internal static class TextureDecoder
         0, 1, 1, 1, 2, 0, 1, 1, 2, 2, 0, 1, 2, 2, 2, 0
     ];
 
-    // The anchor pixel of the second subset, for each partition of the modes with 2 subsets: its index has one bit less, the highest,
-    // which is 0. The first subset's is always the first pixel
     private static ReadOnlySpan<byte> Bc7Anchors2 =>
     [
         15, 15, 15, 15, 15, 15, 15, 15,
@@ -202,7 +184,6 @@ internal static class TextureDecoder
         15, 15, 15, 15, 15, 2, 2, 15
     ];
 
-    // The anchor pixels of the second and third subsets, for each partition of the modes with 3 subsets
     private static ReadOnlySpan<byte> Bc7Anchors3Second =>
     [
         3, 3, 15, 15, 8, 3, 15, 15,
@@ -227,10 +208,6 @@ internal static class TextureDecoder
         15, 15, 15, 15, 3, 15, 15, 8
     ];
 
-    /// <summary>
-    ///     Gets the uncompressed format that a format is decompressed to, with the same channels; or the same format, when it isn't
-    ///     compressed.
-    /// </summary>
     public static TextureFileFormat GetDecompressedFormat(TextureFileFormat format)
     {
         return format switch
@@ -243,14 +220,6 @@ internal static class TextureDecoder
         };
     }
 
-    /// <summary>
-    ///     Decompresses a level of a texture.
-    /// </summary>
-    /// <param name="format">The level's compressed format.</param>
-    /// <param name="width">The level's width in pixels.</param>
-    /// <param name="height">The level's height in pixels.</param>
-    /// <param name="blocks">The level's blocks.</param>
-    /// <param name="pixels">Where to write its pixels, in <see cref="GetDecompressedFormat" />, rows from the top.</param>
     public static void Decompress(
         TextureFileFormat format,
         int width,
@@ -275,10 +244,6 @@ internal static class TextureDecoder
         }
     }
 
-    /// <summary>
-    ///     Decompresses one block: 4 by 4 pixels, from the top left, with red, green, blue and alpha. BC4 has only red, and BC5 red and
-    ///     green: the others are 0, and alpha 255.
-    /// </summary>
     public static void DecompressBlock(
         TextureFileFormat format,
         ReadOnlySpan<byte> block,
@@ -305,7 +270,6 @@ internal static class TextureDecoder
         }
     }
 
-    // The pixels of the block that are in the level: blocks at the right and bottom edges can go past it
     private static void CopyBlock(
         ReadOnlySpan<byte> blockPixels,
         int channelCount,
@@ -337,7 +301,6 @@ internal static class TextureDecoder
         }
     }
 
-    // BC4: the two endpoints, a byte each, and an index of 3 bits for each pixel. Into the first channel of each pixel, which has 4
     private static void DecompressBc4(ReadOnlySpan<byte> block, Span<byte> pixels)
     {
         Span<byte> values = stackalloc byte[8];
@@ -347,7 +310,6 @@ internal static class TextureDecoder
         values[1] = (byte)second;
         if (first > second)
         {
-            // 6 values between them, in sevenths, rounded
             for (var i = 1; i <= 6; i++)
             {
                 values[i + 1] = (byte)((((7 - i) * first) + (i * second) + 3) / 7);
@@ -355,7 +317,6 @@ internal static class TextureDecoder
         }
         else
         {
-            // 4 values between them, in fifths, then black and white
             for (var i = 1; i <= 4; i++)
             {
                 values[i + 1] = (byte)((((5 - i) * first) + (i * second) + 2) / 5);
@@ -365,7 +326,6 @@ internal static class TextureDecoder
             values[7] = 255;
         }
 
-        // 48 bits of indices, from the third byte
         var indices = BinaryPrimitives.ReadUInt64LittleEndian(block) >> 16;
         for (var i = 0; i < BlockPixelCount; i++)
         {
@@ -377,14 +337,12 @@ internal static class TextureDecoder
     {
         var bits = new BitReader(BinaryPrimitives.ReadUInt128LittleEndian(block));
 
-        // The mode is the number of 0 bits before the first 1
         var modeNumber = 0;
         while (modeNumber < Bc7Modes.Length && bits.Read(1) == 0)
         {
             modeNumber++;
         }
 
-        // A block without a mode is reserved: transparent black
         if (modeNumber == Bc7Modes.Length)
         {
             pixels.Clear();
@@ -396,7 +354,6 @@ internal static class TextureDecoder
         var rotation = bits.Read(mode.RotationBits);
         var indexSelection = bits.Read(mode.IndexSelectionBits);
 
-        // Two endpoints for each subset, each with red, green, blue and alpha: all reds first, then all greens, blues and alphas
         var endpointCount = mode.SubsetCount * 2;
         Span<int> endpoints = stackalloc int[endpointCount * 4];
         for (var channel = 0; channel < 4; channel++)
@@ -411,7 +368,6 @@ internal static class TextureDecoder
         ReadPBits(ref bits, mode, endpoints);
         ExpandEndpoints(mode, endpoints);
 
-        // The indices of the pixels, then the second ones in modes 4 and 5
         Span<int> indices = stackalloc int[BlockPixelCount];
         Span<int> secondIndices = stackalloc int[BlockPixelCount];
         for (var i = 0; i < BlockPixelCount; i++)
@@ -441,7 +397,6 @@ internal static class TextureDecoder
             }
             else
             {
-                // Mode 4 with the index selection bit: colors use the second indices, and alpha the first
                 var isSwapped = indexSelection == 1;
                 var colorWeight = isSwapped ? GetWeight(mode.SecondIndexBits, secondIndices[i]) : GetWeight(mode.IndexBits, indices[i]);
                 var alphaWeight = isSwapped ? GetWeight(mode.IndexBits, indices[i]) : GetWeight(mode.SecondIndexBits, secondIndices[i]);
@@ -453,7 +408,6 @@ internal static class TextureDecoder
                 pixel[3] = Interpolate(first[3], second[3], alphaWeight);
             }
 
-            // Modes 4 and 5 can have stored alpha in another channel, and that channel in alpha
             if (rotation > 0)
             {
                 (pixel[rotation - 1], pixel[3]) = (pixel[3], pixel[rotation - 1]);
@@ -461,7 +415,6 @@ internal static class TextureDecoder
         }
     }
 
-    // A P-bit is the lowest bit of each channel of the endpoints that have it, below their stored bits
     private static void ReadPBits(
         ref BitReader bits,
         Bc7Mode mode,
@@ -476,7 +429,6 @@ internal static class TextureDecoder
         var pBit = 0;
         for (var endpoint = 0; endpoint < endpointCount; endpoint++)
         {
-            // A subset's shared bit is read with its first endpoint
             if (mode.PBits == Bc7PBits.EachEndpoint || endpoint % 2 == 0)
             {
                 pBit = bits.Read(1);
@@ -489,7 +441,6 @@ internal static class TextureDecoder
         }
     }
 
-    // From the endpoints' bits to bytes: their highest bits are repeated in the lowest. Without alpha bits, alpha is 255
     private static void ExpandEndpoints(Bc7Mode mode, Span<int> endpoints)
     {
         var pBitCount = mode.PBits == Bc7PBits.None ? 0 : 1;
@@ -554,7 +505,6 @@ internal static class TextureDecoder
         return (byte)((((64 - weight) * first) + (weight * second) + 32) >> 6);
     }
 
-    // The bits of a block, from the lowest
     private struct BitReader(UInt128 bits)
     {
         private UInt128 _bits = bits;
@@ -567,7 +517,6 @@ internal static class TextureDecoder
         }
     }
 
-    // A mode of BC7: its number of subsets, and the number of bits of each part of the block
     private sealed record Bc7Mode(
         int SubsetCount,
         int PartitionBits,

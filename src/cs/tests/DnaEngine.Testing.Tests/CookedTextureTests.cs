@@ -3,10 +3,6 @@
 
 namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
-/// <summary>
-///     Textures that Assetyard cooked: the GPU reads what the CPU decompresses, of every format and level, also when they're decompressed for
-///     GPUs that can't read them. CookedTextureCheck in the test game compares them.
-/// </summary>
 public sealed class CookedTextureTests
 {
     [Fact]

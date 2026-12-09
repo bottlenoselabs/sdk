@@ -1,16 +1,10 @@
 <Project>
 
-  <!-- This repository's own projects use Microsoft.NET.Sdk directly, so import the shared SDK content, not a wrapper -->
   <PropertyGroup>
     <_BottlenoseLabsSdkContentDirectoryPath>$(MSBuildThisFileDirectory)production/Sdks/Content</_BottlenoseLabsSdkContentDirectoryPath>
   </PropertyGroup>
   <Import Project="$(_BottlenoseLabsSdkContentDirectoryPath)/Sdk.props" />
 
-  <PropertyGroup>
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
-  </PropertyGroup>
-
-  <!-- Identity of this repository's packages. The SDKs set none of this for other projects -->
   <PropertyGroup>
     <Company>bottlenoselabs</Company>
     <Authors>bottlenoselabs</Authors>

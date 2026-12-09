@@ -5,9 +5,6 @@ using System.Numerics;
 
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf.Tests;
 
-/// <summary>
-///     Animating models, without a GPU: the vertices are moved here the way the vertex shader does it.
-/// </summary>
 public sealed class GltfPoseTests
 {
     private static readonly GltfTransform Rest = new(Vector3.Zero, Quaternion.Identity, Vector3.One);
@@ -27,7 +24,6 @@ public sealed class GltfPoseTests
     [Fact]
     public void StretchScalesTheWholeCharacter()
     {
-        // Halfway through, Worm.model.cs scales the skeleton by (0.8, 0.8, 1.5), where up is Z. Here it's Y
         var model = ReadWorm();
         var pose = new GltfPose(model);
         Assert.True(pose.TryBlend("Stretch", TimeSpan.FromSeconds(0.5), 1, true));
@@ -47,7 +43,6 @@ public sealed class GltfPoseTests
         var positions = GetPositions(model, pose);
         Assert.True(positions.Zip(model.Vertices, (position, vertex) => Vector3.Distance(position, vertex.Position)).Max() > 0.3f);
 
-        // Wiggle turns the bones around Blender's X, which is X here too: nothing moves sideways
         Assert.All(positions.Zip(model.Vertices), pair => Assert.Equal(pair.Second.Position.X, pair.First.X, 0.001f));
 
         Assert.True(pose.TryBlend("Wiggle", TimeSpan.FromSeconds(7.25), 1, true));
@@ -103,7 +98,6 @@ public sealed class GltfPoseTests
     [Fact]
     public void CubicSplinesFollowTheirTangents()
     {
-        // x = t cubed, from 0 to 2: at 0 it's 0 with a slope of 0, and at 2 it's 8 with a slope of 12
         var channel = CreateChannel(GltfProperty.Translation, GltfInterpolation.CubicSpline, [0, 2], [0, 0, 0, 12, 8, 0]);
         AssertClose(new Vector3(1, 0, 0), Move(Vector3.Zero, 1, 1, false, channel));
         AssertClose(new Vector3(3.375f, 0, 0), Move(Vector3.Zero, 1.5, 1, false, channel));
@@ -112,7 +106,6 @@ public sealed class GltfPoseTests
     [Fact]
     public void TurnsAroundTheShortWay()
     {
-        // The negative of a quaternion is the same rotation
         var channel = new GltfChannel(0, GltfProperty.Rotation, GltfInterpolation.Linear, [0, 1], [Quaternion.Identity.AsVector4(), -QuarterTurn.AsVector4()]);
         var expected = new Vector3(MathF.Cos(MathF.PI / 4), MathF.Sin(MathF.PI / 4), 0);
         AssertClose(expected, Move(Vector3.UnitX, 0.5, 1, false, channel));
@@ -130,7 +123,6 @@ public sealed class GltfPoseTests
     [Fact]
     public void ObjectsMoveWithTheirAnimatedParents()
     {
-        // The second node is 1 to the right of the first, which turns a quarter
         var turn = new GltfChannel(0, GltfProperty.Rotation, GltfInterpolation.Linear, [0], [QuarterTurn.AsVector4()]);
         var model = CreateModel(
             [new GltfNode(-1, Rest, null), new GltfNode(0, Rest with { Translation = Vector3.UnitX }, null)],
@@ -146,7 +138,6 @@ public sealed class GltfPoseTests
     [Fact]
     public void MorphTargetsChangeTheShape()
     {
-        // Jelly.model.cs leans by 0.25 of the height at rest, and squashes to half the height and 1.5 times the width in the Wobble animation
         var model = GltfReader.Read(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Models", "Jelly.glb")));
         Assert.Empty(model.Ignored);
         var pose = new GltfPose(model);
@@ -176,7 +167,6 @@ public sealed class GltfPoseTests
                         continue;
                     }
 
-                    // Up is Y here
                     var (x, y, z) = (vertex.Position.X, vertex.Position.Y, vertex.Position.Z);
                     AssertClose((new Vector3(x / 2, -(y + 0.5f) / 2, z / 2) * squash) + (new Vector3(y + 0.5f, 0, 0) * lean), offset.Position);
                 }
@@ -224,7 +214,6 @@ public sealed class GltfPoseTests
         return new GltfModel([], [], [], Vector3.Zero, Vector3.Zero, [], [], nodes, [.. Enumerable.Range(0, nodes.Length)], [joint], [], [animation], []);
     }
 
-    // Where a point of an object is at a time in an animation
     private static Vector3 Move(
         Vector3 position,
         double time,

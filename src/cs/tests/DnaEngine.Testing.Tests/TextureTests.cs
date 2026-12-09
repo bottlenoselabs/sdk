@@ -7,9 +7,6 @@ using bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
 namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
-/// <summary>
-///     Textures in C# shaders: the GPU reads and writes the same colors as the CPU, with each kind of sampler, and in the right slots.
-/// </summary>
 public sealed class TextureTests
 {
     [Fact]
@@ -51,7 +48,6 @@ public sealed class TextureTests
                 first,
                 newFirst,
                 CreateStorageTexture(6));
-            // Also the threads that have nothing to do
             for (var y = 0u; y < ComputeTextureUniforms.Height + 1; y++)
             {
                 for (var x = 0u; x < ComputeTextureUniforms.Width + 1; x++)
@@ -76,7 +72,6 @@ public sealed class TextureTests
             CreateStorageTexture(5)));
     }
 
-    // Both games draw with Textures.shader.cs
     private static void Compare(
         string argument,
         string shaderName,
@@ -97,7 +92,6 @@ public sealed class TextureTests
                 var texCoord = (new Vector2(x, y) + new Vector2(0.5f)) / size;
                 var color = shader.FragmentMain(new TexturesShader.Varyings { TexCoord = texCoord }) * 255;
                 var pixel = screenshot.GetPixel(x, y);
-                // GPUs mix colors with less precision
                 var difference = Vector4.Abs(color - new Vector4(pixel.R, pixel.G, pixel.B, pixel.A));
                 if (!Vector4.LessThanOrEqualAll(difference, new Vector4(2)))
                 {

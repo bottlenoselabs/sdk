@@ -1,7 +1,5 @@
 <Project>
 
-  <!-- Shared by every bottlenoselabs.Sdk* package project: each package is a wrapper MSBuild SDK plus a copy of the shared content -->
-
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
@@ -12,18 +10,15 @@
     <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <IncludeSymbols>false</IncludeSymbols>
-    <NoWarn>$(NoWarn);NU5128;NU5100;NU5110;NU5111</NoWarn> <!-- No lib/ folder, on purpose, also not for the analyzers; GameApp/Packaging/*.ps1 is run by the SDK, not by NuGet -->
+    <NoWarn>$(NoWarn);NU5128;NU5100;NU5110;NU5111</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Entry points that MSBuild finds by the package name: this project's own Sdk/ folder -->
     <None Include="$(MSBuildProjectDirectory)/Sdk/Sdk.props;$(MSBuildProjectDirectory)/Sdk/Sdk.targets" Pack="true" PackagePath="Sdk/" />
-    <!-- Shared content the entry points import -->
     <None Include="$(MSBuildThisFileDirectory)Content/**/*.props;$(MSBuildThisFileDirectory)Content/**/*.targets;$(MSBuildThisFileDirectory)Content/**/*.globalconfig;$(MSBuildThisFileDirectory)Content/**/*.manifest;$(MSBuildThisFileDirectory)Content/**/*.ps1;$(MSBuildThisFileDirectory)Content/**/*.sh;$(MSBuildThisFileDirectory)Content/**/DefaultIcon.png"
           Pack="true" PackagePath="content/" Visible="false" />
   </ItemGroup>
 
-  <!-- Our own analyzers, which CodeAnalysis.props adds to projects: built first, because src/cs/Directory.Build.targets references them -->
   <Target Name="_PackSdkAnalyzers" BeforeTargets="_GetPackageFiles">
     <MSBuild Projects="$(MSBuildThisFileDirectory)Sdk.Analyzers/Sdk.Analyzers.csproj;$(MSBuildThisFileDirectory)Sdk.Analyzers.CodeFixes/Sdk.Analyzers.CodeFixes.csproj"
              Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
@@ -34,13 +29,10 @@
     </ItemGroup>
   </Target>
 
-  <!-- The package's own version, for packages the SDK references implicitly (bottlenoselabs.DnaEngine and bottlenoselabs.DnaEngine.Editor for games): they're
-       released together with the same version. Written when packing, so the version given to `dotnet pack` is used -->
   <Target Name="_PackSdkVersionFile" BeforeTargets="_GetPackageFiles">
     <PropertyGroup>
       <_SdkVersionFilePath>$(IntermediateOutputPath)Version.props</_SdkVersionFilePath>
       <_SdkVersionFileContent><![CDATA[<Project>
-  <!-- Written by bottlenoselabs/sdk when packing this package -->
   <PropertyGroup>
     <BottlenoseLabsSdkVersion>$(PackageVersion)</BottlenoseLabsSdkVersion>
   </PropertyGroup>

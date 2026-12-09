@@ -13,19 +13,14 @@ using Microsoft.CodeAnalysis.Text;
 
 namespace bottlenoselabs.Sdk.Analyzers;
 
-/// <summary>
-///     Puts each parameter of a declaration on its own line. Changes only the spaces and line breaks before parameters.
-/// </summary>
 [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(ParameterLinesCodeFixProvider))]
 [Shared]
 public sealed class ParameterLinesCodeFixProvider : CodeFixProvider
 {
     private const string Title = "Put each parameter on its own line";
 
-    /// <inheritdoc />
     public override ImmutableArray<string> FixableDiagnosticIds => [ParameterLinesAnalyzer.DiagnosticId];
 
-    /// <inheritdoc />
     public override FixAllProvider GetFixAllProvider()
     {
         return FixAllProvider.Create(async (context, document, diagnostics) =>
@@ -34,7 +29,6 @@ public sealed class ParameterLinesCodeFixProvider : CodeFixProvider
         });
     }
 
-    /// <inheritdoc />
     public override Task RegisterCodeFixesAsync(CodeFixContext context)
     {
         var action = CodeAction.Create(Title, cancellationToken => FixAsync(context.Document, context.Diagnostics, cancellationToken), Title);
@@ -68,12 +62,10 @@ public sealed class ParameterLinesCodeFixProvider : CodeFixProvider
         var parameterIndentation = GetIndentation(declaration, text) + indentation;
         foreach (var parameter in list.Parameters)
         {
-            // Right after the parenthesis or comma, so a comment there stays with its parameter
             var start = parameter.GetFirstToken().GetPreviousToken().Span.End;
             var lineBreak = GetLineBreak(text);
             if (ParameterLinesAnalyzer.IsOnNewLine(parameter))
             {
-                // Only its indentation
                 start = text.Lines.GetLineFromPosition(parameter.SpanStart).Start;
                 lineBreak = string.Empty;
             }
@@ -83,7 +75,6 @@ public sealed class ParameterLinesCodeFixProvider : CodeFixProvider
         }
     }
 
-    // That of the line where the declaration starts, after its attributes
     private static string GetIndentation(SyntaxNode declaration, SourceText text)
     {
         var firstToken = declaration.ChildNodesAndTokens().First(child => !child.IsKind(SyntaxKind.AttributeList));
@@ -102,7 +93,6 @@ public sealed class ParameterLinesCodeFixProvider : CodeFixProvider
         return end - start;
     }
 
-    // The file's own
     private static string GetLineBreak(SourceText text)
     {
         var firstLine = text.Lines[0];

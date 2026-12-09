@@ -3,19 +3,10 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     The loggers of an application that has no logger factory of its own. They give what's <see cref="LogLevel.Information" /> and more
-///     severe, as Microsoft's logger factory does when it's not told otherwise, to the loggers of each provider: the log file's, if there's
-///     one, and the <see cref="LogHistory" />'s.
-/// </summary>
 internal sealed class EngineLoggerFactory(ImmutableArray<ILoggerProvider> providers) : ILoggerFactory
 {
-    /// <summary>
-    ///     The least severe of what's logged.
-    /// </summary>
     public const LogLevel MinimumLevel = LogLevel.Information;
 
-    /// <inheritdoc />
     public ILogger CreateLogger(string categoryName)
     {
         var loggers = ImmutableArray.CreateBuilder<ILogger>(providers.Length);
@@ -27,21 +18,16 @@ internal sealed class EngineLoggerFactory(ImmutableArray<ILoggerProvider> provid
         return new EngineLogger(loggers.MoveToImmutable());
     }
 
-    /// <inheritdoc />
     public void AddProvider(ILoggerProvider provider)
     {
-        // The application's, which has more than these, is given with ApplicationOptions.LoggerFactory instead
     }
 
-    /// <inheritdoc />
     public void Dispose()
     {
-        // The application closes the log file
     }
 
     private sealed class EngineLogger(ImmutableArray<ILogger> loggers) : ILogger
     {
-        // The message is made once, for all of them
         private static readonly Func<string, Exception?, string> MessageFormatter = static (message, _) => message;
 
         public IDisposable? BeginScope<TState>(TState state)

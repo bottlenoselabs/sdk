@@ -1,5 +1,3 @@
-// An app that compiles a shader while it runs, with the bottlenoselabs.DnaEngine.ShaderCross.Native package: HLSL to SPIR-V through
-// SDL_shadercross's C API. Checks the SPIR-V, and that the process loaded one SDL library: bottlenoselabs.DnaEngine.Native's.
 using System.Runtime.InteropServices;
 
 if (!Native.SDL_ShaderCross_Init())
@@ -18,7 +16,6 @@ if (code == IntPtr.Zero)
     return Fail("compiling HLSL to SPIR-V failed");
 }
 
-// Every SPIR-V module starts with this number
 var magic = (uint)Marshal.ReadInt32(code);
 Native.SDL_free(code);
 Native.SDL_ShaderCross_Quit();
@@ -33,7 +30,6 @@ var sdlLibraries = LoadedLibraries().Where(path => Path.GetFileName(path).Starts
 if (OperatingSystem.IsMacOS() || OperatingSystem.IsLinux())
 {
     Console.WriteLine($"SDL libraries loaded: {string.Join(", ", sdlLibraries)}");
-    // From the app's output: next to it once published, or in runtimes/<runtime identifier>/native/ in a build
     if (sdlLibraries.Count != 1 || !sdlLibraries[0].StartsWith(AppContext.BaseDirectory, StringComparison.Ordinal))
     {
         return Fail("the process should load exactly one SDL library, from the app's output");
@@ -49,7 +45,6 @@ static int Fail(string message)
     return 1;
 }
 
-// The full paths of the native libraries the process loaded
 static IEnumerable<string> LoadedLibraries()
 {
     if (OperatingSystem.IsLinux())

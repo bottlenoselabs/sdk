@@ -3,9 +3,6 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Represents a file using SDL.
-/// </summary>
 [PublicAPI]
 public unsafe class NativeFile : Poolable<NativeFile>
 {
@@ -15,34 +12,16 @@ public unsafe class NativeFile : Poolable<NativeFile>
 
     private bool _hasData;
 
-    /// <summary>
-    ///     Gets the <see cref="NativeFileSystem" /> instance associated with the file.
-    /// </summary>
     public NativeFileSystem FileSystem { get; }
 
-    /// <summary>
-    ///     Gets the file path of the file.
-    /// </summary>
     public string? FilePath => _filePath;
 
-    /// <summary>
-    ///     Gets a value indicating whether the file has loaded data.
-    /// </summary>
     public bool HasData => _dataPointer != IntPtr.Zero;
 
-    /// <summary>
-    ///     Gets the pointer to the loaded data of the file.
-    /// </summary>
     public IntPtr Data => _dataPointer;
 
-    /// <summary>
-    ///     Gets the size of the file's loaded  data.
-    /// </summary>
     public int Size => _dataSize;
 
-    /// <summary>
-    ///     Gets the bytes of the file's loaded data. Don't use them after the file is disposed.
-    /// </summary>
     public ReadOnlySpan<byte> Bytes => new((void*)_dataPointer, _dataSize);
 
     internal NativeFile(NativeFileSystem fileSystem)
@@ -61,7 +40,6 @@ public unsafe class NativeFile : Poolable<NativeFile>
         _hasData = true;
     }
 
-    /// <inheritdoc />
     protected override void Reset()
     {
         var hasData = Interlocked.CompareExchange(ref _hasData, true, false);

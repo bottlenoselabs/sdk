@@ -6,9 +6,6 @@ using System.Text.Json;
 
 namespace bottlenoselabs.Assetyard.Models3D.Blender;
 
-/// <summary>
-///     An object in a <see cref="Model" />: a <see cref="MeshObject" /> or a <see cref="SkeletonObject" />.
-/// </summary>
 public abstract class ModelObject
 {
     private protected ModelObject(Model model, string name)
@@ -17,29 +14,14 @@ public abstract class ModelObject
         Name = name;
     }
 
-    /// <summary>
-    ///     Gets the object's name, unique in its model. It's the name of its node in the .glb file.
-    /// </summary>
     public string Name { get; }
 
-    /// <summary>
-    ///     Gets or sets the position, relative to the parent. Z is up.
-    /// </summary>
     public Vector3 Position { get; set; }
 
-    /// <summary>
-    ///     Gets or sets the rotation, relative to the parent.
-    /// </summary>
     public Quaternion Rotation { get; set; } = Quaternion.Identity;
 
-    /// <summary>
-    ///     Gets or sets the scale, relative to the parent.
-    /// </summary>
     public Vector3 Scale { get; set; } = Vector3.One;
 
-    /// <summary>
-    ///     Gets or sets the object that this one moves with.
-    /// </summary>
     public ModelObject? Parent { get; set; }
 
     internal Model Model { get; }

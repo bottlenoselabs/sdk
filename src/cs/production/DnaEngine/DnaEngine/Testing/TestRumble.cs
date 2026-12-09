@@ -3,9 +3,6 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     How a test's gamepad rumbles, which SDL writes here. It has to stay where it is in memory while the gamepad is connected.
-/// </summary>
 internal unsafe struct TestRumble
 {
     public ushort LowFrequency;

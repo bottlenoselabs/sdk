@@ -6,37 +6,22 @@ using System.Text.Json;
 
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
-/// <summary>
-///     Reads the meshes, objects, materials, textures, skeletons, morph targets and animations of a .glb file: binary
-///     <see href="https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html">glTF 2.0</see>.
-/// </summary>
 internal sealed class GltfReader
 {
-    private const uint Magic = 0x46546C67; // "glTF"
-    private const uint ChunkJson = 0x4E4F534A; // "JSON"
-    private const uint ChunkBinary = 0x004E4942; // "BIN\0"
+    private const uint Magic = 0x46546C67;
+    private const uint ChunkJson = 0x4E4F534A;
+    private const uint ChunkBinary = 0x004E4942;
     private const int ModeTriangles = 4;
 
-    /// <summary>
-    ///     The extension of textures whose images Assetyard compressed, and those images' media type: <c>TextureFile.GltfExtension</c> and
-    ///     <c>TextureFile.GltfMediaType</c> in DNA Engine, which only has them internally.
-    /// </summary>
     public const string CookedTextureExtension = "DNAENGINE_texture";
 
     public const string CookedTextureMediaType = "image/vnd.dnaengine.texture";
 
-    /// <summary>
-    ///     The extension of primitives with levels of detail, which Assetyard makes: <c>ModelMeshes.LevelsOfDetailExtension</c>.
-    /// </summary>
     public const string LevelsOfDetailExtension = "DNAENGINE_lod";
 
-    // The extensions that a file can need: Assetyard's compressed textures, and its compressed meshes
     private static readonly HashSet<string> SupportedRequiredExtensions =
         [CookedTextureExtension, MeshDecoder.Extension, MeshDecoder.OlderExtension, "KHR_mesh_quantization"];
 
-    /// <summary>
-    ///     How to read a texture that doesn't say: smooth and repeating.
-    /// </summary>
     public static readonly GltfSampler DefaultSampler = new(
         GpuSamplerFilterMode.Linear,
         GpuSamplerFilterMode.Linear,
@@ -74,10 +59,6 @@ internal sealed class GltfReader
         _binary = binary;
     }
 
-    /// <summary>
-    ///     Reads a .glb file.
-    /// </summary>
-    /// <exception cref="InvalidDataException">The file isn't valid, or needs something that isn't supported.</exception>
     public static GltfModel Read(ReadOnlyMemory<byte> file)
     {
         try
@@ -89,7 +70,6 @@ internal sealed class GltfReader
         catch (Exception exception) when (exception is JsonException or KeyNotFoundException or InvalidOperationException or FormatException
                                               or ArgumentException or IndexOutOfRangeException or OverflowException)
         {
-            // JSON of the wrong shape, or numbers that point outside of the file
             throw new InvalidDataException($"The .glb file is damaged: {exception.Message}", exception);
         }
     }
@@ -199,7 +179,6 @@ internal sealed class GltfReader
             return ([], []);
         }
 
-        // The names aren't in the glTF standard, but most tools write them here
         var weights = GetFloats(node, "weights", count) ?? GetFloats(mesh, "weights", count) ?? new float[count];
         ImmutableArray<string> names = mesh.TryGetProperty("extras", out var extras) && extras.ValueKind == JsonValueKind.Object &&
                                        extras.TryGetProperty("targetNames", out var items) && items.GetArrayLength() == count
@@ -210,13 +189,11 @@ internal sealed class GltfReader
 
     private static Matrix4x4 GetMatrix(ReadOnlySpan<float> m)
     {
-        // glTF's matrices are for column vectors, and stored by column; .NET's are for row vectors, and stored by row: the same order
         return new Matrix4x4(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11], m[12], m[13], m[14], m[15]);
     }
 
     private GltfModel Read()
     {
-        // Such as compressed meshes: without the extension, the file can't be read correctly
         var unsupported = _root.TryGetProperty("extensionsRequired", out var extensions)
             ? extensions.EnumerateArray().Select(extension => extension.ToString()).Where(extension => !SupportedRequiredExtensions.Contains(extension)).ToList()
             : [];
@@ -284,7 +261,6 @@ internal sealed class GltfReader
             }
         }
 
-        // From the nodes without a parent to their children, and so on. Nodes in a loop all have a parent, so they're never reached
         var order = Enumerable.Range(0, nodes.Length).Where(i => parents[i] < 0).ToList();
         for (var i = 0; i < order.Count; i++)
         {
@@ -330,7 +306,6 @@ internal sealed class GltfReader
 
     private GpuModelMaterial ReadMaterial(JsonElement material)
     {
-        // Everything is optional, with glTF's defaults
         var surface = material.TryGetProperty("pbrMetallicRoughness", out var value) ? value : default;
         var hasSurface = surface.ValueKind == JsonValueKind.Object;
         var color = hasSurface ? GetFloats(surface, "baseColorFactor", 4) : null;
@@ -377,7 +352,6 @@ internal sealed class GltfReader
 
         if (use.TryGetProperty("extensions", out var extensions) && extensions.TryGetProperty("KHR_texture_transform", out _))
         {
-            // Without it, the texture would be in the wrong place or of the wrong size
             _ignored.Add("textures that are moved or scaled by their material");
             return null;
         }
@@ -385,7 +359,6 @@ internal sealed class GltfReader
         var texture = _root.GetProperty("textures")[use.GetProperty("index").GetInt32()];
         if (GetSource(texture) is not { } source)
         {
-            // The image is in another extension, such as for WebP
             _ignored.Add("textures that aren't PNG or JPEG");
             return null;
         }
@@ -394,7 +367,6 @@ internal sealed class GltfReader
         return new GltfTexture(ReadImage(source), sampler);
     }
 
-    // The texture's image: Assetyard's cooked texture, when it has one in its extension
     private static int? GetSource(JsonElement texture)
     {
         if (texture.TryGetProperty("extensions", out var extensions) &&
@@ -409,7 +381,6 @@ internal sealed class GltfReader
 
     private static GltfSampler ReadSampler(JsonElement sampler)
     {
-        // The numbers are OpenGL's
         var minification = GetInt(sampler, "minFilter", 9987);
         return new GltfSampler(
             GetInt(sampler, "magFilter", 9729) == 9728 ? GpuSamplerFilterMode.Nearest : GpuSamplerFilterMode.Linear,
@@ -430,7 +401,6 @@ internal sealed class GltfReader
         };
     }
 
-    // Only the images that a material uses
     private int ReadImage(int index)
     {
         if (_imageIndices.TryGetValue(index, out var result))
@@ -466,11 +436,8 @@ internal sealed class GltfReader
             var firstJoint = isSkinned ? GetFirstJointOfSkin(skin) : GetFirstJointOfNode(node);
             var jointCount = isSkinned ? _root.GetProperty("skins")[skin].GetProperty("joints").GetArrayLength() : 0;
 
-            // Bones move a mesh from how it was bound to them, whatever its own node says. At rest they usually haven't moved it, so all
-            // of them have the same matrix
             var transform = _joints[firstJoint].InverseBind * _matrices[_joints[firstJoint].Node];
 
-            // A mirrored object's faces turn around, so their indices do too. Objects with the same mesh share everything else
             var isMirrored = transform.GetDeterminant() < 0;
             var key = (meshIndex, primitiveIndex, isMirrored, jointCount);
             if (!_ranges.TryGetValue(key, out var range))
@@ -488,7 +455,6 @@ internal sealed class GltfReader
 
             if (range.Targets.Length > 0)
             {
-                // Objects with the same mesh can have other weights. The first offset is for vertices without morph targets
                 firstMorphVertex = _morphs.Count == 0 ? 1 : checked(_morphs[^1].FirstVertex + _morphs[^1].VertexCount);
                 _morphs.Add(new GltfMorph(node, firstMorphVertex, range.Targets));
                 morph = GetMorphAtRest(range.Targets, _nodes[node].MorphWeights);
@@ -508,7 +474,6 @@ internal sealed class GltfReader
             _min = Vector3.Min(_min, partMin);
             _max = Vector3.Max(_max, partMax);
 
-            // The errors are in the units of the mesh, and the transform scales it into the model
             var scale = GpuModelPart.GetLargestScale(transform);
             var material = GetInt(primitive, "material", -1);
             _parts.Add(new GpuModelPart(
@@ -558,7 +523,6 @@ internal sealed class GltfReader
         }
     }
 
-    // An object without bones has one joint: itself
     private int GetFirstJointOfNode(int node)
     {
         if (!_firstJoints.TryGetValue((-1, node), out var first))
@@ -615,7 +579,6 @@ internal sealed class GltfReader
                 "weights" => GltfProperty.MorphWeight,
                 _ => null
             };
-            // Others are for extensions
             if (property is { } known && target.TryGetProperty("node", out var node))
             {
                 channels.AddRange(ReadChannels(samplers[channel.GetProperty("sampler").GetInt32()], node.GetInt32(), known));
@@ -626,7 +589,6 @@ internal sealed class GltfReader
         return new GpuModelAnimation(GetName(animation), TimeSpan.FromSeconds(duration), channels.ToImmutable());
     }
 
-    // One, or with morph targets, one for each of them
     private List<GltfChannel> ReadChannels(
         JsonElement sampler,
         int node,
@@ -656,7 +618,6 @@ internal sealed class GltfReader
 
         if (property == GltfProperty.MorphWeight)
         {
-            // Each keyframe has the weights of all targets; with cubic splines, all of their tangents, then all weights, then all tangents
             return Enumerable.Range(0, targetCount).Select(target => new GltfChannel(
                 node,
                 property,
@@ -721,11 +682,9 @@ internal sealed class GltfReader
             throw new InvalidDataException($"The .glb file is damaged: a mesh of triangles has {indices.Length} indices.");
         }
 
-        // Faces without normals get vertices of their own below, which the levels of detail don't use
         var levels = normals == null ? [] : ReadLevelsOfDetail(primitive, count);
         if (normals == null)
         {
-            // Each face is flat, so faces can't share vertices
             vertices = [.. indices.Select(index => vertices[index])];
             targets = [.. targets.Select(target => indices.Select(index => target[index]).ToArray())];
             indices = GetOwnIndices(vertices.Length);
@@ -762,8 +721,6 @@ internal sealed class GltfReader
         return range;
     }
 
-    // All meshes are in the same buffers on the GPU, so their indices count from the first vertex of all. Changed in place and kept as
-    // they are: they can be large
     private void AddIndices(uint[] indices, bool isMirrored)
     {
         for (var i = 0; i < indices.Length; i += 3)
@@ -778,8 +735,6 @@ internal sealed class GltfReader
         _indexCount = checked(_indexCount + indices.Length);
     }
 
-    // The triangles of each level of detail that Assetyard made, over the primitive's vertices, and how far they are from its own, in
-    // the units of the mesh
     private List<(uint[] Indices, float Error)> ReadLevelsOfDetail(JsonElement primitive, int vertexCount)
     {
         var result = new List<(uint[] Indices, float Error)>();
@@ -805,7 +760,6 @@ internal sealed class GltfReader
         return result;
     }
 
-    // For triangles that don't share vertices
     private static uint[] GetOwnIndices(int count)
     {
         var result = new uint[count];
@@ -908,7 +862,6 @@ internal sealed class GltfReader
                 joints[j] = componentType == 5121 ? element[j] : BinaryPrimitives.ReadUInt16LittleEndian(element[(j * 2)..]);
                 if (joints[j] >= jointCount)
                 {
-                    // Checked here, because the GPU doesn't. Without a weight, it doesn't matter which one it is
                     joints[j] = weight[j] > 0
                         ? throw new InvalidDataException($"The .glb file is damaged: bone {joints[j]} of {jointCount}.")
                         : (ushort)0;
@@ -961,11 +914,9 @@ internal sealed class GltfReader
             5125 => BinaryPrimitives.ReadUInt32LittleEndian(element),
             _ => throw new InvalidDataException($"The .glb file is damaged: indices of type {componentType}.")
         };
-        // Checked here, because the GPU doesn't
         return index < vertexCount ? (int)index : throw new InvalidDataException($"The .glb file is damaged: vertex {index} of {vertexCount}.");
     }
 
-    // With an expected count, it can be sparse: 0 or other data, where only some elements are replaced, as morph targets often are
     private float[] ReadAccessor(
         int accessorIndex,
         out int size,
@@ -1067,7 +1018,6 @@ internal sealed class GltfReader
         };
     }
 
-    // The place is the accessor itself, or a part of a sparse one
     private (JsonElement Accessor, ReadOnlyMemory<byte> Data, int Stride, int Count) GetData(
         JsonElement accessor,
         JsonElement place,
@@ -1096,7 +1046,6 @@ internal sealed class GltfReader
             return GetBuffer(view);
         }
 
-        // Compressed, with its own buffer: the view's is where the bytes would be without compression, which has no bytes in the file
         if (!_decompressedViews.TryGetValue(index, out var bytes))
         {
             var count = compression.GetProperty("count").GetInt32();
@@ -1112,7 +1061,6 @@ internal sealed class GltfReader
         return bytes;
     }
 
-    // The bytes that a buffer view, or a compressed one's extension, points to
     private ReadOnlyMemory<byte> GetBuffer(JsonElement view)
     {
         var buffer = view.GetProperty("buffer").GetInt32();
@@ -1135,8 +1083,6 @@ internal sealed class GltfReader
         };
     }
 
-    // A part of a mesh, and where it is among all vertices and indices, with its levels of detail after it, with their errors in the
-    // units of the mesh. Objects with the same mesh share it
     private sealed record MeshRange(
         int FirstVertex,
         GpuModelVertex[] Vertices,

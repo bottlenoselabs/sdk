@@ -8,15 +8,11 @@ using static bottlenoselabs.SDL.Interop;
 
 namespace Examples.SDL.Gpu;
 
-/// <summary>
-///     Has the window and the GPU device, and the list of examples.
-/// </summary>
 internal sealed class Game(
     ApplicationOptions options,
     int firstExample,
     ImmutableArray<string> arguments) : ExampleGame<Game>(options, AllExamples, firstExample, arguments)
 {
-    // To add an example, add it here. The numbers are its place in SDL_gpu_examples
     public static readonly ImmutableArray<ExampleInfo<Game>> AllExamples =
     [
         new(string.Empty, 1, nameof(ClearScreen), game => new ClearScreen(game)),
@@ -56,14 +52,10 @@ internal sealed class Game(
         new(string.Empty, 35, nameof(UploadStride), game => new UploadStride(game))
     ];
 
-    /// <summary>
-    ///     Gets the GPU device, which the window belongs to.
-    /// </summary>
     public GpuDevice Device { get; private set; } = null!;
 
     protected override void OnStart()
     {
-        // It keeps its size, so the examples don't have to make new textures when it changes
         using var windowOptions = new WindowOptions
         {
             Title = "SDL GPU Examples",
@@ -84,7 +76,6 @@ internal sealed class Game(
 
     protected override void OnEvent(in SDL_Event e)
     {
-        // With two windows, closing one of them doesn't quit by itself
         if (e.type == (uint)SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED)
         {
             Exit();

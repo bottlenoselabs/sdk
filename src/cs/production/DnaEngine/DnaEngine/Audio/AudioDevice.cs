@@ -3,21 +3,11 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Something that plays sound, such as speakers, from <see cref="Application.TryOpenAudioDevice" />. It plays all of its streams at once.
-///     When someone plugs in headphones, it goes on with those if the system does.
-/// </summary>
-/// <remarks>
-///     <para>It can be used on any thread.</para>
-/// </remarks>
 [PublicAPI]
 public sealed unsafe class AudioDevice : Disposable
 {
     private readonly SDL_AudioDeviceID _id;
 
-    /// <summary>
-    ///     Gets or sets a value indicating whether the device is paused. Its streams stay as they are then.
-    /// </summary>
     public bool IsPaused
     {
         get => SDL_AudioDevicePaused(_id);
@@ -30,9 +20,6 @@ public sealed unsafe class AudioDevice : Disposable
         }
     }
 
-    /// <summary>
-    ///     Gets or sets how loud all streams are together. 1 doesn't change it, and 0 is silent.
-    /// </summary>
     public float Gain
     {
         get => SDL_GetAudioDeviceGain(_id);
@@ -50,18 +37,10 @@ public sealed unsafe class AudioDevice : Disposable
         _id = id;
     }
 
-    /// <summary>
-    ///     Creates a stream that the device plays. Sound is heard as soon as it's put in, unless the device is paused.
-    /// </summary>
-    /// <param name="spec">What the sound that's put in is made of.</param>
-    /// <param name="callback">Puts sound in when it's needed. Use <c>null</c> to only put it in from elsewhere.</param>
-    /// <returns>The stream. Dispose it before the device.</returns>
-    /// <exception cref="NativeFunctionFailedException">Native function failed.</exception>
     public AudioStream CreateStream(AudioSpec spec, AudioStreamCallback? callback = null)
     {
         ObjectDisposedException.ThrowIf(IsDisposed, this);
 
-        // The device sets what it wants itself
         var specNative = spec.ToNative();
         var handle = SDL_CreateAudioStream(&specNative, null);
         if (handle == null)
@@ -79,7 +58,6 @@ public sealed unsafe class AudioDevice : Disposable
         return stream;
     }
 
-    /// <inheritdoc />
     protected override void Dispose(bool isDisposing)
     {
         SDL_CloseAudioDevice(_id);

@@ -42,7 +42,6 @@ public sealed class GameDriverTests
         using var game = Games.StartTestGame(drawing);
         if (drawing != "surface")
         {
-            // A surface is there from the start
             Assert.Throws<InvalidOperationException>(() => game.TakeScreenshot());
         }
 
@@ -53,7 +52,6 @@ public sealed class GameDriverTests
         Assert.Equal(Blue, blue.GetPixel(0, 0));
         Assert.Equal(Blue, blue.GetPixel(blue.Width - 1, blue.Height - 1));
 
-        // Nothing changes until the next frame
         game.KeyDown(KeyboardKey.A);
         Assert.Equal(0, game.TakeScreenshot().CountDifferentPixels(blue));
         game.Step();
@@ -108,7 +106,6 @@ public sealed class GameDriverTests
             game.WindowId = 99;
             game.MoveMouse(1, 1);
         });
-        // What went wrong doesn't get in the way of what comes next
         Assert.Equal("still here", game.SendCommand("echo", "still here"));
     }
 

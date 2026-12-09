@@ -5,9 +5,6 @@ using bottlenoselabs.DnaEngine;
 
 namespace Paddles;
 
-/// <summary>
-///     The size of the court, which is also the window's size, and how it's drawn.
-/// </summary>
 internal static class Court
 {
     public const int Width = 960;
@@ -26,7 +23,6 @@ internal static class Court
         renderer.RenderRectangleFill(new RectangleF { X = 0, Y = 0, Width = Width, Height = WallThickness });
         renderer.RenderRectangleFill(new RectangleF { X = 0, Y = Height - WallThickness, Width = Width, Height = WallThickness });
 
-        // Dashed line down the middle
         const float dashWidth = 4;
         const float dashHeight = 18;
         const float dashGap = 14;

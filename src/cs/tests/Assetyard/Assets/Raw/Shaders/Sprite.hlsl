@@ -12,7 +12,6 @@ struct Wave
     float2 Size;
 };
 
-// Fields of all kinds, for their sizes: 64 + 48 (the padding after each row) + 2 * 32 - 8 = 168 bytes
 cbuffer Waves : register(b1, space1)
 {
     float4x4 WaveTransform;

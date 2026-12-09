@@ -6,9 +6,6 @@ using Lava;
 
 namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
-/// <summary>
-///     Lava, whose shader is in C#.
-/// </summary>
 public sealed class LavaTests
 {
     [Fact]
@@ -33,7 +30,6 @@ public sealed class LavaTests
             {
                 var color = shader.FragmentMain(new LavaShader.Varyings { TexCoord = (new Vector2(x, y) + new Vector2(0.5f)) / size }) * 255;
                 var pixel = screenshot.GetPixel(x, y);
-                // GPUs round differently
                 var difference = Vector4.Abs(color - new Vector4(pixel.R, pixel.G, pixel.B, pixel.A));
                 Assert.True(Vector4.LessThanOrEqualAll(difference, new Vector4(2)), $"At {x}, {y}: {pixel} on the GPU, and {color} on the CPU");
             }

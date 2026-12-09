@@ -1,15 +1,11 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from Examples/BasicVertexBuffer.c of SDL_gpu_examples: see README.md
 using System.Numerics;
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu.Examples;
 
-/// <summary>
-///     Draws a triangle whose vertices are in a buffer on the GPU.
-/// </summary>
 internal sealed class BasicVertexBuffer(Game game) : GpuExample(game)
 {
     private GpuGraphicsShader? _vertexShader;
@@ -39,7 +35,6 @@ internal sealed class BasicVertexBuffer(Game game) : GpuExample(game)
             return false;
         }
 
-        // On the GPU, the window goes from (-1, -1) at its bottom left to (1, 1) at its top right
         ReadOnlySpan<VertexPositionColor> vertices =
         [
             new(new Vector3(-1, -1, 0), Rgba8U.Red),
@@ -47,7 +42,6 @@ internal sealed class BasicVertexBuffer(Game game) : GpuExample(game)
             new(new Vector3(0, 1, 0), Rgba8U.Blue)
         ];
 
-        // Uploads.cs has how the vertices get to the GPU
         return Device.TryCreateBuffer(vertices, GpuDataBufferUsages.Vertex, out _vertexBuffer);
     }
 
@@ -56,7 +50,6 @@ internal sealed class BasicVertexBuffer(Game game) : GpuExample(game)
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
-            // The window is minimized, for example: nothing to draw into this frame
             commandBuffer.Submit();
             return;
         }

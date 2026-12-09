@@ -3,8 +3,5 @@
 
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
-/// <summary>
-///     How far morph targets move a vertex, as the vertex shader reads it, 24 bytes: to add to its position and its normal.
-/// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal record struct GpuModelMorphOffset(Vector3 Position, Vector3 Normal);

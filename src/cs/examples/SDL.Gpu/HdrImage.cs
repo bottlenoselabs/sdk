@@ -6,13 +6,6 @@ using System.Text;
 
 namespace Examples.SDL.Gpu;
 
-/// <summary>
-///     A photo with colors that can be much brighter than white, from a Radiance file (.hdr). It reads the files that most programs write:
-///     compressed, with the top row first.
-/// </summary>
-/// <param name="Width">The width in pixels.</param>
-/// <param name="Height">The height in pixels.</param>
-/// <param name="Values">Red, green, blue and alpha of each pixel. White is 1.</param>
 internal sealed record HdrImage(
     int Width,
     int Height,
@@ -25,7 +18,6 @@ internal sealed record HdrImage(
             throw new InvalidDataException("This isn't a Radiance file.");
         }
 
-        // Lines of text until an empty one, then the size, such as "-Y 768 +X 512", and then the pixels
         while (ReadLine(ref file).Length > 0)
         {
         }
@@ -45,7 +37,6 @@ internal sealed record HdrImage(
             ReadRow(ref file, row, width);
             for (var x = 0; x < width; x++)
             {
-                // The three colors have one exponent together, which is in the fourth byte
                 var exponent = row[(width * 3) + x];
                 var scale = exponent == 0 ? 0 : MathF.ScaleB(1, exponent - 136);
                 var pixel = values.AsSpan(((y * width) + x) * 4, 4);
@@ -72,13 +63,11 @@ internal sealed record HdrImage(
         return line;
     }
 
-    // All of the row's red bytes, then green, blue and the exponents
     private static void ReadRow(
         ref ReadOnlySpan<byte> file,
         Span<byte> row,
         int width)
     {
-        // Two bytes that are 2, and the width
         if (file[0] != 2 || file[1] != 2 || ((file[2] << 8) | file[3]) != width)
         {
             throw new InvalidDataException("This Radiance file isn't compressed, or in an old way.");
@@ -90,7 +79,6 @@ internal sealed record HdrImage(
             var remaining = row.Slice(channel * width, width);
             while (remaining.Length > 0)
             {
-                // Above 128, it's one byte that repeats. Otherwise it's that many different bytes
                 int count = file[0];
                 if (count > 128)
                 {

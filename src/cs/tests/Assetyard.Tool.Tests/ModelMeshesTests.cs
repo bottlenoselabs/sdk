@@ -8,14 +8,8 @@ using bottlenoselabs.DnaEngine.Models3D.Gltf;
 
 namespace bottlenoselabs.Assetyard.Tests;
 
-/// <summary>
-///     Optimizing the meshes of cooked models: DNA Engine reads what it read before, as precisely as Assetyard keeps it, with levels of
-///     detail, in fewer bytes. The models are those of DNA Engine's tests, and balls made here. Needs meshoptimizer next to the tests
-///     (ext/build-meshoptimizer.sh), and is skipped without it.
-/// </summary>
 public sealed class ModelMeshesTests
 {
-    // How far a normal or a color can be from what it was: it has 12 bits, and the conversions round a little more
     private const float NormalTolerance = 0.002f;
     private const float ColorTolerance = 0.002f;
 
@@ -43,7 +37,6 @@ public sealed class ModelMeshesTests
         ComparePoses(before, after, corners);
         Assert.All(after.Parts, part => CheckLevelsOfDetail(after, part));
 
-        // Once is enough
         Assert.Same(optimized, ModelMeshes.Optimize(optimized, warnings, out error));
         Assert.Equal([$"  Its meshes aren't optimized: it uses {ModelMeshes.CompressionExtension}"], warnings);
     }
@@ -52,7 +45,6 @@ public sealed class ModelMeshesTests
     public void MakesLevelsOfDetail()
     {
         Assert.SkipUnless(MeshCompressionTests.HasMeshOptimizer, "Needs meshoptimizer: run ext/build-meshoptimizer.sh");
-        // In a random order, which the GPU's vertex cache likes least
         var inOrder = MakeBall(64, 32);
         var random = new TestRandom(1);
         var triangles = Enumerable.Range(0, inOrder.Indices.Length / 3).OrderBy(_ => random.Next(int.MaxValue)).ToArray();
@@ -65,21 +57,17 @@ public sealed class ModelMeshesTests
         Assert.NotNull(optimized);
         CheckJson(glb, optimized);
 
-        // With five levels of detail more, whose triangles take nearly as many bytes as the ball's own: their vertices are in the
-        // order that the coarsest uses them, as meshoptimizer advises, which compresses the finer ones less
         Assert.True(optimized.Length < glb.Length * 2 / 5, $"{glb.Length} bytes are {optimized.Length}");
         var model = GltfReader.Read(optimized);
         MatchTriangles(GltfReader.Read(glb), model);
         var part = Assert.Single(model.Parts);
         CheckLevelsOfDetail(model, part);
 
-        // Halved until 64 triangles or so are left: 3968, 1984, 992, 496, 248 and 124
         Assert.Equal(6, part.LevelsOfDetail.Length);
         var vertices = model.VertexArrays.SelectMany(array => array).ToArray();
         var indices = model.IndexArrays.SelectMany(array => array).ToArray();
         foreach (var level in part.LevelsOfDetail)
         {
-            // As far inside the ball as the error says, at most, and the ones before it nearly as far
             for (var i = level.FirstIndex; i < level.FirstIndex + level.IndexCount; i += 3)
             {
                 var center = (vertices[indices[i]].Position + vertices[indices[i + 1]].Position + vertices[indices[i + 2]].Position) / 3;
@@ -89,7 +77,6 @@ public sealed class ModelMeshesTests
 
         Assert.InRange(part.LevelsOfDetail[^1].Error, 0.01f, 0.5f);
 
-        // The vertices at each pole are the same, so they're one; and each is shaded about once, where it was nearly three times
         Assert.Equal(ball.Positions.Length - (2 * 64), vertices.Length);
         var shuffled = MeshOptimizer.AnalyzeVertexCache(ball.Indices, ball.Positions.Length);
         var ordered = MeshOptimizer.AnalyzeVertexCache(indices.AsSpan(part.FirstIndex, part.IndexCount), vertices.Length);
@@ -100,8 +87,6 @@ public sealed class ModelMeshesTests
     public void PrimitivesThatShareVerticesAreOnlyCompressed()
     {
         Assert.SkipUnless(MeshCompressionTests.HasMeshOptimizer, "Needs meshoptimizer: run ext/build-meshoptimizer.sh");
-        // Two halves of a ball with the same vertices, as other programs than Blender write two materials; and a morph target that
-        // moves one of them, which glTF calls sparse
         var ball = MakeBall(16, 8);
         var half = ball.Indices.Length / 6 * 3;
         var glb = MakeGlb(
@@ -162,7 +147,6 @@ public sealed class ModelMeshesTests
     [Fact]
     public void ModelsThatCantBeOptimizedStayTheSame()
     {
-        // Without accessors, there's nothing to optimize
         var warnings = new List<string>();
         var glb = MakeGlb(MakeBall(4, 2), string.Empty);
         var empty = ChangeJson(glb, root => root.Remove("accessors"));
@@ -170,7 +154,6 @@ public sealed class ModelMeshesTests
         Assert.Null(error);
         Assert.Empty(warnings);
 
-        // Data in another file, which only a .gltf file has; and meshes that another extension compressed
         var otherFile = ChangeJson(glb, root => root["buffers"]![0]!["uri"] = "Ball.bin");
         Assert.Same(otherFile, ModelMeshes.Optimize(otherFile, warnings, out error));
         var draco = ChangeJson(glb, root => root["extensionsUsed"] = new JsonArray("KHR_draco_mesh_compression"));
@@ -190,7 +173,6 @@ public sealed class ModelMeshesTests
         Assert.Null(ModelMeshes.Optimize("not a model"u8.ToArray(), [], out var error));
         Assert.Equal("  The model's meshes can't be optimized: it isn't binary glTF 2.0", error);
 
-        // An accessor of a buffer view that isn't there
         Assert.SkipUnless(MeshCompressionTests.HasMeshOptimizer, "Needs meshoptimizer: run ext/build-meshoptimizer.sh");
         var glb = ChangeJson(MakeGlb(MakeBall(4, 2), string.Empty), root => root["accessors"]![0]!["bufferView"] = 9);
         Assert.Null(ModelMeshes.Optimize(glb, [], out error));
@@ -203,12 +185,10 @@ public sealed class ModelMeshesTests
         Assert.Equal(ModelMeshes.LevelsOfDetailExtension, GltfReader.LevelsOfDetailExtension);
     }
 
-    // The extensions that the model needs, the fallback buffer that compressed buffer views are in, and the images as they were
     private static void CheckJson(byte[] file, byte[] optimized)
     {
         var (original, originalBinary) = Glb.Read(file);
         var (root, binary) = Glb.Read(optimized);
-        // Integers for normals or tangents need KHR_mesh_quantization, and levels of detail can be ignored
         var required = GetStrings(root, "extensionsRequired");
         var primitives = root["meshes"]!.AsArray().SelectMany(mesh => mesh!["primitives"]!.AsArray()).ToList();
         var accessors = root["accessors"]!.AsArray();
@@ -223,14 +203,12 @@ public sealed class ModelMeshesTests
 
         var buffers = root["buffers"]!.AsArray();
         Assert.Equal(2, buffers.Count);
-        // The binary chunk is padded to a multiple of 4 bytes
         Assert.InRange(binary.Length - buffers[0]!["byteLength"]!.GetValue<int>(), 0, 3);
         Assert.True(buffers[1]!["extensions"]![ModelMeshes.CompressionExtension]!["fallback"]!.GetValue<bool>());
         Assert.Null(buffers[1]!["uri"]);
         var fallbackLength = buffers[1]!["byteLength"]!.GetValue<int>();
         foreach (var view in root["bufferViews"]!.AsArray())
         {
-            // Compressed ones are where they'd be decompressed to in the fallback buffer, and their bytes are in the binary chunk
             var compression = view!["extensions"]?[ModelMeshes.CompressionExtension];
             var (buffer, bufferLength) = compression == null ? (0, binary.Length) : (1, fallbackLength);
             Assert.Equal(buffer, view["buffer"]!.GetValue<int>());
@@ -241,7 +219,6 @@ public sealed class ModelMeshesTests
                 Assert.Equal(0, compression["byteOffset"]!.GetValue<int>() % 4);
                 Assert.InRange(compression["byteOffset"]!.GetValue<int>() + compression["byteLength"]!.GetValue<int>(), 0, binary.Length);
 
-                // Not the COLOR filter, which Blender 5.3 decodes as the EXPONENTIAL one, so cooked models import into Blender as they are
                 Assert.NotEqual("COLOR", compression["filter"]?.GetValue<string>());
             }
         }
@@ -255,8 +232,6 @@ public sealed class ModelMeshesTests
         }
     }
 
-    // Each triangle of each part is where it was, with the same vertices, and can start at another corner; and each vertex has what it
-    // had, as precisely as Assetyard keeps it. Returns each part's vertices before and after
     private static List<(int Part, int Before, int After)> MatchTriangles(GltfModel before, GltfModel after)
     {
         Assert.Equal(
@@ -273,7 +248,6 @@ public sealed class ModelMeshesTests
             AssertClose(partBefore.BoundsMin, partAfter.BoundsMin, 0.001f);
             AssertClose(partBefore.BoundsMax, partAfter.BoundsMax, 0.001f);
 
-            // Positions keep 17 bits relative to their largest component, and triangles are found by where their centers are
             var range = indicesBefore.AsSpan(partBefore.FirstIndex, partBefore.IndexCount).ToArray();
             var size = range.Max(index => GetLargestComponent(verticesBefore[index].Position));
             var tolerance = MathF.Max(size, 1e-3f) * 1e-4f;
@@ -327,7 +301,6 @@ public sealed class ModelMeshesTests
         return corners;
     }
 
-    // The animations move the bones and morph the vertices as before
     private static void ComparePoses(
         GltfModel before,
         GltfModel after,
@@ -343,7 +316,6 @@ public sealed class ModelMeshesTests
         var poses = (Before: new GltfPose(before), After: new GltfPose(after));
         var joints = (Before: new GpuModelJoint[before.Joints.Length], After: new GpuModelJoint[after.Joints.Length]);
         var offsets = (Before: new GpuModelMorphOffset[before.MorphOffsetCount], After: new GpuModelMorphOffset[after.MorphOffsetCount]);
-        // At rest, and at moments through each animation
         foreach (var animation in before.Animations.Prepend(null))
         {
             var steps = animation == null ? 0 : 8;
@@ -380,7 +352,6 @@ public sealed class ModelMeshesTests
         }
     }
 
-    // The first is the part's own triangles, and each after it has fewer, which are further from them, over the part's vertices
     private static void CheckLevelsOfDetail(GltfModel model, GpuModelPart part)
     {
         var levels = part.LevelsOfDetail;
@@ -390,7 +361,6 @@ public sealed class ModelMeshesTests
         for (var i = 1; i < levels.Length; i++)
         {
             var level = levels[i];
-            // The simplifier can stop a little short of the triangles it's asked for, and some can take nothing away
             Assert.InRange(level.IndexCount, MeshPrimitive.MinimumLevelTriangles * 3 / 2, levels[i - 1].IndexCount * 3 / 4);
             Assert.True(level.Error >= levels[i - 1].Error, $"Level {i}'s error is {level.Error}, and level {i - 1}'s {levels[i - 1].Error}");
             Assert.All(indices.AsSpan(level.FirstIndex, level.IndexCount).ToArray(), index => Assert.Contains(index, partVertices));
@@ -404,7 +374,6 @@ public sealed class ModelMeshesTests
         GpuModelVertex actual,
         float tolerance)
     {
-        // Texture coordinates keep 17 bits from -1 to 1, and relative to the largest beyond that
         var textureTolerance = 1e-4f * MathF.Max(1, MathF.Max(MathF.Abs(expected.TexCoord.X), MathF.Abs(expected.TexCoord.Y)));
         var weights = Vector4.Abs(ToVector(expected.Weights) - ToVector(actual.Weights));
         return Vector3.Distance(expected.Position, actual.Position) <= tolerance &&
@@ -469,8 +438,6 @@ public sealed class ModelMeshesTests
         return Glb.GetBytes(binary, root["bufferViews"]![root["images"]![image]!["bufferView"]!.GetValue<int>()]!).ToArray();
     }
 
-    // A ball of radius 1, of rings of quads around it from the top, with texture coordinates. Each pole is one point, which a vertex for
-    // each segment shares, and the seam has a vertex on each side
     private static Ball MakeBall(int segments, int rings)
     {
         var positions = new List<Vector3>();
@@ -489,7 +456,6 @@ public sealed class ModelMeshesTests
             }
         }
 
-        // Counterclockwise seen from outside, without those at the poles that would have no area
         var indices = new List<uint>();
         for (var ring = 0; ring < rings; ring++)
         {
@@ -512,7 +478,6 @@ public sealed class ModelMeshesTests
         return new Ball([.. positions], [.. coordinates], [.. indices]);
     }
 
-    // A .glb file of a ball, its normals pointing out, with the rest of the JSON, and buffer views for it after the ball's four
     private static byte[] MakeGlb(
         Ball ball,
         string json,

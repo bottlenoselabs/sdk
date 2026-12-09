@@ -6,9 +6,6 @@ using bottlenoselabs.ImGui;
 
 namespace Diorama;
 
-/// <summary>
-///     Shows how long frames take, how much memory the game uses, and how much there is to the model.
-/// </summary>
 internal sealed class PerformanceWindow
 {
     private static readonly Vector4 TotalColor = new(0.4f, 0.65f, 1, 1);
@@ -18,10 +15,6 @@ internal sealed class PerformanceWindow
 
     private bool _isWaitingForScreen = true;
 
-    /// <summary>
-    ///     Shows the window.
-    /// </summary>
-    /// <returns><c>true</c> if the user changed <paramref name="isWaitingForScreen" />; otherwise, <c>false</c>.</returns>
     public bool Show(
         FrameTimes times,
         MemoryHistory memory,
@@ -52,9 +45,7 @@ internal sealed class PerformanceWindow
         Gui.Text($"{average:F2} ms, {(average > 0 ? 1000 / average : 0):F0} a second");
         Gui.Text($"Slowest: {times.Slowest:F2} ms");
         Gui.Text($"Drawing, on the CPU: {times.AverageDrawing:F2} ms");
-        // At least a frame at 60 a second, so small differences don't look big
         Gui.PlotLines("##Frames", times.Frames, 0, Math.Max(times.Slowest, 1000f / 60), new Vector2(Gui.AvailableSize.X, 48), times.FirstIndex);
-        // While it waits, all models that are fast enough take as long as the screen does
         return Gui.Checkbox("Wait for the screen (vsync)", ref _isWaitingForScreen);
     }
 
@@ -84,7 +75,6 @@ internal sealed class PerformanceWindow
         ShowMemoryChart("##VRAM", memory, [new(memory.Gpu, TotalColor)]);
     }
 
-    // The first line is the highest. The chart ends a bit above it, so that it isn't at the edge
     private static void ShowMemoryChart(
         string label,
         MemoryHistory memory,
@@ -114,7 +104,6 @@ internal sealed class PerformanceWindow
             Gui.Text($"Hot reloaded, {ToMegabytes(model.FileSize):N1} MB file");
         }
 
-        // Fewer are drawn when parts far away have levels of detail
         Gui.Text($"{model.TriangleCount:N0} triangles, {drawnTriangleCount:N0} drawn");
         Gui.Text($"{model.VertexCount:N0} vertices");
         Gui.Text($"{drawCount:N0} draw {(drawCount == 1 ? "call" : "calls")}");

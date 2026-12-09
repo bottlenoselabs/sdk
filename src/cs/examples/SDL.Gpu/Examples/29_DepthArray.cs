@@ -1,21 +1,15 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from Examples/DepthArray.c of SDL_gpu_examples: see README.md
 using System.Numerics;
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu.Examples;
 
-/// <summary>
-///     Draws only the depth of a cube, into the two layers of a texture, and shows it: the nearer, the darker. Shadows need depth like this.
-/// </summary>
 internal sealed class DepthArray(Game game) : GpuExample(game)
 {
-    // All GPUs can draw and read this one
     private const GpuTextureFormat DepthFormat = GpuTextureFormat.D16_UNORM;
 
-    // From the camera. Nothing nearer or further is drawn
     private const float NearPlane = 20;
     private const float FarPlane = 60;
 
@@ -42,7 +36,6 @@ internal sealed class DepthArray(Game game) : GpuExample(game)
             return false;
         }
 
-        // Half of the window's width and height
         using var textureOptions = new GpuTextureOptions
         {
             Type = GpuTextureType.TwoDimensionalArray,
@@ -70,12 +63,10 @@ internal sealed class DepthArray(Game game) : GpuExample(game)
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
-            // The window is minimized, for example: nothing to draw into this frame
             commandBuffer.Submit();
             return;
         }
 
-        // Two cameras that move differently. Each draws to another quarter of its layer
         var time = (float)_time.TotalSeconds;
         var firstCameraPosition = new Vector3(MathF.Cos(time), 1, MathF.Sin(time)) * 30;
         var secondCameraPosition = new Vector3(MathF.Cos(time), 1, MathF.Cos(time)) * 30;
@@ -128,7 +119,6 @@ internal sealed class DepthArray(Game game) : GpuExample(game)
         var projection = Matrix4x4.CreatePerspectiveFieldOfView(fieldOfView, viewport.Width / viewport.Height, NearPlane, FarPlane);
         commandBuffer.PushVertexShaderUniformData(view * projection);
 
-        // Without a color
         var renderPass = commandBuffer.BeginRenderPass(new GpuRenderTargetInfoDepthStencil
         {
             Texture = _depthTexture,
@@ -158,7 +148,6 @@ internal sealed class DepthArray(Game game) : GpuExample(game)
         pipelineOptions.IsEnabledDepthStencilRenderTarget = true;
         pipelineOptions.DepthStencilRenderTargetFormat = DepthFormat;
 
-        // Only what's nearer than what was drawn before
         pipelineOptions.DepthStencilState.IsEnabledDepthTest = true;
         pipelineOptions.DepthStencilState.IsEnabledDepthWrite = true;
         pipelineOptions.DepthStencilState.CompareOp = GpuCompareOp.Less;

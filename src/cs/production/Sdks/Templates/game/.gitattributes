@@ -1,7 +1,3 @@
-# Files that aren't text, such as assets, so Git never changes their line endings, or tries to merge them or show their differences.
-# When you add an asset with another extension, add it here
-
-# Images
 *.astc binary
 *.bmp binary
 *.dds binary
@@ -16,20 +12,16 @@
 *.tga binary
 *.webp binary
 
-# 3D models
 *.blend binary
 *.fbx binary
 *.glb binary
 
-# Sounds
 *.flac binary
 *.mp3 binary
 *.ogg binary
 *.wav binary
 
-# Fonts
 *.otf binary
 *.ttf binary
 
-# Recordings of what a player did, which a test can replay
 *.dnainput binary

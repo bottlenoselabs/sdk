@@ -9,7 +9,6 @@ using bottlenoselabs.ImGui;
 
 namespace bottlenoselabs.DnaEngine.Editor;
 
-// One of the game's cooked models, to look at from all sides, with its animations and shape keys. Apart from the game's own copy of it
 internal sealed class ModelsPanel : IDisposable
 {
     private const string NoAnimation = "None";
@@ -59,7 +58,6 @@ internal sealed class ModelsPanel : IDisposable
         Gui.End();
     }
 
-    // Before the editor itself is drawn, which shows the texture
     public void Draw(GpuCommandBuffer commandBuffer)
     {
         if (_isDrawn)
@@ -77,7 +75,6 @@ internal sealed class ModelsPanel : IDisposable
         _renderer?.Dispose();
     }
 
-    // Relative to the folder with the cooked assets, with forward slashes, as they're loaded
     internal static string[] FindModels(string folder)
     {
         return !Directory.Exists(folder)
@@ -98,7 +95,7 @@ internal sealed class ModelsPanel : IDisposable
         _paths = FindModels(_assets.Directory);
         if (e.Path == _path && _model == null)
         {
-            _path = null; // It couldn't be loaded before; a model that could reloads itself
+            _path = null;
         }
     }
 
@@ -117,7 +114,6 @@ internal sealed class ModelsPanel : IDisposable
             Load(_paths[index]);
         }
 
-        // Only now, so a game whose editor never shows a model doesn't have it
         if (_renderer == null && !_hasRendererFailed)
         {
             _hasRendererFailed = !ModelRenderer.TryCreate(_device, out _renderer);
@@ -152,7 +148,6 @@ internal sealed class ModelsPanel : IDisposable
             return;
         }
 
-        // By name, because the model can be cooked again with others
         if (_namedAnimations != model.Animations)
         {
             _namedAnimations = model.Animations;
@@ -181,11 +176,10 @@ internal sealed class ModelsPanel : IDisposable
         Gui.SameLine();
         if (Gui.Slider("Seconds", ref _time, 0, duration))
         {
-            _isPlaying = false; // To look at the moment that the user chose
+            _isPlaying = false;
             _time = Math.Clamp(_time, 0, duration);
         }
 
-        // Not looping: the slider's right end is the last keyframe, not the first
         pose.TrySetAnimation(_animationName, TimeSpan.FromSeconds(_time), isLooping: false);
     }
 
@@ -193,7 +187,6 @@ internal sealed class ModelsPanel : IDisposable
     {
         foreach (var name in model.MorphTargets)
         {
-            // As the animation has it, until the user sets it
             var weight = _morphWeights.GetValueOrDefault(name);
             Gui.PushId("Shape keys");
             if (Gui.Slider(name, ref weight, 0, 1))
@@ -216,7 +209,6 @@ internal sealed class ModelsPanel : IDisposable
 
     private void ShowImage(ImGuiOverlay overlay, ModelRenderer renderer)
     {
-        // Still some of it when the controls fill the window, which scrolls then
         var size = Vector2.Max(Gui.AvailableSize, new Vector2(64, 128));
         var pixels = Vector2.Clamp(size * Gui.PixelDensity, Vector2.One, new Vector2(MaximumTextureSize));
         if (!renderer.TryResize((int)pixels.X, (int)pixels.Y))
@@ -237,7 +229,6 @@ internal sealed class ModelsPanel : IDisposable
         if (_device.TryLoadModel(path, out _model))
         {
             _pose = _model.CreatePose();
-            // Something to see, when there is
             _animationName = _model.Animations.Length > 0 ? _model.Animations[0].Name : NoAnimation;
         }
     }

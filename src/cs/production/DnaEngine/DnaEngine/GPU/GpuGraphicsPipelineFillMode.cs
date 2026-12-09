@@ -3,23 +3,10 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Defines how the graphics pipeline fills primitives of type
-///     <see cref="GpuGraphicsPipelineVertexPrimitiveType.TriangleList" /> or
-///     <see cref="GpuGraphicsPipelineVertexPrimitiveType.TriangleStrip" /> during rasterization.
-/// </summary>
 [PublicAPI]
 public enum GpuGraphicsPipelineFillMode
 {
-    /// <summary>
-    ///     Rasterize <see cref="GpuGraphicsPipelineVertexPrimitiveType.TriangleList" /> and
-    ///     <see cref="GpuGraphicsPipelineVertexPrimitiveType.TriangleStrip" /> primitives as filled triangles.
-    /// </summary>
     Fill = 0,
 
-    /// <summary>
-    ///     Rasterize <see cref="GpuGraphicsPipelineVertexPrimitiveType.TriangleList" /> and
-    ///     <see cref="GpuGraphicsPipelineVertexPrimitiveType.TriangleStrip" /> primitives as lines.
-    /// </summary>
     Line = 1
 }

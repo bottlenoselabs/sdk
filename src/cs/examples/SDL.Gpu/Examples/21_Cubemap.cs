@@ -1,18 +1,13 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from Examples/Cubemap.c of SDL_gpu_examples: see README.md
 using System.Numerics;
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu.Examples;
 
-/// <summary>
-///     Draws the inside of a cube with a texture that has its six sides, each with one color.
-/// </summary>
 internal sealed class Cubemap(Game game) : GpuExample(game)
 {
-    // The sides at positive X, negative X, positive Y, negative Y, positive Z and negative Z
     private static readonly Rgba32F[] SideColors = [Rgba32F.Red, Rgba32F.Lime, Rgba32F.Blue, Rgba32F.Yellow, Rgba32F.Magenta, Rgba32F.Cyan];
 
     private readonly Cube _cube = new();
@@ -73,7 +68,6 @@ internal sealed class Cubemap(Game game) : GpuExample(game)
         var commandBuffer = Device.GetCommandBuffer();
         for (var side = 0; side < SideColors.Length; side++)
         {
-            // Nothing is drawn: it only fills the side
             var renderPass = commandBuffer.BeginRenderPass(null, new GpuRenderTargetInfoColor
             {
                 Texture = _texture,
@@ -102,7 +96,6 @@ internal sealed class Cubemap(Game game) : GpuExample(game)
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
-            // The window is minimized, for example: nothing to draw into this frame
             commandBuffer.Submit();
             return;
         }

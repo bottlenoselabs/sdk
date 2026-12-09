@@ -1,15 +1,10 @@
 <Project>
 
-  <!-- In every project that uses bottlenoselabs.DnaEngine. The native ImGui library is for development tools, so it's left out of Release
-       builds. Set IsEnabledImGui to true to have the tools in those too, or to false to never have them -->
   <PropertyGroup Condition=" '$(IsEnabledImGui)' == '' ">
     <IsEnabledImGui>true</IsEnabledImGui>
     <IsEnabledImGui Condition=" '$(Configuration)' == 'Release' ">false</IsEnabledImGui>
   </PropertyGroup>
 
-  <!-- Developer commands, [DeveloperCommand], and the developer menu: in Debug builds, and in Release builds that have the development tools,
-       such as for play tests. Set IsEnabledDeveloperCommands to true or false to choose. The feature switch tells the engine, and lets
-       NativeAOT and trimming leave them out of builds without them -->
   <PropertyGroup Condition=" '$(IsEnabledDeveloperCommands)' == '' ">
     <IsEnabledDeveloperCommands>true</IsEnabledDeveloperCommands>
     <IsEnabledDeveloperCommands Condition=" '$(Configuration)' == 'Release' ">$(IsEnabledImGui)</IsEnabledDeveloperCommands>
@@ -25,7 +20,6 @@
     <RuntimeHostConfigurationOption Include="bottlenoselabs.DnaEngine.IsEnabledChecks" Value="$(IsEnabledChecks)" Trim="true" />
   </ItemGroup>
 
-  <!-- NativeCopyLocalItems is for one platform, as when publishing; RuntimeTargetsCopyLocalItems is for all of them -->
   <Target Name="_RemoveImGuiNativeLibrary" AfterTargets="ResolvePackageAssets" Condition=" '$(IsEnabledImGui)' != 'true' ">
     <ItemGroup>
       <NativeCopyLocalItems Remove="@(NativeCopyLocalItems)" Condition=" '%(NativeCopyLocalItems.NuGetPackageId)' == 'bottlenoselabs.DnaEngine' " />

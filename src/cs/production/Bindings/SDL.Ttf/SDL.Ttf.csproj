@@ -1,30 +1,17 @@
-<!--
-  Package bottlenoselabs.SDL.Ttf: C# bindings for SDL_ttf 3 ("unsafe" API), 1:1 with its C API, in the bottlenoselabs.SDL.Ttf.Interop
-  class, with the types of bottlenoselabs.SDL. Interop/Generated/ is written by bindgen/SDL_ttf/bindgen.sh from the ext/SDL_ttf headers;
-  don't edit it by hand.
-
-  It also holds the native library for every platform, at runtimes/<runtime identifier>/native/, and the licenses of what's in it. Both are
-  built by ext/build-ttf.sh into lib/<runtime identifier>/SDL_ttf/. Libraries missing from lib/ are left out, as in SDL.Native. Set
-  RequireTtfNativeLibraries to true, as releases do, to fail unless all six are there.
--->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>bottlenoselabs.SDL.Ttf</RootNamespace>
-    <!-- Games publish with NativeAOT: report trimming and NativeAOT problems when this library builds, not when a game publishes -->
     <IsAotCompatible>true</IsAotCompatible>
     <IsPackable>true</IsPackable>
     <PackageDescription>C# bindings ("unsafe" API) for SDL_ttf 3 that match its C API 1:1, generated from its header with c2cs, and its native library for Windows, macOS and Linux (x64 and Arm64), with FreeType and HarfBuzz. For text drawn with the GPU, see bottlenoselabs.DnaEngine.</PackageDescription>
     <PackageTags>SDL;SDL3;SDL_ttf;text;fonts;bindings;interop;native</PackageTags>
-    <!-- This repository's code, HarfBuzz, PlutoSVG and PlutoVG: MIT. SDL_ttf: zlib. FreeType: its own license -->
     <PackageLicenseExpression>MIT AND Zlib AND FTL</PackageLicenseExpression>
-    <!-- This package's own readme, not the repository's -->
     <_UseRepositoryPackageReadme>false</_UseRepositoryPackageReadme>
     <_LibraryDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../../lib'))</_LibraryDirectory>
   </PropertyGroup>
 
-  <!-- Generated code: written by c2cs, so not held to this repository's code style or documentation rules -->
   <ItemGroup>
     <Compile Update="Interop/Generated/**/*.cs">
       <Link>Interop/Generated/%(RecursiveDir)%(Filename)%(Extension)</Link>
@@ -48,7 +35,6 @@
     <None Include="README.md" Pack="true" PackagePath="README.md" />
   </ItemGroup>
 
-  <!-- Which libraries are built; in a target, because item conditions on file paths aren't allowed during evaluation -->
   <Target Name="_PackTtfNativeLibraries" BeforeTargets="_GetPackageFiles">
     <ItemGroup>
       <_TtfNativeLibraryFile Include="@(TtfNativeLibrary->'$(_LibraryDirectory)/%(Identity)/SDL_ttf/%(LibraryFileName)')" RuntimeIdentifier="%(Identity)" />
@@ -57,7 +43,6 @@
     </ItemGroup>
     <Error Condition=" '$(RequireTtfNativeLibraries)' == 'true' AND '@(_TtfNativeLibraryFileMissing)' != '' " Text="Missing native SDL_ttf libraries: @(_TtfNativeLibraryFileMissing->'%(RuntimeIdentifier)', ', '). Build each with ext/build-ttf.sh &lt;runtime identifier&gt; on its operating system." />
     <Message Condition=" '@(_TtfNativeLibraryFileMissing)' != '' " Importance="high" Text="$(MSBuildProjectName): packing without @(_TtfNativeLibraryFileMissing->'%(RuntimeIdentifier)', ', '), which aren't built in lib/" />
-    <!-- The licenses, once: they're the same for every platform -->
     <PropertyGroup Condition=" '@(_TtfNativeLibraryFileFound)' != '' ">
       <_TtfLicensesDirectory>$(_LibraryDirectory)/%(_TtfNativeLibraryFileFound.RuntimeIdentifier)/SDL_ttf/licenses</_TtfLicensesDirectory>
     </PropertyGroup>

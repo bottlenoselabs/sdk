@@ -6,9 +6,6 @@ using bottlenoselabs.DnaEngine;
 
 namespace Paddles;
 
-/// <summary>
-///     The game: SDL calls <see cref="OnUpdate" /> and then <see cref="OnDraw" /> once per frame until the window is closed.
-/// </summary>
 internal sealed partial class Game(
     ApplicationOptions options,
     int? frameCount,
@@ -33,7 +30,6 @@ internal sealed partial class Game(
     private int _frameNumber;
     private int _gamesFinished;
 
-    // Keys held down
     private bool _isLeftUpDown;
     private bool _isLeftDownDown;
     private bool _isRightUpDown;
@@ -90,7 +86,6 @@ internal sealed partial class Game(
     {
         if (IsAutoPlaying)
         {
-            // A fixed step, so a number of frames is always the same game time, even when frames aren't paced by a display
             deltaTime = AutoPlayFrameTime;
         }
 
@@ -122,7 +117,6 @@ internal sealed partial class Game(
 
         _ball.Update(deltaTime, _left, _right);
 
-        // A point when the ball leaves the court; the side that lost the point is served to next
         if (_ball.Position.X + Ball.Size < 0)
         {
             _rightScore++;
@@ -140,7 +134,6 @@ internal sealed partial class Game(
         var renderer = _window.Renderer!;
         Court.Draw(renderer);
 
-        // Scores, either side of the middle line; the winner's score blinks when the game is over
         const float scoreY = 40;
         const float scoreGap = 48;
         var isBlinkOff = IsGameOver && (_frameNumber / 30 % 2 == 0);
@@ -175,7 +168,6 @@ internal sealed partial class Game(
         renderer.Present();
     }
 
-    // For the tests in tests/DnaEngine.Testing.Tests
     [DeveloperCommand("The score: the left player's, a dash, and the right one's")]
     private string Score()
     {

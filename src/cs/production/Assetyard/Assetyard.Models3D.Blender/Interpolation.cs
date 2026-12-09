@@ -3,23 +3,11 @@
 
 namespace bottlenoselabs.Assetyard.Models3D.Blender;
 
-/// <summary>
-///     How an <see cref="Animation" /> moves between its keyframes.
-/// </summary>
 public enum Interpolation
 {
-    /// <summary>
-    ///     At the same speed from one keyframe to the next.
-    /// </summary>
     Linear,
 
-    /// <summary>
-    ///     Along a smooth curve through the keyframes.
-    /// </summary>
     Smooth,
 
-    /// <summary>
-    ///     Not at all: each keyframe holds until the next.
-    /// </summary>
     Step
 }

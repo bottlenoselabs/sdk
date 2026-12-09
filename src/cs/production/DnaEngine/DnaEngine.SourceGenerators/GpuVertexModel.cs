@@ -6,10 +6,6 @@ using Microsoft.CodeAnalysis.Text;
 
 namespace bottlenoselabs.DnaEngine.SourceGenerators;
 
-/// <summary>
-///     What <see cref="GpuVertexGenerator" /> needs from one <c>[GpuVertex]</c> struct: no symbols or syntax, so it compares by
-///     value and the generator only runs again when it changes.
-/// </summary>
 internal sealed record GpuVertexModel(
     string HintName,
     string? Namespace,
@@ -19,17 +15,11 @@ internal sealed record GpuVertexModel(
     EquatableArray<GpuVertexFieldModel> Fields,
     EquatableArray<DiagnosticModel> Diagnostics);
 
-/// <summary>
-///     One field of a vertex type: one vertex element.
-/// </summary>
 internal sealed record GpuVertexFieldModel(
     string Name,
     string FullyQualifiedTypeName,
     string Format);
 
-/// <summary>
-///     A diagnostic, with its location as values instead of a <see cref="Location" />, which holds on to a syntax tree.
-/// </summary>
 internal sealed record DiagnosticModel(
     string Id,
     string FilePath,

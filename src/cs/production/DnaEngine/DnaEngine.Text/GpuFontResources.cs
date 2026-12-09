@@ -11,10 +11,6 @@ using static bottlenoselabs.SDL.Ttf.Interop;
 
 namespace bottlenoselabs.DnaEngine.Text;
 
-/// <summary>
-///     What a <see cref="GpuFont" /> loaded from its cooked file: the font, for SDL_ttf to lay text out with, and the atlas of its glyphs on
-///     the GPU. Hot reload replaces all of it at once.
-/// </summary>
 internal sealed unsafe partial class GpuFontResources : IDisposable
 {
     private void* _fontMemory;
@@ -35,29 +31,14 @@ internal sealed unsafe partial class GpuFontResources : IDisposable
         Size = size;
     }
 
-    /// <summary>
-    ///     Gets the font, at <see cref="TextLayout.Size" />.
-    /// </summary>
     public TTF_Font* Font { get; private set; }
 
-    /// <summary>
-    ///     Gets the glyphs in the atlas, by their number in the font.
-    /// </summary>
     public IReadOnlyDictionary<int, GpuFontGlyph> Glyphs { get; }
 
-    /// <summary>
-    ///     Gets the glyphs as multi-channel signed distance fields; see <see cref="FontFile" />.
-    /// </summary>
     public GpuTexture Atlas { get; }
 
-    /// <summary>
-    ///     Gets how many pixels of the atlas the distance goes from 0 to 1 over.
-    /// </summary>
     public float DistanceRange { get; }
 
-    /// <summary>
-    ///     Gets how many pixels of the atlas an em is.
-    /// </summary>
     public float Size { get; }
 
     public static bool TryLoad(
@@ -90,14 +71,12 @@ internal sealed unsafe partial class GpuFontResources : IDisposable
             return false;
         }
 
-        // Counted: SDL_ttf stops when each font that started it has called TTF_Quit
         if (!TTF_Init())
         {
             LogLoadFailed(logger, path, CString.ToString(SDL_GetError()));
             return false;
         }
 
-        // SDL_ttf reads the font while it's open, so it needs memory that stays where it is
         var fontMemory = NativeMemory.Alloc((nuint)file.Font.Length);
         file.Font.Span.CopyTo(new Span<byte>(fontMemory, file.Font.Length));
         var font = TTF_OpenFontIO(SDL_IOFromMem(fontMemory, (ulong)file.Font.Length), true, TextLayout.Size);
@@ -162,7 +141,6 @@ internal sealed unsafe partial class GpuFontResources : IDisposable
             return null;
         }
 
-        // Not sRGB: the pixels are distances, not colors
         using var options = new GpuTextureOptions
         {
             Name = "Font atlas",
@@ -174,7 +152,6 @@ internal sealed unsafe partial class GpuFontResources : IDisposable
             LayersCountOrDepth = 1,
             MipmapLevelsCount = 1
         };
-        // SDL keeps the buffer until the GPU has copied it
         using (transferBuffer)
         {
             if (!device.TryCreateTexture(options, out var atlas))

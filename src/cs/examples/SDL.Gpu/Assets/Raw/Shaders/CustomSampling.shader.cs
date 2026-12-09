@@ -1,8 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Reads the pixels of a texture without a sampler, and can mix each with the four around it
-// Changed from a shader of SDL_gpu_examples: see README.md
 #:project ../../../../../production/Assetyard/Assetyard.Shaders/Assetyard.Shaders.csproj
 #:property OutputType=Library
 #:include FullscreenVaryings.cs
@@ -40,7 +38,6 @@ internal sealed class CustomSamplingShader(
         return sum / 5;
     }
 
-    // Without a sampler, nothing says what's outside of the image. Here, the pixels at its edge go on
     private Vector4 GetPixel(Vector2 position)
     {
         var lastPixel = imageSize - Vector2.One;

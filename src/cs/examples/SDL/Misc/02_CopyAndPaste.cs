@@ -1,15 +1,11 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from examples/misc/02-clipboard of SDL: see README.md
 using System.Globalization;
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Misc;
 
-/// <summary>
-///     Copies the time, and pastes any text, also from and for other programs. SDL can copy other things than text too.
-/// </summary>
 internal sealed class CopyAndPaste(Game game) : RendererExample(game)
 {
     private const string CopyText = "Click here to copy!";
@@ -18,7 +14,6 @@ internal sealed class CopyAndPaste(Game game) : RendererExample(game)
     private const int LineHeight = Character + 2;
     private const int Margin = 5;
 
-    // A button is as large as its text, with a margin around it
     private const int ButtonHeight = Character + (Margin * 2);
     private static readonly int CopyWidth = (CopyText.Length * Character) + (Margin * 2);
     private static readonly int PasteWidth = (PasteText.Length * Character) + (Margin * 2);
@@ -51,7 +46,6 @@ internal sealed class CopyAndPaste(Game game) : RendererExample(game)
             return;
         }
 
-        // Only if the mouse is still on the button, so that it's possible to change one's mind
         var position = Renderer.GetPositionFromWindow(e.Position);
         if (_isCopyPressed && CopyButton.Contains(position))
         {
@@ -101,7 +95,6 @@ internal sealed class CopyAndPaste(Game game) : RendererExample(game)
         Renderer.RenderRectangle(rectangle);
     }
 
-    // What doesn't fit is cut off, with some space left at the bottom
     private void DrawPastedText()
     {
         const int MaxLineLength = (620 - (Margin * 2)) / Character;

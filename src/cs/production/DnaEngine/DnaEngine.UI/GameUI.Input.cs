@@ -6,15 +6,11 @@ using static bottlenoselabs.SDL.Interop;
 
 namespace bottlenoselabs.DnaEngine.UI;
 
-// Buttons, and the focus that the keyboard and gamepads move between them. Events come between frames, so they find buttons where the
-// last frame put them, and a press shows in the next frame
 public sealed partial class GameUI
 {
-    // A gamepad's direction held moves the focus again after the first delay, then after each repeat delay
     private static readonly TimeSpan RepeatFirstDelay = TimeSpan.FromSeconds(0.4);
     private static readonly TimeSpan RepeatDelay = TimeSpan.FromSeconds(0.12);
 
-    // How far a gamepad's stick is pushed, from 0 to 1, to move the focus
     private const float StickThreshold = 0.5f;
 
     private readonly List<UIFocusable> _focusables = [];
@@ -30,23 +26,10 @@ public sealed partial class GameUI
     private Vector2 _stickDirection;
     private TimeSpan _repeatCountdown;
 
-    /// <summary>
-    ///     Gets a value indicating whether the player asked to go back in this frame, such as to close a menu: with Escape, Backspace or a
-    ///     gamepad's east button.
-    /// </summary>
     public bool IsCancelPressed => _isCancelPressed;
 
-    /// <summary>
-    ///     Gets a value indicating whether the mouse is over a panel, so a click is for the user interface rather than for the game. In
-    ///     <see cref="Window.IsRelativeMouseMode">relative mouse mode</see>, such as in a first-person game whose mouse looks around, the
-    ///     mouse points at the window's middle.
-    /// </summary>
     public bool IsMouseOverPanel { get; private set; }
 
-    /// <summary>
-    ///     Gives an event to the user interface. Call it for every event, from <see cref="Application.OnEvent" />.
-    /// </summary>
-    /// <param name="e">The event.</param>
     public void HandleEvent(in SDL_Event e)
     {
         ObjectDisposedException.ThrowIf(IsDisposed, this);
@@ -81,7 +64,6 @@ public sealed partial class GameUI
 
                 break;
             case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_UP when e.button.button == SDL_BUTTON_LEFT:
-                // A click is a press and a release on the same button
                 var releasedId = e.button.windowID.Data == _windowId ? FindButtonUnderMouse(GetPointer(e.button.x, e.button.y)) : 0;
                 if (releasedId != 0 && releasedId == _pressedId)
                 {
@@ -94,16 +76,6 @@ public sealed partial class GameUI
         }
     }
 
-    /// <summary>
-    ///     Begins a button with what's in it, such as an icon and a text, in a column in its middle, until <see cref="EndButton()" />.
-    /// </summary>
-    /// <param name="id">The button's ID, the same each frame and different from its panel's other buttons'.</param>
-    /// <param name="size">The button's width and height. 0 for either fits what's in it, with padding.</param>
-    /// <param name="isSelected">Whether it's selected, such as the tab that's open: it looks as <see cref="UIStyle.SelectedButton" />.</param>
-    /// <param name="alignment">
-    ///     Where what's in it is: in the middle, the default; or at the top, across it as this says, such as at the left for the lines of a
-    ///     list.
-    /// </param>
     public void BeginButton(
         int id,
         Vector2 size = default,
@@ -120,20 +92,11 @@ public sealed partial class GameUI
         Current.ButtonId = buttonId;
     }
 
-    /// <summary>
-    ///     Ends the button that <see cref="BeginButton" /> began.
-    /// </summary>
-    /// <returns>Whether the button was pressed.</returns>
     public bool EndButton()
     {
         return EndButton(out _);
     }
 
-    /// <summary>
-    ///     Ends the button that <see cref="BeginButton" /> began.
-    /// </summary>
-    /// <param name="isFocused">Whether the button has the focus, such as to show what it's for elsewhere.</param>
-    /// <returns>Whether the button was pressed.</returns>
     public bool EndButton(out bool isFocused)
     {
         var buttonId = Current.ButtonId;
@@ -143,13 +106,6 @@ public sealed partial class GameUI
         return buttonId == _clickedId;
     }
 
-    /// <summary>
-    ///     Adds a button with a text in it.
-    /// </summary>
-    /// <param name="label">The text, which is also its ID: give buttons with the same text in a panel IDs with <see cref="BeginButton" />.</param>
-    /// <param name="size">The button's width and height. 0 for either fits the text, with padding.</param>
-    /// <param name="isSelected">Whether it's selected, such as the tab that's open.</param>
-    /// <returns>Whether the button was pressed.</returns>
     public bool Button(
         ReadOnlySpan<char> label,
         Vector2 size = default,
@@ -160,23 +116,11 @@ public sealed partial class GameUI
         return EndButton();
     }
 
-    /// <summary>
-    ///     Gives a button the focus, such as the first one of a menu that opens.
-    /// </summary>
-    /// <param name="panelId">The ID of the button's panel.</param>
-    /// <param name="id">The button's ID, or for <see cref="Button" />, its text's hash code.</param>
     public void Focus(int panelId, int id)
     {
         _focusedId = ToButtonId(panelId, id);
     }
 
-    /// <summary>
-    ///     Finds where a button was in the window in the last frame, such as to point at it in a tutorial.
-    /// </summary>
-    /// <param name="panelId">The ID of the button's panel.</param>
-    /// <param name="id">The button's ID, or for <see cref="Button" />, its text's hash code.</param>
-    /// <param name="windowPosition">Where the button's middle is, in the window's coordinates, as the mouse's are.</param>
-    /// <returns>Whether the button was there, in front of the camera.</returns>
     public bool TryGetButtonCenterInWindow(
         int panelId,
         int id,
@@ -199,7 +143,6 @@ public sealed partial class GameUI
 
     private static int ToButtonId(int panelId, int id)
     {
-        // Never 0, which is no button
         var buttonId = HashCode.Combine(panelId, id);
         return buttonId == 0 ? 1 : buttonId;
     }
@@ -231,7 +174,6 @@ public sealed partial class GameUI
             return;
         }
 
-        // The focused button is gone, such as when a menu closes: the first one gets the focus
         if (FindFocusable(_focusedId) < 0)
         {
             _focusedId = _focusables[0].Id;
@@ -318,7 +260,6 @@ public sealed partial class GameUI
             case SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_DOWN:
             case SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_LEFT:
             case SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_RIGHT:
-                // Back to the stick's direction, if it's held
                 _heldDirection = _stickDirection;
                 _repeatCountdown = RepeatFirstDelay;
                 break;
@@ -345,7 +286,6 @@ public sealed partial class GameUI
                 return;
         }
 
-        // The stick moves the focus when it's pushed far enough in a direction, the one it's pushed most in
         var direction = Vector2.Zero;
         if (MathF.Max(MathF.Abs(_stick.X), MathF.Abs(_stick.Y)) >= StickThreshold)
         {
@@ -389,14 +329,12 @@ public sealed partial class GameUI
 
     private void HandleAcceptUp()
     {
-        // The mouse's press ends when its button is released
         if (!_isMouseDown)
         {
             _pressedId = 0;
         }
     }
 
-    // To the closest button in the direction, in the focused one's panel, where being off to the side counts twice as much as distance
     private void MoveFocus(Vector2 direction)
     {
         var focusedIndex = FindFocusable(_focusedId);
@@ -438,14 +376,11 @@ public sealed partial class GameUI
         }
     }
 
-    // The panel that's drawn last under the mouse has it, and the button in it under the mouse, if there is one
-    // Where the mouse points in the window: its middle in relative mouse mode, where the mouse only moves, such as to look around
     private Vector2 GetPointer(float x, float y)
     {
         return _window.IsRelativeMouseMode ? new Vector2(_window.Size.Width, _window.Size.Height) / 2 : new Vector2(x, y);
     }
 
-    // The button under the mouse gets the focus
     private void Hover(Vector2 pointer)
     {
         var hoveredId = FindButtonUnderMouse(pointer);
@@ -455,8 +390,6 @@ public sealed partial class GameUI
         }
     }
 
-    // In relative mouse mode, the world moves under the window's middle even when the mouse doesn't, such as when the player walks: so
-    // what's there is found each frame, among the panels of the frame before
     private void HoverInRelativeMouseMode()
     {
         if (_window.IsRelativeMouseMode)
@@ -493,7 +426,6 @@ public sealed partial class GameUI
         return 0;
     }
 
-    // The mouse is a ray from the camera, which crosses the panel's plane where its z is 0
     private bool TryGetPositionInPanel(
         in UIPanel panel,
         Vector2 mousePosition,
@@ -524,7 +456,6 @@ public sealed partial class GameUI
             return false;
         }
 
-        // How far along the ray the plane is: outside 0 to 1, it's behind the camera or past what it sees
         var alongRay = -near.Z / nearToFar.Z;
         if (alongRay is < 0 or > 1)
         {

@@ -1,14 +1,10 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from examples/audio/05-planar-data of SDL: see README.md
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Audio;
 
-/// <summary>
-///     Two buttons, each with a sound for only one of the two speakers.
-/// </summary>
 internal sealed class PlanarData(Game game) : RendererExample(game)
 {
     private static readonly RectangleF LeftButton = new(100, 170, 100, 100);
@@ -21,7 +17,6 @@ internal sealed class PlanarData(Game game) : RendererExample(game)
 
     public override bool TryStart()
     {
-        // The files have only samples, for one channel. This says what they are
         var spec = new AudioSpec(AudioFormat.Unsigned8, 2, 4000);
         if (!TryLoadSamples("Sounds/left.raw", out _left) ||
             !TryLoadSamples("Sounds/right.raw", out _right) ||
@@ -46,7 +41,6 @@ internal sealed class PlanarData(Game game) : RendererExample(game)
             return;
         }
 
-        // The channel without samples is silent
         var position = Renderer.GetPositionFromWindow(e.Position);
         if (LeftButton.Contains(position))
         {
@@ -59,7 +53,6 @@ internal sealed class PlanarData(Game game) : RendererExample(game)
             _playingButton = RightButton;
         }
 
-        // Nothing comes after it
         _stream!.Flush();
     }
 

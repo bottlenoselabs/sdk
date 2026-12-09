@@ -1,7 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Shows the result of a matrix operation in each of its columns. MatrixTests compares them with System.Numerics on the CPU
 #:project ../../../../../production/Assetyard/Assetyard.Shaders/Assetyard.Shaders.csproj
 #:property OutputType=Library
 #:include ../../../MatrixUniforms.cs
@@ -20,7 +19,6 @@ internal sealed class MatricesShader([VertexUniforms] MatrixUniforms vertexUnifo
         0.9f, -0.8f, 0.7f, 0.6f,
         0.5f, 0.4f, -0.3f, 0.2f);
 
-    // A triangle that covers the whole window
     public Varyings VertexMain([VertexId] uint id)
     {
         var texCoord = Vector2.Zero;

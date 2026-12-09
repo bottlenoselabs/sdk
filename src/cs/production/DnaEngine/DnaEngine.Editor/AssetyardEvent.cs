@@ -5,7 +5,6 @@ using System.Text.Json.Serialization;
 
 namespace bottlenoselabs.DnaEngine.Editor;
 
-// A line that `assetyard watch --json` writes: Assetyard's LogEvent
 internal sealed record AssetyardEvent(
     string Type,
     string? Path = null,
@@ -13,7 +12,6 @@ internal sealed record AssetyardEvent(
     string? Message = null,
     bool IsError = false);
 
-// A line that it reads: a raw file to cook again
 internal sealed record CookRequest(string Path);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]

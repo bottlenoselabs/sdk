@@ -21,5 +21,4 @@ jobs:
     uses: "bottlenoselabs/sdk/.github/workflows/cs-build.yml@vBOTTLENOSELABS_SDK_VERSION"
     with:
       path: "./src/cs"
-      # Set to true once the solution has test projects
       test: false

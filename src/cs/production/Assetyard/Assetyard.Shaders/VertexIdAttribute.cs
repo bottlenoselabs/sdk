@@ -3,8 +3,5 @@
 
 namespace bottlenoselabs.Assetyard.Shaders;
 
-/// <summary>
-///     The parameter of <c>VertexMain</c> that is given the number of the vertex: a <see cref="uint" />.
-/// </summary>
 [AttributeUsage(AttributeTargets.Parameter)]
 public sealed class VertexIdAttribute : Attribute;

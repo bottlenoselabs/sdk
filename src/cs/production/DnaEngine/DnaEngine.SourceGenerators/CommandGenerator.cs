@@ -10,16 +10,6 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace bottlenoselabs.DnaEngine.SourceGenerators;
 
-/// <summary>
-///     Implements <c>ICommandProvider</c> for each <c>partial</c> class with methods or properties that have <c>[DeveloperCommand]</c> or
-///     <c>[GameCommand]</c>, without reflection: a command for each, which reads its arguments, calls the method or gets and sets the property,
-///     and writes its output. A developer command is added only if <c>Commands.IsEnabledDeveloperCommands</c>, which trimming makes a
-///     constant, so that builds without them leave out their code.
-/// </summary>
-/// <remarks>
-///     A class whose base class has commands adds its own after them: the first class with commands declares <c>__AddCommands</c>, which the
-///     classes that derive from it override. A sealed class needs none, unless its base class has one.
-/// </remarks>
 [Generator(LanguageNames.CSharp)]
 public sealed class CommandGenerator : IIncrementalGenerator
 {
@@ -28,13 +18,11 @@ public sealed class CommandGenerator : IIncrementalGenerator
     private const string Engine = "global::bottlenoselabs.DnaEngine";
     private const string Parser = Engine + ".CommandParser";
 
-    // The names of the generated code's own parameters and variables, which can't be those of the class's members
     private const string Arguments = "__arguments";
     private const string Destination = "__destination";
     private const string CharsWritten = "__charsWritten";
     private const string Value = "__value";
 
-    /// <inheritdoc />
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
         var developerCommands = context.SyntaxProvider.ForAttributeWithMetadataName(
@@ -46,7 +34,6 @@ public sealed class CommandGenerator : IIncrementalGenerator
             static (node, _) => IsMemberDeclaration(node),
             static (attributeContext, cancellationToken) => CreateMember(attributeContext, isDeveloper: false, cancellationToken));
 
-        // One file for each class, with its commands in the order they're declared
         var providers = developerCommands.Collect()
             .Combine(gameCommands.Collect())
             .SelectMany(static (members, _) => CreateProviders(members.Left.AddRange(members.Right)));
@@ -54,12 +41,6 @@ public sealed class CommandGenerator : IIncrementalGenerator
         context.RegisterSourceOutput(providers, static (sourceContext, model) => Emit(sourceContext, model));
     }
 
-    /// <summary>
-    ///     Gets a command's name from a member's: in lowercase, with a dash between words, such as <c>hologram-yaw</c> for
-    ///     <c>HologramYaw</c>, and <c>io-stream</c> for <c>IOStream</c>.
-    /// </summary>
-    /// <param name="name">The member's name.</param>
-    /// <returns>The command's name.</returns>
     internal static string ToKebabCase(string name)
     {
         var kebabCase = new StringBuilder(name.Length + 4);
@@ -74,7 +55,6 @@ public sealed class CommandGenerator : IIncrementalGenerator
 
             if (i > 0 && char.IsUpper(character))
             {
-                // A word starts after a lowercase letter, and an uppercase letter or a digit starts one before a lowercase letter
                 var previous = name[i - 1];
                 var isNextLowercase = i + 1 < name.Length && char.IsLower(name[i + 1]);
                 if (char.IsLower(previous) || ((char.IsUpper(previous) || char.IsDigit(previous)) && isNextLowercase))
@@ -99,7 +79,6 @@ public sealed class CommandGenerator : IIncrementalGenerator
 
     private static bool IsMemberDeclaration(SyntaxNode node)
     {
-        // Indexers only for their error
         return node is MethodDeclarationSyntax or PropertyDeclarationSyntax or IndexerDeclarationSyntax;
     }
 
@@ -112,7 +91,6 @@ public sealed class CommandGenerator : IIncrementalGenerator
         var otherAttributeName = isDeveloper ? GameCommandAttributeName : DeveloperCommandAttributeName;
         var hasBothAttributes = member.GetAttributes().Any(x => IsAttribute(x, otherAttributeName));
 
-        // The developer command reports it, and the game command isn't one
         if (hasBothAttributes && !isDeveloper)
         {
             return null;
@@ -224,7 +202,6 @@ public sealed class CommandGenerator : IIncrementalGenerator
             diagnostics.Add(Unsupported(method, "it returns a ref struct or a pointer, which can't be written as text"));
         }
 
-        // Only the last parameters are optional, as for the command, even with [Optional] before one that isn't
         var optionalStart = method.Parameters.Length;
         while (optionalStart > 0 && method.Parameters[optionalStart - 1].IsOptional)
         {
@@ -287,7 +264,6 @@ public sealed class CommandGenerator : IIncrementalGenerator
                 return;
             }
 
-            // Without the optional arguments that aren't given
             writer.Line($"switch ({Arguments}.Length)");
             writer.Line("{");
             writer.Indent();
@@ -348,7 +324,6 @@ public sealed class CommandGenerator : IIncrementalGenerator
             return string.Empty;
         }
 
-        // An init-only property can't be set after it's made; a ref one is set through its reference
         var isSettable = property.SetMethod is { IsInitOnly: false } || property.ReturnsByRef;
         var valueType = Underlying(property.Type);
         var displayType = valueType.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
@@ -426,7 +401,6 @@ public sealed class CommandGenerator : IIncrementalGenerator
                 return;
             }
 
-            // The arguments of the range and the step that are set
             var settings = command.Settings;
             var arguments = new List<string>
             {
@@ -531,7 +505,6 @@ public sealed class CommandGenerator : IIncrementalGenerator
         var providers = ImmutableArray.CreateBuilder<CommandProviderModel>(typeNames.Count);
         foreach (var typeName in typeNames)
         {
-            // In the order they're declared, which is the developer menu's
             var typeMembers = membersByType[typeName];
             typeMembers.Sort(static (x, y) =>
             {
@@ -552,7 +525,6 @@ public sealed class CommandGenerator : IIncrementalGenerator
                     continue;
                 }
 
-                // Names are the same in any case
                 if (!names.Add(member.Name))
                 {
                     diagnostics.Add(new DiagnosticModel(
@@ -583,7 +555,6 @@ public sealed class CommandGenerator : IIncrementalGenerator
             context.ReportDiagnostic(diagnostic.ToDiagnostic());
         }
 
-        // A type that can't have commands: adding to it would only add more errors. Commands with errors are left out of one that can.
         var type = model.Type;
         if (type.Diagnostics.Count > 0)
         {
@@ -592,9 +563,7 @@ public sealed class CommandGenerator : IIncrementalGenerator
 
         const string commandsType = Engine + ".Commands";
         var writer = new CodeWriter();
-        writer.Line("// <auto-generated>");
-        writer.Line("//     Generated by DNA Engine's CommandGenerator, for [DeveloperCommand] and [GameCommand].");
-        writer.Line("// </auto-generated>");
+        writer.Line("// <auto-generated/>");
         writer.Line();
         writer.Line("#nullable enable");
         writer.Line();
@@ -613,11 +582,10 @@ public sealed class CommandGenerator : IIncrementalGenerator
 
         if (type.HasBaseCommands)
         {
-            // Adds to the commands of its base class
             writer.Line(type.TypeDeclaration);
             writer.Line("{");
             writer.Indent();
-            WriteAddCommandsDocumentation(writer);
+            WriteAddCommandsAttribute(writer);
             writer.Line($"protected override void __AddCommands({commandsType} commands)");
             writer.Line("{");
             writer.Indent();
@@ -638,12 +606,11 @@ public sealed class CommandGenerator : IIncrementalGenerator
             }
             else
             {
-                // A class that derives from it can add to them
                 writer.Line("this.__AddCommands(commands);");
                 writer.Unindent();
                 writer.Line("}");
                 writer.Line();
-                WriteAddCommandsDocumentation(writer);
+                WriteAddCommandsAttribute(writer);
                 writer.Line($"protected virtual void __AddCommands({commandsType} commands)");
                 writer.Line("{");
                 writer.Indent();
@@ -664,12 +631,8 @@ public sealed class CommandGenerator : IIncrementalGenerator
         context.AddSource(type.HintName, writer.ToString());
     }
 
-    private static void WriteAddCommandsDocumentation(CodeWriter writer)
+    private static void WriteAddCommandsAttribute(CodeWriter writer)
     {
-        writer.Line("/// <summary>");
-        writer.Line("///     Adds the commands of the members with [DeveloperCommand] and [GameCommand], after those of the base class.");
-        writer.Line("/// </summary>");
-        writer.Line("/// <param name=\"commands\">Where to add them.</param>");
         writer.Line("[global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]");
     }
 
@@ -692,7 +655,6 @@ public sealed class CommandGenerator : IIncrementalGenerator
                 continue;
             }
 
-            // A constant where trimming knows the feature switch, so builds without developer commands leave out their code
             writer.Line($"if ({Engine}.Commands.IsEnabledDeveloperCommands)");
             writer.Line("{");
             writer.Indent();
@@ -702,7 +664,6 @@ public sealed class CommandGenerator : IIncrementalGenerator
         }
     }
 
-    // How to read an argument of a type, or null if it can't be read
     private static string? ParseExpression(
         ITypeSymbol type,
         string argument,
@@ -725,7 +686,6 @@ public sealed class CommandGenerator : IIncrementalGenerator
             return $"{Parser}.ParseEnum<{FullName(type)}>({argument}, {Literal(name)})";
         }
 
-        // A number in its range, and without a separator of thousands
         if (IsNumber(type))
         {
             return $"{Parser}.ParseNumber<{FullName(type)}>({argument}, {Literal(name)}, {Literal(displayType)}, {DoubleLiteral(settings.Minimum)}, {DoubleLiteral(settings.Maximum)})";
@@ -736,7 +696,6 @@ public sealed class CommandGenerator : IIncrementalGenerator
             : null;
     }
 
-    // How to write a value into the destination, without garbage where its type can
     private static string FormatExpression(ITypeSymbol type, string value)
     {
         if (type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable)
@@ -788,7 +747,6 @@ public sealed class CommandGenerator : IIncrementalGenerator
         return properties.Count == 0 ? parameter : $"{parameter} {{ {string.Join(", ", properties)} }}";
     }
 
-    // An optional parameter's default value, as it's typed, or null if it's null or not known
     private static string? DefaultValue(IParameterSymbol parameter, ITypeSymbol type)
     {
         var value = parameter.HasExplicitDefaultValue ? parameter.ExplicitDefaultValue : null;
@@ -834,7 +792,6 @@ public sealed class CommandGenerator : IIncrementalGenerator
             return false;
         }
 
-        // As Command checks it
         foreach (var character in name)
         {
             if (char.IsWhiteSpace(character) || char.IsControl(character) || character is '"' or '\'')
@@ -874,7 +831,6 @@ public sealed class CommandGenerator : IIncrementalGenerator
         return type.IsRefLikeType || type.TypeKind is TypeKind.Pointer or TypeKind.FunctionPointer;
     }
 
-    // A number has a range and a step in the developer menu; a char is one, but it's shown as text
     private static bool IsNumber(ITypeSymbol type)
     {
         return type.SpecialType != SpecialType.System_Char && ImplementsSelf(type, "System.Numerics", "INumberBase");
@@ -885,7 +841,6 @@ public sealed class CommandGenerator : IIncrementalGenerator
         return ImplementsSelf(type, "System.Numerics", "IBinaryInteger");
     }
 
-    // Whether a type implements a generic interface of itself, such as ISpanParsable<float> for float
     private static bool ImplementsSelf(
         ITypeSymbol type,
         string interfaceNamespace,
@@ -895,7 +850,6 @@ public sealed class CommandGenerator : IIncrementalGenerator
             IsInterface(x, interfaceNamespace, interfaceName, 1) && SymbolEqualityComparer.Default.Equals(x.TypeArguments[0], type));
     }
 
-    // The interfaces of a type, and those of a type parameter's constraints, which Roslyn doesn't count as the type parameter's own
     private static ImmutableArray<INamedTypeSymbol> Interfaces(ITypeSymbol type, int depth = 0)
     {
         if (type is not ITypeParameterSymbol typeParameter)
@@ -903,7 +857,6 @@ public sealed class CommandGenerator : IIncrementalGenerator
             return type.AllInterfaces;
         }
 
-        // Constraints that are type parameters can go around in a circle in code with errors
         var interfaces = ImmutableArray.CreateBuilder<INamedTypeSymbol>();
         foreach (var constraintType in typeParameter.ConstraintTypes)
         {
@@ -955,15 +908,6 @@ public sealed class CommandGenerator : IIncrementalGenerator
         return value.ToString("R", CultureInfo.InvariantCulture) + "d";
     }
 
-    /// <summary>
-    ///     What a command's attribute says.
-    /// </summary>
-    /// <param name="Description">What the command does.</param>
-    /// <param name="Name">The command's name, if it's not the member's.</param>
-    /// <param name="Menu">The developer menu's page, if it's not the class's.</param>
-    /// <param name="Minimum">The smallest a number can be, or NaN.</param>
-    /// <param name="Maximum">The largest a number can be, or NaN.</param>
-    /// <param name="Step">How much the developer menu changes a number, or NaN.</param>
     private readonly record struct CommandSettings(
         string Description,
         string? Name,
@@ -1015,22 +959,12 @@ public sealed class CommandGenerator : IIncrementalGenerator
         }
     }
 
-    /// <summary>
-    ///     A command that a member is.
-    /// </summary>
-    /// <param name="Name">Its name.</param>
-    /// <param name="Settings">What its attribute says.</param>
-    /// <param name="Menu">The developer menu's page that it's on.</param>
-    /// <param name="IsDeveloper">Whether it's a developer command.</param>
     private sealed record CommandMember(
         string Name,
         CommandSettings Settings,
         string Menu,
         bool IsDeveloper);
 
-    /// <summary>
-    ///     Writes code, in lines, with four spaces for each indentation.
-    /// </summary>
     private sealed class CodeWriter
     {
         private readonly StringBuilder _text = new();
@@ -1056,7 +990,6 @@ public sealed class CommandGenerator : IIncrementalGenerator
             _text.Append('\n');
         }
 
-        // Code that's written already, each of its lines indented
         public void Lines(string code)
         {
             foreach (var line in code.TrimEnd('\n').Split('\n'))

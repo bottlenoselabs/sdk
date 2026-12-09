@@ -1,14 +1,10 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from Examples/WindowResize.c of SDL_gpu_examples: see README.md
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu.Examples;
 
-/// <summary>
-///     Changes the size of the window. The swapchain changes with it, so there's nothing to do for that.
-/// </summary>
 internal sealed class WindowResize(Game game) : GpuExample(game)
 {
     private static readonly Size[] Sizes =
@@ -27,7 +23,6 @@ internal sealed class WindowResize(Game game) : GpuExample(game)
     private GpuGraphicsPipeline? _pipeline;
     private int _index;
 
-    // The window can be smaller, if the display is
     public override string Status => $"{Sizes[_index].Width} x {Sizes[_index].Height} (Left and Right), and it is {Window.Size.Width} x {Window.Size.Height}";
 
     public override bool TryStart()
@@ -71,7 +66,6 @@ internal sealed class WindowResize(Game game) : GpuExample(game)
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
-            // The window is minimized, for example: nothing to draw into this frame
             commandBuffer.Submit();
             return;
         }
@@ -91,7 +85,6 @@ internal sealed class WindowResize(Game game) : GpuExample(game)
 
     public override void OnStop()
     {
-        // For the other examples
         SetWindowSize(Sizes[0]);
         _pipeline?.Dispose();
         _vertexShader?.Dispose();

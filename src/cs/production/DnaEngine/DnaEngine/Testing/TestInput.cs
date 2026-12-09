@@ -3,10 +3,6 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Puts a test's input in SDL's queue as the events that a real keyboard, mouse or touch screen would cause. It doesn't move the
-///     computer's own mouse. Joysticks and gamepads are SDL's virtual ones, which a game uses like any other.
-/// </summary>
 internal sealed unsafe class TestInput : IDisposable
 {
     private const ulong TouchDeviceId = 1;
@@ -33,9 +29,6 @@ internal sealed unsafe class TestInput : IDisposable
         FreeTexts();
     }
 
-    /// <summary>
-    ///     Frees the text of events. Call it when the game has handled them.
-    /// </summary>
     public void FreeTexts()
     {
         foreach (var text in _texts)
@@ -51,7 +44,6 @@ internal sealed unsafe class TestInput : IDisposable
         int width,
         int height)
     {
-        // The window system changes the size, and SDL then sends the events
         if (!SDL_SetWindowSize(window.HandleTyped, width, height))
         {
             throw new InvalidOperationException($"The window can't be resized: {Error.GetMessage()}");
@@ -67,7 +59,6 @@ internal sealed unsafe class TestInput : IDisposable
         e.window.windowID = SDL_GetWindowID(window.HandleTyped);
         Push(ref e);
 
-        // As SDL does when someone closes the last one
         if (Application.WindowsById.Count == 1)
         {
             e = default;
@@ -142,7 +133,6 @@ internal sealed unsafe class TestInput : IDisposable
         byte clicks,
         uint mouse = 0)
     {
-        // SDL's numbers are the same as MouseButton's
         var mask = 1u << ((int)button - 1);
         _mouseButtons = isDown ? _mouseButtons | mask : _mouseButtons & ~mask;
 
@@ -221,7 +211,6 @@ internal sealed unsafe class TestInput : IDisposable
         var isLifted = phase is TestTouchPhase.Up or TestTouchPhase.Cancel;
         TouchAsMouse(window, finger, phase, position);
 
-        // SDL's fingers have positions from 0 to 1
         var size = new Vector2(Math.Max(window.Size.Width, 1), Math.Max(window.Size.Height, 1));
         var moved = isKnown ? position - previousPosition : Vector2.Zero;
         var e = default(SDL_Event);
@@ -234,7 +223,6 @@ internal sealed unsafe class TestInput : IDisposable
         };
         e.tfinger.windowID = SDL_GetWindowID(window.HandleTyped);
         e.tfinger.touchID.Data = TouchDeviceId;
-        // 0 isn't a finger in SDL
         e.tfinger.fingerID.Data = (ulong)finger + 1;
         e.tfinger.x = position.X / size.X;
         e.tfinger.y = position.Y / size.Y;
@@ -303,7 +291,6 @@ internal sealed unsafe class TestInput : IDisposable
         _joysticks.Remove(joystick);
         _ = SDL_DetachVirtualJoystick(new SDL_JoystickID { Data = joystick });
 
-        // SDL doesn't write to it anymore
         if (_rumbles.Remove(joystick, out var rumble))
         {
             NativeMemory.Free((void*)rumble);
@@ -352,7 +339,6 @@ internal sealed unsafe class TestInput : IDisposable
         PenAxis axis,
         float value)
     {
-        // A pen touches the surface when it's pressed
         if (axis == PenAxis.Pressure)
         {
             _penState = SDL_PEN_INPUT_IN_PROXIMITY | (value > 0 ? SDL_PEN_INPUT_DOWN : 0);
@@ -370,7 +356,6 @@ internal sealed unsafe class TestInput : IDisposable
         Push(ref e);
     }
 
-    // Events only point to their text
     private CString Allocate(string text)
     {
         var textPointer = Marshal.StringToCoTaskMemUTF8(text);
@@ -382,7 +367,6 @@ internal sealed unsafe class TestInput : IDisposable
     {
         description.version = (uint)sizeof(SDL_VirtualJoystickDesc);
         var id = SDL_AttachVirtualJoystick(&description);
-        // Setting its buttons needs it open, also when the game doesn't open it
         var joystick = id.Data == 0 ? null : SDL_OpenJoystick(id);
         if (joystick == null)
         {
@@ -401,7 +385,6 @@ internal sealed unsafe class TestInput : IDisposable
         }
     }
 
-    // SDL makes the first finger a mouse too, unless the game turns that off, but not for events that are pushed
     private void TouchAsMouse(
         Window window,
         int finger,
@@ -450,7 +433,6 @@ internal sealed unsafe class TestInput : IDisposable
 
     public static void Push(ref SDL_Event e)
     {
-        // Copied into the queue. SDL sets the time
         fixed (SDL_Event* pointer = &e)
         {
             if (!SDL_PushEvent(pointer))
