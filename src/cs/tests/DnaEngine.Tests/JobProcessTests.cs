@@ -1,0 +1,113 @@
+// Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
+
+using System.Diagnostics;
+using System.Globalization;
+using System.Runtime;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace bottlenoselabs.DnaEngine.Tests;
+
+[Collection(nameof(JobProcessTests))]
+[CollectionDefinition(nameof(JobProcessTests), DisableParallelization = true)]
+public sealed partial class JobProcessTests
+{
+    private const int MeasurementCount = 15;
+
+    [Fact]
+    public void ThreadsWithoutJobsSleep()
+    {
+        using var jobs = new Jobs(NullLogger.Instance, workerThreadCount: 4, backgroundThreadCount: 2);
+        var counts = new JobData<int>(10_000);
+        for (var i = 0; i < 10; i++)
+        {
+            _ = jobs.ScheduleForEach(new CountJob { Counts = counts }, counts.Length, 100);
+            _ = jobs.Background.Schedule(new NothingJob());
+        }
+
+        jobs.WaitAll();
+
+        var times = new List<double>(MeasurementCount);
+        using var process = Process.GetCurrentProcess();
+        do
+        {
+            process.Refresh();
+            var start = process.TotalProcessorTime - JitInfo.GetCompilationTime();
+            Thread.Sleep(300);
+            process.Refresh();
+            times.Add((process.TotalProcessorTime - JitInfo.GetCompilationTime() - start).TotalMilliseconds);
+        }
+        while (times[^1] >= 30 && times.Count < MeasurementCount);
+
+        Assert.True(
+            times[^1] < 30,
+            string.Create(CultureInfo.InvariantCulture, $"Milliseconds of processor time in each 300 ms without jobs, but for compiling: {string.Join(", ", times)}"));
+    }
+
+    [Fact]
+    public void FramesWithJobsMakeNoGarbage()
+    {
+        using var jobs = new Jobs(NullLogger.Instance, workerThreadCount: 3, backgroundThreadCount: 1);
+        var positions = new JobData<int>(1000);
+        var model = new JobData<int>(1);
+        var uploaded = new JobData<int>(1);
+
+        var sizes = MeasureGarbage(frameCount =>
+        {
+            for (var frame = 0; frame < frameCount; frame++)
+            {
+                jobs.ObserveFinishedJobs();
+                jobs.RunMainThreadJobs();
+                var moving = jobs.ScheduleForEach(new CountJob { Counts = positions }, positions.Length, 100);
+                var loading = jobs.Background.Schedule(new CopyJob { From = positions, To = model });
+                _ = jobs.MainThread.Schedule(new CopyJob { From = model, To = uploaded });
+                jobs.Wait(jobs.Combine(moving, loading));
+            }
+        });
+
+        Assert.True(sizes[^1] == 0, $"Bytes for each 100 frames: {string.Join(", ", sizes)}");
+    }
+
+    private static List<long> MeasureGarbage(Action<int> runFrames)
+    {
+        runFrames(1000);
+        var sizes = new List<long>(MeasurementCount);
+        do
+        {
+            var start = GC.GetTotalAllocatedBytes(precise: true);
+            runFrames(100);
+            sizes.Add(GC.GetTotalAllocatedBytes(precise: true) - start);
+        }
+        while (sizes[^1] != 0 && sizes.Count < MeasurementCount);
+
+        return sizes;
+    }
+
+    private partial struct NothingJob : IJob
+    {
+        public void Execute()
+        {
+        }
+    }
+
+    private partial struct CountJob : IJobForEach
+    {
+        public JobData<int> Counts;
+
+        public void Execute(int index)
+        {
+            Counts[index]++;
+        }
+    }
+
+    private partial struct CopyJob : IJob
+    {
+        public ReadOnlyJobData<int> From;
+        public JobData<int> To;
+
+        public void Execute()
+        {
+            To[0] = From[0];
+        }
+    }
+}

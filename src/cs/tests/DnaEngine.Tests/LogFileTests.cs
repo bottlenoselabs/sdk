@@ -280,9 +280,10 @@ public sealed partial class LogFileTests : IDisposable
         string[] header = ["Application: DnaEngine.Tests ", "Started: ", "Engine: DNA Engine ", "Operating system: ", "Processor: ", "Memory: "];
         Assert.All(header.Zip(lines), static pair => Assert.StartsWith(pair.First, pair.Second, StringComparison.Ordinal));
         Assert.Equal(string.Empty, lines[header.Length]);
-        Assert.EndsWith(" warn bottlenoselabs.DnaEngine.Application: The door is stuck.", lines[header.Length + 1], StringComparison.Ordinal);
-        Assert.EndsWith(" info DnaEngine: The application exited.", lines[header.Length + 2], StringComparison.Ordinal);
-        Assert.Equal(header.Length + 3, lines.Length);
+        Assert.Contains(" info DnaEngine: Jobs: ", lines[header.Length + 1], StringComparison.Ordinal);
+        Assert.EndsWith(" warn bottlenoselabs.DnaEngine.Application: The door is stuck.", lines[header.Length + 2], StringComparison.Ordinal);
+        Assert.EndsWith(" info DnaEngine: The application exited.", lines[header.Length + 3], StringComparison.Ordinal);
+        Assert.Equal(header.Length + 4, lines.Length);
     }
 
     [Fact]

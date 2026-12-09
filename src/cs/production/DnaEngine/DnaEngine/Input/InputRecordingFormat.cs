@@ -14,7 +14,11 @@ internal static unsafe class InputRecordingFormat
     /// <summary>
     ///     Changes with every change to what a recording has.
     /// </summary>
-    public const int Version = 1;
+    public const int Version = 2;
+
+    public const int OldestReplayableVersion = 1;
+
+    public const long MaximumJobsFinished = 1 << 20;
 
     /// <summary>
     ///     The extension of a recording's file, which is next to the log file of the same run.
@@ -158,7 +162,9 @@ internal enum InputRecordKind : byte
     ///     A command that the application ran when it started (int length, UTF-8), from <see cref="ApplicationOptions.StartCommands" />, before
     ///     its first frame: a replay runs these instead of its own.
     /// </summary>
-    StartCommand = 7
+    StartCommand = 7,
+
+    JobsFinished = 8
 }
 
 /// <summary>

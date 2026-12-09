@@ -15,8 +15,14 @@
     <IsEnabledDeveloperCommands Condition=" '$(Configuration)' == 'Release' ">$(IsEnabledImGui)</IsEnabledDeveloperCommands>
   </PropertyGroup>
 
+  <PropertyGroup Condition=" '$(IsEnabledChecks)' == '' ">
+    <IsEnabledChecks>true</IsEnabledChecks>
+    <IsEnabledChecks Condition=" '$(Configuration)' == 'Release' ">false</IsEnabledChecks>
+  </PropertyGroup>
+
   <ItemGroup>
     <RuntimeHostConfigurationOption Include="bottlenoselabs.DnaEngine.IsEnabledDeveloperCommands" Value="$(IsEnabledDeveloperCommands)" Trim="true" />
+    <RuntimeHostConfigurationOption Include="bottlenoselabs.DnaEngine.IsEnabledChecks" Value="$(IsEnabledChecks)" Trim="true" />
   </ItemGroup>
 
   <!-- NativeCopyLocalItems is for one platform, as when publishing; RuntimeTargetsCopyLocalItems is for all of them -->

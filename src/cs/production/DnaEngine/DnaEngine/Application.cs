@@ -145,6 +145,8 @@ public abstract unsafe partial class Application : Disposable
         _loggerFactory = loggerFactory;
         Logger = _loggerFactory.CreateLogger<Application>();
         Error.LoggerNativeFunction = _loggerFactory.CreateLogger("Interop");
+        Checks.Logger = _loggerFactory.CreateLogger(nameof(Checks));
+        Jobs = CreateJobs(options);
         FileSystem = new NativeFileSystem(_loggerFactory.CreateLogger<NativeFileSystem>(), options.IsEnabledPoolLeakTracking);
         Assets = new Assets(_loggerFactory.CreateLogger<Assets>(), options);
         if (logFileError != null)
@@ -176,6 +178,7 @@ public abstract unsafe partial class Application : Disposable
 
         Initialize(this);
         _mainThreadId = Environment.CurrentManagedThreadId;
+        Jobs.MainThreadId = _mainThreadId;
 
         // On macOS 14 and later, SDL doesn't bring the app to the front when it starts. macOS does that itself for an .app bundle
         // opened from Finder or the Dock, but not for a plain executable run from a terminal, as `dotnet run` runs a Debug game: its
@@ -229,6 +232,7 @@ public abstract unsafe partial class Application : Disposable
         RunStartCommands();
         Loop();
         OnExit();
+        Jobs.Dispose();
         DisconnectAll();
     }
 
@@ -302,6 +306,7 @@ public abstract unsafe partial class Application : Disposable
     protected override void Dispose(bool isDisposing)
     {
         Exit();
+        Jobs.Dispose();
         Assets.Dispose();
         if (_isHandlingUnhandledExceptions)
         {
@@ -452,6 +457,7 @@ public abstract unsafe partial class Application : Disposable
         RunStartCommands();
         session.Run();
         OnExit();
+        Jobs.Dispose();
         DisconnectAll();
         TestSession = null;
     }
@@ -499,13 +505,16 @@ public abstract unsafe partial class Application : Disposable
     {
         // Before the application's own code, so that the recording has the frame of an exception that ends it
         _inputRecorder?.RecordFrame(deltaTime);
+        BeginJobsFrame();
         ReloadChangedAssets();
         OnUpdate(deltaTime);
 
         var isDrawn = isDrawing && !_isInBackground && IsAnyWindowVisible();
         if (isDrawn)
         {
+            Jobs.IsDrawing = true;
             OnDraw(deltaTime);
+            Jobs.IsDrawing = false;
             _renderedFramesCount++;
         }
 

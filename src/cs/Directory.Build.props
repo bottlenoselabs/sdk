@@ -6,6 +6,10 @@
   </PropertyGroup>
   <Import Project="$(_BottlenoseLabsSdkContentDirectoryPath)/Sdk.props" />
 
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
   <!-- Identity of this repository's packages. The SDKs set none of this for other projects -->
   <PropertyGroup>
     <Company>bottlenoselabs</Company>

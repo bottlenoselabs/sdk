@@ -287,6 +287,45 @@ internal sealed unsafe class InputRecorder : IDisposable
         }
     }
 
+    public void RecordJobsFinished(long scheduledCount, ReadOnlySpan<long> numbers)
+    {
+        lock (_lock)
+        {
+            if (_isClosed)
+            {
+                return;
+            }
+
+            AppendKind(InputRecordKind.JobsFinished);
+            AppendVariableLength(scheduledCount);
+            var rangeCount = 0;
+            for (var i = 0; i < numbers.Length; i++)
+            {
+                if (i == 0 || numbers[i] != numbers[i - 1] + 1)
+                {
+                    rangeCount++;
+                }
+            }
+
+            AppendVariableLength(rangeCount);
+            var previousEnd = 0L;
+            var start = 0;
+            while (start < numbers.Length)
+            {
+                var end = start + 1;
+                while (end < numbers.Length && numbers[end] == numbers[end - 1] + 1)
+                {
+                    end++;
+                }
+
+                AppendVariableLength(numbers[start] - previousEnd);
+                AppendVariableLength(end - start);
+                previousEnd = numbers[end - 1] + 1;
+                start = end;
+            }
+        }
+    }
+
     /// <summary>
     ///     Writes the records of the frame so far, such as when an exception ends the application, so that a replay has the event that caused it.
     /// </summary>
@@ -438,6 +477,18 @@ internal sealed unsafe class InputRecorder : IDisposable
         Reserve(sizeof(long));
         BinaryPrimitives.WriteInt64LittleEndian(_bytes.AsSpan(_byteCount), value);
         _byteCount += sizeof(long);
+    }
+
+    private void AppendVariableLength(long value)
+    {
+        var remaining = (ulong)value;
+        while (remaining >= 0x80)
+        {
+            Append((byte)(remaining | 0x80));
+            remaining >>= 7;
+        }
+
+        Append((byte)remaining);
     }
 
     private void Append(ReadOnlySpan<byte> bytes)
