@@ -3,9 +3,6 @@
 
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
-/// <summary>
-///     How to read a texture. Files can leave everything out: then it's smooth and repeats.
-/// </summary>
 internal readonly record struct GltfSampler(
     GpuSamplerFilterMode Magnification,
     GpuSamplerFilterMode Minification,

@@ -7,9 +7,6 @@ using Microsoft.Extensions.Logging;
 
 namespace bottlenoselabs.DnaEngine.Tests;
 
-/// <summary>
-///     The file that an application writes what it logs to.
-/// </summary>
 public sealed partial class LogFileTests : IDisposable
 {
     private readonly string _directory = Path.Combine(Path.GetTempPath(), $"dnaengine-logs-{Guid.NewGuid():N}");
@@ -41,11 +38,9 @@ public sealed partial class LogFileTests : IDisposable
     [Fact]
     public void LinesAfterTheFirstAreIndented()
     {
-        // As those of a stack trace, so that every line that starts with a time is a message
         using var file = LogFile.Create(_directory, "Game");
         file.Write(LogLevel.Error, "Game", "It failed:\r\nfirst\n\nsecond\n", new InvalidOperationException("Why."));
 
-        // An empty line stays empty
         var lines = ReadLines(file);
         Assert.EndsWith(" fail Game: It failed:", lines[0], StringComparison.Ordinal);
         Assert.Equal(["    first", string.Empty, "    second", "    System.InvalidOperationException: Why."], lines[1..]);
@@ -66,12 +61,10 @@ public sealed partial class LogFileTests : IDisposable
     [Fact]
     public void TextThatIsNotLatinIsWrittenAsItIs()
     {
-        // More than fits in what's written at once, so that it's also right where one part ends
         var message = string.Concat(Enumerable.Repeat("Żółć 日本語 🎮.", 1000));
         using var file = LogFile.Create(_directory, "Game");
         file.Write(LogLevel.Information, "Game", message);
 
-        // Not Assert.EndsWith: what it shows of a long text that's different can end in half of a character
         var line = Assert.Single(ReadLines(file));
         Assert.True(line.EndsWith($" info Game: {message}", StringComparison.Ordinal), "The text isn't as it was written.");
     }
@@ -82,7 +75,6 @@ public sealed partial class LogFileTests : IDisposable
         Directory.CreateDirectory(_directory);
         var old = Enumerable.Range(1, 12).Select(day => $"Game_2020-01-{day:D2}_00-00-00Z_1.log").ToArray();
 
-        // Not the application's: a note, and logs of applications whose names start with or have its name
         string[] others = ["Game_notes.log", "Game_Two_2020-01-01_00-00-00Z_1.log", "Other_Game_2020-01-01_00-00-00Z_1.log", "Game.sav"];
         foreach (var name in old.Concat(others))
         {
@@ -91,7 +83,6 @@ public sealed partial class LogFileTests : IDisposable
 
         using var file = LogFile.Create(_directory, "Game");
 
-        // 10 with the new one
         var kept = Directory.EnumerateFiles(_directory).Select(Path.GetFileName).Order(StringComparer.Ordinal).ToArray();
         string?[] expected = [.. old[3..], Path.GetFileName(file.FilePath), .. others];
         Assert.Equal(expected.Order(StringComparer.Ordinal), kept);
@@ -113,7 +104,6 @@ public sealed partial class LogFileTests : IDisposable
     [Fact]
     public void AFullFileOnlyGetsAnUnhandledException()
     {
-        // An application that logs in every frame doesn't fill the disk of who plays it
         using var file = LogFile.Create(_directory, "Game", maximumSize: 500);
         for (var i = 0; i < 100; i++)
         {
@@ -142,7 +132,6 @@ public sealed partial class LogFileTests : IDisposable
 
         Assert.EndsWith(" info DnaEngine: The application exited.", ReadLines(file)[^1], StringComparison.Ordinal);
 
-        // Twice, as by the application and by the logger factory that the file was added to. And nothing is written after it
         file.Dispose();
         file.Write(LogLevel.Information, "Game", "Too late.");
         file.WriteUnhandledException(new InvalidOperationException("Too late."));
@@ -169,8 +158,6 @@ public sealed partial class LogFileTests : IDisposable
     [InlineData("engine's")]
     public void MessagesMakeNoGarbage(string loggerFactory)
     {
-        // A message in a frame only costs its own string, which is the logger's. Also with Microsoft's logger factory, as a game has it, and
-        // with the engine's own, which also keeps it in the history
         using var file = LogFile.Create(_directory, "Game");
         using var microsoftsFactory = LoggerFactory.Create(static _ => { });
         microsoftsFactory.AddProvider(file);
@@ -184,7 +171,6 @@ public sealed partial class LogFileTests : IDisposable
         };
         const string Message = "A message of a frame, with more than Latin: 日本語.";
 
-        // Once for what .NET makes the first times
         WriteMany(logger, Message);
         var start = GC.GetAllocatedBytesForCurrentThread();
         WriteMany(logger, Message);
@@ -196,7 +182,6 @@ public sealed partial class LogFileTests : IDisposable
     [Fact]
     public void ThreadsDontMixTheirMessages()
     {
-        // SDL logs from any thread
         using var file = LogFile.Create(_directory, "Game");
         var threads = Enumerable.Range(0, 8).Select(thread => new Thread(() =>
         {
@@ -216,7 +201,6 @@ public sealed partial class LogFileTests : IDisposable
     [Fact]
     public void TheLoggerOfMicrosoftsFactoryWritesWhatTheFactoryLetsThrough()
     {
-        // As a game does: the factory has the console, and the engine adds the file
         using var factory = LoggerFactory.Create(static _ => { });
         var before = factory.CreateLogger("Before");
         using var file = LogFile.Create(_directory, "Game");
@@ -233,7 +217,6 @@ public sealed partial class LogFileTests : IDisposable
         Assert.EndsWith(" fail After: From a new logger.", lines[1], StringComparison.Ordinal);
         Assert.Equal("    System.InvalidOperationException: Why.", lines[2]);
 
-        // The factory closes what was added to it
         factory.Dispose();
         Assert.False(file.IsOpen);
     }
@@ -241,7 +224,6 @@ public sealed partial class LogFileTests : IDisposable
     [Fact]
     public void TheEnginesOwnFactoryWritesInformationAndMoreSevere()
     {
-        // For an application without a logger factory: to the file and to the history
         using var file = LogFile.Create(_directory, "Game");
         var history = new LogHistory();
         using var historyProvider = new LogHistoryProvider(history);
@@ -273,7 +255,6 @@ public sealed partial class LogFileTests : IDisposable
         var path = game.LogFilePath;
         game.Dispose();
 
-        // Named after the project, which is this one for a test
         Assert.Equal(_directory, Path.GetDirectoryName(path));
         Assert.StartsWith("DnaEngine.Tests_", Path.GetFileName(path), StringComparison.Ordinal);
         var lines = File.ReadAllLines(path!);
@@ -289,7 +270,6 @@ public sealed partial class LogFileTests : IDisposable
     [Fact]
     public void AnApplicationAddsTheFileAndItsHistoryToItsLoggerFactory()
     {
-        // So that they also have what the game logs with loggers of its own
         using var factory = new ListLoggerFactory();
         using var options = new ApplicationOptions { LoggerFactory = factory, IsEnabledLogFile = true, LogDirectory = _directory };
         using var game = new Game(options);
@@ -322,7 +302,6 @@ public sealed partial class LogFileTests : IDisposable
             ],
             Enumerable.Range(0, history.Count).Select(i => (history[i].Level, history[i].Category, history[i].Message)));
 
-        // Also in the file, but not on the game's own loggers, such as a console
         var lines = File.ReadAllLines(path);
         Assert.Contains(lines, static line => line.EndsWith(" info Command: > open door", StringComparison.Ordinal));
         Assert.Contains(lines, static line => line.EndsWith(" warn Command: There's no command named 'open'. Type help to see them.", StringComparison.Ordinal));
@@ -341,7 +320,6 @@ public sealed partial class LogFileTests : IDisposable
     [Fact]
     public void AnApplicationGoesOnWithoutAFileThatCantBeCreated()
     {
-        // Such as on a disk that's read-only: here, a folder inside a file
         Directory.CreateDirectory(_directory);
         var notAFolder = Path.Combine(_directory, "File");
         File.WriteAllText(notAFolder, "Not a folder.");
@@ -387,7 +365,6 @@ public sealed partial class LogFileTests : IDisposable
         Assert.Equal(fileName, Application.ToFileName(name));
     }
 
-    // While the file is open, as someone who looks at it while the game runs
     private static string[] ReadLines(LogFile file)
     {
         using var stream = new FileStream(file.FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
@@ -412,7 +389,6 @@ public sealed partial class LogFileTests : IDisposable
         logger.Log(level, default, message, exception, static (state, _) => state);
     }
 
-    // Thrown, so that it has a stack trace
     private static InvalidOperationException Throw()
     {
         try

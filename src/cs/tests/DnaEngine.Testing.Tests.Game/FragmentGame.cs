@@ -6,9 +6,6 @@ using bottlenoselabs.DnaEngine.Models3D.Gltf;
 
 namespace bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
-/// <summary>
-///     Draws Fragments.shader.cs: 2 triangles for each of its columns.
-/// </summary>
 internal sealed class FragmentGame(string shaderPath) : ShaderGame(shaderPath)
 {
     private const int ColumnCount = 8;

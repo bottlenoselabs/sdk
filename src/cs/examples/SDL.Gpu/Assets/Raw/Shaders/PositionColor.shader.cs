@@ -1,8 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Vertices with a color, which are already where they should be in the window
-// Changed from a shader of SDL_gpu_examples: see README.md
 #:project ../../../../../production/Assetyard/Assetyard.Shaders/Assetyard.Shaders.csproj
 #:property OutputType=Library
 

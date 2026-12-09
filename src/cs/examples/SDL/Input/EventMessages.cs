@@ -6,14 +6,10 @@ using static bottlenoselabs.SDL.Interop;
 
 namespace Examples.SDL.Input;
 
-/// <summary>
-///     Messages that move from the top of the window to the bottom and fade, for <see cref="JoystickEvents" /> and <see cref="GamepadEvents" />.
-/// </summary>
 internal sealed class EventMessages(Example example, Window window)
 {
     private static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(3.5);
 
-    // One for each device. The first one is white, for messages that aren't about a device
     private readonly Rgba8U[] _colors = CreateColors();
     private readonly List<Message> _messages = [];
 
@@ -28,7 +24,6 @@ internal sealed class EventMessages(Example example, Window window)
             _ => "UNKNOWN"
         };
 
-        // SDL's number is -1 if it isn't known
         return $"{state} - {e.Percent ?? -1}%";
     }
 
@@ -39,7 +34,6 @@ internal sealed class EventMessages(Example example, Window window)
 
     public void Draw()
     {
-        // The whole window, whatever its size is
         var renderer = window.Renderer!;
         renderer.DrawColor = Rgba8U.Black;
         renderer.Clear();
@@ -48,13 +42,11 @@ internal sealed class EventMessages(Example example, Window window)
         var previousY = float.PositiveInfinity;
         foreach (var message in _messages)
         {
-            // From 0 to 1
             var age = (float)((example.Time - message.StartTime) / Lifetime);
             var x = (window.Size.Width - (message.Text.Length * Renderer2D.DebugTextCharacterSize)) / 2f;
             var y = window.Size.Height * age;
             if (previousY - y < Renderer2D.DebugTextCharacterSize)
             {
-                // It waits until the message before it has moved out of its way
                 message.StartTime = example.Time;
                 break;
             }

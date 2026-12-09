@@ -10,11 +10,6 @@ public sealed class TextureDecoderTests
 {
     private const int BlocksPerMode = 4096;
 
-    /// <summary>
-    ///     Blocks of each of BC7's 8 modes and the reserved one, with random bits otherwise, decompress to what bc7enc_rdo's decoder
-    ///     (ext/bc7enc_rdo/bc7decomp.cpp, unpack_bc7) makes of them: the SHA-256 of its pixels, from the same blocks. Every partition of
-    ///     the modes with subsets is in them, many times.
-    /// </summary>
     [Fact]
     public void Bc7IsTheSameAsAnotherDecoder()
     {
@@ -48,8 +43,6 @@ public sealed class TextureDecoderTests
     [Fact]
     public void Bc7Mode6HasItsEndpointsAndPBits()
     {
-        // Mode 6: 6 bits of 0 and a 1. Both endpoints are 127 in red and alpha and 0 in green and blue, with 7 bits each, and both
-        // P-bits are 1: a lowest bit of 1 for every channel. Every index is 0, the first endpoint
         var bits = (UInt128.One << 6) | ((UInt128)0x3FFF << 7) | ((UInt128)0x3FFF << 49) | (UInt128.One << 63) | (UInt128.One << 64);
         var block = new byte[16];
         BinaryPrimitives.WriteUInt128LittleEndian(block, bits);
@@ -67,7 +60,6 @@ public sealed class TextureDecoderTests
 
         TextureDecoder.DecompressBlock(TextureFileFormat.Bc4, CreateBc4Block(200, 100), pixels);
 
-        // Each index once, then again: the endpoints, then sevenths between them, rounded
         byte[] values = [200, 100, 186, 171, 157, 143, 129, 114];
         Assert.Equal([.. values, .. values], Enumerable.Range(0, 16).Select(pixel => pixels[pixel * 4]));
         Assert.All(Enumerable.Range(0, 16), pixel => Assert.Equal([0, 0, 255], pixels[((pixel * 4) + 1)..((pixel * 4) + 4)]));
@@ -99,7 +91,6 @@ public sealed class TextureDecoderTests
     [Fact]
     public void ALevelHasOnlyItsPixelsOfTheBlocksAtItsEdges()
     {
-        // 6 by 5 pixels: 2 by 2 blocks, the right and bottom ones partly outside. Each block has one value: 10, 20, 30 and 40
         byte[] blocks = [.. CreateBc4Block(10, 10, 0), .. CreateBc4Block(20, 20, 0), .. CreateBc4Block(30, 30, 0), .. CreateBc4Block(40, 40, 0)];
         var pixels = new byte[6 * 5];
 
@@ -137,7 +128,6 @@ public sealed class TextureDecoderTests
         Assert.Equal(decompressedFormat, TextureDecoder.GetDecompressedFormat(format));
     }
 
-    // The two endpoints, and the indices 0 to 7 and again, or all the same
     private static byte[] CreateBc4Block(
         byte first,
         byte second,
@@ -154,13 +144,11 @@ public sealed class TextureDecoderTests
         return block;
     }
 
-    // The mode is the number of 0 bits before the first 1; 8, the reserved mode, has none
     private static void SetMode(Span<byte> block, int mode)
     {
         block[0] = mode == 8 ? (byte)0 : (byte)((block[0] & ~((1 << (mode + 1)) - 1)) | (1 << mode));
     }
 
-    // Marsaglia's xorshift: the same numbers in the C++ that made the other decoder's pixels
     private struct XorShift(ulong state)
     {
         private ulong _state = state;

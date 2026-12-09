@@ -3,49 +3,22 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     What a recording of input has: <see cref="Magic" />, <see cref="Version" /> (int), the seed of <see cref="Application.Random" /> (long),
-///     when it started (long UTC ticks), what ran and where (int length, UTF-8), and then records that each start with an
-///     <see cref="InputRecordKind" />. Numbers are little-endian, as on every platform that the engine runs on, and events are SDL's own structs,
-///     which stay the same in SDL 3.
-/// </summary>
 internal static unsafe class InputRecordingFormat
 {
-    /// <summary>
-    ///     Changes with every change to what a recording has.
-    /// </summary>
     public const int Version = 2;
 
     public const int OldestReplayableVersion = 1;
 
     public const long MaximumJobsFinished = 1 << 20;
 
-    /// <summary>
-    ///     The extension of a recording's file, which is next to the log file of the same run.
-    /// </summary>
     public const string Extension = ".dnainput";
 
-    /// <summary>
-    ///     How large a recording can get, also with input that comes faster than usual. It stops after the frame that reaches it.
-    /// </summary>
     public const long MaximumSize = 64 * 1024 * 1024;
 
-    /// <summary>
-    ///     How much of the application's time a recording has, so that it doesn't fill the player's disk. It stops after the frame that reaches
-    ///     it.
-    /// </summary>
     public static readonly TimeSpan MaximumTime = TimeSpan.FromMinutes(15);
 
-    /// <summary>
-    ///     Gets what a recording starts with.
-    /// </summary>
     public static ReadOnlySpan<byte> Magic => "DNAINPUT"u8;
 
-    /// <summary>
-    ///     Gets the size of an event's own struct, which is what a recording has of it.
-    /// </summary>
-    /// <param name="type">The event's type.</param>
-    /// <returns>The size in bytes, or 0 if events of the type aren't recorded.</returns>
     public static int GetEventSize(SDL_EventType type)
     {
         return type switch
@@ -103,12 +76,6 @@ internal static unsafe class InputRecordingFormat
         };
     }
 
-    /// <summary>
-    ///     Gets whether events of a type are of whoever plays: what a replay has instead of the input of the computer that it runs on. Dropped
-    ///     files and the suggestions for text aren't recorded, as they point to what's only on the player's computer.
-    /// </summary>
-    /// <param name="type">The event's type.</param>
-    /// <returns><c>true</c> if they're of whoever plays; otherwise, <c>false</c>.</returns>
     public static bool IsOfPlayer(SDL_EventType type)
     {
         return GetEventSize(type) != 0 || type is
@@ -121,78 +88,34 @@ internal static unsafe class InputRecordingFormat
     }
 }
 
-/// <summary>
-///     What a record of an input recording is. See <see cref="InputRecordingFormat" />.
-/// </summary>
 internal enum InputRecordKind : byte
 {
-    /// <summary>
-    ///     An event, as big as <see cref="InputRecordingFormat.GetEventSize" /> says, and then what it points to: the text of text events
-    ///     (int length, UTF-8, 0), whose pointer in the event is 0, a joystick that's connected (see <see cref="InputRecordingJoystick" />), and
-    ///     the device of touch events (int).
-    /// </summary>
     Event = 1,
 
-    /// <summary>
-    ///     The application's time of a frame (long ticks), after its events and before its update.
-    /// </summary>
     Frame = 2,
 
-    /// <summary>
-    ///     A window that the application created (uint SDL window ID), so that a replay knows which of its own windows that is.
-    /// </summary>
     Window = 3,
 
-    /// <summary>
-    ///     Where the mouse was when the application asked (2 floats), with <see cref="DnaEngine.Window.GetMousePosition" />.
-    /// </summary>
     MousePosition = 4,
 
-    /// <summary>
-    ///     The clipboard's text when the application asked (int length, UTF-8), with <see cref="Clipboard.GetText" />.
-    /// </summary>
     ClipboardText = 5,
 
-    /// <summary>
-    ///     The end, and why (<see cref="InputRecordingEnd" />). A recording without it ended with its application, such as in a crash.
-    /// </summary>
     End = 6,
 
-    /// <summary>
-    ///     A command that the application ran when it started (int length, UTF-8), from <see cref="ApplicationOptions.StartCommands" />, before
-    ///     its first frame: a replay runs these instead of its own.
-    /// </summary>
     StartCommand = 7,
 
     JobsFinished = 8
 }
 
-/// <summary>
-///     Why a recording of input ended.
-/// </summary>
 internal enum InputRecordingEnd : byte
 {
-    /// <summary>
-    ///     The application exited.
-    /// </summary>
     Exited = 1,
 
-    /// <summary>
-    ///     It reached <see cref="InputRecordingFormat.MaximumTime" />.
-    /// </summary>
     TimeLimit = 2,
 
-    /// <summary>
-    ///     It reached <see cref="InputRecordingFormat.MaximumSize" />.
-    /// </summary>
     SizeLimit = 3
 }
 
-/// <summary>
-///     What a recording has of a joystick or a gamepad that's connected, so that a replay can connect one like it: whether it's a gamepad
-///     (byte), its <c>SDL_JoystickType</c> (ushort), vendor and product (2 ushorts), counts of axes, buttons, hats and balls (4 ints), whether
-///     it can rumble and rumble its triggers (2 bytes), and its name (int length, UTF-8, 0).
-/// </summary>
 internal readonly record struct InputRecordingJoystick(
     bool IsGamepad,
     SDL_JoystickType Type,

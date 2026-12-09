@@ -3,29 +3,14 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Defines a texture region used in a blit operation.
-/// </summary>
 [PublicAPI]
 public record struct GpuBlitInfoTextureRegion
 {
-    /// <summary>
-    ///     The texture.
-    /// </summary>
     public GpuTexture Texture;
 
-    /// <summary>
-    ///     The mip map level index of the texture.
-    /// </summary>
     public int MipMapLevel;
 
-    /// <summary>
-    ///     The layer index or depth plane index of the texture.
-    /// </summary>
     public int LayerOrDepthPlane;
 
-    /// <summary>
-    ///     The bounds of the texture region.
-    /// </summary>
     public Rectangle Bounds;
 }

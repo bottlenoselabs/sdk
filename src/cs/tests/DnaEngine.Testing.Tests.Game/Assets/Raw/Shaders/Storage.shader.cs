@@ -1,7 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Shows what it reads from storage buffers, each in a column. StorageTests compares them with the CPU
 #:project ../../../../../production/Assetyard/Assetyard.Shaders/Assetyard.Shaders.csproj
 #:property OutputType=Library
 #:include ../../../StorageItem.cs
@@ -10,7 +9,6 @@ using System.Numerics;
 using bottlenoselabs.Assetyard.Shaders;
 using bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
-// The unused one is here to test that those after it still have the right slots
 #pragma warning disable CS9113
 internal sealed class StorageShader(
     StorageBuffer<StorageItem> items,
@@ -23,12 +21,10 @@ internal sealed class StorageShader(
     public const int ColumnCount = ItemCount * ValueCount;
     public const int VerticesPerColumn = 6;
 
-    // Two triangles for each column, from the top to the bottom of the window
     public Varyings VertexMain([VertexId] uint id)
     {
         var column = (int)(id / VerticesPerColumn);
         var corner = GetCorner(id % VerticesPerColumn);
-        // The window goes from -1, -1 at the bottom left to 1, 1
         var bottomLeft = new Vector2(-1, -1);
         var columnSize = new Vector2(2f / ColumnCount, 2);
         var columnCorner = corner + new Vector2(column, 0);

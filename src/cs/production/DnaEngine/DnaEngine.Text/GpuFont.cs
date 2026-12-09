@@ -8,13 +8,6 @@ using Microsoft.Extensions.Logging;
 
 namespace bottlenoselabs.DnaEngine.Text;
 
-/// <summary>
-///     A font loaded from a cooked <c>.font</c> file with <see cref="GpuFontExtensions.TryLoadFont" />: its glyphs on the GPU, and the font itself, for SDL_ttf to
-///     lay text out with. Make texts with it with <see cref="CreateText" />, and draw them with a <see cref="TextRenderer" />.
-/// </summary>
-/// <remarks>
-///     With hot reload, the font changes when its asset is cooked again, and so do its texts.
-/// </remarks>
 [PublicAPI]
 public sealed partial class GpuFont : Disposable
 {
@@ -38,14 +31,8 @@ public sealed partial class GpuFont : Disposable
         _assets.Changed += OnAssetChanged;
     }
 
-    /// <summary>
-    ///     Gets the device the font's glyphs are on.
-    /// </summary>
     public GpuDevice Device { get; }
 
-    /// <summary>
-    ///     Gets the path the font was loaded from, relative to <see cref="Assets.Directory" />.
-    /// </summary>
     public string AssetPath { get; }
 
     internal GpuFontResources Resources { get; private set; }
@@ -66,7 +53,6 @@ public sealed partial class GpuFont : Disposable
             }
 
             font = new GpuFont(device, application.Assets, application.Logger, path, resources);
-            // The font has them now
             resources = null;
             return true;
         }
@@ -76,13 +62,6 @@ public sealed partial class GpuFont : Disposable
         }
     }
 
-    /// <summary>
-    ///     Creates a text with the font. Make a text once and keep it, changing what it says with
-    ///     <see cref="GpuText.SetString(ref System.Runtime.CompilerServices.DefaultInterpolatedStringHandler)" />: a new text each frame
-    ///     makes garbage.
-    /// </summary>
-    /// <param name="value">What it says. Lines end with <c>\n</c>.</param>
-    /// <returns>The text. Disposing the font disposes it too.</returns>
     public GpuText CreateText(ReadOnlySpan<char> value = default)
     {
         ObjectDisposedException.ThrowIf(IsDisposed, this);
@@ -97,7 +76,6 @@ public sealed partial class GpuFont : Disposable
         _texts.Remove(text);
     }
 
-    // Once for each glyph, so a text that changes every frame doesn't fill the log
     internal void WarnGlyphNotCooked(int index)
     {
         if (_missingGlyphs.Add(index))
@@ -106,7 +84,6 @@ public sealed partial class GpuFont : Disposable
         }
     }
 
-    /// <inheritdoc />
     protected override void Dispose(bool isDisposing)
     {
         if (!isDisposing)
@@ -125,7 +102,6 @@ public sealed partial class GpuFont : Disposable
 
     private void OnAssetChanged(object? sender, AssetChangedEventArgs e)
     {
-        // Another handler of the same change can have disposed the font
         if (e.Path != AssetPath || IsDisposed || Device.IsDisposed)
         {
             return;
@@ -140,7 +116,6 @@ public sealed partial class GpuFont : Disposable
                 return;
             }
 
-            // The texts first, so none of them has the old font when it closes
             foreach (var text in _texts)
             {
                 text.SetFont(resources);

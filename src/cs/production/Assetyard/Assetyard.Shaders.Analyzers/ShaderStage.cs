@@ -3,9 +3,6 @@
 
 namespace bottlenoselabs.Assetyard.Shaders.Analyzers;
 
-/// <summary>
-///     The stages of a shader. Their names are in those of the main functions: <c>VertexMain</c>.
-/// </summary>
 internal enum ShaderStage
 {
     Vertex,

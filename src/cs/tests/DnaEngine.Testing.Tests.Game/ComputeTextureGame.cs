@@ -5,9 +5,6 @@ using System.Numerics;
 
 namespace bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
-/// <summary>
-///     Runs ComputeTextures.shader.cs twice, the second time with what the first one wrote, and draws the result with Textures.shader.cs.
-/// </summary>
 internal sealed class ComputeTextureGame(string computeShaderPath) : TextureGame(Path.Combine(Path.GetDirectoryName(computeShaderPath)!, "Textures.shader"))
 {
     private readonly List<GpuDataBuffer> _buffers = [];
@@ -26,7 +23,6 @@ internal sealed class ComputeTextureGame(string computeShaderPath) : TextureGame
         var pixels = CreateTexture(6, GpuTextureUsages.ComputeStorageRead);
         for (var i = 0; i < 2; i++)
         {
-            // In two formats, as Vulkan's shaders can be for only one
             var newFirst = CreateWritableTexture(GpuTextureFormat.R8G8B8A8_UNORM);
             var newSecond = CreateWritableTexture(GpuTextureFormat.R16G16B16A16_FLOAT);
             var newTints = AddBuffer(new Vector4[ComputeTextureUniforms.Height]);
@@ -54,7 +50,6 @@ internal sealed class ComputeTextureGame(string computeShaderPath) : TextureGame
 
         shader.Dispose();
         AddSlot(first, nearest);
-        // The one that the shader doesn't use
         AddSlot(first, nearest);
         AddSlot(second, linear);
         AddSlot(second, clamped);

@@ -3,18 +3,12 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Whether the application can use a camera. Many systems ask the person first.
-/// </summary>
 [PublicAPI]
 public enum CameraPermission
 {
-    /// <summary>The person said no.</summary>
     Denied = SDL_CameraPermissionState.SDL_CAMERA_PERMISSION_STATE_DENIED,
 
-    /// <summary>There's no answer yet.</summary>
     Pending = SDL_CameraPermissionState.SDL_CAMERA_PERMISSION_STATE_PENDING,
 
-    /// <summary>The person said yes, or the system doesn't ask.</summary>
     Approved = SDL_CameraPermissionState.SDL_CAMERA_PERMISSION_STATE_APPROVED
 }

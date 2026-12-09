@@ -5,7 +5,4 @@ using System.Numerics;
 
 namespace Lava;
 
-/// <summary>
-///     What the fragment shader is given. Lava.shader.cs includes this file, so it's the same struct there.
-/// </summary>
 internal readonly record struct LavaUniforms(float Time, Vector2 WindowSize);

@@ -3,22 +3,15 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Loggers that add what they log to a <see cref="LogHistory" />. The logger factory that this is added to leaves out the levels that the
-///     application doesn't want.
-/// </summary>
 internal sealed class LogHistoryProvider(LogHistory history) : ILoggerProvider
 {
-    /// <inheritdoc />
     public ILogger CreateLogger(string categoryName)
     {
         return new LogHistoryLogger(history, categoryName);
     }
 
-    /// <inheritdoc />
     public void Dispose()
     {
-        // The application keeps the history
     }
 
     private sealed class LogHistoryLogger(LogHistory history, string category) : ILogger
@@ -46,7 +39,6 @@ internal sealed class LogHistoryProvider(LogHistory history) : ILoggerProvider
                 return;
             }
 
-            // Not the stack trace, which the log file has
             var message = formatter(state, exception);
             history.Add(logLevel, category, exception == null ? message : $"{message} {exception.GetType().Name}: {exception.Message}");
         }

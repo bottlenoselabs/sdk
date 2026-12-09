@@ -1,15 +1,11 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from examples/camera/01-read-and-draw of SDL: see README.md
 using bottlenoselabs.DnaEngine;
 using Microsoft.Extensions.Logging;
 
 namespace Examples.SDL.Cameras;
 
-/// <summary>
-///     Shows what the first camera sees, in a window of the same size.
-/// </summary>
 internal sealed partial class ReadAndDraw(Game game) : RendererExample(game)
 {
     private readonly Size _windowSize = game.Window.Size;
@@ -57,7 +53,6 @@ internal sealed partial class ReadAndDraw(Game game) : RendererExample(game)
             {
                 var image = frame.Surface;
 
-                // The size and the format are only known now
                 _texture ??= CreateTexture(image);
                 _texture.Update(image);
             }

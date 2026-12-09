@@ -5,9 +5,6 @@ using System.Globalization;
 
 namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
-/// <summary>
-///     The developer menu, in Outpost: its pages of the game's commands, and its console.
-/// </summary>
 public sealed class DeveloperMenuTests
 {
     [Fact]
@@ -34,7 +31,6 @@ public sealed class DeveloperMenuTests
     {
         using var game = StartWithMenu();
 
-        // The game's page, then its settings', then the console
         game.Press(KeyboardKey.Down);
         game.Step(2);
         game.Press(KeyboardKey.Return);
@@ -58,7 +54,6 @@ public sealed class DeveloperMenuTests
         game.Press(KeyboardKey.Return);
         game.Step(2);
 
-        // screen-effects, which is on
         game.Press(KeyboardKey.Return);
         game.Step(2);
         Assert.Equal("false", game.SendCommand("screen-effects"));
@@ -76,7 +71,6 @@ public sealed class DeveloperMenuTests
         game.Step(2);
         Assert.Equal("Game", game.SendCommand("developer-menu"));
 
-        // hurt, after the game's variables
         for (var i = 0; i < 9; i++)
         {
             game.Press(KeyboardKey.Down);
@@ -99,7 +93,6 @@ public sealed class DeveloperMenuTests
         game.Press(KeyboardKey.Return);
         game.Step(2);
 
-        // stick-look-speed, 2.5, after the variables that can only be read
         for (var i = 0; i < 8; i++)
         {
             game.Press(KeyboardKey.Down);
@@ -113,7 +106,6 @@ public sealed class DeveloperMenuTests
         game.Step(2);
         Assert.Equal("2", game.SendCommand("stick-look-speed"));
 
-        // The console has it with its value, to type another
         game.Press(KeyboardKey.Return);
         game.Step(2);
         Assert.Equal("console", game.SendCommand("developer-menu"));
@@ -174,7 +166,6 @@ public sealed class DeveloperMenuTests
     [Fact]
     public void FramesMakeNoGarbageWithItOpen()
     {
-        // At the game's page, whose values change, and then at the console, with messages
         using var game = StartWithMenu();
         game.Press(KeyboardKey.Return);
         game.Step(2);
@@ -192,7 +183,6 @@ public sealed class DeveloperMenuTests
 
     private static void AssertNoGarbage(GameDriver game)
     {
-        // With .NET's own once, such as for what it compiles while the game runs: that's over at some point, and garbage of each frame isn't
         var sizes = new List<long>();
         do
         {
@@ -202,7 +192,6 @@ public sealed class DeveloperMenuTests
         }
         while (sizes[^1] >= 100 && sizes.Count < 60);
 
-        // Less than a byte a frame: what's left is of the commands that ask for it
         Assert.True(sizes[^1] < 100, $"Bytes for each 100 frames: {string.Join(", ", sizes)}");
     }
 
@@ -225,7 +214,6 @@ public sealed class DeveloperMenuTests
         return game;
     }
 
-    // The console is the first page's last line
     private static GameDriver StartWithConsole()
     {
         var game = StartWithMenu();

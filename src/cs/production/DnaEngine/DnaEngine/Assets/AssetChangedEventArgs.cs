@@ -3,15 +3,8 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     The data of <see cref="Assets.Changed" />.
-/// </summary>
-/// <param name="path">The path of the file that changed, relative to <see cref="Assets.Directory" />, with forward slashes.</param>
 [PublicAPI]
 public sealed class AssetChangedEventArgs(string path) : EventArgs
 {
-    /// <summary>
-    ///     Gets the path of the file that changed, relative to <see cref="Assets.Directory" />, with forward slashes.
-    /// </summary>
     public string Path { get; } = path;
 }

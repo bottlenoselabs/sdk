@@ -6,10 +6,6 @@ using System.Numerics;
 
 namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
-/// <summary>
-///     Diorama, with the editor over it. Its windows are always in the same places in a test, so these know where to click: take a screenshot
-///     to find them again when they change.
-/// </summary>
 public sealed class DioramaTests
 {
     private static readonly Vector2 Pause = new(34, 99);
@@ -41,11 +37,9 @@ public sealed class DioramaTests
 
         game.Press(KeyboardKey.F1);
         var hidden = game.TakeScreenshot();
-        // The sky is behind the corner of the first window
         Assert.Equal(hidden.GetPixel(0, 0), hidden.GetPixel(40, 280));
         Assert.NotEqual(shown.GetPixel(0, 0), shown.GetPixel(40, 280));
 
-        // Hidden tools don't take clicks: it stays paused
         Click(game, Pause);
         var time = game.SendCommand("time");
         game.Step(10);
@@ -75,7 +69,6 @@ public sealed class DioramaTests
         game.Step(2);
         var after = game.TakeScreenshot();
         Assert.InRange(CropViewer(after).CountDifferentPixels(CropViewer(before), tolerance: 8), 1000, int.MaxValue);
-        // Between the windows, where the game's own model is
         Assert.Equal(0, after.Crop(352, 180, 156, 130).CountDifferentPixels(before.Crop(352, 180, 156, 130)));
     }
 
@@ -92,13 +85,11 @@ public sealed class DioramaTests
         game.MouseDown();
         game.MoveMouse(740, 400);
         game.Step(2);
-        // The model follows the mouse to the right, so the camera goes to the left around it, as far from it as before
         var turned = GetCamera(game);
         Assert.True(Vector3.Cross(start, turned).Y < -1);
         Assert.Equal(start.Length(), turned.Length(), 0.01f);
         Assert.InRange(game.TakeScreenshot().CountDifferentPixels(before, tolerance: 8), 1000, int.MaxValue);
 
-        // Over the tools too, once it began next to them. And back again, whichever way it went
         game.MoveMouse(1100, 100);
         game.Step(2);
         Assert.NotEqual(turned, GetCamera(game));
@@ -140,13 +131,11 @@ public sealed class DioramaTests
     [Fact]
     public void FarAwayItDrawsFewerTriangles()
     {
-        // The glass dome has levels of detail, which Assetyard made
         using var game = Start();
         var all = GetCount(game, "triangles");
         var near = GetCount(game, "drawn");
         Assert.InRange(near, 1, all);
 
-        // As far away as the camera goes
         game.MoveMouse(640, 640);
         game.Step(2);
         game.Scroll(-20);
@@ -154,7 +143,6 @@ public sealed class DioramaTests
         var far = GetCount(game, "drawn");
         Assert.True(far < near, $"{far} triangles are drawn far away, and {near} near");
 
-        // Without levels of detail, all of them
         Click(game, LevelsOfDetail);
         game.Step(2);
         Assert.Equal(all, GetCount(game, "drawn"));
@@ -165,7 +153,6 @@ public sealed class DioramaTests
     {
         using var game = Start();
         Click(game, OpenViewer);
-        // With .NET's own once, such as for what it compiles while the game runs: that's over at some point, and garbage of each frame isn't
         var sizes = new List<long>();
         do
         {
@@ -175,7 +162,6 @@ public sealed class DioramaTests
         }
         while (sizes[^1] >= 100 && sizes.Count < 60);
 
-        // Less than a byte a frame: what's left is of the commands that ask for it
         Assert.True(sizes[^1] < 100, $"Bytes for each 100 frames: {string.Join(", ", sizes)}");
     }
 
@@ -185,7 +171,6 @@ public sealed class DioramaTests
         Assert.SkipUnless(OperatingSystem.IsMacOS(), "Only measured on macOS");
         using var game = Start();
         game.Step(30);
-        // The depth texture alone has 4 bytes for each of the window's pixels
         var depthSize = 1280 * 720 * 4 / 1_000_000f;
         Assert.InRange(float.Parse(game.SendCommand("vram"), CultureInfo.InvariantCulture), depthSize, 1000);
     }
@@ -240,7 +225,6 @@ public sealed class DioramaTests
             game.Step(2);
             Assert.Equal(otherPath, game.SendCommand("model"));
 
-            // One of its own keeps its short path, which hot reload knows it by
             game.SendCommand("drop", cookedPath);
             game.Step(2);
             Assert.Equal("Models/Diorama.glb", game.SendCommand("model"));
@@ -260,9 +244,7 @@ public sealed class DioramaTests
             File.Exists(Path.Combine(Games.RepositoryPath, "src/cs/games/Diorama/Assets/Cooked/Models/Diorama.glb")),
             "Needs Diorama's assets: dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/games/Diorama");
 
-        // Without hot reload the editor doesn't cook either: several tests at once would, into the same folder
         var game = GameDriver.Start(path, new GameDriverOptions { Arguments = ["--no-hot-reload", .. arguments] });
-        // ImGui needs a few frames to place its windows
         game.Step(5);
         return game;
     }

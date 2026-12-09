@@ -1,15 +1,9 @@
-<!--
-  DnaEngine.Models3D.Gltf: loads 3D models from .glb files (binary glTF) to draw with the engine's GPU API, which it uses the public API
-  of only.
--->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>bottlenoselabs.DnaEngine.Models3D.Gltf</RootNamespace>
-    <!-- Games publish with NativeAOT: report trimming and NativeAOT problems when this library builds, not when a game publishes -->
     <IsAotCompatible>true</IsAotCompatible>
-    <!-- Inside the bottlenoselabs.DnaEngine package (../Package), not a package of its own -->
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
@@ -20,7 +14,6 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="DnaEngine.Models3D.Gltf.Tests" />
-    <!-- Which checks the decompression of meshes against meshoptimizer's, and reads the models that Assetyard optimizes -->
     <InternalsVisibleTo Include="Assetyard.Tool.Tests" />
   </ItemGroup>
 

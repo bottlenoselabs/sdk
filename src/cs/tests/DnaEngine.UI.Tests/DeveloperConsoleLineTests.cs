@@ -3,9 +3,6 @@
 
 namespace bottlenoselabs.DnaEngine.UI.Tests;
 
-/// <summary>
-///     The line that's typed in the developer menu's console: editing it, the lines that ran, and Tab.
-/// </summary>
 public sealed class DeveloperConsoleLineTests
 {
     private readonly Commands _commands = CreateCommands();

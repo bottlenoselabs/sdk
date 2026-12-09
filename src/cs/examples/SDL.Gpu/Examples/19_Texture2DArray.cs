@@ -1,15 +1,11 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from Examples/Texture2DArray.c of SDL_gpu_examples: see README.md
 using System.Numerics;
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu.Examples;
 
-/// <summary>
-///     Draws a texture that has two images: the shader uses the first one in the top half, and the second one in the bottom half.
-/// </summary>
 internal sealed class Texture2DArray(Game game) : GpuExample(game)
 {
     private GpuGraphicsShader? _vertexShader;
@@ -68,7 +64,6 @@ internal sealed class Texture2DArray(Game game) : GpuExample(game)
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
-            // The window is minimized, for example: nothing to draw into this frame
             commandBuffer.Submit();
             return;
         }

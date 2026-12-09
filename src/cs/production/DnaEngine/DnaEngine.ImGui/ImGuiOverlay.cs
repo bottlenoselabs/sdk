@@ -3,27 +3,9 @@
 
 using System.Numerics;
 using bottlenoselabs.Bindings.Runtime;
-using bottlenoselabs.ImGui;
 
 namespace bottlenoselabs.DnaEngine.ImGui;
 
-/// <summary>
-///     Shows Dear ImGui over a game, for development tools. Make the tools with <see cref="Gui" />, between <see cref="BeginFrame" /> and
-///     <see cref="Draw" />.
-/// </summary>
-/// <remarks>
-///     <para>
-///         Windows can be docked to each other, and on Windows, macOS and X11 also dragged out of the game's window, to anywhere on the
-///         desktop.
-///     </para>
-///     <para>
-///         Give it all events with <see cref="HandleEvent" />, from <see cref="Application.OnEvent" />. Each frame, call
-///         <see cref="BeginFrame" />, then show the tools, and <see cref="Draw" /> after drawing the game.
-///     </para>
-///     <para>
-///         ImGui keeps one current context for the whole process, so use it from one thread only, and create one overlay.
-///     </para>
-/// </remarks>
 [PublicAPI]
 public sealed unsafe partial class ImGuiOverlay : Disposable
 {
@@ -52,18 +34,14 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
 
         var io = ImGui_GetIO();
 
-        // ImGui loads the file in the first frame, and saves it a moment after something changed, and at the end. It keeps the pointer.
-        // Without a path it saves nothing; its own default is in whatever folder the game is run from
         _settingsPath = settingsPath == null ? IntPtr.Zero : Marshal.StringToCoTaskMemUTF8(settingsPath);
         io->IniFilename = (byte*)_settingsPath;
-        io->IniSavingRate = 1; // Second. Its default of 5 loses more when the game crashes or is stopped
+        io->IniSavingRate = 1;
         io->ConfigFlags |= ImGuiConfigFlags.ImGuiConfigFlags_DockingEnable;
         io->BackendFlags |= ImGuiBackendFlags.ImGuiBackendFlags_HasMouseCursors |
                             ImGuiBackendFlags.ImGuiBackendFlags_RendererHasTextures |
                             ImGuiBackendFlags.ImGuiBackendFlags_RendererHasVtxOffset;
 
-        // On Windows and Linux, a window on a display with a scale of 150% has more pixels, and ImGui has to be bigger. On macOS the
-        // window's size doesn't have the scale in it, and this is 1
         var scale = SDL_GetWindowDisplayScale(window.HandleTyped) / SDL_GetWindowPixelDensity(window.HandleTyped);
         if (float.IsFinite(scale) && scale > 0)
         {
@@ -76,32 +54,10 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
         _windows = new ImGuiWindows(device, window);
     }
 
-    /// <summary>
-    ///     Gets a value indicating whether the mouse is over ImGui, or ImGui is being dragged. The game should ignore the mouse then.
-    /// </summary>
     public bool IsMouseCaptured => ImGui_GetIO()->WantCaptureMouse;
 
-    /// <summary>
-    ///     Gets a value indicating whether ImGui is using the keyboard, such as for typing in a text box. The game should ignore the keyboard
-    ///     then.
-    /// </summary>
     public bool IsKeyboardCaptured => ImGui_GetIO()->WantCaptureKeyboard;
 
-    /// <summary>
-    ///     Attempts to create a new <see cref="ImGuiOverlay" /> instance.
-    /// </summary>
-    /// <param name="device">The GPU device, which has claimed <paramref name="window" />.</param>
-    /// <param name="window">The game's window.</param>
-    /// <param name="overlay">If successful, a new <see cref="ImGuiOverlay" /> instance; otherwise, <c>null</c>.</param>
-    /// <param name="settingsPath">
-    ///     The file to save the positions and sizes of ImGui's windows in, and how they're docked, for the next time the game runs. Its folder is
-    ///     created if it doesn't exist. If <c>null</c>, they aren't saved.
-    /// </param>
-    /// <returns>
-    ///     <c>true</c> if the overlay was created; otherwise, <c>false</c>, and the reason is logged, such as when the native ImGui library
-    ///     isn't there.
-    /// </returns>
-    /// <exception cref="ArgumentException"><paramref name="window" /> isn't claimed by a GPU device.</exception>
     public static bool TryCreate(
         GpuDevice device,
         Window window,
@@ -122,7 +78,7 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
             return false;
         }
 
-#pragma warning disable CA2000 // The overlay disposes it
+#pragma warning disable CA2000
         if (!ImGuiRenderer.TryCreate(device, window.Swapchain.TextureFormat, out var renderer))
 #pragma warning restore CA2000
         {
@@ -133,15 +89,6 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
         return true;
     }
 
-    /// <summary>
-    ///     Gets one of the game's textures to show in this frame, with <see cref="Gui.Image" />. Get it again each frame.
-    /// </summary>
-    /// <param name="texture">
-    ///     The texture. It needs <see cref="GpuTextureUsages.Sampler" />, and to be two-dimensional. One with an sRGB format is shown with the
-    ///     colors it was made from.
-    /// </param>
-    /// <returns>What <see cref="Gui.Image" /> takes.</returns>
-    /// <exception cref="ArgumentException"><paramref name="texture" /> can't be shown.</exception>
     public ImTextureRef GetTexture(GpuTexture texture)
     {
         ArgumentNullException.ThrowIfNull(texture);
@@ -155,11 +102,6 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
         return new ImTextureRef { _TexID = _renderer.AddGameTexture(texture) };
     }
 
-    /// <summary>
-    ///     Gives an event to ImGui, if it's for one of its windows or the game's. Call it for every event, from
-    ///     <see cref="Application.OnEvent" />.
-    /// </summary>
-    /// <param name="e">The event.</param>
     public void HandleEvent(in SDL_Event e)
     {
         ObjectDisposedException.ThrowIf(IsDisposed, this);
@@ -175,7 +117,6 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
                 ImGuiIO_AddMouseWheelEvent(io, -e.wheel.x, e.wheel.y);
                 break;
 
-            // Whatever window it's for: a button that's released after its window closed is released too
             case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_UP:
             case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN when _windows.FindViewport(e.button.windowID) != null:
                 HandleMouseButton(io, e.button);
@@ -200,15 +141,10 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
         }
     }
 
-    /// <summary>
-    ///     Begins a frame. The tools can be shown after this, until <see cref="Draw" />.
-    /// </summary>
-    /// <param name="deltaTime">The time since the previous frame.</param>
     public void BeginFrame(TimeSpan deltaTime)
     {
         ObjectDisposedException.ThrowIf(IsDisposed, this);
 
-        // The previous frame wasn't drawn
         if (_isFrameBegun)
         {
             EndFrame();
@@ -218,23 +154,13 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
         var io = ImGui_GetIO();
         io->DisplaySize = new Vector2(_window.Size.Width, _window.Size.Height);
         io->DisplayFramebufferScale = new Vector2(SDL_GetWindowPixelDensity(_window.HandleTyped));
-        io->DeltaTime = Math.Max((float)deltaTime.TotalSeconds, 0.00001f); // ImGui doesn't accept 0
+        io->DeltaTime = Math.Max((float)deltaTime.TotalSeconds, 0.00001f);
         UpdateMouse(io);
         UpdateCursor(io);
         ImGui_NewFrame();
         _isFrameBegun = true;
     }
 
-    /// <summary>
-    ///     Ends the frame, and draws it over what's already in a texture. Also draws the windows that are outside of the game's. Call it outside of
-    ///     a render pass.
-    /// </summary>
-    /// <param name="commandBuffer">The command buffer. It has to be submitted.</param>
-    /// <param name="target">
-    ///     The texture to draw into, usually the game window's. It has to have the same format as the window's. If <c>null</c>, such as when the
-    ///     game's window is minimized or covered, only the windows outside of it are drawn.
-    /// </param>
-    /// <exception cref="InvalidOperationException"><see cref="BeginFrame" /> wasn't called.</exception>
     public void Draw(GpuCommandBuffer commandBuffer, GpuTexture? target)
     {
         ArgumentNullException.ThrowIfNull(commandBuffer);
@@ -253,7 +179,6 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
         _windows.DrawOutsideWindows(_renderer, commandBuffer);
     }
 
-    /// <inheritdoc />
     protected override void Dispose(bool isDisposing)
     {
         if (!isDisposing)
@@ -275,7 +200,6 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
         ImGuiPlatform.Disconnect();
         _windows.Dispose();
 
-        // ImGui wants to know that its textures are gone before its context is
         var textures = ImGui_GetPlatformIO()->Textures;
         for (var i = 0; i < textures.Size; i++)
         {
@@ -284,7 +208,7 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
         }
 
         _renderer.Dispose();
-        ImGui_DestroyContext(_context); // Saves the settings
+        ImGui_DestroyContext(_context);
         Marshal.FreeCoTaskMem(_settingsPath);
     }
 
@@ -307,7 +231,6 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
         }
     }
 
-    // Also opens, moves and closes the windows outside of the game's
     private void EndFrame()
     {
         _isFrameBegun = false;
@@ -333,7 +256,6 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
                 _mouseLeaveFrame = int.MaxValue;
                 break;
 
-            // Not at once: when a window is dragged out of the game's, the mouse leaves one just before it enters the other
             case SDL_EventType.SDL_EVENT_WINDOW_MOUSE_LEAVE:
                 _mouseLeaveFrame = ImGui_GetFrameCount() + 1;
                 break;
@@ -375,8 +297,6 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
             ImGuiIO_AddMousePosEvent(io, -float.MaxValue, -float.MaxValue);
         }
 
-        // Tells ImGui which window is under the mouse when they overlap. Otherwise it guesses, as it has to on macOS, where SDL doesn't know for
-        // windows that aren't the active one, and while something is dragged, when SDL only knows where the drag began
         if (_windows.IsEnabled && !OperatingSystem.IsMacOS() && ImGui_GetDragDropPayload() == null)
         {
             io->BackendFlags |= ImGuiBackendFlags.ImGuiBackendFlags_HasMouseHoveredViewport;
@@ -391,7 +311,6 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
 
     private static void HandleMouseButton(ImGuiIO* io, in SDL_MouseButtonEvent e)
     {
-        // SDL has the middle button second, and ImGui third
         var button = (int)e.button switch
         {
             1 => 0,
@@ -422,7 +341,6 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
         }
     }
 
-    // The cursor is ImGui's while the mouse is over it, such as arrows at a window's edge, and the game's otherwise
     private void UpdateCursor(ImGuiIO* io)
     {
         if (!io->WantCaptureMouse)

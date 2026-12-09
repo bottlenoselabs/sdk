@@ -5,10 +5,6 @@ using System.Numerics;
 
 namespace bottlenoselabs.Assetyard.Models3D.Blender;
 
-/// <summary>
-///     Another shape of a <see cref="MeshObject" /> that it can change into, such as a smile or a squashed ball. It has the same vertices
-///     in other places. In the .glb file, it's a morph target.
-/// </summary>
 public sealed class ShapeKey
 {
     internal ShapeKey(
@@ -21,20 +17,10 @@ public sealed class ShapeKey
         Vertices = [.. vertices];
     }
 
-    /// <summary>
-    ///     Gets the shape key's name, unique in its object.
-    /// </summary>
     public string Name { get; }
 
-    /// <summary>
-    ///     Gets the positions of the vertices in this shape, in the order of <see cref="Mesh.Vertices" />.
-    /// </summary>
     public IList<Vector3> Vertices { get; }
 
-    /// <summary>
-    ///     Gets or sets how much of this shape the object has when no animation changes it, from 0, the mesh's own shape, to 1. The changes
-    ///     of several shape keys add up.
-    /// </summary>
     public float Value { get; set; }
 
     internal MeshObject Owner { get; }

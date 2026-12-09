@@ -1,7 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from examples/demo/02-woodeneye-008 of SDL: see README.md
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Numerics;
@@ -10,13 +9,8 @@ using static bottlenoselabs.SDL.Interop;
 
 namespace Examples.SDL.Demo;
 
-/// <summary>
-///     A shooter for up to four players on one screen, each with a mouse and a keyboard. W, A, S and D walk, the space bar jumps, and any button
-///     of the mouse shoots. Who's hit is somewhere else at once.
-/// </summary>
 internal sealed class Woodeneye008(Game game) : RendererExample(game)
 {
-    // The box is from -16 to 16 in each direction, and Y is up
     private const int BoxScale = 16;
     private const int FloorLineDistance = 2;
 
@@ -28,7 +22,6 @@ internal sealed class Woodeneye008(Game game) : RendererExample(game)
     private const float Gravity = 25;
     private const float JumpSpeed = 8.4375f;
 
-    // How fast a player who doesn't walk anymore becomes slower
     private const float DragRate = 6;
 
     private const float NearPlane = 1;
@@ -38,7 +31,6 @@ internal sealed class Woodeneye008(Game game) : RendererExample(game)
     private static readonly Rgba8U BoxColor = new(64, 64, 64, 255);
     private static readonly TimeSpan MinFrameTime = TimeSpan.FromMilliseconds(1);
 
-    // Each corner is a number from 0 to 7, with a bit for X, Y and Z: whether it's on the positive side
     private static readonly ImmutableArray<(int StartCorner, int EndCorner)> BoxEdges =
     [
         (0, 1), (1, 3), (3, 2), (2, 0),
@@ -46,7 +38,6 @@ internal sealed class Woodeneye008(Game game) : RendererExample(game)
         (6, 2), (3, 7), (0, 4), (5, 1)
     ];
 
-    // From the position of a player, which is in the center of the head, to the center of the body
     private static readonly Vector3 Body = new(0, PlayerRadius - PlayerHeight, 0);
 
     private readonly List<(Vector3 Start, Vector3 End)> _boxLines = CreateBoxLines();
@@ -81,7 +72,6 @@ internal sealed class Woodeneye008(Game game) : RendererExample(game)
 
     public override bool TryStart()
     {
-        // Each player sees a part of the window, whatever its size is. Frames don't wait for the screen
         Renderer.SetLogicalSize(0, 0, LogicalPresentation.Disabled);
         _ = Renderer.TrySetVSyncMode(VSyncMode.Disabled);
         _ = Game.Window.TrySetRelativeMouseMode(true);
@@ -123,7 +113,6 @@ internal sealed class Woodeneye008(Game game) : RendererExample(game)
     {
         foreach (var player in ActivePlayers.Where(player => player.MouseId == mouseId))
         {
-            // For the next mouse that moves
             player.MouseId = 0;
         }
     }
@@ -171,14 +160,12 @@ internal sealed class Woodeneye008(Game game) : RendererExample(game)
         Renderer.DrawColor = Rgba8U.Black;
         Renderer.Clear();
 
-        // Two players are above each other, and more are in two columns
         var columnsCount = _playersCount > 2 ? 2 : 1;
         var rowsCount = _playersCount > 1 ? 2 : 1;
         var windowSize = Game.Window.SizeInPixels;
         var viewSize = new Vector2(windowSize.Width, windowSize.Height) / new Vector2(columnsCount, rowsCount);
         for (var i = 0; i < _playersCount; i++)
         {
-            // As in C, a row can be a half one, so with more than two players the views in the second column are too low
             var columnAndRow = new Vector2(i % columnsCount, (float)i / columnsCount);
             DrawView(_players[i], columnAndRow * viewSize, viewSize);
         }
@@ -251,7 +238,6 @@ internal sealed class Woodeneye008(Game game) : RendererExample(game)
         var fallVelocity = player.Velocity.Y;
         var walkVelocity = player.Velocity with { Y = 0 };
 
-        // It comes closer to the top velocity, at first fast and then more slowly. Calculated like this, the way is the same at any frame rate
         var change = 1 - Math.Exp(-seconds * DragRate);
         var walkDistance = (topVelocity * (float)(seconds - (change / DragRate))) + (walkVelocity * (float)(change / DragRate));
         var fallDistance = (fallVelocity * seconds) - (0.5 * Gravity * seconds * seconds);
@@ -263,7 +249,6 @@ internal sealed class Woodeneye008(Game game) : RendererExample(game)
         var lowest = (-highest) with { Y = PlayerHeight - BoxScale };
         player.Position = Vector3.Clamp(position, lowest, highest);
 
-        // The walls and the floor stop a player, who can jump from there
         velocity.X = position.X == player.Position.X ? velocity.X : 0;
         velocity.Z = position.Z == player.Position.Z ? velocity.Z : 0;
         if (position.Y != player.Position.Y)
@@ -287,7 +272,6 @@ internal sealed class Woodeneye008(Game game) : RendererExample(game)
         }
     }
 
-    // Whether a line from (0, 0, 0) goes through a sphere
     private static bool IsHit(Vector3 direction, Vector3 center)
     {
         var distanceAlongLine = Vector3.Dot(direction, center);
@@ -304,7 +288,6 @@ internal sealed class Woodeneye008(Game game) : RendererExample(game)
         var center = position + (size / 2);
         var focalLength = size.Length() / 2;
 
-        // Seen from the player, X is to the right, Y is up, and what's in front has a negative Z
         var toView = Quaternion.Conjugate(player.Rotation);
         Renderer.DrawColor = BoxColor;
         foreach (var (lineStart, lineEnd) in _boxLines)
@@ -332,7 +315,6 @@ internal sealed class Woodeneye008(Game game) : RendererExample(game)
         Renderer.RenderLine(center.X - CrosshairSize, center.Y, center.X + CrosshairSize, center.Y);
     }
 
-    // Cuts off what's too near or behind the player. Returns whether there's something left
     private static bool TryClip(ref Vector3 start, ref Vector3 end)
     {
         if (start.Z >= -NearPlane && end.Z >= -NearPlane)
@@ -353,7 +335,6 @@ internal sealed class Woodeneye008(Game game) : RendererExample(game)
         return true;
     }
 
-    // From the center of the view. On the screen, Y is down
     private static Vector2 Project(Vector3 point, float focalLength)
     {
         return new Vector2(point.X, -point.Y) * (focalLength / -point.Z);
@@ -393,7 +374,6 @@ internal sealed class Woodeneye008(Game game) : RendererExample(game)
         _framesCount++;
     }
 
-    // About 1000 frames a second are enough
     private void WaitForNextFrame()
     {
         var remainingTime = MinFrameTime - Stopwatch.GetElapsedTime(_frameStart);
@@ -408,7 +388,6 @@ internal sealed class Woodeneye008(Game game) : RendererExample(game)
         float yaw,
         Rgba8U color)
     {
-        // 0 until a player has one
         public int MouseId { get; set; }
 
         public int KeyboardId { get; set; }
@@ -419,7 +398,6 @@ internal sealed class Woodeneye008(Game game) : RendererExample(game)
 
         public Vector3 Velocity { get; set; }
 
-        // Both in radians: to the left, and up
         public float Yaw { get; set; } = yaw;
 
         public float Pitch { get; set; } = -MathF.Tau / 32;
@@ -428,7 +406,6 @@ internal sealed class Woodeneye008(Game game) : RendererExample(game)
 
         public Quaternion Rotation => Quaternion.CreateFromYawPitchRoll(Yaw, Pitch, 0);
 
-        // Seen from the player, with a length of 1, or 0
         public Vector3 WalkDirection
         {
             get

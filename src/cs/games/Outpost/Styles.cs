@@ -6,9 +6,6 @@ using bottlenoselabs.DnaEngine.UI;
 
 namespace Outpost;
 
-/// <summary>
-///     The colors of the outpost's user interface.
-/// </summary>
 internal static class Colors
 {
     public static readonly Rgba32F Cyan = new(0.45f, 0.9f, 1, 1);
@@ -26,12 +23,8 @@ internal static class Colors
     }
 }
 
-/// <summary>
-///     How each part of the user interface looks. Each is made once, and set before the panels that have it, so frames make no garbage.
-/// </summary>
 internal static class Styles
 {
-    // A hologram: light that glows, with corners cut off
     public static readonly UIStyle Hologram = new()
     {
         TextSize = 22,
@@ -81,7 +74,6 @@ internal static class Styles
         BarFill = new UIBoxStyle(Colors.Cyan)
     };
 
-    // The skill tree's skills are round, and hide the lines between them
     public static readonly UIStyle SkillTree = Hologram with
     {
         Button = Hologram.Button with { Fill = new Rgba32F(0.04f, 0.14f, 0.18f, 1), CornerCut = 0, CornerRadius = 1000 },
@@ -90,7 +82,6 @@ internal static class Styles
         PressedButton = Hologram.PressedButton with { Fill = new Rgba32F(0.2f, 0.5f, 0.6f, 1), CornerCut = 0, CornerRadius = 1000 }
     };
 
-    // A green screen in the world, as old terminals had
     public static readonly UIStyle Terminal = new()
     {
         TextSize = 26,
@@ -133,7 +124,6 @@ internal static class Styles
         BarFill = new UIBoxStyle(Colors.Green) { CornerRadius = 4 }
     };
 
-    // On the screen, over the world: dark behind the text, to read it over anything
     public static readonly UIStyle Hud = new()
     {
         TextSize = 22,
@@ -145,7 +135,6 @@ internal static class Styles
         BarFill = new UIBoxStyle(Colors.Red) { CornerRadius = 4 }
     };
 
-    // Markers at places in the world
     public static readonly UIStyle Marker = new()
     {
         TextSize = 20,
@@ -155,7 +144,6 @@ internal static class Styles
         Panel = new UIBoxStyle(Colors.Transparent)
     };
 
-    // A diamond: a square with its corners cut off half way
     public static readonly UIBoxStyle Diamond = new(Colors.WithAlpha(Colors.Amber, 0.25f))
     {
         BorderColor = Colors.Amber,

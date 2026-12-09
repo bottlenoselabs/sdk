@@ -1,7 +1,5 @@
 <Project>
 
-  <!-- The projects whose assemblies are in the bottlenoselabs.DnaEngine package. The games in this repository use the same ones from source
-       (games/Directory.Build.targets) -->
   <ItemGroup>
     <EngineProject Include="$(MSBuildThisFileDirectory)../DnaEngine/DnaEngine.csproj" />
     <EngineProject Include="$(MSBuildThisFileDirectory)../DnaEngine.Text/DnaEngine.Text.csproj" />

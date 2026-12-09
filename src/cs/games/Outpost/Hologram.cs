@@ -6,12 +6,6 @@ using bottlenoselabs.DnaEngine.UI;
 
 namespace Outpost;
 
-/// <summary>
-///     Diegetic: the inventory and the skills, a hologram that the player's suit shows in front of them, as in Dead Space. It's part
-///     of the world, so the world goes on while it's open: the player walks and looks around, and moves between its buttons with the
-///     arrow keys or a gamepad, as the mouse looks. It stays where it is, so the player can look past it, and follows when they turn
-///     away. What's in front of it doesn't hide it.
-/// </summary>
 internal sealed class Hologram
 {
     public const int Panel = 30;
@@ -25,17 +19,14 @@ internal sealed class Hologram
     private const float SlotSize = 104;
     private const float SkillSize = 76;
 
-    // 1.6 by 1 meters, 1.5 meters in front of the player, a bit below their eyes
     private const float UnitsPerMeter = 600;
     private const float Distance = 1.5f;
 
-    // Radians the player turns from the hologram before it follows, and how fast it does, each second
     private const float FollowAngle = 0.6f;
     private const float FollowRate = 5;
     private const float FollowedAngle = 0.02f;
     private static readonly Vector2 Size = new(960, 600);
 
-    // Where each skill is in the tree
     private static readonly Vector2[] SkillPositions =
     [
         new(30, 182),
@@ -55,9 +46,6 @@ internal sealed class Hologram
 
     public bool IsOpen { get; private set; }
 
-    /// <summary>
-    ///     Gets which way the hologram is from the player, in radians to the right, as <see cref="Camera.Yaw" />.
-    /// </summary>
     public float Yaw { get; private set; }
 
     public void Toggle(GameUI ui)
@@ -65,19 +53,13 @@ internal sealed class Hologram
         IsOpen = !IsOpen;
         if (IsOpen)
         {
-            // In front of the player, wherever they look when it opens
             _isPlaced = false;
             FocusFirst(ui);
         }
     }
 
-    /// <summary>
-    ///     Shows the next tab, or the previous one, such as with E and Q.
-    /// </summary>
-    /// <param name="ui">The user interface, to move the focus to the tab's first button.</param>
     public void ShowNextTab(GameUI ui)
     {
-        // Two tabs: the next one is the other one, either way
         _isShowingSkills = !_isShowingSkills;
         FocusFirst(ui);
     }
@@ -107,7 +89,6 @@ internal sealed class Hologram
         var center = camera.Position + (direction * Distance) - new Vector3(0, 0.12f, 0);
         var facingPlayer = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -Yaw);
 
-        // While the mouse looks around, it's for the camera: the middle of the screen would take the focus from the arrow keys
         var placement = UIPlacement.InWorld(center, facingPlayer, UnitsPerMeter, Size, viewProjection, isDepthTested: false) with
         {
             IsMouseTransparent = isMouseLooking
@@ -131,11 +112,9 @@ internal sealed class Hologram
 
     private void FocusFirst(GameUI ui)
     {
-        // The keyboard and gamepads start on the first slot, or skill
         ui.Focus(Panel, _isShowingSkills ? FirstSkill : FirstSlot);
     }
 
-    // Stays where it is in the world until the player turns too far from it, then turns with them until it's in front again
     private void Follow(Camera camera, TimeSpan deltaTime)
     {
         if (!_isPlaced)
@@ -145,7 +124,6 @@ internal sealed class Hologram
             _isFollowing = false;
         }
 
-        // The shortest way, from -pi to pi
         var turned = MathF.IEEERemainder(camera.Yaw - Yaw, MathF.Tau);
         _isFollowing |= MathF.Abs(turned) > FollowAngle;
         if (!_isFollowing)
@@ -218,7 +196,6 @@ internal sealed class Hologram
 
         ui.EndGrid();
 
-        // What the selected item is
         ui.BeginBox(new Vector2(400, 420), padding: 28, alignment: UIAlignment.Start);
         var selected = station.Items[_selectedItem];
         if (selected == null)
@@ -258,7 +235,6 @@ internal sealed class Hologram
     {
         ui.BeginRow(30);
 
-        // The tree: lines between the skills, under them, then the skills where they are
         ui.Style = Styles.SkillTree;
         ui.BeginBox(new Vector2(460, 420), padding: 0, alignment: UIAlignment.Start);
         var halfSkill = new Vector2(SkillSize / 2);
@@ -295,7 +271,6 @@ internal sealed class Hologram
         ui.EndBox();
         ui.Style = Styles.Hologram;
 
-        // What the selected skill does
         var selected = station.Skills[_selectedSkill];
         ui.BeginBox(new Vector2(400, 420), padding: 28, alignment: UIAlignment.Start);
         ui.Text(selected.Name, 30);

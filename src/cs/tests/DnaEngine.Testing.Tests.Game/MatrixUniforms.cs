@@ -5,17 +5,11 @@ using System.Numerics;
 
 namespace bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
-/// <summary>
-///     What Matrices.shader.cs is given, in both of its stages. The matrices are different from their transposes, and from each other.
-/// </summary>
 internal readonly record struct MatrixUniforms(
     Matrix4x4 First,
     Matrix4x4 Second,
     Vector4 Vector)
 {
-    /// <summary>
-    ///     Gets the ones that the game uses. Results are from -1 to 1, to be colors.
-    /// </summary>
     public static MatrixUniforms Create()
     {
         var first = new Matrix4x4(

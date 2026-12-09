@@ -1,7 +1,3 @@
-<!--
-  Unit tests for bottlenoselabs.SDL.Ttf, the bindings, from source. `dotnet test` runs them, from src/cs. They don't need a window or a GPU,
-  but do need this computer's native libraries in lib/ (ext/build-sdl.sh and ext/build-ttf.sh), and are skipped without them.
--->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -13,7 +9,6 @@
 
   <ItemGroup>
     <None Include="$(_NativeLibraryDirectory)/SDL/*SDL3.*;$(_NativeLibraryDirectory)/SDL_ttf/*SDL3_ttf.*" CopyToOutputDirectory="PreserveNewest" Visible="false" />
-    <!-- KenVector Future by Kenney (www.kenney.nl), under CC0 -->
     <None Update="Assets/KenVectorFuture.ttf" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

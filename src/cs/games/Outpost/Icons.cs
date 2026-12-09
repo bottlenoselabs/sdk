@@ -7,9 +7,6 @@ using bottlenoselabs.DnaEngine;
 
 namespace Outpost;
 
-/// <summary>
-///     The icons in Assets/Raw/Icons: white, so the user interface draws them in any color.
-/// </summary>
 internal enum Icon
 {
     Battery,
@@ -24,9 +21,6 @@ internal enum Icon
     Shield
 }
 
-/// <summary>
-///     The icons' textures.
-/// </summary>
 internal sealed class Icons : IDisposable
 {
     private readonly GpuTexture[] _textures;
@@ -62,14 +56,12 @@ internal sealed class Icons : IDisposable
 
     public void Dispose()
     {
-        // Those that were loaded, if one wasn't
         foreach (var texture in _textures)
         {
             texture?.Dispose();
         }
     }
 
-    // The pixels are sRGB, so the texture is too if the window's is: then the GPU makes them linear to blend them
     private static bool TryLoadTexture(
         Application game,
         GpuDevice device,
@@ -109,7 +101,6 @@ internal sealed class Icons : IDisposable
                 return false;
             }
 
-            // SDL keeps the buffer until the GPU has copied it
             using (transferBuffer)
             {
                 var pixels = new byte[byteCount];

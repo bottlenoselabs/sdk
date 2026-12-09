@@ -3,19 +3,10 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Defines which stage a <see cref="GpuGraphicsShader" /> corresponds to.
-/// </summary>
 [PublicAPI]
 public enum GpuGraphicsShaderStage
 {
-    /// <summary>
-    ///     Shader is a graphics vertex shader.
-    /// </summary>
     Vertex = 0,
 
-    /// <summary>
-    ///     Shader is a graphics fragment (pixel) shader.
-    /// </summary>
     Fragment = 1
 }

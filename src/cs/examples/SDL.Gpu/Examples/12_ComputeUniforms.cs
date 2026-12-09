@@ -1,21 +1,16 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from Examples/ComputeUniforms.c of SDL_gpu_examples: see README.md
 using System.Numerics;
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu.Examples;
 
-/// <summary>
-///     Writes a picture with a compute shader in each frame, which is given the time.
-/// </summary>
 internal sealed class ComputeUniforms(Game game) : GpuExample(game)
 {
     private const int TextureWidth = 640;
     private const int TextureHeight = 480;
 
-    // Of the shader, in each direction. The texture's size is a multiple of it, so there's a thread for each pixel
     private const int ThreadsPerGroup = 8;
 
     private GpuComputeShader? _shader;
@@ -48,12 +43,10 @@ internal sealed class ComputeUniforms(Game game) : GpuExample(game)
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
-            // The window is minimized, for example: nothing to draw into this frame
             commandBuffer.Submit();
             return;
         }
 
-        // Cycling gives another texture if the GPU still uses this one for the last frame
         var computePass = commandBuffer.BeginComputePass(new GpuComputePassParameters
         {
             TextureWriteBindings = [new() { Texture = _texture!, IsCycled = true }]
@@ -63,7 +56,6 @@ internal sealed class ComputeUniforms(Game game) : GpuExample(game)
         computePass.Dispatch(TextureWidth / ThreadsPerGroup, TextureHeight / ThreadsPerGroup, 1);
         computePass.End();
 
-        // Copies the texture to the window, without a pipeline
         commandBuffer.BlitTexture(new GpuBlitInfo
         {
             Source = new GpuBlitInfoTextureRegion

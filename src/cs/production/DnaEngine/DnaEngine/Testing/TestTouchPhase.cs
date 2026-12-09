@@ -3,9 +3,6 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     What a finger does, for <see cref="TestCommand.Touch" />.
-/// </summary>
 internal enum TestTouchPhase : byte
 {
     Down,

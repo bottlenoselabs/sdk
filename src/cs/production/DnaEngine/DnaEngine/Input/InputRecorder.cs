@@ -7,17 +7,6 @@ using Microsoft.Win32.SafeHandles;
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Writes what the player does to a file, so that a replay can do it again: the events of the player's devices and of what the player
-///     does to the windows, the time of each frame, and what the application asks of the mouse and the clipboard. See
-///     <see cref="InputRecordingFormat" />.
-/// </summary>
-/// <remarks>
-///     <para>
-///         The records of a frame are one write to the operating system, without a buffer in the process that a crash would lose. Recording makes
-///         no garbage.
-///     </para>
-/// </remarks>
 internal sealed unsafe class InputRecorder : IDisposable
 {
     private readonly Lock _lock = new();
@@ -31,14 +20,8 @@ internal sealed unsafe class InputRecorder : IDisposable
     private TimeSpan _time;
     private bool _isClosed;
 
-    /// <summary>
-    ///     Gets the full path of the file.
-    /// </summary>
     public string FilePath { get; }
 
-    /// <summary>
-    ///     Gets a value indicating whether it still records: until the application exits, or the recording reaches its limits.
-    /// </summary>
     public bool IsRecording => !_isClosed;
 
     private InputRecorder(
@@ -55,17 +38,6 @@ internal sealed unsafe class InputRecorder : IDisposable
         _stopped = stopped;
     }
 
-    /// <summary>
-    ///     Starts a recording in a new file.
-    /// </summary>
-    /// <param name="filePath">The file's full path. There can't be a file there yet.</param>
-    /// <param name="randomSeed">The seed of <see cref="Application.Random" />, which a replay gives it too.</param>
-    /// <param name="description">What runs and where, as at the start of the log file.</param>
-    /// <param name="stopped">Called once if the recording reaches its limits, before the application exits.</param>
-    /// <param name="maximumSize">The size it stops at.</param>
-    /// <param name="maximumTime">The application's time it stops at.</param>
-    /// <returns>The recorder.</returns>
-    /// <exception cref="IOException">The file can't be created, or written.</exception>
     public static InputRecorder Create(
         string filePath,
         long randomSeed,
@@ -78,18 +50,6 @@ internal sealed unsafe class InputRecorder : IDisposable
         return Create(handle, filePath, randomSeed, description, stopped, maximumSize, maximumTime);
     }
 
-    /// <summary>
-    ///     Starts a recording in a file that was created for it.
-    /// </summary>
-    /// <param name="handle">The file, empty and open for writing. The recorder closes it.</param>
-    /// <param name="filePath">The file's full path.</param>
-    /// <param name="randomSeed">The seed of <see cref="Application.Random" />, which a replay gives it too.</param>
-    /// <param name="description">What runs and where, as at the start of the log file.</param>
-    /// <param name="stopped">Called once if the recording reaches its limits, before the application exits.</param>
-    /// <param name="maximumSize">The size it stops at.</param>
-    /// <param name="maximumTime">The application's time it stops at.</param>
-    /// <returns>The recorder.</returns>
-    /// <exception cref="IOException">The file can't be written.</exception>
     public static InputRecorder Create(
         SafeFileHandle handle,
         string filePath,
@@ -112,12 +72,6 @@ internal sealed unsafe class InputRecorder : IDisposable
         }
     }
 
-    /// <summary>
-    ///     Records an event, before the application handles it, if it's of the player. A joystick that's connected is recorded with
-    ///     <see cref="RecordJoystickAdded" /> instead.
-    /// </summary>
-    /// <param name="e">The event.</param>
-    /// <param name="touchDeviceType">The device of a touch event, which a replay can't ask SDL for.</param>
     public void RecordEvent(in SDL_Event e, SDL_TouchDeviceType touchDeviceType = default)
     {
         var type = (SDL_EventType)e.type;
@@ -150,19 +104,12 @@ internal sealed unsafe class InputRecorder : IDisposable
                     AppendInt32((int)touchDeviceType);
                     break;
                 case SDL_EventType.SDL_EVENT_JOYSTICK_ADDED:
-                    // Without what it's like: one that a replay connects is like a gamepad without a name
                     AppendJoystick(new InputRecordingJoystick(IsGamepad: true, default, 0, 0, 0, 0, 0, 0, false, false), default);
                     break;
             }
         }
     }
 
-    /// <summary>
-    ///     Records the event of a joystick or a gamepad that's connected, with what it's like, before the application handles it.
-    /// </summary>
-    /// <param name="e">The event, <c>SDL_EVENT_JOYSTICK_ADDED</c>.</param>
-    /// <param name="joystick">What it's like.</param>
-    /// <param name="name">Its name, in UTF-8.</param>
     public void RecordJoystickAdded(
         in SDL_Event e,
         in InputRecordingJoystick joystick,
@@ -180,11 +127,6 @@ internal sealed unsafe class InputRecorder : IDisposable
         }
     }
 
-    /// <summary>
-    ///     Records a frame, after its events and before the application updates, and writes the records so far to the file. The recording stops
-    ///     after the frame that reaches one of its limits.
-    /// </summary>
-    /// <param name="deltaTime">The frame's time.</param>
     public void RecordFrame(TimeSpan deltaTime)
     {
         lock (_lock)
@@ -214,10 +156,6 @@ internal sealed unsafe class InputRecorder : IDisposable
         }
     }
 
-    /// <summary>
-    ///     Records a window that the application created.
-    /// </summary>
-    /// <param name="windowId">SDL's ID of the window.</param>
     public void RecordWindow(uint windowId)
     {
         lock (_lock)
@@ -232,10 +170,6 @@ internal sealed unsafe class InputRecorder : IDisposable
         }
     }
 
-    /// <summary>
-    ///     Records where the mouse was when the application asked.
-    /// </summary>
-    /// <param name="position">The position.</param>
     public void RecordMousePosition(Vector2 position)
     {
         lock (_lock)
@@ -251,10 +185,6 @@ internal sealed unsafe class InputRecorder : IDisposable
         }
     }
 
-    /// <summary>
-    ///     Records the clipboard's text when the application asked.
-    /// </summary>
-    /// <param name="text">The text.</param>
     public void RecordClipboardText(string text)
     {
         lock (_lock)
@@ -269,10 +199,6 @@ internal sealed unsafe class InputRecorder : IDisposable
         }
     }
 
-    /// <summary>
-    ///     Records a command that the application ran when it started, before its first frame.
-    /// </summary>
-    /// <param name="line">The command, as it was typed.</param>
     public void RecordStartCommand(string line)
     {
         lock (_lock)
@@ -326,9 +252,6 @@ internal sealed unsafe class InputRecorder : IDisposable
         }
     }
 
-    /// <summary>
-    ///     Writes the records of the frame so far, such as when an exception ends the application, so that a replay has the event that caused it.
-    /// </summary>
     public void Flush()
     {
         lock (_lock)
@@ -340,9 +263,6 @@ internal sealed unsafe class InputRecorder : IDisposable
         }
     }
 
-    /// <summary>
-    ///     Writes that the application exited, and closes the file.
-    /// </summary>
     public void Dispose()
     {
         lock (_lock)
@@ -388,7 +308,6 @@ internal sealed unsafe class InputRecorder : IDisposable
         }
         catch (IOException)
         {
-            // Such as a disk that's full. The application goes on without a recording
             _isClosed = true;
             _handle.Dispose();
         }
@@ -396,8 +315,6 @@ internal sealed unsafe class InputRecorder : IDisposable
         _byteCount = 0;
     }
 
-    // Without where a text event's text is in this run: a replay points to it in the recording, after the event. Then the same input is the
-    // same recording, without the process's addresses
     private void AppendEvent(in SDL_Event e, int size)
     {
         AppendKind(InputRecordKind.Event);
@@ -415,7 +332,6 @@ internal sealed unsafe class InputRecorder : IDisposable
         Append(MemoryMarshal.AsBytes(new ReadOnlySpan<SDL_Event>(in recorded))[..size]);
     }
 
-    // Its length, then its UTF-8
     private void AppendString(string text)
     {
         var length = Encoding.UTF8.GetByteCount(text);
@@ -424,7 +340,6 @@ internal sealed unsafe class InputRecorder : IDisposable
         _byteCount += Encoding.UTF8.GetBytes(text, _bytes.AsSpan(_byteCount));
     }
 
-    // With a 0 after it, so that a replay can point to it
     private void AppendText(ReadOnlySpan<byte> text)
     {
         AppendInt32(text.Length);
@@ -498,7 +413,6 @@ internal sealed unsafe class InputRecorder : IDisposable
         _byteCount += bytes.Length;
     }
 
-    // Larger only for a frame with more events than any before it
     private void Reserve(int count)
     {
         if (_byteCount + count > _bytes.Length)

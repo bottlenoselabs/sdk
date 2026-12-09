@@ -6,11 +6,9 @@ using bottlenoselabs.DnaEngine;
 using bottlenoselabs.DnaEngine.Models3D.Gltf;
 using static bottlenoselabs.SDL.Interop;
 
-// Reads an asset from next to the executable, to check that the SDK copied the Assets folder
 var assetFilePath = Path.Combine(AppContext.BaseDirectory, "Assets", "Text", "hello.txt");
 Console.WriteLine(File.ReadAllText(assetFilePath).Trim());
 
-// A vertex layout from [GpuVertex]: the package's source generator must run, and NativeAOT must keep what it generated
 using (var pipelineOptions = new GpuGraphicsPipelineOptions())
 {
     pipelineOptions.SetVertexAttributes<TestVertex>();
@@ -23,8 +21,6 @@ using (var pipelineOptions = new GpuGraphicsPipelineOptions())
     Console.WriteLine("Vertex attributes: 2");
 }
 
-// The engine's package: a vertex layout from its 3D models, and whether the native ImGui library is there. It is in Debug, but in
-// Release only with IsEnabledImGui
 using (var pipelineOptions = new GpuGraphicsPipelineOptions())
 {
     pipelineOptions.SetVertexAttributes<GpuModelVertex>();
@@ -33,7 +29,6 @@ using (var pipelineOptions = new GpuGraphicsPipelineOptions())
 
 Console.WriteLine($"ImGui: {bottlenoselabs.ImGui.Interop.TryInitialize()}");
 
-// The package for text: its native library loads, with SDL from the other package
 if (!bottlenoselabs.SDL.Ttf.Interop.TryInitialize() || !bottlenoselabs.SDL.Ttf.Interop.TTF_Init())
 {
     Console.Error.WriteLine("SDL_ttf didn't start.");
@@ -43,12 +38,8 @@ if (!bottlenoselabs.SDL.Ttf.Interop.TryInitialize() || !bottlenoselabs.SDL.Ttf.I
 Console.WriteLine($"SDL_ttf: {bottlenoselabs.SDL.Ttf.Interop.TTF_Version()}");
 bottlenoselabs.SDL.Ttf.Interop.TTF_Quit();
 
-// Runs SDL, to check that the SDK brought in the bindings and the native library: opens a window, draws a few frames, and exits.
-// Set SDL_VIDEODRIVER=dummy to run without a display, as CI does
 using var game = new TestGame();
 
-// Commands of [GameCommand] and [DeveloperCommand]: the package's source generator must run, and NativeAOT must keep what it made. A
-// developer command is in Debug, but in Release only with IsEnabledImGui, and NativeAOT leaves out its code where it isn't
 if (!game.Commands.TryRun("greet", out var greeting))
 {
     Console.Error.WriteLine($"The game command didn't run: {greeting}");
@@ -58,8 +49,6 @@ if (!game.Commands.TryRun("greet", out var greeting))
 Console.WriteLine($"Game command: {greeting}");
 Console.WriteLine($"Developer commands: {Commands.IsEnabledDeveloperCommands}, hello: {game.Commands.TryGet("hello", out _)}");
 
-// A cooked asset (Assets/Cooked/Text/cooked.txt in the project): from the project's Assets/Cooked in Debug, with hot reload, and
-// from Assets/ next to the executable in Release
 Console.WriteLine($"Assets: {game.Assets.Directory}, hot reload: {game.Assets.IsHotReloadEnabled}");
 Console.WriteLine(File.ReadAllText(game.Assets.GetFullPath("Text/cooked.txt")).Trim());
 
@@ -70,7 +59,6 @@ if (game.FramesDrawn != TestGame.FramesToDraw)
     return 1;
 }
 
-// The engine's log file is closed with the game. GameTests runs the game too, and a game that a test runs has none
 var isTesting = game.IsTesting;
 var logFilePath = game.LogFilePath;
 game.Dispose();
@@ -82,8 +70,6 @@ if (isTesting ? logFilePath != null : !IsLogFileRight(logFilePath))
 
 return 0;
 
-// The log file of this run is in Logs, in the folder for whoever runs the game that's named after the project, and says what ran and
-// that it exited. It's deleted, with the two folders if they're empty, so that nothing is left behind on the computer of who runs this
 static bool IsLogFileRight(string? path)
 {
     if (path == null)
@@ -118,9 +104,6 @@ static bool IsLogFileRight(string? path)
     return true;
 }
 
-/// <summary>
-///     Opens a window, draws <see cref="FramesToDraw" /> frames, and exits.
-/// </summary>
 internal sealed partial class TestGame : Application
 {
     public const int FramesToDraw = 10;
@@ -129,7 +112,6 @@ internal sealed partial class TestGame : Application
 
     public int FramesDrawn { get; private set; }
 
-    // For GameTests
     [GameCommand("How many frames the game drew", Name = "frames")]
     private int Frames => FramesDrawn;
 
@@ -164,14 +146,12 @@ internal sealed partial class TestGame : Application
         Console.WriteLine($"Drew {FramesDrawn} frames.");
     }
 
-    // Its text is in every build
     [GameCommand("Greets whoever plays the game")]
     private static string Greet()
     {
         return "Hello from a game command.";
     }
 
-    // Its text is only in builds with developer commands: test.sh looks for it
     [DeveloperCommand("Greets whoever makes the game")]
     private static string Hello()
     {
@@ -179,9 +159,6 @@ internal sealed partial class TestGame : Application
     }
 }
 
-/// <summary>
-///     A vertex with a position and a color, for checking <see cref="GpuGraphicsPipelineOptions.SetVertexAttributes{TVertex}" />.
-/// </summary>
 [GpuVertex]
 internal readonly partial struct TestVertex(System.Numerics.Vector3 position, Rgba8U color)
 {

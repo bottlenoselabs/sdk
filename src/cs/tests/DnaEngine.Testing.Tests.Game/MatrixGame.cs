@@ -3,9 +3,6 @@
 
 namespace bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
-/// <summary>
-///     Draws Matrices.shader.cs.
-/// </summary>
 internal sealed class MatrixGame(string shaderPath) : ShaderGame(shaderPath)
 {
     protected override void OnDraw(GpuCommandBuffer commandBuffer, GpuRenderPass renderPass)

@@ -9,26 +9,19 @@ using static bottlenoselabs.SDL.Interop;
 
 namespace bottlenoselabs.DnaEngine.Tests;
 
-/// <summary>
-///     The recording of what a player does, and its replay. Tests that run a game record and replay one; these are of the file.
-/// </summary>
 public sealed unsafe class InputRecordingTests : IDisposable
 {
     private const string Description = "Application: Game 1.0";
 
-    // In Recordings, of the current version
     private const string CommittedRecordingName = "EachKindOfRecord.dnainput";
 
     private const string Version1RecordingName = "EachKindOfRecordVersion1.dnainput";
 
-    // Of garbage: at most this many measurements of 100 frames each, after 1000 frames
     private const int MeasurementCount = 15;
     private const int MostFrameCount = 1000 + (MeasurementCount * 100);
 
     private static readonly TimeSpan FrameTime = TimeSpan.FromTicks(166_667);
 
-    // An event of each of SDL's structs that are recorded as they are. Text, touch and joysticks that connect have more, and are recorded
-    // with what they have
     private static readonly SDL_EventType[] EventTypeOfEachStruct =
     [
         SDL_EventType.SDL_EVENT_QUIT,
@@ -116,7 +109,6 @@ public sealed unsafe class InputRecordingTests : IDisposable
         Assert.Equal(InputRecordingEnd.Exited, recording.EndReason);
         Assert.Equal(["load \"Models/Old crate.glb\""], recording.StartCommands);
 
-        // Not what happened to the computer, such as a display that it got
         var records = ReadAll(recording);
         Assert.Equal(
             [
@@ -145,7 +137,6 @@ public sealed unsafe class InputRecordingTests : IDisposable
     [Fact]
     public void AnApplicationRecordsNextToItsLogFileAndTheFolderKeepsTheLast10()
     {
-        // The project's name is this one's in a test
         var old = Enumerable.Range(1, 12).Select(static day => $"DnaEngine.Tests_2020-01-{day:D2}_00-00-00Z_1.dnainput").ToArray();
         foreach (var name in old)
         {
@@ -188,7 +179,6 @@ public sealed unsafe class InputRecordingTests : IDisposable
     [Fact]
     public void AnApplicationGoesOnWithoutARecordingThatCantBeCreated()
     {
-        // Such as on a disk that's read-only: here, a folder inside a file
         var notAFolder = Path.Combine(_directory, "File");
         File.WriteAllText(notAFolder, "Not a folder.");
         using var factory = new ListLoggerFactory();
@@ -217,7 +207,6 @@ public sealed unsafe class InputRecordingTests : IDisposable
             Assert.Equal(3, game.Random.Seed);
         }
 
-        // And it isn't recorded again
         using var replayOptions = new ApplicationOptions { IsEnabledLogFile = false, ReplayInputPath = path, IsRecordingInput = true, RandomSeed = 4 };
         using var replay = new Game(replayOptions);
         Assert.True(replay.IsReplayingInput);
@@ -228,7 +217,6 @@ public sealed unsafe class InputRecordingTests : IDisposable
     [Fact]
     public void AnApplicationDoesntRunWithARecordingThatItCantReplay()
     {
-        // Before it starts SDL. It can still be disposed, and it isn't recorded either
         var path = GetPath();
         File.WriteAllText(path, "Not a recording.");
         using var options = new ApplicationOptions { IsEnabledLogFile = false, LogDirectory = _directory, ReplayInputPath = path, IsRecordingInput = true };
@@ -288,7 +276,6 @@ public sealed unsafe class InputRecordingTests : IDisposable
     [Fact]
     public void ARecordingThatsCutOffHasWhatsBeforeTheCut()
     {
-        // As of a run that ended while it wrote
         var path = GetPath();
         using (var recorder = Create(path))
         {
@@ -347,7 +334,6 @@ public sealed unsafe class InputRecordingTests : IDisposable
         exception = Assert.Throws<InvalidDataException>(() => InputRecordingReader.Read(otherVersion));
         Assert.Equal("It's a recording of version 0, and this version of DNA Engine replays versions 1 to 2.", exception.Message);
 
-        // What a later version could have
         var firstRecord = InputRecordingReader.Read(bytes).FirstRecord;
         var unknown = bytes.ToArray();
         unknown[firstRecord] = 99;
@@ -358,9 +344,6 @@ public sealed unsafe class InputRecordingTests : IDisposable
     [Fact]
     public void TheFormatOnlyChangesWithItsVersion()
     {
-        // Games commit recordings for their tests, which later versions of the engine replay. So that one of an older format isn't replayed as
-        // something else, the format only changes with its version. The committed recording has each kind of record, and an event of each of
-        // SDL's structs: SDL 3 keeps them the same, but if one changes, so does the format
         var path = GetPath();
         var joystick = new InputRecordingJoystick(
             IsGamepad: false,
@@ -398,7 +381,6 @@ public sealed unsafe class InputRecordingTests : IDisposable
         var committed = File.Exists(committedPath) ? File.ReadAllBytes(committedPath) : [];
         if (!IsSameRecording(File.ReadAllBytes(path), committed))
         {
-            // Of the new version, to commit
             var newPath = Path.Combine(Path.GetTempPath(), CommittedRecordingName);
             File.Copy(path, newPath, overwrite: true);
             Assert.Fail(GetVersion(committed) == InputRecordingFormat.Version
@@ -406,7 +388,6 @@ public sealed unsafe class InputRecordingTests : IDisposable
                 : $"The committed recording isn't of version {InputRecordingFormat.Version}. Copy {newPath} to src/cs/tests/DnaEngine.Tests/Recordings/{CommittedRecordingName}.");
         }
 
-        // And it's read as it was recorded
         var recording = InputRecordingReader.Read(committed);
         var records = AssertEachKindOfRecord(recording);
         Assert.Equal(
@@ -496,7 +477,6 @@ public sealed unsafe class InputRecordingTests : IDisposable
             recorder.RecordFrame(TimeSpan.FromMilliseconds(17));
         }
 
-        // Windows that this run created at the same times
         using var replay = new InputReplay(InputRecordingReader.Read(path));
         replay.OnWindowCreated(10);
         replay.OnWindowCreated(11);
@@ -529,7 +509,6 @@ public sealed unsafe class InputRecordingTests : IDisposable
     [Fact]
     public void AReplayOfARunThatEndedInAFrameHasThatFramesEvents()
     {
-        // As when an exception in an event's handler ends the application: what it wrote by then
         var path = GetPath();
         InputRecordingReader recording;
         using (var recorder = Create(path))
@@ -551,7 +530,6 @@ public sealed unsafe class InputRecordingTests : IDisposable
         replay.EndEvents();
         Assert.False(replay.IsEnded);
 
-        // Without a time, which the application then has of its own
         Assert.True(replay.TryBeginFrame(out deltaTime));
         Assert.Null(deltaTime);
         Assert.True(replay.TryTakeEvent(out e, out _));
@@ -563,7 +541,6 @@ public sealed unsafe class InputRecordingTests : IDisposable
     [Fact]
     public void AReplayHasWhatTheRunAskedOfTheMouseAndTheClipboardWhenItAsked()
     {
-        // In a frame's events, and then in its update
         var path = GetPath();
         using (var recorder = Create(path))
         {
@@ -589,11 +566,9 @@ public sealed unsafe class InputRecordingTests : IDisposable
         Assert.Equal("Copied", replay.TakeClipboardText());
         Assert.Equal(new Vector2(3, 3), replay.TakeMousePosition());
 
-        // What the run didn't ask is what it had the last time
         Assert.Equal(new Vector2(3, 3), replay.TakeMousePosition());
         Assert.Equal("Copied", replay.TakeClipboardText());
 
-        // And what this run doesn't ask is skipped, as it went differently
         Assert.True(replay.TryBeginFrame(out _));
         replay.EndEvents();
         Assert.True(replay.TryBeginFrame(out _));
@@ -606,7 +581,6 @@ public sealed unsafe class InputRecordingTests : IDisposable
     [Fact]
     public void AReplaysGamepadHasTheTriggersOfTheRecordedOne()
     {
-        // A replay's gamepad is one of SDL's virtual ones, which has its triggers from a joystick axis's whole range
         for (var value = 0; value <= short.MaxValue; value++)
         {
             var joystickValue = InputReplay.GetJoystickAxisValue(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFT_TRIGGER, (short)value);
@@ -632,7 +606,6 @@ public sealed unsafe class InputRecordingTests : IDisposable
     [Fact]
     public void ReplayingMakesNoGarbage()
     {
-        // With a frame more than are played, so that the replay doesn't end
         var path = GetPath();
         using (var recorder = Create(path))
         {
@@ -691,7 +664,6 @@ public sealed unsafe class InputRecordingTests : IDisposable
         return records;
     }
 
-    // But for when they started, which is after the magic, the version and the seed
     private static bool IsSameRecording(ReadOnlySpan<byte> recorded, ReadOnlySpan<byte> committed)
     {
         var startTimePosition = InputRecordingFormat.Magic.Length + sizeof(int) + sizeof(long);
@@ -707,8 +679,6 @@ public sealed unsafe class InputRecordingTests : IDisposable
         return recording.Length < position + sizeof(int) ? 0 : BinaryPrimitives.ReadInt32LittleEndian(recording[position..]);
     }
 
-    // .NET makes garbage of its own: the first times, and when it compiles again what runs often, which can be in any frame. That's over at some
-    // point, and garbage of each frame isn't: frames make none if 100 of them make none after that
     private static List<long> MeasureGarbage(Action<int> runFrames)
     {
         runFrames(1000);

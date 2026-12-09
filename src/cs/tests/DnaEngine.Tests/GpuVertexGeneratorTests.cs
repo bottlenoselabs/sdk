@@ -8,9 +8,6 @@ using Microsoft.CodeAnalysis.CSharp;
 
 namespace bottlenoselabs.DnaEngine.Tests;
 
-/// <summary>
-///     Snippets compiled with <see cref="GpuVertexGenerator" />: its compile errors, and code that compiles.
-/// </summary>
 public sealed class GpuVertexGeneratorTests
 {
     private static readonly ImmutableArray<MetadataReference> References =
@@ -114,10 +111,6 @@ public sealed class GpuVertexGeneratorTests
         Assert.Empty(generatedSources);
     }
 
-    /// <summary>
-    ///     Compiles <paramref name="source" /> with the generator.
-    /// </summary>
-    /// <returns>The errors and warnings, the generator's and the compiler's, and the generated sources.</returns>
     private static (ImmutableArray<Diagnostic> Diagnostics, ImmutableArray<string> GeneratedSources) Compile(string source)
     {
         const string usings = """
@@ -130,7 +123,6 @@ public sealed class GpuVertexGeneratorTests
             [CSharpSyntaxTree.ParseText(usings + source, new CSharpParseOptions(LanguageVersion.Latest), "Snippet.cs", cancellationToken: TestContext.Current.CancellationToken)],
             References,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable)
-                // Snippets only declare vertex types, so their fields are never assigned
                 .WithSpecificDiagnosticOptions([new KeyValuePair<string, ReportDiagnostic>("CS0649", ReportDiagnostic.Suppress)]));
 
         var driver = CSharpGeneratorDriver.Create(new GpuVertexGenerator())

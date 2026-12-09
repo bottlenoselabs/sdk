@@ -16,15 +16,11 @@ using static bottlenoselabs.SDL.Interop;
 
 namespace Examples.SDL;
 
-/// <summary>
-///     Has the window with its 2D renderer, and the list of examples.
-/// </summary>
 internal sealed class Game(
     ApplicationOptions options,
     int firstExample,
     ImmutableArray<string> arguments) : ExampleGame<Game>(options, AllExamples, firstExample, arguments)
 {
-    // To add an example, add it here. The categories and numbers are those of SDL's examples, which have gaps
     public static readonly ImmutableArray<ExampleInfo<Game>> AllExamples =
     [
         new("renderer", 1, nameof(Clear), game => new Clear(game)),
@@ -74,7 +70,6 @@ internal sealed class Game(
         };
         Window = CreateWindow(windowOptions);
 
-        // Waits for the screen, instead of drawing frames that nobody sees
         _ = Window.Renderer!.TrySetVSyncMode(VSyncMode.EnabledEveryRefresh);
         StartExample();
     }
@@ -88,10 +83,8 @@ internal sealed class Game(
         renderer.DrawBlendMode = BlendMode.None;
         renderer.DrawColor = Rgba8U.Black;
 
-        // When the window has another size, the renderer scales everything, with empty bars if it has another shape
         renderer.SetLogicalSize(Example.Width, Example.Height);
 
-        // The same random numbers each time. With 0 they'd be others
         SDL_srand(1);
     }
 

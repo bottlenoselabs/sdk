@@ -1,18 +1,11 @@
 <Project>
 
-  <!-- Imported by bottlenoselabs.Sdk.GameApp, bottlenoselabs.Sdk.WebApi and bottlenoselabs.Sdk.Tool after the project file but before Microsoft's targets.
-       Publish ships the app, not the developer files -->
-
-  <!-- Debug symbols: kept out of the publish folder so the app is smaller and harder to reverse engineer. They stay in the build output for crash analysis.
-       Set `IsEnabledPublishDebugSymbols` to `true` to publish them (.pdb on Windows, .dSYM on macOS, .dbg on Linux) -->
   <PropertyGroup Condition=" '$(IsEnabledPublishDebugSymbols)' != 'true' ">
     <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
-    <!-- Also the symbols of referenced projects, such as a shared library -->
     <PublishReferencesSymbols>false</PublishReferencesSymbols>
     <StripSymbols>true</StripSymbols>
   </PropertyGroup>
 
-  <!-- Documentation files (.xml) are for IntelliSense, not for running the app -->
   <PropertyGroup>
     <PublishDocumentationFile Condition=" '$(PublishDocumentationFile)' == '' ">false</PublishDocumentationFile>
     <PublishReferencesDocumentationFiles Condition=" '$(PublishReferencesDocumentationFiles)' == '' ">false</PublishReferencesDocumentationFiles>

@@ -7,9 +7,6 @@ using Diorama;
 
 namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
-/// <summary>
-///     Parts of Diorama's shader, on the CPU. Its FragmentMain compares pixels with those next to them, which only a GPU can do.
-/// </summary>
 public sealed class DioramaShaderTests
 {
     private static readonly Matrix4x4 Stretched =
@@ -36,7 +33,6 @@ public sealed class DioramaShaderTests
     [Fact]
     public void AVertexIsMovedByMorphTargetsAndThenByItsJoints()
     {
-        // Those before the part's first ones are of other parts
         var joints = new[] { Stretched, Matrix4x4.CreateTranslation(2, 0, 0), Matrix4x4.CreateTranslation(0, 4, 0) }.Select(CreateJoint).ToArray();
         var offsets = new ModelShader.MorphOffset[] { new(new Vector3(9), new Vector3(9)), new(new Vector3(0, 0, 1), Vector3.Zero) };
         var texture = new Texture2D(1, 1, [Vector4.One]);
@@ -60,7 +56,6 @@ public sealed class DioramaShaderTests
             new Vector4(0.25f, 0.75f, 0, 0),
             0));
 
-        // 1, 0, 1 after the morph target, then a quarter of the first joint's movement, and the rest of the second one's
         AssertClose(new Vector3(1.5f, 3, 1), output.WorldPosition);
         AssertClose(new Vector3(3, 6, 2), output.Position.XYZ);
         AssertClose(Vector3.UnitY, output.Normal);
@@ -87,7 +82,6 @@ public sealed class DioramaShaderTests
         Assert.True(Vector3.GreaterThanAll(surface.GetSurroundingLight(-Vector3.UnitY), Vector3.Zero));
     }
 
-    // As GpuModelPose has them
     private static Joint CreateJoint(Matrix4x4 matrix)
     {
         var columns = Matrix4x4.Transpose(matrix);

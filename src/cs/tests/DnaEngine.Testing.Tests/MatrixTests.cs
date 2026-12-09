@@ -6,9 +6,6 @@ using bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
 namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
-/// <summary>
-///     Matrices in C# shaders: the GPU calculates the same as System.Numerics, for each thing that a shader can do with them.
-/// </summary>
 public sealed class MatrixTests
 {
     [Fact]
@@ -28,7 +25,6 @@ public sealed class MatrixTests
         {
             var texCoord = new Vector2((column + 0.5f) / MatricesShader.ColumnCount, 0.5f);
             var color = shader.FragmentMain(new MatricesShader.Varyings { TexCoord = texCoord, FromVertexStage = fromVertexStage }) * 255;
-            // Other colors can't be seen, so the test wouldn't find a difference
             Assert.True(Vector4.GreaterThanOrEqualAll(color, Vector4.Zero) && Vector4.LessThanOrEqualAll(color, new Vector4(255)), $"Column {column}: {color}");
 
             var pixel = screenshot.GetPixel((int)(texCoord.X * screenshot.Width), screenshot.Height / 2);

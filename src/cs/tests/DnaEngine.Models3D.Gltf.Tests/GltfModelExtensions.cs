@@ -5,12 +5,8 @@ using System.Runtime.CompilerServices;
 
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf.Tests;
 
-/// <summary>
-///     A model's vertices and indices each in one array, as they are on the GPU.
-/// </summary>
 internal static class GltfModelExtensions
 {
-    // The tests get them for each vertex
     private static readonly ConditionalWeakTable<GltfModel, GpuModelVertex[]> VerticesByModel = [];
     private static readonly ConditionalWeakTable<GltfModel, uint[]> IndicesByModel = [];
 

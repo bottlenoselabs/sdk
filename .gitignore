@@ -1,31 +1,23 @@
-# .NET build artifacts
 /artifacts
 
-# .NET NuGet packages
 /nupkg
 
-# macOS
 .DS_Store
 
-# JetBrains
 .idea/
 
-# Consumer test projects: packages restored from the local feed, and build output
 /src/cs/tests/**/.packages/
 /src/cs/tests/**/artifacts/
 /src/cs/tests/**/obj/
 
-# Native libraries built from ext/ (ext/build-sdl.sh)
 /lib/
 /ext/.build/
 
-# Bindgen intermediate files (bindgen/SDL/bindgen.sh, bindgen/ImGui/bindgen.sh)
 /bindgen/*/header/
 /bindgen/*/config-extract.local.json
 /bindgen/*/ffi/
 /bindgen/*/ffi-x/
 
-# Assets Assetyard cooks for this repository's games and examples, from their Assets/Raw
 /src/cs/examples/*/Assets/Cooked/
 /src/cs/games/*/Assets/Cooked/
 /src/cs/tests/DnaEngine.Testing.Tests.Game/Assets/Cooked/

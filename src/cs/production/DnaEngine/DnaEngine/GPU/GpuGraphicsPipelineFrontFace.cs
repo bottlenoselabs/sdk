@@ -3,19 +3,10 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Defines the vertex winding that determines a front-facing primitive during rasterization.
-/// </summary>
 [PublicAPI]
 public enum GpuGraphicsPipelineFrontFace
 {
-    /// <summary>
-    ///     Primitives with counter-clockwise vertex winding will be considered as front-facing.
-    /// </summary>
     CounterClockwise = 0,
 
-    /// <summary>
-    ///     Primitives with clockwise vertex winding will be considered as front-facing.
-    /// </summary>
     Clockwise = 1
 }

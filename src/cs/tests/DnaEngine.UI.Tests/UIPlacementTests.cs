@@ -5,10 +5,6 @@ using System.Numerics;
 
 namespace bottlenoselabs.DnaEngine.UI.Tests;
 
-/// <summary>
-///     Where panels are, for each type of game UI: on the screen, over a place in the world, in the world, on an object, and facing the
-///     camera.
-/// </summary>
 public sealed class UIPlacementTests
 {
     private static readonly Vector2 ScreenSize = new(800, 600);
@@ -38,7 +34,6 @@ public sealed class UIPlacementTests
         var place = new Vector3(1, 0.5f, -5);
         Assert.True(UIPlacement.TryProjectToScreen(place, viewProjection, ScreenSize, out var placeOnScreen));
 
-        // The middle of its bottom edge
         Assert.True(UIPlacement.TryOverWorldPosition(place, viewProjection, ScreenSize, PanelSize, new Vector2(0.5f, 1), out var placement));
 
         AssertNear(placeOnScreen, ToScreen(placement, new Vector2(200, 200)));
@@ -72,14 +67,12 @@ public sealed class UIPlacementTests
 
         Assert.True(placement.IsDepthTested);
         AssertNear(center, ToWorld(placement, PanelSize / 2));
-        // Its top left corner: 2 meters to the left, and 1 up
         AssertNear(center + new Vector3(-2, 1, 0), ToWorld(placement, Vector2.Zero));
     }
 
     [Fact]
     public void InTheWorldThePanelTurns()
     {
-        // A quarter turn to the left: what faced +z faces +x, so the panel's x goes along -z
         var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2);
 
         var placement = UIPlacement.InWorld(Vector3.Zero, turn, 100, PanelSize, Matrix4x4.Identity);
@@ -100,7 +93,6 @@ public sealed class UIPlacementTests
     [Fact]
     public void FacingTheCameraThePanelsXIsTheCamerasRight()
     {
-        // A camera on the right, looking at the panel along -x: its right is -z
         var view = Matrix4x4.CreateLookAt(new Vector3(5, 0, 0), Vector3.Zero, Vector3.UnitY);
 
         var placement = UIPlacement.FacingCamera(Vector3.Zero, view, 100, PanelSize, Matrix4x4.Identity);

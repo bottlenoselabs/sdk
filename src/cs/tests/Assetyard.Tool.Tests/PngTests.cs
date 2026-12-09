@@ -7,10 +7,6 @@ using System.Text;
 
 namespace bottlenoselabs.Assetyard.Tests;
 
-/// <summary>
-///     Reading PNG images in every format of the specification, and writing them for bc7enc. The images are made here, in each format,
-///     interlaced or not, with each filter, so what they hold is known.
-/// </summary>
 public sealed class PngTests
 {
     private const int Gray = 0;
@@ -19,7 +15,6 @@ public sealed class PngTests
     private const int GrayAlpha = 4;
     private const int Rgba = 6;
 
-    // Odd, and not a multiple of 8: the last byte of a row of small pixels is partly empty, and interlaced passes have fewer pixels
     private const int Width = 7;
     private const int Height = 6;
 
@@ -47,7 +42,6 @@ public sealed class PngTests
         bool[] interlacing = [false, true];
         foreach (var isInterlaced in interlacing)
         {
-            // Each row with the next filter, starting with each: the first row, with nothing above it, too
             for (var firstFilter = 0; firstFilter < 5; firstFilter++)
             {
                 var file = image.Encode(isInterlaced, firstFilter);
@@ -65,8 +59,6 @@ public sealed class PngTests
     [Fact]
     public void ColorKeyMakesOneColorTransparent()
     {
-        // The first pixel has the key's color, and the second almost: in the image's own bit depth, so in 16 bits 0x1234 is transparent
-        // and 0x1235 isn't, though they're the same in 8 bits
         (int ColorType, int BitDepth, ushort[] Key, ushort[] Opaque)[] cases =
         [
             (Gray, 4, [5], [6]),
@@ -78,7 +70,6 @@ public sealed class PngTests
         foreach (var (colorType, bitDepth, key, opaque) in cases)
         {
             var image = new TestImage(colorType, bitDepth, 2, 1, [.. key, .. opaque]);
-            // Each channel of the key in 2 bytes, whatever the bit depth
             var transparency = new byte[key.Length * 2];
             for (var i = 0; i < key.Length; i++)
             {
@@ -88,7 +79,6 @@ public sealed class PngTests
             var (_, _, pixels) = Png.Read(image.Encode(transparency: transparency), 16384);
 
             Assert.True(pixels[3] == 0 && pixels[7] == 255, $"Color type {colorType}, {bitDepth} bits: alpha {pixels[3]} and {pixels[7]}");
-            // The color is still there, for mipmaps that average the colors of pixels that can't be seen
             Assert.Equal(image.ToRgba().AsSpan(0, 3).ToArray(), pixels.AsSpan(0, 3).ToArray());
         }
     }
@@ -107,7 +97,6 @@ public sealed class PngTests
         var (width, height, readPixels) = Png.Read(file, 16384);
         Assert.Equal((5, 3), (width, height));
         Assert.Equal(pixels, readPixels);
-        // Its chunks have the right CRCs: bc7enc checks them
         var chunkTypes = new List<string>();
         for (var offset = 8; offset < file.Length;)
         {
@@ -120,14 +109,12 @@ public sealed class PngTests
 
         string[] expectedChunkTypes = ["IHDR", "IDAT", "IEND"];
         Assert.Equal(expectedChunkTypes, chunkTypes);
-        // Pixels that aren't the width and height
         Assert.Throws<ArgumentOutOfRangeException>(() => Png.Write(Stream.Null, 5, 3, pixels.AsSpan(4)));
     }
 
     [Fact]
     public void CrcIsPngs()
     {
-        // The CRC of every PNG image's last chunk, IEND, which has no data
         Assert.Equal(0xAE426082u, TestImage.ComputeCrc("IEND"u8));
     }
 
@@ -148,29 +135,21 @@ public sealed class PngTests
         var file = image.Encode();
 
         AssertRefused("It isn't a PNG image.", "not a PNG image"u8.ToArray());
-        // It ends before its last chunk, or in the middle of one
         AssertRefused("The PNG image is damaged.", file.AsSpan(0, 8).ToArray());
         AssertRefused("The PNG image is damaged.", file.AsSpan(0, file.Length - 12).ToArray());
         AssertRefused("The PNG image is damaged.", file.AsSpan(0, 20).ToArray());
-        // A chunk that says it's longer than the file
         var tooLong = file.ToArray();
         BinaryPrimitives.WriteInt32BigEndian(tooLong.AsSpan(8), 1000);
         AssertRefused("The PNG image is damaged.", tooLong);
-        // Another chunk before the header
         AssertRefused("The PNG image is damaged.", Splice(file, 8, Chunk("tEXt", "A\0B"u8.ToArray())));
-        // A chunk that's needed to show the image, which the specification doesn't have
         AssertRefused("It has a chunk of the type ABCD, which isn't in the PNG specification.", image.Encode(extraChunk: ("ABCD", [1])));
-        // A palette image without its palette, or with a pixel whose color it doesn't have
         var paletteImage = new TestImage(Palette, 8, 2, 1, [0, 1]);
         AssertRefused("The PNG image is damaged.", paletteImage.Encode(palette: []));
         AssertRefused("The PNG image is damaged: a pixel has a color that its palette doesn't have.", paletteImage.Encode(palette: [1, 2, 3]));
         AssertRefused("The PNG image is damaged.", paletteImage.Encode(palette: [1, 2, 3, 4]));
-        // Pixels that end too soon, or aren't compressed with zlib
         AssertRefused("The PNG image is damaged: its pixels can't be read.", image.Encode(imageData: data => data.AsSpan(0, data.Length / 2).ToArray()));
         AssertRefused("The PNG image is damaged: its pixels can't be read.", image.Encode(imageData: _ => [1, 2, 3, 4, 5, 6]));
-        // A filter that isn't one of the five
         AssertRefused("The PNG image is damaged.", image.Encode(firstFilter: 5));
-        // A header that isn't 13 bytes, a bit depth that the color type can't have, and methods that the specification doesn't have
         AssertRefused("The PNG image is damaged.", image.Encode(header: header => header[..12]));
         AssertRefused("The PNG image is damaged.", image.Encode(header: header => With(header, 8, 4)));
         AssertRefused("The PNG image is damaged.", new TestImage(Palette, 16, 1, 1, [0]).Encode(palette: [1, 2, 3]));
@@ -178,7 +157,6 @@ public sealed class PngTests
         AssertRefused("The PNG image is damaged.", image.Encode(header: header => With(header, 10, 1)));
         AssertRefused("The PNG image is damaged.", image.Encode(header: header => With(header, 11, 1)));
         AssertRefused("The PNG image is damaged.", image.Encode(header: header => With(header, 12, 2)));
-        // Larger than the most a texture can be
         Assert.Equal("It's 7 by 6 pixels; the most is 4 by 4.", Assert.Throws<InvalidDataException>(() => Png.Read(file, 4)).Message);
     }
 
@@ -215,10 +193,6 @@ public sealed class PngTests
         return chunk;
     }
 
-    /// <summary>
-    ///     An image in one of PNG's formats: its samples are the values in the file, in its bit depth, each pixel's channels together;
-    ///     a palette image's are indices.
-    /// </summary>
     private sealed record TestImage(
         int ColorType,
         int BitDepth,
@@ -226,7 +200,6 @@ public sealed class PngTests
         int Height,
         ushort[] Samples)
     {
-        // Each color of a palette image's palette: red, green and blue, from the seed of its first test
         private static readonly byte[] PaletteColors = CreatePalette();
 
         private int ChannelCount => ColorType switch
@@ -237,7 +210,6 @@ public sealed class PngTests
             _ => 1
         };
 
-        // Alpha for the first half of a palette's colors, from a tRNS chunk: the others are opaque
         private int TransparencyLength => (1 << Math.Min(BitDepth, 8)) / 2;
 
         public static TestImage Create(
@@ -256,9 +228,6 @@ public sealed class PngTests
             return image with { Samples = samples };
         }
 
-        /// <summary>
-        ///     The CRC-32 of PNG and zlib, computed bit by bit.
-        /// </summary>
         public static uint ComputeCrc(ReadOnlySpan<byte> bytes)
         {
             var crc = 0xFFFFFFFFu;
@@ -274,9 +243,6 @@ public sealed class PngTests
             return ~crc;
         }
 
-        /// <summary>
-        ///     What the image is as 8-bit red, green, blue and alpha.
-        /// </summary>
         public byte[] ToRgba()
         {
             var pixels = new byte[Width * Height * 4];
@@ -317,17 +283,6 @@ public sealed class PngTests
             return pixels;
         }
 
-        /// <summary>
-        ///     Writes the image as a PNG file, with its pixels in two IDAT chunks. A palette image has a palette with a color for each
-        ///     index, and a tRNS chunk for half of them.
-        /// </summary>
-        /// <param name="isInterlaced">Whether its pixels are in the 7 passes of Adam7.</param>
-        /// <param name="firstFilter">The filter of the first row: each row after it has the next, and 4 is followed by 0.</param>
-        /// <param name="palette">Another palette, or none when it's empty.</param>
-        /// <param name="transparency">A tRNS chunk.</param>
-        /// <param name="extraChunk">A chunk to write before the pixels.</param>
-        /// <param name="header">Changes the IHDR chunk.</param>
-        /// <param name="imageData">Changes the pixels, compressed with zlib.</param>
         public byte[] Encode(
             bool isInterlaced = false,
             int firstFilter = 0,
@@ -382,7 +337,6 @@ public sealed class PngTests
             return colors;
         }
 
-        // Opacity that isn't 0 or 255, and differs for each color
         private static byte GetPaletteAlpha(int index)
         {
             return (byte)(index + 1);
@@ -399,9 +353,6 @@ public sealed class PngTests
             return compressed.ToArray();
         }
 
-        // Each row's bytes as the difference to a prediction from its neighbors, with its filter before them. An interlaced image is 7 smaller
-        // images, each of every eighth, fourth or second pixel across and down, without the ones that are empty; their first rows have
-        // nothing above them
         private byte[] Filter(bool isInterlaced, int firstFilter)
         {
             int[][] passes = isInterlaced
@@ -449,7 +400,6 @@ public sealed class PngTests
             return filtered.ToArray();
         }
 
-        // The samples of some of a row's pixels, packed: 16-bit ones big-endian, and smaller ones from the high bits of each byte
         private byte[] PackRow(int[] columns, int y)
         {
             var row = new byte[((columns.Length * ChannelCount * BitDepth) + 7) / 8];
@@ -491,7 +441,6 @@ public sealed class PngTests
             return aboveDistance <= aboveLeftDistance ? above : aboveLeft;
         }
 
-        // A sample as a byte: scaled from its bit depth, to the nearest
         private byte ToByte(ushort sample)
         {
             var maximum = (1 << BitDepth) - 1;

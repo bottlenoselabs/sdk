@@ -3,15 +3,6 @@
 
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
-/// <summary>
-///     What an animation does to one property of one node.
-/// </summary>
-/// <param name="Node">The node's index.</param>
-/// <param name="Property">What changes.</param>
-/// <param name="Interpolation">How it changes between keyframes.</param>
-/// <param name="Times">The times of the keyframes in seconds, in order. At least one.</param>
-/// <param name="Values">A value for each time; with cubic splines, three: the tangent before it, the value, and the tangent after it.</param>
-/// <param name="MorphTarget">With <see cref="GltfProperty.MorphWeight" />, the index of the morph target. The weight is the values' X.</param>
 internal sealed record GltfChannel(
     int Node,
     GltfProperty Property,
@@ -20,9 +11,6 @@ internal sealed record GltfChannel(
     Vector4[] Values,
     int MorphTarget = 0)
 {
-    /// <summary>
-    ///     Gets the value at a time. Before the first keyframe it's the first one's, and after the last, the last one's.
-    /// </summary>
     public Vector4 Sample(float time)
     {
         var last = Times.Length - 1;
@@ -36,7 +24,6 @@ internal sealed record GltfChannel(
             return GetValue(last);
         }
 
-        // The keyframe before the time, or at it
         var i = Array.BinarySearch(Times, time);
         i = i < 0 ? ~i - 1 : i;
         var length = Times[i + 1] - Times[i];

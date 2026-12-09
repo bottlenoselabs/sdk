@@ -3,9 +3,6 @@
 
 namespace bottlenoselabs.Assetyard.Shaders;
 
-/// <summary>
-///     What a function is called in HLSL. Assetyard reads it.
-/// </summary>
 [AttributeUsage(AttributeTargets.Method)]
 internal sealed class HlslAttribute(string name) : Attribute
 {

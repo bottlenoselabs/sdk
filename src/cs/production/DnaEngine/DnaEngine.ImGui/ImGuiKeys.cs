@@ -3,12 +3,10 @@
 
 namespace bottlenoselabs.DnaEngine.ImGui;
 
-// Which ImGui key an SDL key is
 internal static class ImGuiKeys
 {
     public static ImGuiKey Get(KeyboardKey key, SDL_Scancode scancode)
     {
-        // Where the key is on the keyboard, because without Num Lock the keypad's keys are Home, End, and so on
         var keypadKey = scancode switch
         {
             SDL_Scancode.SDL_SCANCODE_KP_0 => ImGuiKey.ImGuiKey_Keypad0,
@@ -28,7 +26,6 @@ internal static class ImGuiKeys
             return keypadKey;
         }
 
-        // What the key types, so that shortcuts such as Ctrl+Z are right for every keyboard layout
         var namedKey = key switch
         {
             >= KeyboardKey.A and <= KeyboardKey.Z => ImGuiKey.ImGuiKey_A + (int)(key - KeyboardKey.A),
@@ -66,7 +63,6 @@ internal static class ImGuiKeys
             return namedKey;
         }
 
-        // Where the key is again, for keys that type something else in other layouts
         return scancode switch
         {
             SDL_Scancode.SDL_SCANCODE_LCTRL => ImGuiKey.ImGuiKey_LeftCtrl,

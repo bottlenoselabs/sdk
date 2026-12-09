@@ -3,30 +3,15 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     The pressure, the tilt, or something else that a pen measures changed.
-/// </summary>
 [PublicAPI]
 public readonly record struct PenAxisEvent
 {
-    /// <summary>
-    ///     The <see cref="bottlenoselabs.DnaEngine.Window" /> associated with the event.
-    /// </summary>
     public readonly Window Window;
 
-    /// <summary>
-    ///     Which pen it is. It's another one each time the pen comes close to the surface.
-    /// </summary>
     public readonly int PenId;
 
-    /// <summary>
-    ///     What changed.
-    /// </summary>
     public readonly PenAxis Axis;
 
-    /// <summary>
-    ///     Its value now. See <see cref="PenAxis" />.
-    /// </summary>
     public readonly float Value;
 
     internal PenAxisEvent(

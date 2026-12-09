@@ -3,9 +3,6 @@
 
 namespace bottlenoselabs.DnaEngine.Tests;
 
-/// <summary>
-///     The dialog that tells the player that the application has to close, when an exception ends it. Tests don't show it: SDL would.
-/// </summary>
 public sealed class CrashDialogTests
 {
     [Fact]
@@ -29,7 +26,6 @@ public sealed class CrashDialogTests
     [Fact]
     public void ALongErrorIsCut()
     {
-        // The log file has all of it
         var message = Application.GetCrashMessage("My Game", new InvalidOperationException(new string('a', 1000)), "/logs/My Game_1.log");
 
         Assert.Contains($"InvalidOperationException: {new string('a', 400 - 27)}…\n\n", message, StringComparison.Ordinal);
@@ -45,7 +41,6 @@ public sealed class CrashDialogTests
         bool isHidden,
         bool isShown)
     {
-        // A test that runs the application hides it
         using var options = new ApplicationOptions { IsEnabledCrashDialog = isEnabled, IsHidden = isHidden, IsEnabledLogFile = false };
         using var game = new Game(options);
 

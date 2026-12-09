@@ -1,15 +1,11 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from examples/demo/01-snake of SDL: see README.md
 using bottlenoselabs.DnaEngine;
 using static bottlenoselabs.SDL.Interop;
 
 namespace Examples.SDL.Demo;
 
-/// <summary>
-///     The game Snake: steer with the arrow keys or with the hat of a joystick. R starts again, and Q quits.
-/// </summary>
 internal sealed class Snake(Game game) : RendererExample(game)
 {
     private const int CellSize = 24;
@@ -32,7 +28,6 @@ internal sealed class Snake(Game game) : RendererExample(game)
     private int _occupiedCount;
     private TimeSpan _timeSinceStep;
 
-    // A part of the snake is the direction in which the next part is, so the tail knows where to go
     private enum Cell
     {
         Empty,
@@ -79,7 +74,6 @@ internal sealed class Snake(Game game) : RendererExample(game)
 
     public override void OnJoystickHatMove(in JoystickHatEvent e)
     {
-        // Only the first joystick steers
         if (e.Joystick != Game.Joysticks[0])
         {
             return;
@@ -104,7 +98,6 @@ internal sealed class Snake(Game game) : RendererExample(game)
 
     public override void OnUpdate(TimeSpan deltaTime)
     {
-        // Several steps if the last frame took long
         _timeSinceStep += deltaTime;
         while (_timeSinceStep >= StepTime)
         {
@@ -164,7 +157,6 @@ internal sealed class Snake(Game game) : RendererExample(game)
 
     private void Turn(Cell direction)
     {
-        // It can't go back into itself
         var opposite = direction switch
         {
             Cell.Right => Cell.Left,
@@ -180,7 +172,6 @@ internal sealed class Snake(Game game) : RendererExample(game)
 
     private void Step()
     {
-        // While the snake grows, its tail stays
         if (_growth > 0)
         {
             _growth--;
@@ -210,7 +201,6 @@ internal sealed class Snake(Game game) : RendererExample(game)
 
         if (_occupiedCount == CellsCount)
         {
-            // There's no room for more food: the player has won
             Restart();
             return;
         }
@@ -229,7 +219,6 @@ internal sealed class Snake(Game game) : RendererExample(game)
     {
         public int Index => (Y * ColumnsCount) + X;
 
-        // It comes back in on the other side
         public Position GetNext(Cell direction)
         {
             return direction switch

@@ -6,9 +6,6 @@ using System.IO.Compression;
 
 namespace bottlenoselabs.DnaEngine.Testing;
 
-/// <summary>
-///     Writes PNG files, so that tests don't need a library for them, or the native SDL library.
-/// </summary>
 internal static class PngWriter
 {
     private const int BytesPerPixel = 4;
@@ -25,8 +22,8 @@ internal static class PngWriter
         Span<byte> header = stackalloc byte[13];
         BinaryPrimitives.WriteInt32BigEndian(header, width);
         BinaryPrimitives.WriteInt32BigEndian(header[4..], height);
-        header[8] = 8; // Bits for each of a pixel's values
-        header[9] = 6; // Red, green, blue and alpha
+        header[8] = 8;
+        header[9] = 6;
         WriteChunk(stream, "IHDR"u8, header);
 
         using var data = new MemoryStream();
@@ -35,7 +32,6 @@ internal static class PngWriter
             var pitch = width * BytesPerPixel;
             for (var y = 0; y < height; y++)
             {
-                // Each row starts with how it's filtered: not at all
                 compressed.WriteByte(0);
                 compressed.Write(pixels.Slice(y * pitch, pitch));
             }

@@ -1,15 +1,11 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from Examples/BasicStencil.c of SDL_gpu_examples: see README.md
 using System.Numerics;
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu.Examples;
 
-/// <summary>
-///     Draws a triangle with a hole, where a smaller one was drawn before, with the stencil values of a depth-stencil texture.
-/// </summary>
 internal sealed class BasicStencil(Game game) : GpuExample(game)
 {
     private GpuGraphicsShader? _vertexShader;
@@ -27,7 +23,6 @@ internal sealed class BasicStencil(Game game) : GpuExample(game)
             return false;
         }
 
-        // Not every GPU has the same ones
         var depthStencilFormat = Device.SupportedDepthStencilTargetFormat;
         using var textureOptions = new GpuTextureOptions
         {
@@ -56,7 +51,6 @@ internal sealed class BasicStencil(Game game) : GpuExample(game)
         pipelineOptions.IsEnabledDepthStencilRenderTarget = true;
         pipelineOptions.DepthStencilRenderTargetFormat = depthStencilFormat;
 
-        // The mask: no pixel passes the test, so none has a color, but each of them writes the stencil reference
         var depthStencilState = pipelineOptions.DepthStencilState;
         depthStencilState.IsEnabledStencilTest = true;
         depthStencilState.WriteMask = 0xFF;
@@ -67,7 +61,6 @@ internal sealed class BasicStencil(Game game) : GpuExample(game)
             return false;
         }
 
-        // What's masked: only pixels pass whose stencil value is the reference, and they don't change it
         depthStencilState.ReadMask = 0xFF;
         depthStencilState.WriteMask = 0;
         SetStencilOperations(depthStencilState.FrontStencilState, GpuCompareOp.Equal, GpuStencilOp.Keep);
@@ -79,12 +72,10 @@ internal sealed class BasicStencil(Game game) : GpuExample(game)
 
         ReadOnlySpan<VertexPositionColor> vertices =
         [
-            // The mask, whose color isn't shown
             new(new Vector3(-0.5f, -0.5f, 0), Rgba8U.Yellow),
             new(new Vector3(0.5f, -0.5f, 0), Rgba8U.Yellow),
             new(new Vector3(0, 0.5f, 0), Rgba8U.Yellow),
 
-            // What's masked
             new(new Vector3(-1, -1, 0), Rgba8U.Red),
             new(new Vector3(1, -1, 0), Rgba8U.Lime),
             new(new Vector3(0, 1, 0), Rgba8U.Blue)
@@ -97,7 +88,6 @@ internal sealed class BasicStencil(Game game) : GpuExample(game)
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
-            // The window is minimized, for example: nothing to draw into this frame
             commandBuffer.Submit();
             return;
         }
@@ -125,7 +115,6 @@ internal sealed class BasicStencil(Game game) : GpuExample(game)
         renderPass.SetStencilReference(1);
         renderPass.DrawPrimitives(3, 1, 0, 0);
 
-        // The texture was cleared to 0, so that's the value outside of the mask. With 1, only what's inside of it would be drawn
         renderPass.BindPipeline(_maskedPipeline);
         renderPass.SetStencilReference(0);
         renderPass.DrawPrimitives(3, 1, 3, 0);

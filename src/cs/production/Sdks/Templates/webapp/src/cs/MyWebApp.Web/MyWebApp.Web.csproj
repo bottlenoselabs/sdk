@@ -1,4 +1,3 @@
-<!-- The front end: bottlenoselabs.Sdk.WebApp wraps Microsoft.NET.Sdk.BlazorWebAssembly and adds MudBlazor; see https://github.com/bottlenoselabs/sdk -->
 <Project Sdk="bottlenoselabs.Sdk.WebApp">
 
   <PropertyGroup>

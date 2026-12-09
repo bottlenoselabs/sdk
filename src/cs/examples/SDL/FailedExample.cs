@@ -5,9 +5,6 @@ using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL;
 
-/// <summary>
-///     Is shown instead of an example that doesn't work on this computer, such as one for a camera if there's none.
-/// </summary>
 internal sealed class FailedExample(Game game, string name) : RendererExample(game)
 {
     public override void OnDraw()

@@ -1,8 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Draws a picture with lines where the depth changes a lot: white around what's in front, and black inside of that
-// Changed from a shader of SDL_gpu_examples: see README.md
 #:project ../../../../../production/Assetyard/Assetyard.Shaders/Assetyard.Shaders.csproj
 #:property OutputType=Library
 #:include FullscreenVaryings.cs
@@ -32,7 +30,6 @@ internal sealed class DepthOutlineShader(
         return new Vector4(withBothLines, color.W);
     }
 
-    // How much further away it is in the pixels around this one, at most
     private float GetDifference(Vector2 texCoord, float pixelDistance)
     {
         var offset = new Vector2(pixelDistance) / depthSize;

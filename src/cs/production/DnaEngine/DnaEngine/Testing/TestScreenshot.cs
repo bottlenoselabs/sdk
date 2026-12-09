@@ -3,16 +3,10 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Reads what a window shows, as RGBA with 4 bytes for each pixel. Windows have no transparency, so neither does it.
-/// </summary>
 internal static unsafe class TestScreenshot
 {
     private const int BytesPerPixel = 4;
 
-    /// <summary>
-    ///     Reads the last frame that was drawn into a window.
-    /// </summary>
     public static byte[] Take(
         Window window,
         out int width,
@@ -41,14 +35,10 @@ internal static unsafe class TestScreenshot
             }
         }
 
-        // SDL makes a new one when the window's size changes
         var surface = window.Surface == null ? null : SDL_GetWindowSurface(window.HandleTyped);
         return surface == null ? throw NothingDrawn() : Convert(surface, out width, out height);
     }
 
-    /// <summary>
-    ///     Makes a renderer draw everything it was told to, without presenting it.
-    /// </summary>
     public static void FinishFrame(SDL_Renderer* renderer)
     {
         var pixel = new SDL_Rect { w = 1, h = 1 };
@@ -57,13 +47,11 @@ internal static unsafe class TestScreenshot
 
     private static SDL_Surface* Read(SDL_Renderer* renderer, SDL_Rect* rectangle)
     {
-        // Only the viewport is read, so it has to be all of the window
         var isViewportSet = SDL_RenderViewportSet(renderer);
         SDL_Rect viewport;
         _ = SDL_GetRenderViewport(renderer, &viewport);
         _ = SDL_SetRenderViewport(renderer, null);
 
-        // With a logical size, that's without the bars at the window's sides
         int logicalWidth;
         int logicalHeight;
         SDL_RendererLogicalPresentation presentation;
@@ -120,7 +108,6 @@ internal static unsafe class TestScreenshot
             SDL_DownloadFromGPUTexture(copyPass, &source, &destination);
             SDL_EndGPUCopyPass(copyPass);
 
-            // Everything before it, too
             if (!SDL_SubmitGPUCommandBuffer(commandBuffer) || !SDL_WaitForGPUIdle(device))
             {
                 throw new InvalidOperationException($"The GPU didn't copy the screenshot: {Error.GetMessage()}");

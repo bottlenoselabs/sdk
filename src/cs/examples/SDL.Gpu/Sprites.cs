@@ -9,14 +9,8 @@ using static bottlenoselabs.SDL.Interop;
 
 namespace Examples.SDL.Gpu;
 
-/// <summary>
-///     Many sprites on the GPU, which are all somewhere else in each frame.
-/// </summary>
 internal sealed class Sprites
 {
-    /// <summary>
-    ///     How many sprites there are.
-    /// </summary>
     public const int Count = 8192;
 
     private GpuSwapchain? _swapchain;
@@ -30,7 +24,6 @@ internal sealed class Sprites
         GpuSwapchain swapchain,
         GpuDataBufferUsages usages)
     {
-        // As many frames as the GPU can draw, and not only as many as the screen shows
         var presentMode = GpuPresentMode.VSync;
         if (swapchain.IsPresentModeSupported(GpuPresentMode.Immediate))
         {
@@ -44,22 +37,16 @@ internal sealed class Sprites
         _swapchain = swapchain;
         _ = swapchain.TrySetParameters(GpuSwapchainComposition.SDR, presentMode);
 
-        // The same random numbers each time. With 0 they'd be others
         SDL_srand(1);
         return device.TryCreateDataBuffer<Sprite>(Count, out _buffer, usages: usages) &&
                device.TryCreateUploadTransferBuffer(Unsafe.SizeOf<Sprite>() * Count, out _transferBuffer);
     }
 
-    /// <summary>
-    ///     Makes new sprites, and uploads them.
-    /// </summary>
     public void Update(GpuCommandBuffer commandBuffer, Size windowSize)
     {
-        // Cycling gives other memory if the GPU still reads what's there from the last frame, so nobody has to wait
         var sprites = MemoryMarshal.Cast<byte, Sprite>(_transferBuffer!.MapAsSpan(isCycled: true));
         for (var i = 0; i < sprites.Length; i++)
         {
-            // The texture has four images, in two rows
             var image = SDL_rand(4);
             var imagePosition = new Vector2(image % 2, image / 2);
             var position = new Vector3(SDL_rand(windowSize.Width), SDL_rand(windowSize.Height), 0);
@@ -76,7 +63,6 @@ internal sealed class Sprites
 
     public void Dispose()
     {
-        // For the other examples
         _ = _swapchain?.TrySetParameters(GpuSwapchainComposition.SDR, GpuPresentMode.VSync);
         _transferBuffer?.Dispose();
         _buffer?.Dispose();

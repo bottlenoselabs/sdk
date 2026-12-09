@@ -5,18 +5,11 @@ namespace bottlenoselabs.DnaEngine;
 
 #pragma warning disable CA1024
 
-/// <summary>
-///     Utility for dealing with SDL errors.
-/// </summary>
 [PublicAPI]
 public static partial class Error
 {
     internal static ILogger LoggerNativeFunction = null!;
 
-    /// <summary>
-    ///     Gets the last SDL error message.
-    /// </summary>
-    /// <returns>An error message.</returns>
     public static string GetMessage()
     {
         var errorMessageC = SDL_GetError();

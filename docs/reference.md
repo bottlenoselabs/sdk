@@ -63,7 +63,8 @@ The SDKs don't set who a project belongs to: `Company`, `Authors`, `Copyright`, 
 | `Nullable` | `enable` |
 | `ImplicitUsings` | `enable` |
 | `AllowUnsafeBlocks` | `true` |
-| `GenerateDocumentationFile` | `true`. Public types and members need XML documentation |
+| `GenerateDocumentationFile` | `true`, because the check for unnecessary usings (`IDE0005`) needs it |
+| `NoWarn` | Adds `CS1591`, so public types and members don't need XML documentation |
 | `MSBuildTreatWarningsAsErrors` | `true` [in CI](#warnings-and-errors), otherwise `false` |
 
 ### Compilation
@@ -103,7 +104,7 @@ Properties that describe the computer doing the build, for use in your own condi
 | `AnalysisMode`, `AnalysisLevel` | `all`, `latest`: every .NET analyzer rule |
 | `TreatWarningsAsErrors` | `true` [in CI](#warnings-and-errors), otherwise `false` |
 
-The code style rules are in [`CodeAnalysis.globalconfig`](../src/cs/production/Sdks/Content/CodeAnalysis/CodeAnalysis.globalconfig). They follow StyleCop's conventions using the analyzers built into .NET, so StyleCop isn't needed. A few rules are our own, for [parameters](#parameters-on-their-own-lines) and [documentation](#xml-documentation).
+The code style rules are in [`CodeAnalysis.globalconfig`](../src/cs/production/Sdks/Content/CodeAnalysis/CodeAnalysis.globalconfig). They follow StyleCop's conventions using the analyzers built into .NET, so StyleCop isn't needed. One rule is our own, for [parameters](#parameters-on-their-own-lines).
 
 To require a header, such as a copyright notice, at the top of every C# file, set `file_header_template` in your `.editorconfig`. Files without it then have a warning:
 
@@ -155,15 +156,6 @@ csharp_max_primary_constructor_parameters_on_line = 3
 dotnet_diagnostic.BLSTYLE0001.severity = none
 ```
 
-#### XML documentation
-
-The C# compiler checks most of it: that public types and members have documentation (`CS1591`), that the parameters in it exist (`CS1572`), that either all or none are described (`CS1573`), and that its references exist (`CS1574`). But it's happy with documentation that says nothing, so the SDKs add two rules, also for code that isn't public:
-
-| Rule | What's wrong |
-| --- | --- |
-| `BLSTYLE0101` | A `<summary>`, `<remarks>`, `<param>`, `<typeparam>`, `<returns>` or `<value>` has no text |
-| `BLSTYLE0102` | There's documentation, but no `<summary>`. `<inheritdoc />` and `<include />` count as one |
-
 #### Shaders in C#
 
 [Shaders](../src/cs/production/Assetyard/Assetyard.Shaders/README.md#errors-and-warnings) aren't part of a project, so they don't use an SDK. The `bottlenoselabs.Assetyard.Shaders` package has the `BLSTYLE` rules for them, and `assetyard cook` prints the same warnings.
@@ -209,7 +201,7 @@ Wraps `Microsoft.NET.Sdk`, for test projects with [xUnit](https://xunit.net). Fi
 | --- | --- |
 | `OutputType` | `Exe`, as xUnit v3 needs |
 | `XunitPackageVersion` | The version of the `xunit.v3` package every test project references |
-| `NoWarn` | Adds `CS1591`, so tests don't need XML documentation, and `CA2007`, so they don't need `ConfigureAwait` |
+| `NoWarn` | Adds `CA2007`, so tests don't need `ConfigureAwait` |
 | `PublishAot` | Not set: tests run with the JIT, in Release too |
 
 xUnit runs on Microsoft.Testing.Platform. Choose it in `global.json`, so `dotnet test` uses it too:

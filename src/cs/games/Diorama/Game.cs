@@ -15,9 +15,6 @@ using Microsoft.Extensions.Logging;
 
 namespace Diorama;
 
-/// <summary>
-///     Draws any model, from the cooked assets or from anywhere else, with one light, a camera that the mouse turns, and windows over it with tools and how fast it is.
-/// </summary>
 internal sealed partial class Game(
     ApplicationOptions options,
     string modelPath,
@@ -28,7 +25,6 @@ internal sealed partial class Game(
     private const int Width = 1280;
     private const int Height = 720;
 
-    // The camera's, from the bottom of the screen to the top, in radians
     private const float FieldOfView = 0.8f;
 
     private readonly Tools _tools = new();
@@ -53,9 +49,6 @@ internal sealed partial class Game(
     private int _drawnTriangleCount;
     private int _screenHeight = Height;
 
-    /// <summary>
-    ///     Gets the process's exit code: 1 if the assets couldn't be loaded, or the screenshot couldn't be saved.
-    /// </summary>
     public int ExitCode { get; private set; }
 
     [DeveloperCommand("The path of the model")]
@@ -87,7 +80,6 @@ internal sealed partial class Game(
             return;
         }
 
-        // Cooked by Assetyard from Assets/Raw. In Debug they're reloaded when they're cooked again: this code doesn't change
         if (!_device.TryLoadGraphicsShader("Shaders/Model", GpuGraphicsShaderStage.Vertex, out _vertexShader) ||
             !_device.TryLoadGraphicsShader("Shaders/Model", GpuGraphicsShaderStage.Fragment, out _fragmentShader))
         {
@@ -123,7 +115,6 @@ internal sealed partial class Game(
             return;
         }
 
-        // For see-through materials: mixed with what's behind them, and they don't hide each other
         pipelineOptions.DepthStencilState.IsEnabledDepthWrite = false;
         var blendState = pipelineOptions.ColorRenderTargets[0].BlendState;
         blendState.IsEnabledBlend = true;
@@ -139,18 +130,15 @@ internal sealed partial class Game(
             return;
         }
 
-        // Not for a screenshot of only the model: the editor also starts Assetyard
         if (screenshotPath != null && !isShowingTools)
         {
             return;
         }
 
-        // Without ImGui's native library there's no editor, and the rest works; it logs that
         var editorOptions = new GameEditorOptions
         {
             SettingsPath = GetEditorSettingsPath(),
             AssetyardCommand = GetAssetyardCommand(),
-            // It would be over the model, and the time to draw its own would count too
             IsModelViewerCollapsed = true
         };
         if (GameEditor.TryCreate(_device, _window, out _editor, editorOptions))
@@ -165,7 +153,6 @@ internal sealed partial class Game(
 
         switch ((Interop.SDL_EventType)e.type)
         {
-            // One for each file that's dropped on a window
             case Interop.SDL_EventType.SDL_EVENT_DROP_FILE:
                 _tools.ChosenModelPath = CString.ToString(e.drop.data);
                 break;
@@ -208,7 +195,6 @@ internal sealed partial class Game(
                 _editor.IsShown = !_editor.IsShown;
                 break;
 
-            // Escape also stops typing in the editor
             case KeyboardKey.Escape when _editor is not { Overlay.IsKeyboardCaptured: true }:
                 Exit();
                 break;
@@ -225,7 +211,6 @@ internal sealed partial class Game(
         _modelPaths = FindModels();
         if (path == _model?.AssetPath)
         {
-            // Already reloaded
             _modelInfo = ModelInfo.Create(_model, Assets.GetFullPath(path), loadTime: null);
             _animationName = GetAnimationName(_model);
             CollectGarbage();
@@ -237,7 +222,6 @@ internal sealed partial class Game(
     {
         _tools.ChosenModelPath = ModelFileDialog.TakeChosenPath() ?? _tools.ChosenModelPath;
 
-        // Here and not when it's chosen: the frame that it's chosen in still shows the previous one
         if (_tools.ChosenModelPath is { } path)
         {
             _tools.ChosenModelPath = null;
@@ -260,7 +244,6 @@ internal sealed partial class Game(
         ShowTools(deltaTime);
         if (screenshotPath != null)
         {
-            // ImGui only shows a new window in its second frame, when it knows how big it is
             ShowTools(deltaTime);
             if (!Screenshot.TrySave(_device, _window.Swapchain!.TextureFormat, Width, Height, screenshotPath, Draw))
             {
@@ -272,7 +255,6 @@ internal sealed partial class Game(
         }
 
         var commandBuffer = _device.GetCommandBuffer();
-        // No texture when the window is minimized, for example: no model to draw this frame
         _frameTimes.BeginWait();
         var hasTexture = commandBuffer.TryGetSwapchainTexture(_window, out var swapchainTexture);
         _frameTimes.EndWait();
@@ -281,7 +263,6 @@ internal sealed partial class Game(
             DrawModel(commandBuffer, swapchainTexture);
         }
 
-        // Without a texture too: the tools can be outside of the window
         _editor?.Draw(commandBuffer, swapchainTexture);
 
         commandBuffer.Submit();
@@ -303,10 +284,8 @@ internal sealed partial class Game(
         _window.Dispose();
     }
 
-    // The tools have the mouse while it's over them, or drags something in them
     private bool IsMouseOnTools => _editor is { Overlay.IsMouseCaptured: true };
 
-    // For whoever makes it, and for the tests in tests/DnaEngine.Testing.Tests
     [DeveloperCommand("Loads a model, by its path in the cooked assets or anywhere else")]
     private void Load(string path)
     {
@@ -340,7 +319,6 @@ internal sealed partial class Game(
         return GC.GetTotalAllocatedBytes(true);
     }
 
-    // If it can't be loaded, the previous one stays
     private bool TryLoadModel(string path)
     {
         path = GetModelPath(path);
@@ -369,8 +347,6 @@ internal sealed partial class Game(
         return true;
     }
 
-    // What loading a model leaves behind, such as its file, which otherwise stays until the game needs more memory. Not for a game to do while
-    // it's played: it takes a moment. Measured before it too, to see in the chart how much there was
     private void CollectGarbage()
     {
         _memory.Measure();
@@ -378,19 +354,16 @@ internal sealed partial class Game(
         _memory.Measure();
     }
 
-    // Diorama's own is Idle. Null for a model without any
     private static string? GetAnimationName(GpuModel model)
     {
         return model.Animations.Any(animation => animation.Name == "Idle") ? "Idle" : model.Animations.FirstOrDefault()?.Name;
     }
 
-    // A cooked asset's path stays relative to their folder, as hot reload needs it. Any other file's is its full path
     private string GetModelPath(string path)
     {
         var fullPath = Assets.GetFullPath(path);
         if (!File.Exists(fullPath) && File.Exists(path))
         {
-            // Relative to the folder that the game was started in
             fullPath = Path.GetFullPath(path);
         }
 
@@ -398,7 +371,6 @@ internal sealed partial class Game(
         return relativePath.StartsWith("../", StringComparison.Ordinal) || Path.IsPathRooted(relativePath) ? fullPath : relativePath;
     }
 
-    // The cooked ones as they're loaded, relative to their folder with forward slashes, and then those that were opened from elsewhere
     private string[] FindModels()
     {
         return Directory.EnumerateFiles(Assets.Directory, "*.glb", SearchOption.AllDirectories)
@@ -408,7 +380,6 @@ internal sealed partial class Game(
             .ToArray();
     }
 
-    // Where the tools' windows are, for the next run. A screenshot or a test always has them in their first place
     private string? GetEditorSettingsPath()
     {
         return settingsPath != null || screenshotPath != null || IsTesting
@@ -416,7 +387,6 @@ internal sealed partial class Game(
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Diorama", "Tools.ini");
     }
 
-    // Assetyard from source, in Debug; see Diorama.csproj
     private static string[]? GetAssetyardCommand()
     {
         var path = typeof(Game).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
@@ -442,7 +412,6 @@ internal sealed partial class Game(
         }
     }
 
-    // With SDL's bindings directly; the idiomatic API can't change it
     private unsafe void SetWaitingForScreen(bool isWaiting)
     {
         var mode = isWaiting ? Interop.SDL_GPUPresentMode.SDL_GPU_PRESENTMODE_VSYNC : Interop.SDL_GPUPresentMode.SDL_GPU_PRESENTMODE_IMMEDIATE;
@@ -466,7 +435,6 @@ internal sealed partial class Game(
 
     private void DrawModel(GpuCommandBuffer commandBuffer, GpuTexture target)
     {
-        // Before the render pass, which can't copy
         if (_animationName != null)
         {
             _pose!.TrySetAnimation(_animationName, _time);
@@ -504,7 +472,6 @@ internal sealed partial class Game(
         var projection = Matrix4x4.CreatePerspectiveFieldOfView(FieldOfView, (float)target.Width / target.Height, radius * 0.02f, radius * 20);
         var viewProjection = view * projection;
 
-        // What's see-through comes last, over everything else. With several such parts, the farthest would have to come first
         GpuGraphicsPipeline? boundPipeline = null;
         for (var pass = 0; pass < 2; pass++)
         {
@@ -526,11 +493,9 @@ internal sealed partial class Game(
                     boundPipeline = pipeline;
                 }
 
-                // The pose has where the part is in the model, and the model itself doesn't move: only the camera does
                 commandBuffer.PushVertexShaderUniformData(new ModelVertexUniforms(viewProjection, Matrix4x4.Identity, (uint)part.FirstJoint, (uint)part.FirstMorphVertex));
                 var material = part.Material;
                 var baseColor = material.BaseColor;
-                // Only materials with holes have a cutoff
                 var alphaCutoff = material.AlphaMode == GpuModelAlphaMode.Mask ? material.AlphaCutoff : 0;
                 commandBuffer.PushFragmentShaderUniformData(new ModelFragmentUniforms(
                     new Vector4(baseColor.R, baseColor.G, baseColor.B, baseColor.A),
@@ -554,7 +519,6 @@ internal sealed partial class Game(
         renderPass.End();
     }
 
-    // The camera's distance is in radiuses, so it sees the whole model, whatever its size
     private (Vector3 Center, float Radius) GetModelSphere()
     {
         var center = (_model!.BoundsMin + _model.BoundsMax) / 2;
@@ -562,7 +526,6 @@ internal sealed partial class Game(
         return (center, radius);
     }
 
-    // Fewer triangles far away, where they're less than a pixel from the part's own; or all of them. The model itself doesn't move
     private GpuModelLevelOfDetail GetLevelOfDetail(GpuModelPart part, Vector3 cameraPosition)
     {
         return _tools.IsUsingLevelsOfDetail
@@ -570,7 +533,6 @@ internal sealed partial class Game(
             : part.GetLevelOfDetail(0);
     }
 
-    // For the tools to show before the model is drawn, with the height of the screen that it was drawn on last
     private int CountDrawnTriangles()
     {
         var (center, radius) = GetModelSphere();
@@ -584,7 +546,6 @@ internal sealed partial class Game(
         return count;
     }
 
-    // The depth texture has the size of what's drawn into, so a new one when the window's size changes
     private bool TryUpdateDepthTexture(int width, int height)
     {
         if (_depthTexture != null && _depthTexture.Width == width && _depthTexture.Height == height)

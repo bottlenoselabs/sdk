@@ -1,7 +1,3 @@
-# Files that aren't text, such as assets. Git would guess this from their contents; this makes sure that it never changes their line
-# endings, or tries to merge them or show their differences. When you add an asset with another extension, add it here
-
-# Images
 *.astc binary
 *.bmp binary
 *.dds binary
@@ -16,27 +12,21 @@
 *.tga binary
 *.webp binary
 
-# 3D models
 *.blend binary
 *.fbx binary
 *.glb binary
 
-# Shaders that Assetyard cooked. Their sources are text: .shader.cs and .hlsl
 *.shader binary
 
-# Textures that Assetyard cooked, from images
 *.texture binary
 
-# Sounds
 *.flac binary
 *.mp3 binary
 *.ogg binary
 *.raw binary
 *.wav binary
 
-# Fonts
 *.otf binary
 *.ttf binary
 
-# Recordings of what a player did, which a test can replay
 *.dnainput binary

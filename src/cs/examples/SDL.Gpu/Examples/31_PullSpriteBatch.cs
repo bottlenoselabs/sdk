@@ -1,16 +1,12 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from Examples/PullSpriteBatch.c of SDL_gpu_examples: see README.md
 using System.Numerics;
 using bottlenoselabs.DnaEngine;
 using static bottlenoselabs.SDL.Interop;
 
 namespace Examples.SDL.Gpu.Examples;
 
-/// <summary>
-///     Draws many sprites with one draw call and no vertices: the vertex shader reads the sprites from a storage buffer.
-/// </summary>
 internal sealed class PullSpriteBatch(Game game) : GpuExample(game)
 {
     private readonly Sprites _sprites = new();
@@ -36,7 +32,6 @@ internal sealed class PullSpriteBatch(Game game) : GpuExample(game)
         };
         pipelineOptions.SetRenderTargetColor(Window.Swapchain!);
 
-        // See-through pixels are mixed with what's behind them
         var blendState = pipelineOptions.ColorRenderTargets[0].BlendState;
         blendState.IsEnabledBlend = true;
         blendState.SourceColorBlendFactor = GpuBlendFactor.SourceAlpha;
@@ -61,14 +56,12 @@ internal sealed class PullSpriteBatch(Game game) : GpuExample(game)
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
-            // The window is minimized, for example: nothing to draw into this frame
             commandBuffer.Submit();
             return;
         }
 
         _sprites.Update(commandBuffer, Window.SizeInPixels);
 
-        // From pixels, with (0, 0) at the window's top left, to what the GPU has
         var camera = Matrix4x4.CreateOrthographicOffCenter(0, Window.SizeInPixels.Width, Window.SizeInPixels.Height, 0, 0, -1);
         commandBuffer.PushVertexShaderUniformData(camera);
 
@@ -83,7 +76,6 @@ internal sealed class PullSpriteBatch(Game game) : GpuExample(game)
         renderPass.BindVertexStorageBuffer(_sprites.Buffer);
         renderPass.BindFragmentSampler(_texture, _sampler);
 
-        // Two triangles for each sprite
         renderPass.DrawPrimitives(Sprites.Count * 6, 1, 0, 0);
         renderPass.End();
         commandBuffer.Submit();

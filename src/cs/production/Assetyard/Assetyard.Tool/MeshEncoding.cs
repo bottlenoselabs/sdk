@@ -5,85 +5,38 @@ using System.Buffers.Binary;
 
 namespace bottlenoselabs.Assetyard;
 
-/// <summary>
-///     Compresses accessors' elements with KHR_meshopt_compression, with meshoptimizer: each kind of data with the filter that suits it,
-///     and with as many bits as realistic models need. The filters make the data smaller, at a precision that's chosen here.
-/// </summary>
 internal static class MeshEncoding
 {
-    /// <summary>
-    ///     KHR_meshopt_compression's mode for any data: vertices, animations and the rest.
-    /// </summary>
     public const string AttributesMode = "ATTRIBUTES";
 
-    /// <summary>
-    ///     KHR_meshopt_compression's mode for the indices of triangles.
-    /// </summary>
     public const string TrianglesMode = "TRIANGLES";
 
-    /// <summary>
-    ///     KHR_meshopt_compression's mode for other indices, such as of lines.
-    /// </summary>
     public const string IndicesMode = "INDICES";
 
-    /// <summary>
-    ///     KHR_meshopt_compression's filter that's none.
-    /// </summary>
     public const string NoFilter = "NONE";
 
-    /// <summary>
-    ///     The target of buffer views of vertices: GL_ARRAY_BUFFER.
-    /// </summary>
     public const int VertexTarget = 34962;
 
-    /// <summary>
-    ///     The target of buffer views of indices: GL_ELEMENT_ARRAY_BUFFER.
-    /// </summary>
     public const int IndexTarget = 34963;
 
-    /// <summary>
-    ///     The bits of each position's components, with their sign, relative to the largest of them: 0.03 millimeters or less for
-    ///     vertices within a meter of the model's origin, and a quarter of a millimeter at 10 meters.
-    /// </summary>
     public const int PositionBits = 17;
 
-    /// <summary>
-    ///     The bits of normals and tangents, which smooth surfaces need more of than the 8 bits that are common: banding shows in their
-    ///     reflections.
-    /// </summary>
     public const int NormalBits = 12;
 
-    /// <summary>
-    ///     The bits of texture coordinates, with their sign: from -1 to 1, a sixteenth of a texel of a 4096 by 4096 texture.
-    /// </summary>
     public const int TextureCoordinateBits = 17;
 
-    /// <summary>
-    ///     The bits of how morph targets move normals and tangents, with their sign: from -1 to 1, about a 4000th.
-    /// </summary>
     public const int NormalDeltaBits = 13;
 
-    /// <summary>
-    ///     The bits of animations' rotations: as many as the filter has, as bones' errors add up along a chain of them.
-    /// </summary>
     public const int RotationBits = 16;
 
-    /// <summary>
-    ///     The bits of animations' translations and scales, with their sign, relative to the largest of each vector's components.
-    /// </summary>
     public const int VectorBits = 20;
 
     private const string ExponentialFilter = "EXPONENTIAL";
     private const string OctahedralFilter = "OCTAHEDRAL";
     private const string QuaternionFilter = "QUATERNION";
 
-    // The filters of unit vectors and quaternions write 2 bytes for each of their 4 components, and so do colors
     private const int FilterStride = 8;
 
-    /// <summary>
-    ///     Compresses elements as they are, without a filter: those of vertices each padded to a multiple of 4 bytes. Other data can't
-    ///     be padded, so when its elements aren't a multiple of 4 bytes, it isn't compressed.
-    /// </summary>
     public static EncodedAccessor EncodeUnchanged(
         byte[] elements,
         int count,
@@ -111,17 +64,6 @@ internal static class MeshEncoding
         };
     }
 
-    /// <summary>
-    ///     Compresses floats with the EXPONENTIAL filter: each as a mantissa of <paramref name="bits" /> bits, with its sign, and an
-    ///     exponent, which <paramref name="mode" /> can share. They stay floats.
-    /// </summary>
-    /// <param name="numbers">The floats: finite.</param>
-    /// <param name="count">The number of elements.</param>
-    /// <param name="type">The accessor's type, such as VEC3.</param>
-    /// <param name="bits">The bits of each mantissa.</param>
-    /// <param name="mode">Which numbers share an exponent.</param>
-    /// <param name="isVertex">Whether they're vertices.</param>
-    /// <param name="hasBounds">Whether the accessor has bounds, which positions need.</param>
     public static EncodedAccessor EncodeExponential(
         float[] numbers,
         int count,
@@ -140,7 +82,6 @@ internal static class MeshEncoding
         float[]? maximum = null;
         if (hasBounds)
         {
-            // Of the numbers that a loader gets, which aren't quite the same
             var decoded = filtered.ToArray();
             MeshOptimizer.DecodeExponentialFilter(decoded, stride);
             (minimum, maximum) = GetBounds(GltfAccessors.ToFloats(decoded, GltfAccessors.Float, isNormalized: false), components);
@@ -160,12 +101,6 @@ internal static class MeshEncoding
         };
     }
 
-    /// <summary>
-    ///     Compresses unit vectors, normals or tangents, with the OCTAHEDRAL filter, to 16-bit normalized integers.
-    /// </summary>
-    /// <param name="vectors">X, Y, Z and W of each vector. W, the handedness of tangents, stays as it is.</param>
-    /// <param name="count">The number of vectors.</param>
-    /// <param name="type">VEC3 for normals, or VEC4 for tangents.</param>
     public static EncodedAccessor EncodeOctahedral(
         float[] vectors,
         int count,
@@ -186,11 +121,6 @@ internal static class MeshEncoding
         };
     }
 
-    /// <summary>
-    ///     Compresses rotations, unit quaternions, with the QUATERNION filter, to 16-bit normalized integers.
-    /// </summary>
-    /// <param name="quaternions">X, Y, Z and W of each.</param>
-    /// <param name="count">The number of quaternions.</param>
     public static EncodedAccessor EncodeQuaternions(float[] quaternions, int count)
     {
         var filtered = new byte[count * FilterStride];
@@ -207,13 +137,6 @@ internal static class MeshEncoding
         };
     }
 
-    /// <summary>
-    ///     Compresses vertex colors as 16-bit normalized integers, red, green, blue and alpha, which are linear, so dark ones need more
-    ///     than 8 bits. Without the COLOR filter, which would make them smaller: Blender 5.3 decodes it as the EXPONENTIAL filter, so it
-    ///     would import the colors wrong.
-    /// </summary>
-    /// <param name="colors">Red, green, blue and alpha of each, from 0 to 1.</param>
-    /// <param name="count">The number of colors.</param>
     public static EncodedAccessor EncodeColors(float[] colors, int count)
     {
         var elements = new byte[count * FilterStride];
@@ -235,9 +158,6 @@ internal static class MeshEncoding
         };
     }
 
-    /// <summary>
-    ///     Compresses the indices of triangles: 2 bytes each when they fit, or 4.
-    /// </summary>
     public static EncodedAccessor EncodeTriangles(uint[] indices, int vertexCount)
     {
         var isShort = vertexCount <= ushort.MaxValue;
@@ -254,9 +174,6 @@ internal static class MeshEncoding
         };
     }
 
-    /// <summary>
-    ///     Compresses other indices, such as those of lines: 2 bytes each when they fit, or 4.
-    /// </summary>
     public static EncodedAccessor EncodeIndexSequence(uint[] indices, int vertexCount)
     {
         var isShort = vertexCount <= ushort.MaxValue;
@@ -273,9 +190,6 @@ internal static class MeshEncoding
         };
     }
 
-    /// <summary>
-    ///     Gets the least and greatest value of each component.
-    /// </summary>
     public static (float[] Minimum, float[] Maximum) GetBounds(float[] numbers, int components)
     {
         var minimum = numbers.AsSpan(0, components).ToArray();

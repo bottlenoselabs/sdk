@@ -6,9 +6,6 @@ using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu;
 
-/// <summary>
-///     A vertex with a position in a texture, which goes from (0, 0) at its top left to (1, 1) at its bottom right.
-/// </summary>
 [GpuVertex]
 internal partial struct VertexPositionTexture(Vector3 position, Vector2 texCoord)
 {

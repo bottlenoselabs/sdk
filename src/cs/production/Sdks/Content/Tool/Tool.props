@@ -1,7 +1,5 @@
 <Project>
 
-  <!-- Imported by bottlenoselabs.Sdk.Tool before the project file; the project can override any of it -->
-
   <PropertyGroup>
     <OutputType>Exe</OutputType>
   </PropertyGroup>

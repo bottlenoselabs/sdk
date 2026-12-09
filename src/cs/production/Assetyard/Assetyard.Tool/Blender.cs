@@ -3,19 +3,12 @@
 
 namespace bottlenoselabs.Assetyard;
 
-/// <summary>
-///     Finds <see href="https://www.blender.org">Blender</see>, which cooks models. Unlike SDL_shadercross, Assetyard's packages
-///     don't carry it: it's large, and whoever makes the models has it. Only looked for when there's a model to cook.
-/// </summary>
 internal static class Blender
 {
     private const string PathVariable = "ASSETYARD_BLENDER";
 
     private static readonly Lazy<string?> LazyPath = new(Find);
 
-    /// <summary>
-    ///     Gets the full path of Blender, or null, after logging why, when there's none.
-    /// </summary>
     public static string? Path => LazyPath.Value;
 
     private static string? Find()
@@ -41,7 +34,6 @@ internal static class Blender
         return path;
     }
 
-    // PATH first, then where Blender's installers put it
     private static IEnumerable<string> Candidates()
     {
         var fileName = OperatingSystem.IsWindows() ? "blender.exe" : "blender";
@@ -58,7 +50,6 @@ internal static class Blender
         }
         else if (OperatingSystem.IsWindows())
         {
-            // Blender Foundation\Blender 5.3\blender.exe: one folder per version, the newest first
             var foundation = System.IO.Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
                 "Blender Foundation");

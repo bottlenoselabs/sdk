@@ -6,7 +6,6 @@
     <IsRoslynComponent>true</IsRoslynComponent>
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
     <IsPackable>false</IsPackable>
-    <!-- Compilers load analyzers into their own process: no NativeAOT, trimming or single file -->
     <IsAotCompatible>false</IsAotCompatible>
   </PropertyGroup>
 
@@ -19,7 +18,6 @@
     <InternalsVisibleTo Include="DnaEngine.Tests" />
   </ItemGroup>
 
-  <!-- The diagnostics' release notes, which Microsoft.CodeAnalysis.Analyzers checks -->
   <ItemGroup>
     <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
     <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />

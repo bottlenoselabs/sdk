@@ -1,14 +1,10 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from Examples/Clear3DSlice.c of SDL_gpu_examples: see README.md
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu.Examples;
 
-/// <summary>
-///     Fills each slice of a 3D texture with a color, and copies them to the four quarters of the window.
-/// </summary>
 internal sealed class Clear3DSlice(Game game) : GpuExample(game)
 {
     private const int TextureSize = 64;
@@ -37,15 +33,12 @@ internal sealed class Clear3DSlice(Game game) : GpuExample(game)
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
-            // The window is minimized, for example: nothing to draw into this frame
             commandBuffer.Submit();
             return;
         }
 
         for (var slice = 0; slice < SliceColors.Length; slice++)
         {
-            // Cycling gives another texture if the GPU still uses this one for the last frame. Only for the first slice: the others are
-            // in the same texture
             var renderPass = commandBuffer.BeginRenderPass(null, new GpuRenderTargetInfoColor
             {
                 Texture = _texture,

@@ -10,9 +10,6 @@ public static partial class Interop
 {
     private static bool _isInitialized;
 
-    /// <summary>
-    ///     Initializes SDL native interoperability.
-    /// </summary>
     public static void Initialize()
     {
         var isInitialized = Interlocked.CompareExchange(ref _isInitialized, true, false);
@@ -37,10 +34,6 @@ public static partial class Interop
         {
             return NativeLibrary.Load(libraryName, assembly, searchPath);
         }
-
-        // NOTE: SDL and SDL extensions use rpath.
-        //  The searchPath is DllImportSearchPath.SafeDirectories by default on Windows and DllImportSearchPath.LegacyBehavior on other operating systems.
-        //  This can be a problem when current directory is different from the assembly directory (install directory).
 
         return NativeLibrary.Load(libraryName, assembly, DllImportSearchPath.AssemblyDirectory);
     }

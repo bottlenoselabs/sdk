@@ -1,20 +1,15 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from Examples/UploadStride.c of SDL_gpu_examples: see README.md
 using System.Runtime.InteropServices;
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu.Examples;
 
-/// <summary>
-///     Uploads an image that has unused bytes after each row and each slice, to the four slices of a 3D texture.
-/// </summary>
 internal sealed class UploadStride(Game game) : GpuExample(game)
 {
     private const int SliceCount = 4;
 
-    // Any numbers work
     private const int UnusedPixelsPerRow = 18;
     private const int UnusedRowsPerSlice = 28;
 
@@ -38,12 +33,10 @@ internal sealed class UploadStride(Game game) : GpuExample(game)
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
-            // The window is minimized, for example: nothing to draw into this frame
             commandBuffer.Submit();
             return;
         }
 
-        // They're all the same
         var (halfWidth, halfHeight) = (swapchainTexture.Width / 2, swapchainTexture.Height / 2);
         for (var slice = 0; slice < SliceCount; slice++)
         {
@@ -95,7 +88,6 @@ internal sealed class UploadStride(Game game) : GpuExample(game)
             return false;
         }
 
-        // Each pixel is 4 bytes
         var imagePixels = new int[image.Width * image.Height];
         Marshal.Copy(image.DataPointer, imagePixels, 0, imagePixels.Length);
         var pixels = MemoryMarshal.Cast<byte, int>(transferBuffer.MapAsSpan());

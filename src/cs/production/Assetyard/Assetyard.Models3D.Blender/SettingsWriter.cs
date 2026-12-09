@@ -6,9 +6,6 @@ using System.Text.Json;
 
 namespace bottlenoselabs.Assetyard.Models3D.Blender;
 
-/// <summary>
-///     Writes a modifier's settings as JSON properties, leaving out those that are null, so they keep Blender's value.
-/// </summary>
 internal readonly struct SettingsWriter(Utf8JsonWriter json, Model model)
 {
     public void Write(string name, bool? value)
@@ -71,7 +68,6 @@ internal readonly struct SettingsWriter(Utf8JsonWriter json, Model model)
         }
     }
 
-    // An enum with flags: the names of those that are set
     public void Write(string name, IReadOnlyList<string>? value)
     {
         if (value != null)

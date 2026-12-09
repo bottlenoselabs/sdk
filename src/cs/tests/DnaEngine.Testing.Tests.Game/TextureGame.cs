@@ -3,9 +3,6 @@
 
 namespace bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
-/// <summary>
-///     Draws Textures.shader.cs.
-/// </summary>
 internal class TextureGame(string shaderPath) : ShaderGame(shaderPath)
 {
     private readonly List<(GpuTexture Texture, GpuSampler Sampler)> _slots = [];
@@ -17,18 +14,13 @@ internal class TextureGame(string shaderPath) : ShaderGame(shaderPath)
         base.OnStart();
         AddSlots();
 
-        // Without a sampler. The shader doesn't use the first one
         _storageTextures.Add(CreateTexture(4, GpuTextureUsages.GraphicsStorageRead));
         _storageTextures.Add(CreateTexture(5, GpuTextureUsages.GraphicsStorageRead));
     }
 
-    /// <summary>
-    ///     Adds the 4 textures of the shader.
-    /// </summary>
     protected virtual void AddSlots()
     {
         AddSlot(CreateTexture(0), CreateSampler(GpuSamplerFilterMode.Nearest, GpuSamplerAddressMode.Repeat));
-        // The one that the shader doesn't use
         AddSlot(CreateTexture(1), CreateSampler(GpuSamplerFilterMode.Nearest, GpuSamplerAddressMode.Repeat));
         AddSlot(CreateTexture(2), CreateSampler(GpuSamplerFilterMode.Linear, GpuSamplerAddressMode.Repeat));
         AddSlot(CreateTexture(3), CreateSampler(GpuSamplerFilterMode.Linear, GpuSamplerAddressMode.ClampToEdge));
@@ -105,9 +97,6 @@ internal class TextureGame(string shaderPath) : ShaderGame(shaderPath)
         return texture;
     }
 
-    /// <summary>
-    ///     Creates the texture with the pixels that <see cref="TexturePixels" /> has for a slot.
-    /// </summary>
     protected GpuTexture CreateTexture(int slot, GpuTextureUsages usages = GpuTextureUsages.Sampler)
     {
         var texture = CreateTexture(TexturePixels.Width, TexturePixels.Height, GpuTextureFormat.R8G8B8A8_UNORM, usages);

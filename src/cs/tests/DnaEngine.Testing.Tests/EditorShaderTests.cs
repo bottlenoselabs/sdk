@@ -7,15 +7,11 @@ using EditorShaders = bottlenoselabs.DnaEngine.Editor;
 
 namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
-/// <summary>
-///     The shader of the editor's model viewer, on the CPU. Its FragmentMain compares pixels with those next to them, which only a GPU can do.
-/// </summary>
 public sealed class EditorShaderTests
 {
     [Fact]
     public void AVertexIsMovedByMorphTargetsAndThenByItsJoints()
     {
-        // Those before the part's first ones are of other parts
         var joints = new[]
         {
             CreateJoint(Matrix4x4.CreateScale(9)),
@@ -44,7 +40,6 @@ public sealed class EditorShaderTests
             new Vector4(0.25f, 0.75f, 0, 0),
             0));
 
-        // 1, 0, 1 after the morph target, then a quarter of the first joint's movement, and the rest of the second one's
         Assert.Equal(new Vector3(1.5f, 3, 1), output.WorldPosition);
         Assert.Equal(new Vector4(3, 6, 2, 1), output.Position);
         Assert.Equal(Vector3.UnitY, output.Normal);
@@ -58,7 +53,6 @@ public sealed class EditorShaderTests
         Assert.True(Vector3.GreaterThanAll(surface.GetSurroundingLight(-Vector3.UnitY), Vector3.Zero));
     }
 
-    // As GpuModelPose has them
     private static EditorShaders.Joint CreateJoint(Matrix4x4 matrix)
     {
         var columns = Matrix4x4.Transpose(matrix);

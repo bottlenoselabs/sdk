@@ -6,10 +6,6 @@ using bottlenoselabs.DnaEngine.Text;
 
 namespace bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
-/// <summary>
-///     Draws texts with a cooked font, white on black, as <see cref="TextScene" /> says: one plainly, one with an outline and a shadow,
-///     and one in 3D. A fourth, off the window, says a new number each frame.
-/// </summary>
 internal sealed partial class TextGame(ApplicationOptions options) : Application(options)
 {
     private Window _window = null!;
@@ -41,7 +37,6 @@ internal sealed partial class TextGame(ApplicationOptions options) : Application
         _plain.Size = TextScene.Size;
         _styled = _font.CreateText(TextScene.StyledString);
         _styled.Size = TextScene.Size;
-        // An em is a meter
         _world = _font.CreateText(TextScene.WorldString);
         _world.Size = 1;
         _counter = _font.CreateText();
@@ -70,7 +65,6 @@ internal sealed partial class TextGame(ApplicationOptions options) : Application
         _window.Dispose();
     }
 
-    // For the tests in tests/DnaEngine.Testing.Tests
     [DeveloperCommand("How much memory the process has allocated, in bytes")]
     private static long Allocated()
     {
@@ -81,7 +75,6 @@ internal sealed partial class TextGame(ApplicationOptions options) : Application
     {
         _screenRenderer!.Add(_plain, Matrix4x4.CreateTranslation(new Vector3(TextScene.PlainPosition, 0)), Rgba32F.White);
         _screenRenderer.Add(_styled, Matrix4x4.CreateTranslation(new Vector3(TextScene.StyledPosition, 0)), TextScene.Style);
-        // Laid out and drawn each frame, but off the window, so the screenshots don't change
         _frame++;
         _counter.SetString($"Frame {_frame}");
         _screenRenderer.Add(_counter, Matrix4x4.CreateTranslation(0, texture.Height, 0), Rgba32F.White);

@@ -5,9 +5,6 @@ using System.Diagnostics;
 
 namespace Diorama;
 
-/// <summary>
-///     How long the last frames took, in real time.
-/// </summary>
 internal sealed class FrameTimes
 {
     private readonly float[] _frames = new float[240];
@@ -17,10 +14,6 @@ internal sealed class FrameTimes
     private TimeSpan _waited;
     private int _count;
 
-    /// <summary>
-    ///     Gets the time from each frame to the next in milliseconds, with the oldest at <see cref="FirstIndex" />. 0 is for frames that haven't
-    ///     been yet.
-    /// </summary>
     public ReadOnlySpan<float> Frames => _frames;
 
     public int FirstIndex { get; private set; }
@@ -29,14 +22,8 @@ internal sealed class FrameTimes
 
     public float Slowest => _frames.Max();
 
-    /// <summary>
-    ///     Gets the average time in milliseconds that the CPU needed to draw a frame, without waiting for the GPU or the screen.
-    /// </summary>
     public float AverageDrawing => GetAverage(_drawing);
 
-    /// <summary>
-    ///     Forgets the frames so far, such as when loading a model held one up.
-    /// </summary>
     public void Reset()
     {
         Array.Clear(_frames);
@@ -72,13 +59,11 @@ internal sealed class FrameTimes
 
     public void EndDrawing()
     {
-        // Reset during this frame
         if (_frameStart == 0)
         {
             return;
         }
 
-        // The frame's own time is put in the same place when the next one begins
         _drawing[FirstIndex] = (float)(Stopwatch.GetElapsedTime(_frameStart) - _waited).TotalMilliseconds;
     }
 

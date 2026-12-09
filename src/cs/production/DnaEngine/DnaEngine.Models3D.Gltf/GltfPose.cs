@@ -3,9 +3,6 @@
 
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
-/// <summary>
-///     Where a model's nodes are at a moment: the part of <see cref="GpuModelPose" /> that doesn't need a GPU.
-/// </summary>
 internal sealed class GltfPose
 {
     private readonly GltfModel _model;
@@ -26,9 +23,6 @@ internal sealed class GltfPose
         Reset();
     }
 
-    /// <summary>
-    ///     Gets the matrix of each node in the model, from where each is relative to its parent.
-    /// </summary>
     public static void GetMatrices(
         GltfNode[] nodes,
         int[] order,
@@ -66,7 +60,6 @@ internal sealed class GltfPose
             ticks = duration > 0 ? ((ticks % duration) + duration) % duration : 0;
         }
 
-        // What the animation doesn't move is at rest in it, so that nothing is left over from another animation
         SetToRest(_animated, _animatedWeights);
         var seconds = (float)TimeSpan.FromTicks(ticks).TotalSeconds;
         foreach (var channel in animation.Channels)
@@ -103,7 +96,6 @@ internal sealed class GltfPose
         return true;
     }
 
-    // A loop, because a lambda with the name would be garbage in every frame
     private GpuModelAnimation? FindAnimation(string name)
     {
         foreach (var animation in _model.Animations)
@@ -117,9 +109,6 @@ internal sealed class GltfPose
         return null;
     }
 
-    /// <summary>
-    ///     Sets the weight of the morph targets that have a name, of all nodes.
-    /// </summary>
     public bool TrySetMorphTarget(string name, float weight)
     {
         var isFound = false;
@@ -139,9 +128,6 @@ internal sealed class GltfPose
         return isFound;
     }
 
-    /// <summary>
-    ///     Gets how far the morph targets move each vertex that has them: <see cref="GltfModel.MorphOffsetCount" />.
-    /// </summary>
     public void GetMorphOffsets(Span<GpuModelMorphOffset> offsets)
     {
         offsets.Clear();
@@ -151,7 +137,6 @@ internal sealed class GltfPose
             var weights = _weights[morph.Node];
             for (var i = 0; i < morph.Targets.Length; i++)
             {
-                // Most are 0 at any moment, such as of a face's many expressions
                 if (weights[i] == 0)
                 {
                     continue;

@@ -1,7 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// A small round island with a hut, trees, crates, tufts of grass, a tree under glass, and a flag that waves next to a bouncing ball. Change something and save it while the game runs
 #:project ../../../../../production/Assetyard/Assetyard.Models3D.Blender/Assetyard.Models3D.Blender.csproj
 
 using System.Numerics;
@@ -16,7 +15,6 @@ var planks = new Material("Planks", Vector3.One)
 {
     Texture = "../Textures/Crate.png",
     NormalTexture = "../Textures/CrateNormal.png",
-    // Shadows between the planks, and metal nails
     OcclusionTexture = "../Textures/CrateSurface.png",
     RoughnessTexture = "../Textures/CrateSurface.png",
     MetallicTexture = "../Textures/CrateSurface.png",
@@ -25,7 +23,6 @@ var planks = new Material("Planks", Vector3.One)
 var needles = new Material("Needles", new Vector3(0.06f, 0.25f, 0.12f));
 var cloth = new Material("Cloth", new Vector3(0.15f, 0.25f, 0.7f));
 var gold = new Material("Gold", new Vector3(0.95f, 0.65f, 0.2f)) { Metallic = 1, Roughness = 0.3f };
-// The light is on inside
 var window = new Material("Window", new Vector3(0.2f, 0.1f, 0.05f)) { EmissiveTexture = "../Textures/WindowGlow.png", IsTextureSharp = true };
 
 var glass = new Material("Glass", new Vector3(0.6f, 0.8f, 0.85f)) { Opacity = 0.3f, Roughness = 0.05f };
@@ -67,7 +64,6 @@ AddGrass(new Vector3(-0.4f, -1.6f, 0));
 AddGrass(new Vector3(0.1f, -2.9f, 0));
 AddGrass(new Vector3(2.8f, -0.8f, 0));
 
-// What the game plays, in a loop of 2 seconds
 var idle = model.AddAnimation("Idle");
 idle.Interpolation = Interpolation.Smooth;
 AddFlag(new Vector3(0.6f, -2.4f, 0));
@@ -93,7 +89,6 @@ void AddTree(Vector3 position, float size)
     trunk.Scale = new Vector3(size);
     for (var i = 0; i < 3; i++)
     {
-        // Darker at the bottom, where less light gets in
         var cone = Mesh.CreateCone(0.7f - (i * 0.17f), 0.8f, 8);
         cone.SetColors(position => Vector3.One * (position.Z < 0 ? 0.45f : 1));
         var layer = model.AddMesh($"Needles{number}_{i}", cone, needles);
@@ -102,7 +97,6 @@ void AddTree(Vector3 position, float size)
     }
 }
 
-// Two crossed squares, each with a front on both sides
 void AddGrass(Vector3 position)
 {
     var mesh = new Mesh();
@@ -126,7 +120,6 @@ void AddCrate(Vector3 position, float angle)
     crate.Modifiers.Add(new BevelModifier { Width = 0.03f });
 }
 
-// A cloth on a pole, that a row of bones moves
 void AddFlag(Vector3 position)
 {
     const int bones = 5;
@@ -143,7 +136,6 @@ void AddFlag(Vector3 position)
         parent = skeleton.AddBone($"Cloth{i}", new Vector3(i * boneLength, 0, 0), new Vector3((i + 1) * boneLength, 0, 0), parent);
     }
 
-    // Standing up, from the pole to the right
     var mesh = Mesh.CreateGrid(new Vector2(length, 0.7f), bones * 3, 1);
     for (var i = 0; i < mesh.Vertices.Count; i++)
     {
@@ -155,7 +147,6 @@ void AddFlag(Vector3 position)
     flag.Skeleton = skeleton;
     for (var vertex = 0; vertex < mesh.Vertices.Count; vertex++)
     {
-        // Each vertex follows the two bones whose middles it's between
         var place = Math.Clamp((mesh.Vertices[vertex].X / boneLength) - 0.5f, 0, bones - 1);
         for (var i = 0; i < bones; i++)
         {
@@ -166,7 +157,6 @@ void AddFlag(Vector3 position)
         }
     }
 
-    // Two waves in each loop, that move away from the pole. The bones lie along X, with Blender's Z up as their own Z
     for (var step = 0; step <= 16; step++)
     {
         for (var i = 0; i < bones; i++)
@@ -177,15 +167,12 @@ void AddFlag(Vector3 position)
     }
 }
 
-// An object that moves without bones, and gets flatter when it hits the ground
 void AddBall(Vector3 position)
 {
     var ball = model.AddMesh("Ball", Mesh.CreateIcosphere(0.25f, 2), gold);
     ball.Position = position + new Vector3(0, 0, 0.25f);
     var squash = ball.AddShapeKey("Squash", vertex => new Vector3(vertex.X * 1.3f, vertex.Y * 1.3f, ((vertex.Z + 0.25f) * 0.55f) - 0.25f));
 
-    // Two bounces in each loop. Each starts on the ground, where the ball gets flat and round again, and then goes up and down in an arc.
-    // A keyframe for each frame, because smooth ones would slow down before the ground
     const float groundTime = 0.2f;
     for (var frame = 0; frame <= 2 * model.FramesPerSecond; frame++)
     {

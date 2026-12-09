@@ -5,24 +5,14 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Sends SDL's own log messages to <see cref="ILogger" />, one logger per SDL log category: <c>SDL.Video</c>,
-///     <c>SDL.Input</c>, and so on.
-/// </summary>
 internal static unsafe partial class NativeLog
 {
-    // In the order of SDL_LogCategory
     private static readonly string[] CategoryNames =
         ["Application", "Error", "Assert", "System", "Audio", "Video", "Render", "Input", "Test", "Gpu"];
 
-    // Created up front: SDL calls OnLog from any thread
     private static ILogger[] _loggersByCategory = [];
     private static ILogger _loggerOtherCategories = NullLogger.Instance;
 
-    /// <summary>
-    ///     Sends SDL's messages to loggers from <paramref name="loggerFactory" />, and sets which ones SDL produces at all. The
-    ///     <c>SDL_LOGGING</c> environment variable, SDL's own setting, wins over <paramref name="minimumLevel" />.
-    /// </summary>
     public static void Initialize(ILoggerFactory loggerFactory, LogLevel minimumLevel)
     {
         var loggersByCategory = new ILogger[CategoryNames.Length];
@@ -35,7 +25,6 @@ internal static unsafe partial class NativeLog
         _loggerOtherCategories = loggerFactory.CreateLogger("SDL");
         SDL_SetLogOutputFunction(new SDL_LogOutputFunction { Pointer = &OnLog }, null);
 
-        // SDL_SetLogPriorities would override SDL_LOGGING, so only set priorities when it's not
         if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SDL_LOGGING")))
         {
             SDL_SetLogPriorities(ToPriority(minimumLevel));
@@ -54,7 +43,7 @@ internal static unsafe partial class NativeLog
         var level = ToLogLevel(priority);
         if (logger.IsEnabled(level))
         {
-#pragma warning disable CA1873 // Only converted to a string when enabled: the IsEnabled check above, with a level that isn't a constant
+#pragma warning disable CA1873
             LogMessage(logger, level, CString.ToString(message));
 #pragma warning restore CA1873
         }
@@ -83,7 +72,7 @@ internal static unsafe partial class NativeLog
             LogLevel.Warning => SDL_LogPriority.SDL_LOG_PRIORITY_WARN,
             LogLevel.Error => SDL_LogPriority.SDL_LOG_PRIORITY_ERROR,
             LogLevel.Critical => SDL_LogPriority.SDL_LOG_PRIORITY_CRITICAL,
-            _ => SDL_LogPriority.SDL_LOG_PRIORITY_COUNT // None: above every priority, so SDL logs nothing
+            _ => SDL_LogPriority.SDL_LOG_PRIORITY_COUNT
         };
     }
 

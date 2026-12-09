@@ -5,38 +5,19 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Represents a collection of texture render-targets that are used in cyclic manner for displaying rendered frames
-///     on screen.
-/// </summary>
 [PublicAPI]
 public sealed unsafe class GpuSwapchain : Disposable
 {
     private SDL_GPUTexture* _testTexture;
 
-    /// <summary>
-    ///     Gets the <see cref="Window" /> instance associated with the swapchain.
-    /// </summary>
     public Window Window { get; private set; }
 
-    /// <summary>
-    ///     Gets the <see cref="GpuDevice" /> instance associated with the swapchain.
-    /// </summary>
     public GpuDevice Device { get; private set; }
 
-    /// <summary>
-    ///     Gets the texture format and color-space of the swapchain.
-    /// </summary>
     public GpuSwapchainComposition Composition { get; private set; }
 
-    /// <summary>
-    ///     Gets when the window shows the frames that are drawn into it.
-    /// </summary>
     public GpuPresentMode PresentMode { get; private set; }
 
-    /// <summary>
-    ///     Gets the texture format of the swapchain.
-    /// </summary>
     public GpuTextureFormat TextureFormat => Texture.Format;
 
     internal GpuTexture Texture { get; private set; }
@@ -48,8 +29,6 @@ public sealed unsafe class GpuSwapchain : Disposable
         Composition = GpuSwapchainComposition.SDR;
         PresentMode = GpuPresentMode.VSync;
 
-        // NOTE: Swapchain texture handles are managed by the driver backend.
-        //  Width and height are subject to change on the fly as the window could resize, so they are zero here.
         Texture = new GpuTexture(
             device,
             null,
@@ -64,42 +43,17 @@ public sealed unsafe class GpuSwapchain : Disposable
             isSwapchain: true);
     }
 
-    /// <summary>
-    ///     Checks whether the window can use a texture format and color-space, on the display where it is now.
-    /// </summary>
-    /// <param name="composition">The texture format and color-space.</param>
-    /// <returns><c>true</c> if the window can use it; otherwise, <c>false</c>.</returns>
     public bool IsCompositionSupported(GpuSwapchainComposition composition)
     {
         return SDL_WindowSupportsGPUSwapchainComposition(
             Device.HandleTyped, Window.HandleTyped, (SDL_GPUSwapchainComposition)composition);
     }
 
-    /// <summary>
-    ///     Checks whether the window can use a <see cref="GpuPresentMode" />.
-    /// </summary>
-    /// <param name="presentMode">The <see cref="GpuPresentMode" />.</param>
-    /// <returns><c>true</c> if the window can use it; otherwise, <c>false</c>.</returns>
     public bool IsPresentModeSupported(GpuPresentMode presentMode)
     {
         return SDL_WindowSupportsGPUPresentMode(Device.HandleTyped, Window.HandleTyped, (SDL_GPUPresentMode)presentMode);
     }
 
-    /// <summary>
-    ///     Attempts to change the texture format and color-space of the swapchain, and when the window shows its frames.
-    /// </summary>
-    /// <param name="composition">The texture format and color-space. See <see cref="IsCompositionSupported" />.</param>
-    /// <param name="presentMode">When the window shows its frames. See <see cref="IsPresentModeSupported" />.</param>
-    /// <returns><c>true</c> if they were successfully changed; otherwise, <c>false</c>, and the swapchain stays as it was.</returns>
-    /// <remarks>
-    ///     <para>
-    ///         Call it between frames, and not while a command buffer has the swapchain's texture. It waits for the GPU.
-    ///     </para>
-    ///     <para>
-    ///         Another <paramref name="composition" /> changes <see cref="TextureFormat" />. A <see cref="GpuGraphicsPipeline" /> is for one
-    ///         format, so those that draw into the window have to be created again.
-    ///     </para>
-    /// </remarks>
     public bool TrySetParameters(GpuSwapchainComposition composition, GpuPresentMode presentMode)
     {
         if (!SDL_SetGPUSwapchainParameters(
@@ -115,19 +69,13 @@ public sealed unsafe class GpuSwapchain : Disposable
         Composition = composition;
         PresentMode = presentMode;
 
-        // The next frame gets a texture with the new format
         ReleaseTestTexture();
         Texture.ResetSwapchain(GetTextureFormat());
         return true;
     }
 
-    /// <summary>
-    ///     Gets a texture of our own, for an application that a test runs. A real one can't be read back for a screenshot, and waits for the
-    ///     screen.
-    /// </summary>
     internal bool TryGetTestTexture([NotNullWhen(true)] out GpuTexture? texture)
     {
-        // Instead of waiting for the screen: otherwise a test that draws many frames would fill the GPU's queue
         _ = SDL_WaitForGPUIdle(Device.HandleTyped);
 
         texture = null;
@@ -172,7 +120,6 @@ public sealed unsafe class GpuSwapchain : Disposable
         }
     }
 
-    /// <inheritdoc />
     protected override void Dispose(bool isDisposing)
     {
         ReleaseTestTexture();

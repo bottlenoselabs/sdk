@@ -8,10 +8,6 @@ using Microsoft.CodeAnalysis.CSharp;
 
 namespace bottlenoselabs.DnaEngine.Tests;
 
-/// <summary>
-///     Snippets compiled with <see cref="CommandGenerator" />: its compile errors, and code that compiles. What the generated commands do is
-///     in <see cref="GeneratedCommandTests" />.
-/// </summary>
 public sealed class CommandGeneratorTests
 {
     private static readonly ImmutableArray<MetadataReference> References =
@@ -83,7 +79,6 @@ public sealed class CommandGeneratorTests
         Assert.Contains("partial class Options : global::bottlenoselabs.DnaEngine.ICommandProvider", generatedSource, StringComparison.Ordinal);
         Assert.Contains("if (global::bottlenoselabs.DnaEngine.Commands.IsEnabledDeveloperCommands)", generatedSource, StringComparison.Ordinal);
 
-        // Sealed, so no class adds to its commands
         Assert.DoesNotContain("__AddCommands", generatedSource, StringComparison.Ordinal);
     }
 
@@ -221,7 +216,6 @@ public sealed class CommandGeneratorTests
         AssertError("BLDNA0013", """internal partial class Game { [DeveloperCommand("Runs")] [GameCommand("Runs")] private void Run() { } }""");
     }
 
-    // The error, alone: the code that's generated anyway, without the command, adds none
     private static void AssertError(string id, string source)
     {
         var (diagnostics, _) = Compile(source);
@@ -231,10 +225,6 @@ public sealed class CommandGeneratorTests
         Assert.NotEqual(Location.None, diagnostic.Location);
     }
 
-    /// <summary>
-    ///     Compiles <paramref name="source" /> with the generator.
-    /// </summary>
-    /// <returns>The errors and warnings, the generator's and the compiler's, and the generated sources.</returns>
     private static (ImmutableArray<Diagnostic> Diagnostics, ImmutableArray<string> GeneratedSources) Compile(string source)
     {
         const string usings = """

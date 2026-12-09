@@ -1,4 +1,3 @@
-<!-- Types the API and the web app share -->
 <Project Sdk="bottlenoselabs.Sdk.Library">
 
   <PropertyGroup>

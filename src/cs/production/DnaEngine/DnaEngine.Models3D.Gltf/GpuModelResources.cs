@@ -3,16 +3,10 @@
 
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
-/// <summary>
-///     What a loaded model has on the GPU. Hot reload replaces all of it at once.
-/// </summary>
 internal sealed class GpuModelResources(GltfModel source) : IDisposable
 {
     private readonly List<IDisposable> _items = [];
 
-    /// <summary>
-    ///     Gets what was read from the file, without what's only on the GPU now: the vertices, indices and images.
-    /// </summary>
     public GltfModel Source { get; } = source with { VertexArrays = [], IndexArrays = [], Images = [] };
 
     public ImmutableArray<string> MorphTargets { get; } = [.. source.Nodes.SelectMany(node => node.MorphNames).Distinct()];
@@ -32,7 +26,6 @@ internal sealed class GpuModelResources(GltfModel source) : IDisposable
 
     public void Dispose()
     {
-        // SDL frees what's released once the GPU is done with it
         _items.ForEach(item => item.Dispose());
         _items.Clear();
     }

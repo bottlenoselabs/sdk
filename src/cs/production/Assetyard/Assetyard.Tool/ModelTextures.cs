@@ -7,16 +7,8 @@ using bottlenoselabs.DnaEngine;
 
 namespace bottlenoselabs.Assetyard;
 
-/// <summary>
-///     Compresses the textures of a cooked model, a .glb file (binary glTF): each image that its materials use, for what they use it.
-///     Colors, the base color and glow, are BC7 in sRGB; normal maps BC5; occlusion on its own BC4; and the rest BC7, such as metallic
-///     and roughness, which glTF has in one image. A <see cref="TextureFile" /> with mipmaps takes the place of each image, with the glTF
-///     extension <see cref="TextureFile.GltfExtension" />. Images that a material shows sharp, with the nearest pixel, stay as they are:
-///     compression blurs pixel art.
-/// </summary>
 internal static class ModelTextures
 {
-    // glTF's numbers for filters are OpenGL's: GL_NEAREST
     private const int NearestFilter = 9728;
 
     private const string PngMediaType = "image/png";
@@ -32,13 +24,6 @@ internal static class ModelTextures
         Sharp = 1 << 4
     }
 
-    /// <summary>
-    ///     Compresses the textures of a model.
-    /// </summary>
-    /// <param name="glb">The model.</param>
-    /// <param name="warnings">Where to add what could be better, each line indented by two spaces.</param>
-    /// <param name="error">Why it failed, each line indented by two spaces; or null.</param>
-    /// <returns>The model with its textures compressed; the same when it has none to compress; or null when it failed.</returns>
     public static byte[]? Compress(
         byte[] glb,
         List<string> warnings,
@@ -97,7 +82,6 @@ internal static class ModelTextures
             jobs.Add(new ImageJob(name, view, GetKind(uses), Glb.GetBytes(binary, bufferViews[view]!).ToArray()));
         }
 
-        // The JSON was read above: it can't be read from several threads at once
         var results = new ImageResult[jobs.Count];
         Parallel.For(0, jobs.Count, i => results[i] = CompressImage(jobs[i]));
         warnings.AddRange(results.Select(result => result.Warning).OfType<string>());
@@ -108,7 +92,6 @@ internal static class ModelTextures
             return null;
         }
 
-        // By buffer view: the texture that takes the place of the image there
         var textures = jobs.Zip(results)
             .Where(item => item.Second.Texture != null)
             .ToDictionary(item => item.First.View, item => item.Second.Texture!);
@@ -123,7 +106,6 @@ internal static class ModelTextures
         return Glb.Write(root, newBinary);
     }
 
-    // What each image is used for, by the materials, and whether one shows it sharp
     private static Dictionary<int, ImageUses> GetUses(JsonObject root)
     {
         var uses = new Dictionary<int, ImageUses>();
@@ -158,8 +140,6 @@ internal static class ModelTextures
         uses[image] = uses.GetValueOrDefault(image) | use | (isSharp ? ImageUses.Sharp : ImageUses.None);
     }
 
-    // Whether the image's bytes are its own: in a buffer view that no other image, nor the vertices, use. glTF allows that, and Blender
-    // doesn't do it
     private static bool HasOwnBytes(
         JsonObject root,
         JsonArray images,
@@ -175,7 +155,6 @@ internal static class ModelTextures
         return !isOtherImage && !isAccessor;
     }
 
-    // Colors as colors, even when the image is also something else: shaders read the same blocks as colors or not, whichever they ask for
     private static TextureKind GetKind(ImageUses uses)
     {
         if (uses.HasFlag(ImageUses.Color))
@@ -191,7 +170,6 @@ internal static class ModelTextures
         };
     }
 
-    // The image as a texture; or why not: a warning when it stays as it is, and an error when it can't be read or compressed
     private static ImageResult CompressImage(ImageJob job)
     {
         int width;
@@ -224,8 +202,6 @@ internal static class ModelTextures
         return new ImageResult(Texture: stream.ToArray());
     }
 
-    // The buffer views one after the other again, with the textures in place of their images. Each starts at a multiple of 4, as glTF needs
-    // for vertices
     private static byte[] MoveBufferViews(
         JsonArray bufferViews,
         byte[] binary,
@@ -249,7 +225,6 @@ internal static class ModelTextures
         return stream.ToArray();
     }
 
-    // The images are textures, and the textures name them in the extension
     private static void UseTextures(
         JsonObject root,
         JsonArray images,
@@ -282,18 +257,15 @@ internal static class ModelTextures
             extensions[TextureFile.GltfExtension] = new JsonObject { ["source"] = image };
         }
 
-        // Required: without it, a texture has no image
         Glb.AddExtension(root, TextureFile.GltfExtension, isRequired: true);
     }
 
-    // An image to compress: its name for messages, its buffer view, what it holds, and its PNG file
     private sealed record ImageJob(
         string Name,
         int View,
         TextureKind Kind,
         byte[] Png);
 
-    // The texture of an image; or a warning, when the image stays as it is; or an error, which makes the model fail
     private readonly record struct ImageResult(
         byte[]? Texture = null,
         string? Warning = null,

@@ -1,17 +1,12 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from examples/input/02-joystick-events of SDL: see README.md
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Input;
 
-/// <summary>
-///     Shows what happens on all joysticks, as messages that move down. With events, nothing is missed, also when frames take long.
-/// </summary>
 internal sealed class JoystickEvents(Game game) : RendererExample(game)
 {
-    // Moving an axis or a ball sends many events, so only a few of them are shown
     private static readonly TimeSpan TimeBetweenMoves = TimeSpan.FromMilliseconds(40);
 
     private EventMessages _messages = null!;
@@ -20,12 +15,10 @@ internal sealed class JoystickEvents(Game game) : RendererExample(game)
 
     public override bool TryStart()
     {
-        // Messages use the window's own size
         Renderer.SetLogicalSize(0, 0, LogicalPresentation.Disabled);
         _messages = new EventMessages(this, Game.Window);
         _messages.Add(0, "Please plug in a joystick.");
 
-        // Those that were connected before this example was shown
         foreach (var joystick in Game.Joysticks)
         {
             OnJoystickConnected(joystick);
@@ -65,7 +58,6 @@ internal sealed class JoystickEvents(Game game) : RendererExample(game)
 
     public override void OnJoystickHatMove(in JoystickHatEvent e)
     {
-        // Two directions at once are a diagonal
         var directions = e.Value switch
         {
             JoystickHat.None => "CENTERED",

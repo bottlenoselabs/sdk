@@ -6,10 +6,6 @@ using bottlenoselabs.DnaEngine.UI;
 
 namespace Outpost;
 
-/// <summary>
-///     Diegetic: the screen of the terminal, which is part of the world. The crate in front of the player can hide it, and its button is
-///     pressed by pointing the mouse at it, but only within reach: from farther, the player couldn't press it either.
-/// </summary>
 internal static class Terminal
 {
     public const int Panel = 10;
@@ -17,7 +13,6 @@ internal static class Terminal
 
     private static readonly Vector2 Size = new(500, 340);
 
-    // 1.25 by 0.85 meters, on the monitor's 1.3 by 0.9
     private const float UnitsPerMeter = 400;
     private const float Reach = 4;
 

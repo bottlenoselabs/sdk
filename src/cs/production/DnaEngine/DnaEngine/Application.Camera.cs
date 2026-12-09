@@ -5,19 +5,11 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace bottlenoselabs.DnaEngine;
 
-// Cameras
 public abstract unsafe partial class Application
 {
     private readonly List<Camera> _openCameras = [];
     private bool _isCameraInitialized;
 
-    /// <summary>
-    ///     Gets the cameras that are connected. This doesn't turn them on.
-    /// </summary>
-    /// <returns>The cameras. It's empty if there are none.</returns>
-    /// <remarks>
-    ///     <para>When a test runs the application, it only has cameras that the test connects, not the computer's.</para>
-    /// </remarks>
     public ImmutableArray<CameraInfo> GetCameras()
     {
         if (TestSession != null)
@@ -49,13 +41,6 @@ public abstract unsafe partial class Application
         return cameras.MoveToImmutable();
     }
 
-    /// <summary>
-    ///     Turns a camera on. If the system asks the person first, <see cref="OnCameraApproved" /> or <see cref="OnCameraDenied" /> is called
-    ///     later.
-    /// </summary>
-    /// <param name="info">The camera, from <see cref="GetCameras" />.</param>
-    /// <param name="camera">The camera, or <c>null</c> if it can't be opened.</param>
-    /// <returns><c>true</c> if it's open; otherwise, <c>false</c>, such as when another program uses it.</returns>
     public bool TryOpenCamera(CameraInfo info, [NotNullWhen(true)] out Camera? camera)
     {
         camera = null;
@@ -91,18 +76,10 @@ public abstract unsafe partial class Application
         return true;
     }
 
-    /// <summary>
-    ///     Called when a camera that's open can be used: the person said yes, or the system doesn't ask.
-    /// </summary>
-    /// <param name="camera">The camera.</param>
     protected virtual void OnCameraApproved(Camera camera)
     {
     }
 
-    /// <summary>
-    ///     Called when a camera that's open can't be used, because the person said no. It never has images then.
-    /// </summary>
-    /// <param name="camera">The camera.</param>
     protected virtual void OnCameraDenied(Camera camera)
     {
     }
@@ -116,7 +93,6 @@ public abstract unsafe partial class Application
     {
         var id = (int)cameraEvent.which.Data;
 
-        // It can be closed by now. SDL opens a camera only once, so there's one at most
         var camera = _openCameras.Find(camera => camera.Info.Id == id);
         if (camera == null)
         {
@@ -133,7 +109,6 @@ public abstract unsafe partial class Application
         }
     }
 
-    // Only for games that use it
     private bool TryInitializeCamera()
     {
         if (!_isCameraInitialized)

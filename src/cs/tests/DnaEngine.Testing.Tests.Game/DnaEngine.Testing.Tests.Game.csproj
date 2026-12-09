@@ -1,4 +1,3 @@
-<!-- A game for DnaEngine.Testing.Tests: it writes down the events it gets, and draws in each of the ways a window can be drawn in -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -7,18 +6,14 @@
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <!-- Only a .dll is started -->
     <UseAppHost>false</UseAppHost>
     <PublishAot>false</PublishAot>
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
 
-  <!-- Assetyard cooks it, and DnaEngine.Testing.Tests runs it on the CPU -->
   <ItemGroup>
     <Compile Remove="Assets/Raw/**/*" />
   </ItemGroup>
 
-  <!-- The engine from source, with its native libraries, as the games have it -->
   <Import Project="../../games/Directory.Build.targets" />
 
 </Project>

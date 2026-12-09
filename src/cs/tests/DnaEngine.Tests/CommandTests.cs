@@ -3,9 +3,6 @@
 
 namespace bottlenoselabs.DnaEngine.Tests;
 
-/// <summary>
-///     Commands made by hand: running them, their arguments, and help. Those of attributes are in <see cref="GeneratedCommandTests" />.
-/// </summary>
 public sealed class CommandTests
 {
     [Fact]
@@ -158,7 +155,6 @@ public sealed class CommandTests
         Assert.False(commands.TryGet("close", out _));
         Assert.Equal(["help", "jump"], ToNames(commands));
 
-        // The object can add them again, and one alone can be removed, but not another with its name
         commands.Add(door);
         Assert.True(commands.TryGet("OPEN", out var open));
         Assert.False(commands.Remove(new Command("open", "Opens", static _ => string.Empty)));

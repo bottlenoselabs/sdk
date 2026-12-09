@@ -30,7 +30,6 @@ public sealed class ImGuiKeysTests
     [Fact]
     public void LettersAreWhatTheKeyTypesInTheKeyboardLayout()
     {
-        // On a French keyboard, the key where Q is on an American one types A
         Assert.Equal(ImGuiKey.ImGuiKey_A, ImGuiKeys.Get(KeyboardKey.A, SDL_Scancode.SDL_SCANCODE_Q));
     }
 

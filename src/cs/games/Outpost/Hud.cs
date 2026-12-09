@@ -7,11 +7,6 @@ using bottlenoselabs.DnaEngine.UI;
 
 namespace Outpost;
 
-/// <summary>
-///     Non-diegetic: the HUD, on the screen and not in the world. It only shows what the player needs now, so it doesn't clutter the
-///     screen with what they already know: health when it changes or is low, and the objective when it changes. The classic HUD, a
-///     setting, shows them and the ammo all the time. Its units are those of a 1280 by 720 window, scaled to the window's height.
-/// </summary>
 internal sealed class Hud
 {
     public const int HealthPanel = 1;
@@ -22,7 +17,6 @@ internal sealed class Hud
     public const float DesignHeight = 720;
     private const float Margin = 24;
 
-    // How long what changed is shown, and how long it then takes to fade out
     private static readonly TimeSpan ShownFor = TimeSpan.FromSeconds(4);
     private static readonly TimeSpan FadeTime = TimeSpan.FromSeconds(0.5);
 
@@ -49,12 +43,10 @@ internal sealed class Hud
         var width = screenSize.X / scale;
         ui.Style = Styles.Hud;
 
-        // A new objective is shown for a while; the same strings are kept, so this compares them by reference
         var objective = station.Objective;
         _sinceObjectiveChanged = ReferenceEquals(objective, _objective) ? _sinceObjectiveChanged + deltaTime : TimeSpan.Zero;
         _objective = objective;
 
-        // Health, at the bottom left
         var isHealthShown = settings.IsClassicHud || station.IsHealthLow;
         var healthOpacity = isHealthShown ? 1 : FadeOut(station.SinceHealthChanged);
         if (healthOpacity > 0)
@@ -73,7 +65,6 @@ internal sealed class Hud
             ui.EndPanel();
         }
 
-        // Ammo, at the bottom right: there's no shooting, so it never changes, and only the classic HUD has it
         if (settings.IsClassicHud)
         {
             var ammoSize = new Vector2(220, 72);
@@ -86,7 +77,6 @@ internal sealed class Hud
             ui.EndPanel();
         }
 
-        // The objective, at the top left
         var objectiveOpacity = settings.IsClassicHud ? 1 : FadeOut(_sinceObjectiveChanged);
         if (objectiveOpacity > 0)
         {

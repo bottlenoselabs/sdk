@@ -1,22 +1,16 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from Examples/CompressedTextures.c of SDL_gpu_examples: see README.md
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu.Examples;
 
-/// <summary>
-///     Draws an image in each compressed format that the GPU can read, and a copy of it. They need much less memory than other textures, and
-///     stay compressed there.
-/// </summary>
 internal sealed class CompressedTextures(Game game) : GpuExample(game)
 {
     private const int ImageSize = 256;
 
-    // Computers usually have the BC formats, and phones the ASTC formats. Macs with Apple's chips have both
     private static readonly ImmutableArray<(string Path, GpuTextureFormat Format)> Images =
     [
         ("bcn/BC1.dds", GpuTextureFormat.BC1_RGBA_UNORM),
@@ -48,7 +42,6 @@ internal sealed class CompressedTextures(Game game) : GpuExample(game)
         ("astc/12x12.astc", GpuTextureFormat.ASTC_12x12_UNORM)
     ];
 
-    // Without one for the formats that the GPU doesn't have
     private readonly GpuTexture?[] _textures = new GpuTexture?[Images.Length];
     private readonly GpuTexture?[] _copies = new GpuTexture?[Images.Length];
     private int _index;
@@ -102,7 +95,6 @@ internal sealed class CompressedTextures(Game game) : GpuExample(game)
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
-            // The window is minimized, for example: nothing to draw into this frame
             commandBuffer.Submit();
             return;
         }
@@ -175,7 +167,6 @@ internal sealed class CompressedTextures(Game game) : GpuExample(game)
         return Device.TryCreateTexture(textureOptions, out texture);
     }
 
-    // To the GPU, from one texture to the other there, and back
     private bool TryCopyAndCompare(
         CompressedImage image,
         GpuTexture texture,

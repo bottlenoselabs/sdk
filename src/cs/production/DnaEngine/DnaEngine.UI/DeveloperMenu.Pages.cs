@@ -8,8 +8,6 @@ using static bottlenoselabs.SDL.Interop;
 
 namespace bottlenoselabs.DnaEngine.UI;
 
-// The pages: a line for each page in a page, and for each command, with a variable's value as it is now. Enter runs a command, turns a
-// variable on or off, goes to its next choice, or types a number in the console, and Left and Right change a number or a choice
 public sealed partial class DeveloperMenu
 {
     private const int MenuPanel = 1;
@@ -17,7 +15,6 @@ public sealed partial class DeveloperMenu
     private const float LinePadding = 4;
     private const float LineSpacing = 2;
 
-    // Where a line's value starts, from its left
     private const float ValueX = 300;
 
     private const string Title = "Developer menu";
@@ -37,14 +34,12 @@ public sealed partial class DeveloperMenu
     private bool _hasLast;
     private bool _isLastRun;
 
-    // Gives where the panel is, in points
     private RectangleF DescribeMenu(Vector2 screenSize, float scale)
     {
         RefreshItems();
         var page = _pages[^1];
         var innerWidth = MenuWidth - (2 * PanelStyle.Padding);
 
-        // Under the lines: what the one with the focus does, and the last command that the menu ran
         SetDescription(page);
         _descriptionText.WrapWidth = innerWidth;
         _keysText.WrapWidth = innerWidth;
@@ -58,7 +53,6 @@ public sealed partial class DeveloperMenu
             footerHeight += _lastOutputText.String.IsEmpty ? 0 : _lastOutputText.Height + spacing;
         }
 
-        // As many lines as fit on the screen, with the one that has the focus
         var lineHeight = _lineHeight + (2 * LinePadding);
         var fixedHeight = (2 * PanelStyle.Padding) + _lineHeight + spacing + spacing + footerHeight;
         var heightForLines = (screenSize.Y / scale) - (2 * Margin) - fixedHeight;
@@ -108,7 +102,6 @@ public sealed partial class DeveloperMenu
         _ui.Text(_keysText, DimColor);
         _ui.EndPanel();
 
-        // After the panel, since it can show another page
         if (pressedIndex >= 0)
         {
             Press(_items[pressedIndex]);
@@ -117,7 +110,6 @@ public sealed partial class DeveloperMenu
         return new RectangleF(position.X, position.Y, size.X, size.Y);
     }
 
-    // A button, with the name at its left, and the value or what else there is to know at the same place in each line
     private bool DescribeLine(
         OpenPage page,
         int index,
@@ -182,7 +174,6 @@ public sealed partial class DeveloperMenu
         return count;
     }
 
-    // The lines of the page that's shown, again when it or the commands change. A page whose commands are gone is closed
     private void RefreshItems()
     {
         var commands = _application.Commands;
@@ -206,7 +197,6 @@ public sealed partial class DeveloperMenu
         _title = page.Path.Length == 0 ? Title : $"{Title} / {page.Path.Replace("/", " / ", StringComparison.Ordinal)}";
     }
 
-    // With the lines before and after the one that has the focus, when they're there, so that the focus can move to them
     private void KeepFocusShown(OpenPage page)
     {
         var count = _shownLineCount;
@@ -227,7 +217,6 @@ public sealed partial class DeveloperMenu
         page.FirstShownIndex = Math.Clamp(first, 0, _items.Count - count);
     }
 
-    // The mouse's wheel: the lines move, and the focus with them if it's no longer shown
     private void ScrollMenu(int lines)
     {
         var page = _pages[^1];
@@ -283,7 +272,6 @@ public sealed partial class DeveloperMenu
                 MoveFocus(_items.Count);
                 break;
             default:
-                // Up and Down move the focus, and Enter and Space press
                 _ui.HandleEvent(e);
                 break;
         }
@@ -311,7 +299,6 @@ public sealed partial class DeveloperMenu
 
                 break;
             default:
-                // Up and down move the focus, and the south button presses
                 _ui.HandleEvent(e);
                 break;
         }
@@ -328,7 +315,6 @@ public sealed partial class DeveloperMenu
         var variable = command.Variable;
         if (variable == null)
         {
-            // Its arguments are typed in the console
             if (command.RequiredParameterCount > 0)
             {
                 OpenConsole($"{command.Name} ");
@@ -341,7 +327,6 @@ public sealed partial class DeveloperMenu
             return;
         }
 
-        // Its name alone says its value
         if (variable.IsReadOnly)
         {
             Run(command.Name);
@@ -353,7 +338,6 @@ public sealed partial class DeveloperMenu
             return;
         }
 
-        // A number or a text is typed, from what it is now. Left and Right change a number a step at a time
         var length = variable.TryFormat(_value, out var written) ? written : 0;
         OpenConsole($"{command.Name} {Quote(_value.AsSpan(0, length))}");
     }
@@ -385,7 +369,6 @@ public sealed partial class DeveloperMenu
         return page.FocusedIndex < _items.Count && _items[page.FocusedIndex].Command is { } command && TryChange(command, direction);
     }
 
-    // With the command, as if it was typed, so that it's logged
     private bool TryChange(Command command, int direction)
     {
         var variable = command.Variable;
@@ -422,7 +405,6 @@ public sealed partial class DeveloperMenu
         _hasLast = true;
     }
 
-    // The page's line with the focus gets it, as it had when the page was shown before
     private void FocusPage()
     {
         if (!IsConsoleOpen)
@@ -431,7 +413,6 @@ public sealed partial class DeveloperMenu
         }
     }
 
-    // One argument, as the console splits a line: in quotes if it's empty or has spaces or quotes, with a \ before a quote or a \ in it
     private static string Quote(ReadOnlySpan<char> argument)
     {
         var isPlain = !argument.IsEmpty;

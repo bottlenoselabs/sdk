@@ -7,9 +7,6 @@ using Microsoft.Extensions.Logging;
 
 namespace bottlenoselabs.DnaEngine.Tests;
 
-/// <summary>
-///     Logging what was leased from a pool and never came back.
-/// </summary>
 public sealed class PoolTests
 {
     [Theory]
@@ -31,7 +28,6 @@ public sealed class PoolTests
     [Fact]
     public void DoesntTrackLeaksByDefault()
     {
-        // Tracking makes garbage with each lease, so games don't have it unless they ask
         var logger = new ListLogger();
         using var pool = new Pool<Item>(logger, () => new Item(), "Items");
         Leak(pool);
@@ -41,7 +37,6 @@ public sealed class PoolTests
         Assert.Empty(logger.Warnings);
     }
 
-    // Not inlined, so that nothing keeps the item from the garbage collector
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void Leak(Pool<Item> pool)
     {

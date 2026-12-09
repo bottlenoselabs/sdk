@@ -3,9 +3,6 @@
 
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
-/// <summary>
-///     What an animation changes of a node.
-/// </summary>
 internal enum GltfProperty
 {
     Translation,

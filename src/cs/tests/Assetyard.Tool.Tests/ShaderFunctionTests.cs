@@ -6,9 +6,6 @@ using bottlenoselabs.Assetyard.Shaders;
 
 namespace bottlenoselabs.Assetyard.Tests;
 
-/// <summary>
-///     The functions of shaders, on the CPU: those for vectors give the same as the one for a number, for each of the values.
-/// </summary>
 public sealed class ShaderFunctionTests
 {
     private static readonly Vector4 A = new(-1.75f, -0.25f, 0.5f, 2.25f);
@@ -46,8 +43,6 @@ public sealed class ShaderFunctionTests
     [Fact]
     public void TexturesGiveTheNearestPixelOrAMix()
     {
-        // 0 1
-        // 2 4
         Vector4[] pixels = [Vector4.Zero, Vector4.One, new(2), new(4)];
         var center = new Vector2(0.5f);
         var topLeftPixel = new Vector2(0.25f);
@@ -88,7 +83,6 @@ public sealed class ShaderFunctionTests
         Assert.Throws<ArgumentException>(() => new Texture2DArray(first, new Texture2D(1, 1, [Vector4.Zero])));
     }
 
-    // The position is the first pixel, at the top left as Direct3D, Vulkan and Metal have it for each side
     [Theory]
     [InlineData(0, 1, 0.5f, 0.5f)]
     [InlineData(1, -1, 0.5f, -0.5f)]
@@ -102,7 +96,6 @@ public sealed class ShaderFunctionTests
         float y,
         float z)
     {
-        // Each pixel has the side, and where it is there
         var sides = Enumerable.Range(0, 6)
             .Select(i => new Texture2D(2, 2, [new(i, 0, 0, 1), new(i, 1, 0, 1), new(i, 0, 1, 1), new(i, 1, 1, 1)]))
             .ToArray();
@@ -111,7 +104,6 @@ public sealed class ShaderFunctionTests
         Assert.Equal(new Vector4(side, 0, 0, 1), cube.Sample(direction));
         Assert.Equal(new Vector4(side, 0, 0, 1), cube.SampleLevel(direction * 20, 0));
 
-        // The opposite corner of the side
         var sideDirection = new Vector3(MathF.Truncate(x), MathF.Truncate(y), MathF.Truncate(z));
         Assert.Equal(new Vector4(side, 1, 1, 1), cube.Sample((sideDirection * 2) - direction));
     }

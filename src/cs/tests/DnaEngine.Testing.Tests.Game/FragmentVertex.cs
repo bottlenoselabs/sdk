@@ -7,9 +7,6 @@ using bottlenoselabs.DnaEngine.Models3D.Gltf;
 
 namespace bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
-/// <summary>
-///     A vertex of Fragments.shader.cs, where it has the same fields as in the shader, but smaller whole numbers.
-/// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal record struct FragmentVertex(
     Vector2 TexCoord,

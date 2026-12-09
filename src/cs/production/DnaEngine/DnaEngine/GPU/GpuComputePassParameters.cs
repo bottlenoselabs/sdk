@@ -3,19 +3,10 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     What the shaders of a <see cref="GpuComputePass" /> change.
-/// </summary>
 [PublicAPI]
 public ref struct GpuComputePassParameters
 {
-    /// <summary>
-    ///     The textures, by their slot among those that the shaders change.
-    /// </summary>
     public Span<GpuComputePassBindingTextureReadWrite> TextureWriteBindings;
 
-    /// <summary>
-    ///     The buffers, by their slot among those that the shaders change.
-    /// </summary>
     public Span<GpuComputePassBindingDataBufferReadWrite> DataBufferWriteBindings;
 }

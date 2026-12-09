@@ -3,35 +3,17 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Defines the directions that a hat of a <see cref="Joystick" /> is pressed in. Two at once are a diagonal.
-/// </summary>
 [PublicAPI]
 [Flags]
 public enum JoystickHat
 {
-    /// <summary>
-    ///     It isn't pressed.
-    /// </summary>
     None = 0,
 
-    /// <summary>
-    ///     Up.
-    /// </summary>
     Up = 1,
 
-    /// <summary>
-    ///     Right.
-    /// </summary>
     Right = 2,
 
-    /// <summary>
-    ///     Down.
-    /// </summary>
     Down = 4,
 
-    /// <summary>
-    ///     Left.
-    /// </summary>
     Left = 8
 }

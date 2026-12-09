@@ -61,7 +61,6 @@ public sealed class ModelTests
         item.Mesh.Faces[2] = item.Mesh.Faces[2] with { TexCoords = [Vector2.Zero] };
         AssertInvalid(model, "has a face with 4 vertices but 1 texture coordinates");
 
-        // Without texture coordinates, a face's are 0
         item.Mesh.Faces[2] = item.Mesh.Faces[2] with { TexCoords = null };
         var json = Write(model);
         var textures = json.GetProperty("materials")[0].EnumerateObject()
@@ -87,7 +86,6 @@ public sealed class ModelTests
             AssertInvalid(model, "which isn't from 0 to 1");
         }
 
-        // Faces without colors are white, when another has them
         mesh.Faces[2] = mesh.Faces[2] with { Colors = [.. Enumerable.Repeat(new Vector3(0, 0.5f, 0), 4)] };
         var colors = GetColors().EnumerateArray().Select(item => item.GetSingle()).ToList();
         Assert.Equal(6 * 4 * 4, colors.Count);
@@ -183,7 +181,6 @@ public sealed class ModelTests
         var model = new Model();
         var item = model.AddMesh("A", Mesh.CreateBox(Vector3.One));
         var animation = model.AddAnimation("Turn");
-        // Added out of order, and the second in time is the same rotation as the first, negated
         animation.SetRotation(item, 1, new Quaternion(0, 0, 0, -1));
         animation.SetRotation(item, 0, Quaternion.Identity);
         var keyframes = Write(model).GetProperty("animations")[0].GetProperty("tracks")[0].GetProperty("keyframes");

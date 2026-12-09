@@ -5,9 +5,6 @@ using System.Numerics;
 
 namespace bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
-/// <summary>
-///     Runs Compute.shader.cs once, and draws what it made with Storage.shader.cs.
-/// </summary>
 internal sealed class ComputeGame(string computeShaderPath) : ShaderGame(Path.Combine(Path.GetDirectoryName(computeShaderPath)!, "Storage.shader"))
 {
     private const int ColorCount = 8;
@@ -16,7 +13,6 @@ internal sealed class ComputeGame(string computeShaderPath) : ShaderGame(Path.Co
     private GpuDataBuffer _newItems = null!;
     private GpuDataBuffer _newColors = null!;
 
-    // 2 triangles for each of the shader's 28 columns
     protected override int VertexCount => 28 * 6;
 
     protected override void OnStart()
@@ -32,7 +28,6 @@ internal sealed class ComputeGame(string computeShaderPath) : ShaderGame(Path.Co
         const GpuDataBufferUsages usages = GpuDataBufferUsages.ComputeStorageWrite | GpuDataBufferUsages.GraphicsStorageRead;
         _newItems = AddBuffer(new StorageItem[4], usages);
         _newColors = AddBuffer(new Vector3[ColorCount], usages);
-        // The one that the shader doesn't use
         var unused = AddBuffer(new Vector3[ColorCount], usages);
 
         var commandBuffer = Device.GetCommandBuffer();

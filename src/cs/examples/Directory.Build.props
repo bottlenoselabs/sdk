@@ -1,6 +1,5 @@
 <Project>
 
-  <!-- The examples use the SDKs and the engine from source, as the games do -->
   <Import Project="../games/Directory.Build.props" />
 
 </Project>

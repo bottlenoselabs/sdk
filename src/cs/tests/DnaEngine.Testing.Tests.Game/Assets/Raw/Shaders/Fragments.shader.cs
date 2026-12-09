@@ -1,7 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Shows in each column what only the fragment stage can do, or whole numbers of the vertices. FragmentTests has what they should be
 #:project ../../../../../production/Assetyard/Assetyard.Shaders/Assetyard.Shaders.csproj
 #:property OutputType=Library
 
@@ -32,7 +31,6 @@ internal sealed class FragmentsShader : Shader
         return new Vector4(color, 1);
     }
 
-    // Whole numbers are the same in all of a triangle's pixels
     private static Vector3 GetValues(UInt4 values)
     {
         return new Vector3(values.X, values.Y, values.Z) / new Vector3(200, 65535, 65535);
@@ -59,7 +57,6 @@ internal sealed class FragmentsShader : Shader
 
     private static Vector3 GetColor(Varyings input)
     {
-        // How much these change is the same everywhere
         var scaled = input.TexCoord * new Vector2(100, 20);
         if (input.Column == 0)
         {

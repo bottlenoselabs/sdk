@@ -5,9 +5,6 @@ using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu;
 
-/// <summary>
-///     An example that draws with the GPU device.
-/// </summary>
 internal abstract class GpuExample(Game game) : Example
 {
     protected Game Game { get; } = game;

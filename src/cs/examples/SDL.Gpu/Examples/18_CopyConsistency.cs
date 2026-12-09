@@ -1,7 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from Examples/CopyConsistency.c of SDL_gpu_examples: see README.md
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using bottlenoselabs.DnaEngine;
@@ -9,10 +8,6 @@ using static bottlenoselabs.SDL.Interop;
 
 namespace Examples.SDL.Gpu.Examples;
 
-/// <summary>
-///     Draws twice with the same vertex buffer and texture, and copies something else into them in between. Each draw call uses what was
-///     there at its place in the command buffer.
-/// </summary>
 internal sealed class CopyConsistency(Game game) : GpuExample(game)
 {
     private const int VertexCount = 4;
@@ -47,7 +42,6 @@ internal sealed class CopyConsistency(Game game) : GpuExample(game)
         pipelineOptions.SetVertexAttributes<VertexPositionTexture>();
         pipelineOptions.SetVertexBufferDescription<VertexPositionTexture>();
 
-        // See-through pixels are mixed with what's behind them
         var blendState = pipelineOptions.ColorRenderTargets[0].BlendState;
         blendState.IsEnabledBlend = true;
         blendState.SourceColorBlendFactor = GpuBlendFactor.SourceAlpha;
@@ -96,7 +90,6 @@ internal sealed class CopyConsistency(Game game) : GpuExample(game)
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
-            // The window is minimized, for example: nothing to draw into this frame
             commandBuffer.Submit();
             return;
         }
@@ -124,7 +117,6 @@ internal sealed class CopyConsistency(Game game) : GpuExample(game)
         _fragmentShader?.Dispose();
     }
 
-    // The buffer and the texture that are drawn. They're empty until something is copied into them
     private bool TryCreateCopies(GpuTexture original)
     {
         using var textureOptions = new GpuTextureOptions
@@ -146,7 +138,6 @@ internal sealed class CopyConsistency(Game game) : GpuExample(game)
         GpuDataBuffer vertexBuffer,
         GpuTexture texture)
     {
-        // Without cycling: that would give them new memory, and here the GPU has to do everything in order
         var copyPass = commandBuffer.BeginCopyPass();
         copyPass.CopyDataBuffer(vertexBuffer, 0, _vertexBuffer, 0, Unsafe.SizeOf<VertexPositionTexture>() * VertexCount);
         copyPass.CopyTexture(

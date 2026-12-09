@@ -3,21 +3,16 @@
 
 namespace bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
-/// <summary>
-///     Draws Storage.shader.cs.
-/// </summary>
 internal sealed class StorageGame(string shaderPath) : ShaderGame(shaderPath)
 {
     private readonly List<GpuDataBuffer> _buffers = [];
 
-    // 2 triangles for each of the shader's 28 columns
     protected override int VertexCount => 28 * 6;
 
     protected override void OnStart()
     {
         base.OnStart();
         _buffers.Add(CreateBuffer(StorageItems.CreateItems(), GpuDataBufferUsages.GraphicsStorageRead));
-        // The one that the shader doesn't use
         _buffers.Add(CreateBuffer(StorageItems.CreateItems(), GpuDataBufferUsages.GraphicsStorageRead));
         _buffers.Add(CreateBuffer(StorageItems.CreateColors(), GpuDataBufferUsages.GraphicsStorageRead));
     }

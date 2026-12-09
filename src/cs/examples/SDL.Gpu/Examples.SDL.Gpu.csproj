@@ -1,5 +1,3 @@
-<!-- bottlenoselabs.Sdk.GameApp from source, imported by path instead of <Project Sdk="bottlenoselabs.Sdk.GameApp">, so changes to the SDK
-     show up without packing it -->
 <Project>
 
   <Import Project="../../production/Sdks/Sdk.GameApp/Sdk/Sdk.props" />

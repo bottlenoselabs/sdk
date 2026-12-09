@@ -5,22 +5,13 @@ using System.Numerics;
 
 namespace bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
-/// <summary>
-///     What the storage buffers of Storage.shader.cs have in them.
-/// </summary>
 internal static class StorageItems
 {
-    /// <summary>
-    ///     Gets the ones that the game uses. Each value is different.
-    /// </summary>
     public static StorageItem[] CreateItems()
     {
         return Enumerable.Range(0, 4).Select(CreateItem).ToArray();
     }
 
-    /// <summary>
-    ///     Gets the colors that the game uses, which are 12 bytes each.
-    /// </summary>
     public static Vector3[] CreateColors()
     {
         return Enumerable.Range(0, 8).Select(i => new Vector3(0.1f + (i * 0.1f), 0.9f - (i * 0.1f), 0.05f + (i * 0.07f))).ToArray();

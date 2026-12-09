@@ -3,41 +3,19 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Defines a mouse button event.
-/// </summary>
 [PublicAPI]
 public readonly record struct MouseButtonEvent
 {
-    /// <summary>
-    ///     The <see cref="bottlenoselabs.DnaEngine.Window" /> associated with the event.
-    /// </summary>
     public readonly Window Window;
 
-    /// <summary>
-    ///     The mouse button associated with the event.
-    /// </summary>
     public readonly MouseButton MouseButton;
 
-    /// <summary>
-    ///     Determines whether the <see cref="MouseButton" /> associated with the event is pressed down.
-    /// </summary>
     public readonly bool IsDown;
 
-    /// <summary>
-    ///     The number of button clicks. <c>1</c> for single-click, <c>2</c> for double-click, etc.
-    /// </summary>
     public readonly int ClicksCount;
 
-    /// <summary>
-    ///     The position of the mouse relative to the <see cref="Window" /> at the time of the event.
-    /// </summary>
     public readonly Vector2 Position;
 
-    /// <summary>
-    ///     The ID of the mouse, to tell several apart, 0 if it's unknown, or -1 if it's a finger. Some systems only know it with a
-    ///     <see cref="bottlenoselabs.DnaEngine.Window.IsRelativeMouseMode">relative mouse</see>, and others have one ID for all of them.
-    /// </summary>
     public readonly int MouseId;
 
     internal MouseButtonEvent(

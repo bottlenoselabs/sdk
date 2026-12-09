@@ -1,14 +1,8 @@
-# Requires .NET 6 SDK or later for `global_level`
-#   https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/configuration-files#global-analyzerconfig
 is_global = true
 global_level = -1
 
-# Rules are warnings, not errors: in CI the SDK makes all warnings errors
-
-# File header (SA1633, SA1636): enforced only when `file_header_template` is set in your .editorconfig
 dotnet_diagnostic.IDE0073.severity = warning
 
-# Formatting and layout (SA1000-SA1028, SA1500-SA1520)
 dotnet_diagnostic.IDE0055.severity = warning
 csharp_new_line_before_open_brace = all
 csharp_new_line_before_else = true
@@ -27,14 +21,12 @@ csharp_preserve_single_line_blocks = true
 csharp_prefer_braces = true:warning
 dotnet_diagnostic.IDE0011.severity = warning
 
-# Ordering (SA1200, SA1208, SA1210, SA1216)
 csharp_using_directive_placement = outside_namespace:warning
 dotnet_diagnostic.IDE0065.severity = warning
 dotnet_sort_system_directives_first = true
 dotnet_separate_import_directive_groups = false
 dotnet_diagnostic.IDE0005.severity = warning
 
-# Modifiers and readonly (SA1400, SA1206, SA1214)
 dotnet_style_require_accessibility_modifiers = for_non_interface_members:warning
 dotnet_diagnostic.IDE0040.severity = warning
 csharp_preferred_modifier_order = public,private,protected,internal,file,static,extern,new,virtual,abstract,sealed,override,readonly,unsafe,required,volatile,async:warning
@@ -42,7 +34,6 @@ dotnet_diagnostic.IDE0036.severity = warning
 dotnet_style_readonly_field = true:warning
 dotnet_diagnostic.IDE0044.severity = warning
 
-# Naming (SA1300-SA1316)
 dotnet_naming_rule.interfaces_begin_with_i.symbols = interfaces
 dotnet_naming_rule.interfaces_begin_with_i.style = begins_with_i
 dotnet_naming_rule.interfaces_begin_with_i.severity = warning
@@ -76,20 +67,11 @@ dotnet_naming_rule.parameters_camel_case.severity = warning
 dotnet_naming_symbols.parameters_and_locals.applicable_kinds = parameter,local
 dotnet_naming_style.camel_case.capitalization = camel_case
 
-# Disabled analyzer rules
-# CA1050: Declare types in namespaces
 dotnet_diagnostic.CA1050.severity = none
-# CA1051: Do not declare visible instance fields
 dotnet_diagnostic.CA1051.severity = none
-# CA1062: Validate arguments of public methods (redundant with C# nullable reference types)
 dotnet_diagnostic.CA1062.severity = none
-# CA1303: Do not pass literals as localized parameters
 dotnet_diagnostic.CA1303.severity = none
-# CA1711: Identifiers should not have incorrect suffix
 dotnet_diagnostic.CA1711.severity = none
-# CA1716: Identifiers should not match keywords
 dotnet_diagnostic.CA1716.severity = none
-# CA1720: Identifier contains type name
 dotnet_diagnostic.CA1720.severity = none
-# CA1822: Mark members as static
 dotnet_diagnostic.CA1822.severity = none

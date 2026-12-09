@@ -3,9 +3,4 @@
 
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
-/// <summary>
-///     Moves vertices with a node: with a bone, or, for objects without bones, with the object itself.
-/// </summary>
-/// <param name="Node">The node's index.</param>
-/// <param name="InverseBind">From the vertices' positions to the node.</param>
 internal readonly record struct GltfJoint(int Node, Matrix4x4 InverseBind);

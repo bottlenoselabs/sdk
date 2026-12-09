@@ -3,9 +3,6 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     A camera that a test connects. SDL has none that isn't real, so the game gets its images from here.
-/// </summary>
 internal sealed unsafe class TestCamera(int id) : IDisposable
 {
     private readonly Queue<IntPtr> _frames = [];
@@ -32,7 +29,6 @@ internal sealed unsafe class TestCamera(int id) : IDisposable
         int height,
         byte[] pixels)
     {
-        // The bytes are red, green, blue and alpha
         var surface = SDL_CreateSurface(width, height, SDL_PixelFormat.SDL_PIXELFORMAT_ABGR8888);
         if (surface == null)
         {
@@ -62,7 +58,6 @@ internal sealed unsafe class TestCamera(int id) : IDisposable
         }
     }
 
-    // As SDL does, for a camera that's open, also when the answer was there before
     private void SendPermission()
     {
         if (!_isOpen || Permission == CameraPermission.Pending)

@@ -7,9 +7,6 @@ using bottlenoselabs.DnaEngine;
 
 namespace Outpost;
 
-/// <summary>
-///     A corner of a face of one of the scene's blocks, in the world.
-/// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal readonly record struct SceneVertex(
     Vector3 Position,

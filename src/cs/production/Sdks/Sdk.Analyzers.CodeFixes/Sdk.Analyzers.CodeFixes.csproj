@@ -1,6 +1,3 @@
-<!--
-  The fixes for ../Sdk.Analyzers, for editors and `dotnet format`, shipped next to it. They need Roslyn's workspaces, which compilers don't have.
--->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -10,7 +7,6 @@
     <IsRoslynComponent>true</IsRoslynComponent>
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
     <IsPackable>false</IsPackable>
-    <!-- Editors load it into their own process: no NativeAOT, trimming or single file -->
     <IsAotCompatible>false</IsAotCompatible>
   </PropertyGroup>
 

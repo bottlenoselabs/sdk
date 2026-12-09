@@ -3,41 +3,20 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Defines the SDL platforms.
-/// </summary>
 [PublicAPI]
 public enum Platform
 {
-    /// <summary>
-    ///     Unknown native platform.
-    /// </summary>
     Unknown = 0,
 
-    /// <summary>
-    ///     Windows.
-    /// </summary>
     Windows,
 
-    /// <summary>
-    ///     macOS.
-    /// </summary>
     // ReSharper disable once InconsistentNaming
     macOS,
 
-    /// <summary>
-    ///     Linux.
-    /// </summary>
     Linux,
 
-    /// <summary>
-    ///     Apple iOS.
-    /// </summary>
     // ReSharper disable once InconsistentNaming
     iOS,
 
-    /// <summary>
-    ///     Android.
-    /// </summary>
     Android
 }

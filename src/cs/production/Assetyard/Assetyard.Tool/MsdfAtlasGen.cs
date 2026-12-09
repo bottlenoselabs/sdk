@@ -3,20 +3,12 @@
 
 namespace bottlenoselabs.Assetyard;
 
-/// <summary>
-///     Finds the <see href="https://github.com/Chlumsky/msdf-atlas-gen">msdf-atlas-gen</see> command line tool, in msdf-atlas-gen/ next
-///     to Assetyard: each Assetyard package carries its platform's, like SDL_shadercross. Only looked for when there's a font to cook.
-/// </summary>
 internal static class MsdfAtlasGen
 {
     private const string PathVariable = "ASSETYARD_MSDF_ATLAS_GEN";
 
     private static readonly Lazy<string?> LazyPath = new(Find);
 
-    /// <summary>
-    ///     Gets the full path of the tool, or null, after logging why, when it isn't there. The ASSETYARD_MSDF_ATLAS_GEN environment
-    ///     variable can point to another one.
-    /// </summary>
     public static string? Path => LazyPath.Value;
 
     private static string? Find()
@@ -34,7 +26,6 @@ internal static class MsdfAtlasGen
             return null;
         }
 
-        // NuGet doesn't always keep the executable permission when it extracts a package
         if (!OperatingSystem.IsWindows())
         {
             var mode = File.GetUnixFileMode(path);

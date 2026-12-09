@@ -5,10 +5,6 @@ using System.Globalization;
 
 namespace bottlenoselabs.DnaEngine.Tests;
 
-/// <summary>
-///     What the commands do that the source generator makes of <see cref="DeveloperCommandAttribute" /> and
-///     <see cref="GameCommandAttribute" />, in this project's own classes.
-/// </summary>
 public sealed partial class GeneratedCommandTests
 {
     private enum Quality
@@ -70,7 +66,6 @@ public sealed partial class GeneratedCommandTests
     {
         var commands = Create(out var fixture);
 
-        // Its name alone shows it, and with a value sets it
         Assert.True(commands.TryRun("is-paused", out var output));
         Assert.Equal("false", output);
         Assert.True(commands.TryRun("is-paused on", out output));
@@ -84,7 +79,6 @@ public sealed partial class GeneratedCommandTests
         Assert.True(commands.TryRun("player-name \"Grace Hopper\"", out output));
         Assert.Equal("Grace Hopper", output);
 
-        // As the developer menu shows it
         var isPaused = GetVariable(commands, "is-paused");
         Assert.Equal((CommandVariableKind.Boolean, false, true), (isPaused.Kind, isPaused.IsReadOnly, isPaused.GetBoolean()));
         var shadowQuality = GetVariable(commands, "shadow-quality");
@@ -136,12 +130,9 @@ public sealed partial class GeneratedCommandTests
     [Fact]
     public void VariablesAreShownWithoutGarbage()
     {
-        // As the developer menu shows them each frame
         var commands = Create(out _);
         var buffer = new char[64];
 
-        // Once for what .NET makes the first times. Then a collection, as one can be while a game runs, which takes what .NET keeps of a
-        // type, such as an enum's names
         ShowAll(commands, buffer);
         GC.Collect();
         GC.WaitForPendingFinalizers();

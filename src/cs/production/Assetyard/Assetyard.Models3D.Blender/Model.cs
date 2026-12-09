@@ -5,16 +5,8 @@ using System.Text.Json;
 
 namespace bottlenoselabs.Assetyard.Models3D.Blender;
 
-/// <summary>
-///     A 3D model, described by a script that Assetyard runs: <c>Crate.model.cs</c> is cooked with Blender to <c>Crate.glb</c>. End the
-///     script with <see cref="Save" />.
-/// </summary>
 public sealed class Model
 {
-    /// <summary>
-    ///     The version of the JSON, also in Assetyard's model.py. Change both when a script's JSON changes in a way that the other's
-    ///     previous version can't read.
-    /// </summary>
     internal const int Format = 5;
 
     private const string OutputVariable = "ASSETYARD_MODEL_OUTPUT";
@@ -22,28 +14,12 @@ public sealed class Model
     private readonly List<ModelObject> _objects = [];
     private readonly List<Animation> _animations = [];
 
-    /// <summary>
-    ///     Gets the objects.
-    /// </summary>
     public IReadOnlyList<ModelObject> Objects => _objects;
 
-    /// <summary>
-    ///     Gets the animations.
-    /// </summary>
     public IReadOnlyList<Animation> Animations => _animations;
 
-    /// <summary>
-    ///     Gets or sets how many frames a second of animation has. Keyframes move to the nearest frame, and the .glb file has a value
-    ///     for each frame.
-    /// </summary>
     public int FramesPerSecond { get; set; } = 30;
 
-    /// <summary>
-    ///     Adds an object with a surface.
-    /// </summary>
-    /// <param name="name">The object's name, unique in the model.</param>
-    /// <param name="mesh">The mesh, which can still be changed afterwards.</param>
-    /// <param name="materials">The materials. Faces have the first one unless they say otherwise.</param>
     public MeshObject AddMesh(
         string name,
         Mesh mesh,
@@ -57,10 +33,6 @@ public sealed class Model
         return result;
     }
 
-    /// <summary>
-    ///     Adds a skeleton, which moves meshes.
-    /// </summary>
-    /// <param name="name">The object's name, unique in the model.</param>
     public SkeletonObject AddSkeleton(string name)
     {
         CheckName(name);
@@ -69,10 +41,6 @@ public sealed class Model
         return result;
     }
 
-    /// <summary>
-    ///     Adds an animation.
-    /// </summary>
-    /// <param name="name">The animation's name, unique in the model.</param>
     public Animation AddAnimation(string name)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
@@ -86,9 +54,6 @@ public sealed class Model
         return result;
     }
 
-    /// <summary>
-    ///     Gives the model to Assetyard, which cooks it. When the script is run in another way, such as in a debugger, only checks it.
-    /// </summary>
     public void Save()
     {
         var path = Environment.GetEnvironmentVariable(OutputVariable);
@@ -182,7 +147,6 @@ public sealed class Model
         }
     }
 
-    // Blender reads more kinds of images, but .glb files only have these
     private static void WriteTexture(
         Utf8JsonWriter json,
         Material material,
@@ -204,7 +168,6 @@ public sealed class Model
         return duplicate == null ? materials : throw new InvalidOperationException($"The model has several materials named {duplicate.Key}");
     }
 
-    // JSON refers to objects by name, so one of another model would silently become this model's object with that name
     private void CheckReferences()
     {
         foreach (var item in _objects)

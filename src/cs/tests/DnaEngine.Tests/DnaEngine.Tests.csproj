@@ -1,4 +1,3 @@
-<!-- Unit tests for DNA Engine's core and its source generators, from source. `dotnet test` runs them, from src/cs -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -7,20 +6,16 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- For compiling snippets with the generator; the generator's own version -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
-    <!-- Microsoft's logger factory, which games give the engine: the log file is added to it -->
     <PackageReference Include="Microsoft.Extensions.Logging" Version="11.0.0" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- A recording of input of the current version, which InputRecordingTests checks the format against -->
     <None Update="Recordings/*.dnainput" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="../../production/DnaEngine/DnaEngine/DnaEngine.csproj" />
-    <!-- As an analyzer, for this project's own [GpuVertex] structs, and as a reference, for compiling snippets with it -->
     <ProjectReference Include="../../production/DnaEngine/DnaEngine.SourceGenerators/DnaEngine.SourceGenerators.csproj" OutputItemType="Analyzer" />
   </ItemGroup>
 

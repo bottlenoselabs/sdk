@@ -5,9 +5,6 @@ using System.IO.Pipes;
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     The game's side of a test that runs it: does what the test says, instead of the usual loop. See <see cref="TestProtocol" />.
-/// </summary>
 internal sealed class TestSession : IDisposable
 {
     private const int ConnectTimeoutMilliseconds = 10_000;
@@ -19,19 +16,10 @@ internal sealed class TestSession : IDisposable
     private readonly TestInput _input = new();
     private readonly List<TestCamera> _cameras = [];
 
-    /// <summary>
-    ///     Gets where the test's mouse is, as the computer's own isn't the game's.
-    /// </summary>
     public Vector2 MousePosition => _input.MousePosition;
 
-    /// <summary>
-    ///     Gets or sets the text of the test's clipboard, so that the computer's own stays as it is.
-    /// </summary>
     public string ClipboardText { get; set; } = string.Empty;
 
-    /// <summary>
-    ///     Gets the cameras that the test connected, so that the computer's own stay off.
-    /// </summary>
     public IReadOnlyList<TestCamera> Cameras => _cameras;
 
     public TestSession(Application application, string pipeName)
@@ -40,7 +28,6 @@ internal sealed class TestSession : IDisposable
         _pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.CurrentUserOnly);
         _pipe.Connect(ConnectTimeoutMilliseconds);
         _reader = new BinaryReader(_pipe);
-        // Buffered, so an answer goes in one piece
         _writer = new BinaryWriter(new BufferedStream(_pipe));
     }
 
@@ -54,21 +41,16 @@ internal sealed class TestSession : IDisposable
 
         try
         {
-            // Closes the pipe too
             _writer.Dispose();
         }
         catch (IOException)
         {
-            // An answer that the test didn't wait for
         }
 
         _reader.Dispose();
         _pipe.Dispose();
     }
 
-    /// <summary>
-    ///     Does what the test says until the game exits, or the test closes the pipe.
-    /// </summary>
     public void Run()
     {
         try
@@ -78,7 +60,6 @@ internal sealed class TestSession : IDisposable
             while (!_application.IsExiting)
             {
                 var command = (TestCommand)_reader.ReadByte();
-                // A step runs the game's own code. If that fails, the game should crash as it would without a test
                 switch (command)
                 {
                     case TestCommand.Step:
@@ -97,14 +78,10 @@ internal sealed class TestSession : IDisposable
         }
         catch (IOException)
         {
-            // The test ended, or was stopped
             _application.Exit();
         }
     }
 
-    /// <summary>
-    ///     Moves the test's mouse, for the game. The game gets the event in the next frame.
-    /// </summary>
     public void MoveMouse(Window window, Vector2 position)
     {
         _input.MoveMouse(window, position);
@@ -150,7 +127,6 @@ internal sealed class TestSession : IDisposable
         _writer.Write(frameCount);
     }
 
-    // Each command reads all of its values before it does anything, so one that fails doesn't leave a part of itself for the next
     private void Answer(TestCommand command)
     {
         try
@@ -214,7 +190,6 @@ internal sealed class TestSession : IDisposable
 
     private void DoInput(TestCommand command)
     {
-        // A window, or a device such as a joystick or a camera
         var id = _reader.ReadInt32();
         switch (command)
         {
@@ -296,7 +271,6 @@ internal sealed class TestSession : IDisposable
                 GetCamera(id).AddFrame(frameWidth, frameHeight, pixels);
                 break;
             default:
-                // Both have the same version, so this is a mistake in one of them
                 throw new NotSupportedException($"The test sent an unknown command: {command}.");
         }
     }
@@ -331,8 +305,6 @@ internal sealed class TestSession : IDisposable
         _writer.Write(pixels);
     }
 
-    // Not logged, as it's not typed by someone, and so that a test can measure the garbage of frames with commands: without arguments,
-    // there's no array either
     private void RunCommand()
     {
         var name = _reader.ReadString();
@@ -359,7 +331,6 @@ internal sealed class TestSession : IDisposable
 
     private static Window GetWindow(int id)
     {
-        // SDL's IDs go up, so the lowest is the first window
         if (id == 0 && Application.WindowsById.Count > 0)
         {
             id = Application.WindowsById.Keys.Min();

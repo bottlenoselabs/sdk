@@ -6,9 +6,6 @@ using Microsoft.CodeAnalysis;
 
 namespace bottlenoselabs.DnaEngine.SourceGenerators;
 
-/// <summary>
-///     The diagnostics of DNA Engine's source generators.
-/// </summary>
 internal static class Diagnostics
 {
     private const string Category = "bottlenoselabs.DnaEngine";

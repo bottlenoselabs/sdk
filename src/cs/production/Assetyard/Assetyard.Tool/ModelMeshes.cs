@@ -6,39 +6,18 @@ using System.Text.Json.Nodes;
 
 namespace bottlenoselabs.Assetyard;
 
-/// <summary>
-///     Optimizes the meshes of a cooked model, a .glb file (binary glTF), with meshoptimizer. Each primitive of triangles, see
-///     <see cref="MeshPrimitive" />, has its vertices merged and ordered for the GPU, and levels of detail, in the extension
-///     <see cref="LevelsOfDetailExtension" />. Then the data of every accessor, animations' too, is compressed with the extension
-///     KHR_meshopt_compression, and normals and tangents become integers, with KHR_mesh_quantization, so a loader needs those
-///     extensions. Images stay as they are. Runs after <see cref="ModelTextures" />, which moves buffer views.
-/// </summary>
 internal static class ModelMeshes
 {
-    /// <summary>
-    ///     The extension of primitives that have levels of detail: <c>{"levels": [{"indices": accessor, "error": distance}, ...]}</c>,
-    ///     from the finest to the coarsest. The error is how far the level's triangles are from the primitive's, at most, in the units of
-    ///     the mesh. Each level uses the primitive's vertices. The primitive is level 0, so a loader without the extension can ignore it.
-    /// </summary>
     public const string LevelsOfDetailExtension = "DNAENGINE_lod";
 
-    /// <summary>
-    ///     The extension that compresses buffer views.
-    /// </summary>
     public const string CompressionExtension = "KHR_meshopt_compression";
 
-    /// <summary>
-    ///     The extension that allows integers for normals and tangents.
-    /// </summary>
     public const string QuantizationExtension = "KHR_mesh_quantization";
 
-    // A primitive's mode that's a list of triangles; also glTF's default
     private const int TrianglesMode = 4;
 
-    // The extensions with buffer views that only they know of, which can't be moved, or that compress meshes themselves
     private static readonly string[] OwnBufferViewExtensions = ["KHR_draco_mesh_compression", "EXT_meshopt_compression", CompressionExtension];
 
-    // What an accessor is used for, which says how to compress it, when it isn't an attribute of a primitive that's optimized
     private enum AccessorUse
     {
         Other,
@@ -49,13 +28,6 @@ internal static class ModelMeshes
         Vectors
     }
 
-    /// <summary>
-    ///     Optimizes the meshes of a model.
-    /// </summary>
-    /// <param name="glb">The model.</param>
-    /// <param name="warnings">Where to add what could be better, each line indented by two spaces.</param>
-    /// <param name="error">Why it failed, each line indented by two spaces; or null.</param>
-    /// <returns>The model with its meshes optimized; the same when it has none; or null when it failed.</returns>
     public static byte[]? Optimize(
         byte[] glb,
         List<string> warnings,
@@ -90,7 +62,6 @@ internal static class ModelMeshes
             return glb;
         }
 
-        // Such as a model that's optimized already, whose compressed data has a buffer of its own
         if (OwnBufferViewExtensions.FirstOrDefault(extension => Glb.UsesExtension(root, extension)) is { } otherExtension)
         {
             warnings.Add($"  Its meshes aren't optimized: it uses {otherExtension}");
@@ -114,11 +85,9 @@ internal static class ModelMeshes
         var references = CountReferences(root, accessorCount);
         var primitives = FindPrimitives(root, accessors, bufferViews, binary, references);
 
-        // The JSON was read above: it can't be read from several threads at once
         var optimized = new OptimizedPrimitive[primitives.Count];
         Parallel.For(0, primitives.Count, i => optimized[i] = primitives[i].Primitive.Optimize());
 
-        // By accessor: the primitives' first, then the rest. Accessors keep their indices, so what points to them still does
         var encoded = new List<EncodedAccessor?>(new EncodedAccessor?[accessorCount]);
         var isQuantized = false;
         var hasLevels = false;
@@ -152,7 +121,6 @@ internal static class ModelMeshes
         var uses = GetUses(root, accessorCount);
         for (var i = 0; i < accessorCount; i++)
         {
-            // Without a buffer view, all its elements are zeros, which take no bytes already
             if (encoded[i] == null && accessors[i] is JsonObject accessor && (accessor["bufferView"] != null || accessor["sparse"] != null))
             {
                 encoded[i] = EncodeOther(accessor, uses[i], bufferViews, binary);
@@ -164,7 +132,6 @@ internal static class ModelMeshes
         buffers[0]!["byteLength"] = newBinary.Length;
         if (fallbackLength > 0)
         {
-            // Where the compressed buffer views would be decompressed to: it has no bytes, so a loader needs the extension
             buffers.Add(new JsonObject
             {
                 ["byteLength"] = fallbackLength,
@@ -186,7 +153,6 @@ internal static class ModelMeshes
         return Glb.Write(root, newBinary);
     }
 
-    // How many times each accessor is pointed to, by what Assetyard knows of
     private static int[] CountReferences(JsonObject root, int accessorCount)
     {
         var references = new int[accessorCount];
@@ -228,7 +194,6 @@ internal static class ModelMeshes
         }
     }
 
-    // The primitives of triangles that can be optimized: those whose accessors are their own and fit together. Others are only compressed
     private static List<(JsonObject Node, MeshPrimitive Primitive)> FindPrimitives(
         JsonObject root,
         JsonArray accessors,
@@ -283,8 +248,6 @@ internal static class ModelMeshes
         return primitives;
     }
 
-    // Whether the primitive is what glTF says it should be: its positions are numbers, and its attributes and triangles fit together.
-    // When not, it's only compressed, as it is
     private static bool CanOptimize(
         List<VertexStream> streams,
         uint[] indices,
@@ -298,8 +261,6 @@ internal static class ModelMeshes
         return hasPositions && hasVertices && hasTriangles;
     }
 
-    // What each accessor is used for, when it isn't an attribute of a primitive that's optimized. An accessor used for two things is
-    // compressed as it is
     private static AccessorUse[] GetUses(JsonObject root, int accessorCount)
     {
         var uses = new AccessorUse?[accessorCount];
@@ -323,7 +284,6 @@ internal static class ModelMeshes
                     continue;
                 }
 
-                // A cubic spline's tangents aren't unit quaternions, which the filter of rotations needs
                 var interpolation = samplers[samplerIndex]!["interpolation"]?.GetValue<string>() ?? "LINEAR";
                 Use(output, channel["target"]?["path"]?.GetValue<string>() switch
                 {
@@ -345,8 +305,6 @@ internal static class ModelMeshes
         }
     }
 
-    // An accessor that isn't an attribute of a primitive that's optimized: rotations and other vectors of animations with filters, and
-    // the rest as it is
     private static EncodedAccessor EncodeOther(
         JsonObject accessor,
         AccessorUse use,
@@ -420,9 +378,6 @@ internal static class ModelMeshes
         extensions[LevelsOfDetailExtension] = new JsonObject { ["levels"] = levels };
     }
 
-    // The binary chunk again, with a buffer view for each image and each accessor, each at a multiple of 4 bytes: the images as they
-    // are, and the accessors compressed. A compressed view also points to the fallback buffer, buffer 1, which has no bytes, where a
-    // loader decompresses it to. Returns the binary chunk and the length of the fallback buffer
     private static (byte[] Binary, int FallbackLength) WriteBufferViews(
         JsonObject root,
         JsonArray bufferViews,
@@ -554,7 +509,6 @@ internal static class ModelMeshes
         }
     }
 
-    // Writes bytes at the next multiple of 4, and returns where
     private static int Append(MemoryStream stream, ReadOnlySpan<byte> bytes)
     {
         while (stream.Length % 4 != 0)
@@ -578,7 +532,6 @@ internal static class ModelMeshes
         }
     }
 
-    // A primitive's accessors: its attributes, its morph targets' (Target from 0), and its indices (Semantic null)
     private static IEnumerable<(int Accessor, int Target, string? Semantic)> GetPrimitiveAccessors(JsonObject primitive)
     {
         foreach (var (semantic, accessor) in primitive["attributes"] as JsonObject ?? [])

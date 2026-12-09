@@ -3,21 +3,10 @@
 
 namespace bottlenoselabs.Assetyard;
 
-/// <summary>
-///     Cooks assets from Assets/Raw into Assets/Cooked: shaders with <see cref="ShaderCooker" />, models with
-///     <see cref="ModelCooker" />, fonts with <see cref="FontCooker" />, images with settings with <see cref="TextureCooker" />, and every
-///     other file copied as it is, so Assets/Cooked always has everything the game loads.
-/// </summary>
 internal static class Cooker
 {
-    /// <summary>
-    ///     Cooked files are written with this extension, then renamed, so a running game never reads a half-written file.
-    /// </summary>
     public const string TemporaryExtension = ".assetyard-tmp";
 
-    /// <summary>
-    ///     Cooks every asset of <paramref name="projects" />, and returns whether they all cooked.
-    /// </summary>
     public static bool CookAll(IReadOnlyList<AssetProject> projects, ShaderCross shaderCross)
     {
         var cookedCount = 0;
@@ -27,7 +16,6 @@ internal static class Cooker
             var rawFiles = Directory.EnumerateFiles(project.RawPath, "*", SearchOption.AllDirectories)
                 .Where(path => !IsInHiddenFolder(project, path))
                 .ToList();
-            // Each shader runs SDL_shadercross for each stage and format; several at once keep the computer busy
             Parallel.ForEach(rawFiles, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, rawPath =>
             {
                 var result = Cook(project, rawPath, shaderCross);
@@ -52,9 +40,6 @@ internal static class Cooker
         return false;
     }
 
-    /// <summary>
-    ///     Cooks every HLSL shader of <paramref name="project" />, after an include they may use changed.
-    /// </summary>
     public static void CookShaders(AssetProject project, ShaderCross shaderCross)
     {
         var shaders = Directory.EnumerateFiles(project.RawPath, "*", SearchOption.AllDirectories)
@@ -63,9 +48,6 @@ internal static class Cooker
             ShaderCooker.Cook(project, shader, shaderCross));
     }
 
-    /// <summary>
-    ///     Cooks every model script of <paramref name="project" />, after C# they may include changed.
-    /// </summary>
     public static void CookModelScripts(AssetProject project)
     {
         var scripts = Directory.EnumerateFiles(project.RawPath, "*", SearchOption.AllDirectories)
@@ -74,10 +56,6 @@ internal static class Cooker
             ModelCooker.Cook(project, script));
     }
 
-    /// <summary>
-    ///     Cooks one raw file. Returns true when it cooked, false when it failed, and null when there was nothing to do: an
-    ///     include, a font's or image's settings, a hidden or leftover file, or a cooked file that's already up to date.
-    /// </summary>
     public static bool? Cook(
         AssetProject project,
         string rawPath,
@@ -113,14 +91,10 @@ internal static class Cooker
             return TextureCooker.Cook(project, rawPath);
         }
 
-        // An image whose settings were deleted is copied again, in place of its texture
         var isTextureDeleted = TextureCooker.DeleteTexture(project, rawPath);
         return Copy(project, rawPath) || isTextureDeleted ? true : null;
     }
 
-    /// <summary>
-    ///     Deletes what a raw file or folder was cooked into, after it was deleted or renamed.
-    /// </summary>
     public static void DeleteCooked(AssetProject project, string rawPath)
     {
         if (AssetProject.IsHidden(rawPath))
@@ -165,8 +139,6 @@ internal static class Cooker
         }
     }
 
-    // Files with no cooker yet, such as images and sounds, are copied as they are. Skipped when the cooked copy has the same size
-    // and time as the raw file, so starting assetyard watch doesn't make a running game reload every one
     private static bool Copy(AssetProject project, string rawPath)
     {
         var cookedPath = project.GetCookedPath(rawPath);

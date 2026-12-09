@@ -3,25 +3,13 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     A ball of a <see cref="Joystick" /> was turned.
-/// </summary>
 [PublicAPI]
 public readonly record struct JoystickBallEvent
 {
-    /// <summary>
-    ///     The joystick.
-    /// </summary>
     public readonly Joystick Joystick;
 
-    /// <summary>
-    ///     The ball's index.
-    /// </summary>
     public readonly int Ball;
 
-    /// <summary>
-    ///     How far it was turned.
-    /// </summary>
     public readonly Vector2 PositionDelta;
 
     internal JoystickBallEvent(

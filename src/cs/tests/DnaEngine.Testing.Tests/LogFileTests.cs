@@ -5,9 +5,6 @@ using System.Globalization;
 
 namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
-/// <summary>
-///     The file that a game writes what it logs to, with what it runs on and the exception that ends it.
-/// </summary>
 public sealed class LogFileTests : IDisposable
 {
     private readonly string _directory = Path.Combine(Path.GetTempPath(), $"dnaengine-logs-{Guid.NewGuid():N}");
@@ -39,13 +36,11 @@ public sealed class LogFileTests : IDisposable
         Assert.StartsWith("Application: DnaEngine.Testing.Tests.Game ", lines[0], StringComparison.Ordinal);
         Assert.Contains(lines, static line => line.StartsWith("Operating system: ", StringComparison.Ordinal));
 
-        // After the header, each with the time since the game started
         Assert.Single(lines, static line => IsMessage(line, @"info DnaEngine: SDL \d+\.\d+\.\d+, with the video driver "".+"""));
         Assert.Contains(lines, static line => IsMessage(line, @"info DnaEngine: Display 1: .*\d+ by \d+ at [\d.]+ Hz"));
         Assert.Single(lines, static line => IsMessage(line, @"info DnaEngine: 2D renderer: "".+"""));
         Assert.Single(lines, static line => IsMessage(line, @"warn bottlenoselabs\.DnaEngine\.Application: A message that's Warning\."));
 
-        // Not what's less severe than Information. SDL's own warnings are there too, such as one on Windows about debugging
         Assert.DoesNotContain(lines, static line => line.Contains("A message that's Debug.", StringComparison.Ordinal));
         Assert.True(IsMessage(lines[^1], @"info DnaEngine: The application exited\."), lines[^1]);
     }
@@ -58,10 +53,8 @@ public sealed class LogFileTests : IDisposable
         game.SendCommand("throw");
         var exception = Assert.Throws<InvalidOperationException>(() => game.Step());
 
-        // The test game's own, after the engine wrote the exception
         Assert.Contains("exit code 70", exception.Message, StringComparison.Ordinal);
 
-        // Of the frame that threw, with where
         var lines = File.ReadAllLines(path);
         var index = Array.FindIndex(lines, static line => IsMessage(line, @"crit DnaEngine: Unhandled exception\. The application ends\."));
         Assert.True(index >= 0, string.Join('\n', lines));
@@ -83,12 +76,10 @@ public sealed class LogFileTests : IDisposable
     [Fact]
     public void FramesMakeNoGarbageWithALogFile()
     {
-        // As a player runs a game: with its log file, here with a message in each frame
         using var game = Start("renderer");
         var path = game.SendCommand("log-file");
         game.SendCommand("log-each-frame");
 
-        // With .NET's own once, such as for what it compiles while the game runs: that's over at some point, and garbage of each frame isn't
         var sizes = new List<long>();
         do
         {
@@ -98,7 +89,6 @@ public sealed class LogFileTests : IDisposable
         }
         while (sizes[^1] >= 100 && sizes.Count < 60);
 
-        // Less than a byte a frame: what's left is of the commands that ask for it
         Assert.True(sizes[^1] < 100, $"Bytes for each 100 frames: {string.Join(", ", sizes)}");
         Assert.True(ReadLines(path).Count(static line => line.EndsWith(" info bottlenoselabs.DnaEngine.Application: A message of a frame.", StringComparison.Ordinal)) >= 100 * sizes.Count);
     }
@@ -106,12 +96,10 @@ public sealed class LogFileTests : IDisposable
     [Fact]
     public void AGameThatATestRunsHasNoLogFileUnlessItAsks()
     {
-        // The folder of whoever runs the tests is left alone
         using var game = Games.StartTestGame();
         Assert.Equal("none", game.SendCommand("log-file"));
     }
 
-    // While the game runs
     private static string[] ReadLines(string path)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);

@@ -7,9 +7,6 @@ using bottlenoselabs.DnaEngine.ImGui;
 
 namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
-/// <summary>
-///     The shader that draws ImGui, on the CPU.
-/// </summary>
 public sealed class ImGuiShaderTests
 {
     [Theory]
@@ -22,7 +19,6 @@ public sealed class ImGuiShaderTests
         float expectedX,
         float expectedY)
     {
-        // As ImGuiRenderer makes them, for a window of 800 by 600
         var uniforms = new ImGuiVertexUniforms(new Vector2(2) / new Vector2(800, 600), -Vector2.One);
         var shader = new ImGuiShader(uniforms, default, new Texture2D(1, 1, [Vector4.One]));
 
@@ -43,7 +39,6 @@ public sealed class ImGuiShaderTests
         Assert.Equal(linear, Draw(linear, isLinear: 0));
     }
 
-    // Half see-through, which isn't a color, so it stays
     private static float Draw(float gray, uint isLinear)
     {
         var texture = new Texture2D(1, 1, [new Vector4(gray, gray, gray, 0.5f)]);

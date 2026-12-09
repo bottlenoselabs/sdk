@@ -1,6 +1,5 @@
 <Project>
 
-  <!-- Checks that the packed SDK set what it promises; any failed check fails the build -->
   <Target Name="VerifyBottlenoseLabsSdk" AfterTargets="Build">
 
     <PropertyGroup>
@@ -12,7 +11,6 @@
       <_PlatformCount Condition=" '$(IsLinux)' == 'true' ">$([MSBuild]::Add($(_PlatformCount), 1))</_PlatformCount>
       <_PlatformCount Condition=" '$(IsFreeBSD)' == 'true' ">$([MSBuild]::Add($(_PlatformCount), 1))</_PlatformCount>
       <_DefineConstants>;$(DefineConstants);</_DefineConstants>
-      <!-- Each consumer project is named after the SDK it uses -->
       <_ExpectedSdkName Condition=" '$(MSBuildProjectName)' == 'Library' ">bottlenoselabs.Sdk.Library</_ExpectedSdkName>
       <_ExpectedSdkName Condition=" '$(MSBuildProjectName)' == 'Tool' ">bottlenoselabs.Sdk.Tool</_ExpectedSdkName>
       <_ExpectedSdkName Condition=" '$(MSBuildProjectName)' == 'Tests' ">bottlenoselabs.Sdk.Tests</_ExpectedSdkName>
@@ -33,13 +31,10 @@
       <_MudBlazorPackageReference Include="@(PackageReference)" Condition=" '%(Identity)' == 'MudBlazor' " />
     </ItemGroup>
 
-    <!-- Which SDK -->
     <Error Condition=" '$(BottlenoseLabsSdkName)' != '$(_ExpectedSdkName)' " Text="BottlenoseLabsSdkName is '$(BottlenoseLabsSdkName)', expected '$(_ExpectedSdkName)'." />
 
-    <!-- Git repository root -->
     <Error Condition=" '$(_ActualGitRepositoryPath)' != '$(_ExpectedGitRepositoryPath)' " Text="GitRepositoryPath is '$(GitRepositoryPath)', expected '$(_ExpectedGitRepositoryPath)'." />
 
-    <!-- Platform: exactly one operating system, and only its constant -->
     <Error Condition=" '$(_PlatformCount)' != '1' " Text="Expected exactly one of IsWindows, IsMacOS, IsLinux, IsFreeBSD to be true; $(_PlatformCount) are." />
     <Error Condition=" '$(IsWindows)' == 'true' AND !$(_DefineConstants.Contains(';WINDOWS;')) " Text="DefineConstants '$(DefineConstants)' is missing WINDOWS." />
     <Error Condition=" '$(IsMacOS)' == 'true' AND !$(_DefineConstants.Contains(';MACOS;')) " Text="DefineConstants '$(DefineConstants)' is missing MACOS." />
@@ -47,12 +42,9 @@
     <Error Condition=" '$(IsFreeBSD)' != 'true' AND $(_DefineConstants.Contains(';FREEBSD;')) " Text="DefineConstants '$(DefineConstants)' has FREEBSD, but this is not FreeBSD." />
     <Error Condition=" '$(IsLinux)' != 'true' AND $(_DefineConstants.Contains(';LINUX;')) " Text="DefineConstants '$(DefineConstants)' has LINUX, but this is not Linux." />
 
-    <!-- Code coverage: excluded only when IsEnabledCodeCoverage is false -->
     <Error Condition=" '$(IsEnabledCodeCoverage)' == 'false' AND '@(_ExcludeFromCodeCoverage)' == '' " Text="IsEnabledCodeCoverage is false, but the assembly is not excluded from code coverage." />
     <Error Condition=" '$(IsEnabledCodeCoverage)' != 'false' AND '@(_ExcludeFromCodeCoverage)' != '' " Text="IsEnabledCodeCoverage is not false, but the assembly is excluded from code coverage." />
 
-    <!-- Compilation: NativeAOT for Release executables only, except WebAssembly apps, which publishing trims, and tests; AOT analyzers always, except for
-         those two -->
     <Error Condition=" '$(Configuration)' == 'Release' AND '$(_IsNativeConsumer)' == 'true' AND '$(PublishAot)' != 'true' " Text="PublishAot is '$(PublishAot)' in Release, expected 'true'." />
     <Error Condition=" '$(_IsWebAssemblyConsumer)' == 'true' AND '$(PublishAot)' == 'true' " Text="PublishAot is 'true' for a WebAssembly app, which can't use NativeAOT." />
     <Error Condition=" '$(_IsWebAssemblyConsumer)' == 'true' AND '$(PublishTrimmed)' != 'true' " Text="PublishTrimmed is '$(PublishTrimmed)' for a WebAssembly app, expected 'true'." />
@@ -61,8 +53,6 @@
     <Error Condition=" '$(_IsWebAssemblyConsumer)' != 'true' AND '$(BottlenoseLabsSdkName)' != 'bottlenoselabs.Sdk.Tests' AND '$(EnableAotAnalyzer)' != 'true' " Text="EnableAotAnalyzer is '$(EnableAotAnalyzer)', expected 'true'." />
     <Error Condition=" '$(TieredCompilation)' == 'false' " Text="TieredCompilation is 'false'; the runtime default is expected." />
 
-    <!-- Project defaults -->
-    <!-- No Bottlenose Labs identity on other people's projects -->
     <Error Condition=" $(Company.ToLowerInvariant().Contains('bottlenose')) " Text="Company is '$(Company)'; the SDK must not set it." />
     <Error Condition=" $(Authors.ToLowerInvariant().Contains('bottlenose')) " Text="Authors is '$(Authors)'; the SDK must not set it." />
     <Error Condition=" $(Copyright.ToLowerInvariant().Contains('bottlenose')) " Text="Copyright is '$(Copyright)'; the SDK must not set it." />
@@ -73,7 +63,6 @@
     <Error Condition=" '$(CI)' == 'true' AND '$(TreatWarningsAsErrors)' != 'true' " Text="TreatWarningsAsErrors is '$(TreatWarningsAsErrors)' in CI, expected 'true'." />
     <Error Condition=" '$(CI)' == '' AND '$(TreatWarningsAsErrors)' != 'false' " Text="TreatWarningsAsErrors is '$(TreatWarningsAsErrors)' outside CI, expected 'false'." />
 
-    <!-- Library, tool and tests: what kind of project it is, without the project saying so -->
     <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.Library' AND '$(OutputType)' != 'Library' " Text="Library OutputType is '$(OutputType)', expected 'Library'." />
     <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.Library' AND '$(IsAotCompatible)' != 'true' " Text="Library IsAotCompatible is '$(IsAotCompatible)', expected 'true'." />
     <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.Tool' AND '$(OutputType)' != 'Exe' " Text="Tool OutputType is '$(OutputType)', expected 'Exe'." />
@@ -82,15 +71,12 @@
     <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.Tests' AND '@(_XunitPackageReference->'%(Version)')' != '$(XunitPackageVersion)' " Text="Tests reference xunit.v3 '@(_XunitPackageReference->'%(Version)')', expected '$(XunitPackageVersion)'." />
     <Error Condition=" '$(BottlenoseLabsSdkName)' != 'bottlenoselabs.Sdk.Tests' AND '@(_XunitPackageReference)' != '' " Text="xunit.v3 is referenced outside bottlenoselabs.Sdk.Tests." />
 
-    <!-- Web API: wraps Microsoft.NET.Sdk.Web -->
     <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.WebApi' AND '$(UsingMicrosoftNETSdkWeb)' != 'true' " Text="bottlenoselabs.Sdk.WebApi does not wrap Microsoft.NET.Sdk.Web." />
 
-    <!-- Web app: wraps Microsoft.NET.Sdk.BlazorWebAssembly, and only web apps get MudBlazor -->
     <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.WebApp' AND '$(UsingMicrosoftNETSdkBlazorWebAssembly)' != 'true' " Text="bottlenoselabs.Sdk.WebApp does not wrap Microsoft.NET.Sdk.BlazorWebAssembly." />
     <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.WebApp' AND '@(_MudBlazorPackageReference->'%(Version)')' != '$(MudBlazorPackageVersion)' " Text="Web app references MudBlazor '@(_MudBlazorPackageReference->'%(Version)')', expected '$(MudBlazorPackageVersion)'." />
     <Error Condition=" '$(BottlenoseLabsSdkName)' != 'bottlenoselabs.Sdk.WebApp' AND '@(_MudBlazorPackageReference)' != '' " Text="MudBlazor is referenced outside bottlenoselabs.Sdk.WebApp." />
 
-    <!-- Game: defaults with an empty project file, and assets next to the executable -->
     <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.GameApp' AND '$(TargetFramework)' != 'net$(BundledNETCoreAppTargetFrameworkVersion)' " Text="Game TargetFramework is '$(TargetFramework)', expected 'net$(BundledNETCoreAppTargetFrameworkVersion)'." />
     <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.GameApp' AND '$(Configuration)' == 'Release' AND '$(OutputType)' != 'WinExe' " Text="Game OutputType is '$(OutputType)' in Release, expected 'WinExe'." />
     <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.GameApp' AND '$(Configuration)' != 'Release' AND '$(OutputType)' != 'Exe' " Text="Game OutputType is '$(OutputType)' in $(Configuration), expected 'Exe'." />
@@ -101,7 +87,6 @@
     <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.GameApp' AND '$(CopyOutputSymbolsToPublishDirectory)' != 'false' " Text="Game CopyOutputSymbolsToPublishDirectory is '$(CopyOutputSymbolsToPublishDirectory)', expected 'false'." />
     <Error Condition=" '$(BottlenoseLabsSdkName)' != 'bottlenoselabs.Sdk.GameApp' AND '@(_DisableRuntimeMarshalling)' != '' " Text="Runtime marshalling is disabled outside bottlenoselabs.Sdk.GameApp." />
 
-    <!-- The engine, which brings SDL, and its editor: every game, with the SDK's own version, and otherwise only the project that asks for it -->
     <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.GameApp' AND '@(_DnaEnginePackageReference->'%(Version)')' != '$(BottlenoseLabsSdkVersion)' " Text="Game references bottlenoselabs.DnaEngine '@(_DnaEnginePackageReference->'%(Version)')', expected the SDK's version '$(BottlenoseLabsSdkVersion)'." />
     <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.GameApp' AND '@(_DnaEngineEditorPackageReference->'%(Version)')' != '$(BottlenoseLabsSdkVersion)' " Text="Game references bottlenoselabs.DnaEngine.Editor '@(_DnaEngineEditorPackageReference->'%(Version)')', expected the SDK's version '$(BottlenoseLabsSdkVersion)'." />
     <Error Condition=" '$(BottlenoseLabsSdkVersion)' == '' " Text="BottlenoseLabsSdkVersion is empty; the packed SDK should set it." />

@@ -5,14 +5,10 @@ using System.Numerics;
 
 namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
-/// <summary>
-///     The examples of SDL's GPU API: each draws what it should, also after its keys are pressed.
-/// </summary>
 public sealed class GpuExamplesTests
 {
     private static readonly Rgba8U Black = Rgba8U.Black;
 
-    // Positions in a window of 640 by 480
     private static readonly (int X, int Y) Center = (320, 240);
 
     [Fact]
@@ -49,7 +45,6 @@ public sealed class GpuExamplesTests
         AssertColor(Black, screenshot, (300, 300));
         AssertNotBlack(screenshot, (340, 300));
 
-        // Only the lines, which are at the edges
         game.Press(KeyboardKey.Down);
         game.Press(KeyboardKey.Right);
         game.Press(KeyboardKey.Left);
@@ -68,7 +63,6 @@ public sealed class GpuExamplesTests
     [Fact]
     public void CullMode()
     {
-        // In each mode, whether the counter-clockwise and the clockwise triangle are there
         (bool IsLeftDrawn, bool IsRightDrawn)[] modes = [(true, true), (false, true), (true, false), (true, true), (true, false), (false, true)];
         using var game = Start("CullMode");
         foreach (var (isLeftDrawn, isRightDrawn) in modes)
@@ -79,7 +73,6 @@ public sealed class GpuExamplesTests
             game.Press(KeyboardKey.Right);
         }
 
-        // Back from the first to the last
         game.Press(KeyboardKey.Left);
         Assert.True(IsBlack(game.TakeScreenshot(), (160, 240)));
     }
@@ -90,7 +83,6 @@ public sealed class GpuExamplesTests
         using var game = Start("BasicStencil");
         var screenshot = game.TakeScreenshot();
 
-        // The large triangle's colors, but not where the small one is
         AssertColor(Black, screenshot, Center);
         AssertColor(new Rgba8U(16, 16, 223, 255), screenshot, (320, 60));
         AssertColor(new Rgba8U(112, 112, 32, 255), screenshot, (320, 420));
@@ -110,12 +102,10 @@ public sealed class GpuExamplesTests
             }
         }
 
-        // The third triangle, which is white
         game.Press(KeyboardKey.Left);
         game.Press(KeyboardKey.Right);
         AssertColor(Rgba8U.White, game.TakeScreenshot(), (80, 60));
 
-        // Without indices there's only the vertex offset: the second one
         game.Press(KeyboardKey.Up);
         AssertColor(new Rgba8U(64, 201, 128, 255), game.TakeScreenshot(), (80, 60));
     }
@@ -167,7 +157,6 @@ public sealed class GpuExamplesTests
         using var game = Start("ComputeUniforms");
         game.Step(59);
 
-        // After a second, as Start steps once
         var time = (float)(game.FrameTime * 60).TotalSeconds;
         var screenshot = game.TakeScreenshot();
         foreach (var (x, y) in ((int, int)[])[(0, 0), (639, 0), (0, 479), Center])
@@ -188,7 +177,6 @@ public sealed class GpuExamplesTests
     [Fact]
     public void ToneMapping()
     {
-        // At two positions in the photo, with each way of tone mapping. They're calculated from the C version's shaders
         (string Name, Rgba8U Wall, Rgba8U Window)[] toneMaps =
         [
             ("Reinhard", new Rgba8U(163, 142, 88, 255), new Rgba8U(182, 153, 97, 255)),
@@ -201,7 +189,6 @@ public sealed class GpuExamplesTests
         {
             foreach (var (name, wall, window) in toneMaps)
             {
-                // A screenshot of a window with HDR is converted to the usual colors. If the screen has no HDR, the window stays as it was
                 var title = game.GetWindows()[0].Title;
                 Assert.StartsWith($"(13) ToneMapping: {composition}", title, StringComparison.Ordinal);
                 Assert.Contains($" {name} (", title, StringComparison.Ordinal);
@@ -215,13 +202,11 @@ public sealed class GpuExamplesTests
             game.Press(KeyboardKey.Right);
         }
 
-        // Up and Left go back, from the first to the last
         game.Press(KeyboardKey.Up);
         game.Press(KeyboardKey.Left);
         Assert.Contains(" ACES (", game.GetWindows()[0].Title, StringComparison.Ordinal);
         Assert.Contains("HDR10ST2084", game.GetWindows()[0].Title, StringComparison.Ordinal);
 
-        // The other examples have their size and colors again, also when the window was HDR
         game.Press(KeyboardKey.Number2);
         var next = game.TakeScreenshot();
         Assert.Equal((640, 480), (next.Width, next.Height));
@@ -238,7 +223,6 @@ public sealed class GpuExamplesTests
         AssertColor(Black, first, (310, 255));
         AssertColor(Black, first, (30, 255));
 
-        // Each is the average of 5 pixels, which are green or black: 5 of them are green, then 2, and then 1
         game.Press(KeyboardKey.Right);
         var mixed = game.TakeScreenshot();
         AssertColor(new Rgba8U(153, 229, 80, 255), mixed, (170, 225));
@@ -254,7 +238,6 @@ public sealed class GpuExamplesTests
         using var game = Start("TextureTypeTest");
         var first = game.TakeScreenshot();
 
-        // Four images and their smaller versions, and the copy of both
         for (var left = 0; left <= 256; left += 256)
         {
             AssertColor(new Rgba8U(242, 101, 34, 255), first, (left + 20, 20));
@@ -302,7 +285,6 @@ public sealed class GpuExamplesTests
                 supportedCount++;
                 Assert.Contains("downloads are the same", title, StringComparison.Ordinal);
 
-                // The color around the animal. BC4 only has red, and BC5 only has red and green
                 var background = path switch
                 {
                     "bcn/BC4.dds" => Rgba8U.Red,
@@ -320,7 +302,6 @@ public sealed class GpuExamplesTests
 
         Assert.Equal(firstTitle, game.GetWindows()[0].Title);
 
-        // Every GPU has all of one kind
         Assert.InRange(supportedCount, 12, 26);
     }
 
@@ -330,12 +311,10 @@ public sealed class GpuExamplesTests
         using var game = Start("DrawIndirect");
         var screenshot = game.TakeScreenshot();
 
-        // The square
         AssertColor(new Rgba8U(247, 215, 223, 255), screenshot, (20, 60));
         AssertColor(new Rgba8U(127, 111, 239, 255), screenshot, (320, 30));
         AssertColor(new Rgba8U(8, 24, 223, 255), screenshot, (620, 60));
 
-        // The triangles on the left and the right, which are mirrored
         AssertColor(new Rgba8U(191, 32, 32, 255), screenshot, (160, 120));
         AssertColor(new Rgba8U(42, 170, 43, 255), screenshot, (80, 400));
         AssertColor(new Rgba8U(42, 42, 171, 255), screenshot, (240, 400));
@@ -355,7 +334,6 @@ public sealed class GpuExamplesTests
         AssertColor(Black, screenshot, (150, 127));
         Assert.Equal(0, screenshot.Crop(0, 0, 320, 240).CountDifferentPixels(screenshot.Crop(320, 0, 320, 240)));
 
-        // Each of the 8 by 8 pixels below is the average of 2 by 2 in the image
         for (var row = 0; row < 8; row++)
         {
             for (var column = 0; column < 8; column++)
@@ -379,7 +357,6 @@ public sealed class GpuExamplesTests
         using var game = Start("CopyConsistency");
         var screenshot = game.TakeScreenshot();
 
-        // The second image has the opposite colors of the first one. Both have the same see-through corners
         AssertColor(new Rgba8U(153, 229, 80, 255), screenshot, (170, 225));
         AssertColor(Black, screenshot, (150, 255));
         AssertColor(Black, screenshot, (10, 15));
@@ -402,7 +379,6 @@ public sealed class GpuExamplesTests
             AssertColor(new Rgba8U(32, 32, 191, 255), screenshot, Center);
             AssertColor(Rgba8U.White, screenshot, (40, 60));
 
-            // The top of the triangle covers none of the one sample, and some of the others
             var top = title switch
             {
                 "(20) TriangleMSAA: samples per pixel: 1 (Left and Right)" => Rgba8U.White,
@@ -415,7 +391,6 @@ public sealed class GpuExamplesTests
         }
         while (game.GetWindows()[0].Title != titles[0]);
 
-        // Every GPU can do 4
         Assert.Contains("(20) TriangleMSAA: samples per pixel: 4 (Left and Right)", titles);
         Assert.Equal(0, first.CountDifferentPixels(game.TakeScreenshot()));
         game.Press(KeyboardKey.Left);
@@ -435,7 +410,6 @@ public sealed class GpuExamplesTests
         Assert.Equal((1280, 720), (screenshot.Width, screenshot.Height));
         AssertTriangle(screenshot, 0, 0, 1280, 720);
 
-        // The other examples have the first size again
         game.Press(KeyboardKey.Number2);
         screenshot = game.TakeScreenshot();
         Assert.Equal((640, 480), (screenshot.Width, screenshot.Height));
@@ -447,7 +421,6 @@ public sealed class GpuExamplesTests
         using var game = Start("BlitMirror");
         var screenshot = game.TakeScreenshot();
 
-        // The image has 16 by 16 pixels. The ravioli's nose is one black pixel next to its center, with its skin around it
         (int X, int Y)[] centerPixels = [(7, 8), (8, 8), (7, 7), (8, 7)];
         for (var quarter = 0; quarter < 4; quarter++)
         {
@@ -466,7 +439,6 @@ public sealed class GpuExamplesTests
         using var game = Start("GenerateMipmaps");
         var screenshot = game.TakeScreenshot();
 
-        // 8 by 8 pixels, and each is the average of 4 by 4 in the image, which is orange with black lines
         AssertColor(new Rgba8U(242, 101, 34, 255), screenshot, (40, 30));
         AssertColor(new Rgba8U(182, 76, 26, 255), screenshot, (200, 90), 3);
         AssertColor(new Rgba8U(197, 82, 28, 255), screenshot, (440, 150), 3);
@@ -478,7 +450,6 @@ public sealed class GpuExamplesTests
     [Fact]
     public void SpriteBatches()
     {
-        // Both have the same random sprites, and make the same vertices in other ways
         using var computeGame = Start("ComputeSpriteBatch");
         using var pullGame = Start("PullSpriteBatch");
         var computeScreenshot = computeGame.TakeScreenshot();
@@ -486,7 +457,6 @@ public sealed class GpuExamplesTests
         Assert.InRange(computeScreenshot.CountDifferentPixels(pullScreenshot, 2), 0, 100);
         Assert.InRange(CountNotBlack(pullScreenshot), 150_000, 640 * 480);
 
-        // Others in the next frame
         pullGame.Step();
         Assert.InRange(pullScreenshot.CountDifferentPixels(pullGame.TakeScreenshot(), 2), 50_000, 640 * 480);
     }
@@ -498,11 +468,9 @@ public sealed class GpuExamplesTests
         var withGlow = game.TakeScreenshot();
         Assert.Equal((512, 768), (withGlow.Width, withGlow.Height));
 
-        // Wider
         game.Press(KeyboardKey.Right);
         Assert.NotEqual(0, withGlow.CountDifferentPixels(game.TakeScreenshot(), 2));
 
-        // Without the glow, there's only the photo. It can't be less than nothing
         for (var i = 0; i < 12; i++)
         {
             game.Press(KeyboardKey.Down);
@@ -516,7 +484,6 @@ public sealed class GpuExamplesTests
         game.Press(KeyboardKey.Up);
         Assert.NotEqual(0, withoutGlow.CountDifferentPixels(game.TakeScreenshot(), 2));
 
-        // The other examples have their size again
         game.Press(KeyboardKey.Number2);
         var next = game.TakeScreenshot();
         Assert.Equal((640, 480), (next.Width, next.Height));
@@ -530,7 +497,6 @@ public sealed class GpuExamplesTests
         var firstSlice = screenshot.Crop(0, 0, 320, 240);
         foreach (var (left, top) in ((int, int)[])[(0, 0), (320, 0), (0, 240), (320, 240)])
         {
-            // Pixel (20, 4) of the image's 32 by 32 is in a black line, and (4, 4) and (28, 28) aren't
             AssertColor(Black, screenshot, (left + 205, top + 33));
             AssertColor(new Rgba8U(242, 101, 34, 255), screenshot, (left + 45, top + 33));
             AssertColor(new Rgba8U(242, 101, 34, 255), screenshot, (left + 285, top + 213));
@@ -544,7 +510,6 @@ public sealed class GpuExamplesTests
         using var game = Start("Texture2DArray");
         var screenshot = game.TakeScreenshot();
 
-        // The second image has the opposite colors of the first one
         AssertColor(new Rgba8U(153, 229, 80, 255), screenshot, (340, 225));
         AssertColor(new Rgba8U(102, 26, 175, 255), screenshot, (340, 345));
     }
@@ -568,7 +533,6 @@ public sealed class GpuExamplesTests
         AssertColor(new Rgba8U(102, 26, 175, 255), screenshot, (170, 345));
         Assert.NotEqual(0, screenshot.Crop(0, 0, 320, 480).CountDifferentPixels(screenshot.Crop(320, 0, 320, 480), 10));
 
-        // Each of the copy's 8 by 8 pixels is the average of 2 by 2 in the image on the left
         for (var row = 0; row < 8; row++)
         {
             for (var column = 0; column < 8; column++)
@@ -596,7 +560,6 @@ public sealed class GpuExamplesTests
         var pink = new Rgba8U(246, 152, 157, 255);
         AssertCubeSides(game, new Rgba8U(255, 248, 153, 255), blue, orange, green, pink);
 
-        // The right end of its mouth is higher than the left one
         AssertColor(Black, game.TakeScreenshot(), (466, 240));
         AssertColor(new Rgba8U(255, 248, 153, 255), game.TakeScreenshot(), (200, 230));
         game.Press(KeyboardKey.Left);
@@ -608,13 +571,11 @@ public sealed class GpuExamplesTests
     {
         using var game = Start("Latency");
 
-        // The mouse is at the window's corner, and the image doesn't go over the edge
         Assert.Equal(0, CountNotBlack(game.TakeScreenshot()));
         game.MoveMouse(100, 200);
         game.Step();
         AssertLatencyImage(game.TakeScreenshot(), 100, 200);
 
-        // The last position where all of the image is in the window, and the next one
         game.MoveMouse(633, 453);
         game.Step();
         AssertLatencyImage(game.TakeScreenshot(), 633, 453);
@@ -622,7 +583,6 @@ public sealed class GpuExamplesTests
         game.Step();
         Assert.Equal(0, CountNotBlack(game.TakeScreenshot()));
 
-        // The example moves it one pixel in each frame, and only to the side.
         game.MoveMouse(100, 200);
         game.Step();
         game.KeyDown(KeyboardKey.Right);
@@ -632,13 +592,11 @@ public sealed class GpuExamplesTests
         AssertLatencyImage(game.TakeScreenshot(), 10, 200);
         game.KeyUp(KeyboardKey.Right);
 
-        // From the right back to the left
         game.Step(622);
         AssertLatencyImage(game.TakeScreenshot(), 632, 200);
         game.Step();
         AssertLatencyImage(game.TakeScreenshot(), 1, 200);
 
-        // It stays where the example moved it
         game.Press(KeyboardKey.Left);
         game.Step(5);
         AssertLatencyImage(game.TakeScreenshot(), 1, 200);
@@ -649,7 +607,6 @@ public sealed class GpuExamplesTests
             game.Press(KeyboardKey.Down);
         }
 
-        // A hidden window only remembers that it should be full screen
         Assert.Contains("in a window", game.GetWindows()[0].Title, StringComparison.Ordinal);
         game.Press(KeyboardKey.Up);
         Assert.Contains("full screen", game.GetWindows()[0].Title, StringComparison.Ordinal);
@@ -664,7 +621,6 @@ public sealed class GpuExamplesTests
         StepToOneSecond(game);
         var screenshot = game.TakeScreenshot();
 
-        // Through the cube from left to right, with a white and a black line around it
         (int X, Rgba8U Color)[] row =
         [
             (210, new Rgba8U(51, 128, 102, 255)),
@@ -691,7 +647,6 @@ public sealed class GpuExamplesTests
         StepToOneSecond(game);
         var screenshot = game.TakeScreenshot();
 
-        // Each layer has a cube in one of its quarters, from its own camera
         AssertColor(new Rgba8U(110, 110, 110, 255), screenshot, (160, 120));
         AssertColor(new Rgba8U(162, 162, 162, 255), screenshot, (160, 90));
         AssertColor(new Rgba8U(77, 77, 77, 255), screenshot, (480, 360));
@@ -738,7 +693,6 @@ public sealed class GpuExamplesTests
 
     private static void StepToOneSecond(GameDriver game)
     {
-        // Start steps once
         Assert.Equal(1, (game.FrameTime * 60).TotalSeconds, 0.001);
         game.Step(59);
     }
@@ -759,7 +713,6 @@ public sealed class GpuExamplesTests
         AssertColor(bottom, screenshot, (320, 475));
     }
 
-    // Eight stripes, whose second one is at the mouse
     private static void AssertLatencyImage(
         GameImage screenshot,
         int mouseX,
@@ -771,7 +724,6 @@ public sealed class GpuExamplesTests
         AssertColor(new Rgba8U(40, 107, 229, 255), screenshot, (mouseX + 6, mouseY + 26));
     }
 
-    // There are six, and then the first one again
     private static void AssertSamplers(GameDriver game)
     {
         var screenshots = new List<GameImage>();
@@ -787,7 +739,6 @@ public sealed class GpuExamplesTests
         Assert.NotEqual(0, screenshots[1].CountDifferentPixels(screenshots[3]));
     }
 
-    // Red at its bottom left, green at its bottom right, and blue at its top
     private static void AssertTriangle(
         GameImage screenshot,
         int x,

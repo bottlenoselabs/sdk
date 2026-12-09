@@ -9,68 +9,37 @@ using bottlenoselabs.DnaEngine.Text;
 
 namespace bottlenoselabs.Assetyard;
 
-/// <summary>
-///     Cooks fonts: <c>&lt;name&gt;.ttf</c> or <c>&lt;name&gt;.otf</c> to <c>&lt;name&gt;.font</c>, a <see cref="FontFile" /> with the
-///     font and an atlas of its glyphs as multi-channel signed distance fields, drawn by msdf-atlas-gen. It has the glyphs of the
-///     characters in <see cref="DefaultCharacters" />, and of those in its settings, <c>&lt;name&gt;.ttf.json</c> or
-///     <c>&lt;name&gt;.otf.json</c>, if there's one.
-/// </summary>
 internal static class FontCooker
 {
-    // A font's settings are named after the whole file, extension too, as raw assets keep theirs: Title.ttf.json
     private const string SettingsExtension = ".json";
 
-    // How many pixels of the atlas an em is, and how many pixels the distance goes from 0 to 1 over. With 16, the distance changes by
-    // 16 of 255 for each pixel, as in the single-channel signed distance fields that SDL_ttf draws (TTF_SetFontSDF) for characters
-    // that aren't in the atlas, so a game can draw both alike
     private const int Size = 48;
     private const int DistanceRange = 16;
 
-    // The file msdf-atlas-gen writes with -format rgba: "RGBA", the width and the height, big-endian, then the pixels
     private const int RgbaHeaderSize = 12;
 
     private static readonly string[] FontExtensions = [".ttf", ".otf"];
 
-    // Characters that fonts don't have: the last two of each plane of Unicode are never characters
     private static readonly int[] MissingCharacters = [0x10FFFF, 0x10FFFE, 0xFFFF];
 
-    /// <summary>
-    ///     Gets the characters every cooked font has, when the font has them: those of English and of most languages of Western
-    ///     Europe, the printable characters of Unicode's Basic Latin and Latin-1 Supplement.
-    /// </summary>
     public static IEnumerable<int> DefaultCharacters => Enumerable.Range(0x20, 0x7F - 0x20).Concat(Enumerable.Range(0xA0, 0x100 - 0xA0));
 
-    /// <summary>
-    ///     Gets whether <paramref name="path" /> is a font: a .ttf or .otf file.
-    /// </summary>
     public static bool IsFont(string path)
     {
         return !AssetProject.IsHidden(path) && FontExtensions.Any(extension => path.EndsWith(extension, StringComparison.OrdinalIgnoreCase));
     }
 
-    /// <summary>
-    ///     Gets whether <paramref name="path" /> is the settings of a font, <c>&lt;name&gt;.ttf.json</c> or <c>&lt;name&gt;.otf.json</c>,
-    ///     so it isn't cooked itself.
-    /// </summary>
     public static bool IsSettings(string path)
     {
         return path.EndsWith(SettingsExtension, StringComparison.OrdinalIgnoreCase) && IsFont(path[..^SettingsExtension.Length]);
     }
 
-    /// <summary>
-    ///     Gets the font that the settings at <paramref name="settingsPath" /> are for, or null when there's none.
-    /// </summary>
     public static string? GetFontOfSettings(string settingsPath)
     {
         var font = settingsPath[..^SettingsExtension.Length];
         return File.Exists(font) ? font : null;
     }
 
-    /// <summary>
-    ///     Cooks a font. Returns true when it cooked, false when it failed, after logging why and leaving the previous cooked file
-    ///     as it was, and null when it cooked to the same file as before, which isn't written again, so a running game doesn't
-    ///     reload it.
-    /// </summary>
     public static bool? Cook(AssetProject project, string rawPath)
     {
         Log.Cooking(project, rawPath);
@@ -111,7 +80,6 @@ internal static class FontCooker
             warnings.Add($"  The font has no glyph for {Describe(missing)}, from {project.Relative(rawPath + SettingsExtension)}");
         }
 
-        // Glyph 0 too: it's what SDL_ttf shows for a character that the font doesn't have, so it has one of those
         var characterOfGlyph = new Dictionary<int, int> { [0] = MissingCharacters.First(character => !glyphsOfCharacters.ContainsKey(character)) };
         foreach (var character in DefaultCharacters.Concat(characters))
         {
@@ -132,7 +100,6 @@ internal static class FontCooker
             [
                 "-font", rawPath,
                 "-glyphset", glyphSetPath,
-                // A signed distance field in red, green and blue, with sharp corners, and a plain one in alpha
                 "-type", "mtsdf",
                 "-format", "rgba",
                 "-imageout", imagePath,
@@ -140,7 +107,6 @@ internal static class FontCooker
                 "-size", Size.ToString(CultureInfo.InvariantCulture),
                 "-pxrange", DistanceRange.ToString(CultureInfo.InvariantCulture),
                 "-yorigin", "top",
-                // A width and height that are powers of two
                 "-potr"
             ];
             var (isSuccess, _, errors) = Tool.Run(tool, arguments);
@@ -177,9 +143,6 @@ internal static class FontCooker
         }
     }
 
-    /// <summary>
-    ///     Deletes a font's cooked file, after its raw file was deleted or renamed.
-    /// </summary>
     public static void DeleteCooked(AssetProject project, string rawPath)
     {
         var cookedPath = CookedPath(project, rawPath);
@@ -190,18 +153,12 @@ internal static class FontCooker
         }
     }
 
-    /// <summary>
-    ///     Gets which glyphs to give the distance in alpha in all four channels, because their multi-channel distance has flaws: it
-    ///     can't keep the corners where outlines overlap, without first merging them (with Skia, which msdf-atlas-gen is built
-    ///     without; ext/build-msdf.sh). It finds them where a GPU would: between the pixels, where it blends them.
-    /// </summary>
     internal static bool HasFlaws(
         ReadOnlySpan<byte> pixels,
         int atlasWidth,
         FontFile.Bounds atlasBounds,
         float distanceRange)
     {
-        // Where they disagree by less, it's corners that the multi-channel distance keeps sharp and the plain one rounds
         var onePixel = 255f / distanceRange;
         var edge = 255f / 2;
         var (left, top, right, bottom) = PixelBounds(atlasBounds);
@@ -273,7 +230,6 @@ internal static class FontCooker
         return new FontFile(distanceRange, atlas.GetProperty("size").GetSingle(), width, height, glyphs, font, pixels);
     }
 
-    // Glyphs with nothing to draw, such as a space, have no bounds
     private static FontFile.Bounds ReadBounds(JsonElement glyph, string name)
     {
         if (!glyph.TryGetProperty(name, out var bounds))
@@ -304,13 +260,11 @@ internal static class FontCooker
         }
     }
 
-    // The pixels a glyph has in the atlas. Its bounds are half a pixel inside them, on the middle of the outer pixels
     private static (int Left, int Top, int Right, int Bottom) PixelBounds(FontFile.Bounds atlasBounds)
     {
         return ((int)MathF.Floor(atlasBounds.Left), (int)MathF.Floor(atlasBounds.Top), (int)MathF.Ceiling(atlasBounds.Right), (int)MathF.Ceiling(atlasBounds.Bottom));
     }
 
-    // A channel between four pixels, as a GPU's linear filter blends it
     private static float Blend(
         ReadOnlySpan<byte> pixels,
         int atlasWidth,
@@ -337,7 +291,6 @@ internal static class FontCooker
         return MathF.Max(MathF.Min(a, b), MathF.Min(MathF.Max(a, b), c));
     }
 
-    // The characters in the settings, as Unicode code points: {"characters": "ĀāĂă"}. None, without settings
     private static List<int> ReadCharacters(string settingsPath)
     {
         if (!File.Exists(settingsPath))
@@ -357,7 +310,6 @@ internal static class FontCooker
                     throw new InvalidDataException($"{settingsName}: only \"characters\", with a string of the characters to add, can be in it; not \"{property.Name}\".");
                 }
 
-                // Not line breaks and tabs, which have no glyphs
                 characters.AddRange(property.Value.GetString()!.EnumerateRunes().Where(rune => !Rune.IsControl(rune)).Select(rune => rune.Value));
             }
 
@@ -381,7 +333,6 @@ internal static class FontCooker
         var bytes = stream.ToArray();
         if (File.Exists(cookedPath) && File.ReadAllBytes(cookedPath).AsSpan().SequenceEqual(bytes))
         {
-            // Said anyway: after an error, it's how the user knows the font cooks again
             Log.Unchanged(project, rawPath);
             return null;
         }
@@ -394,7 +345,6 @@ internal static class FontCooker
         return true;
     }
 
-    // Characters for messages, as they are and as code points: A (U+0041), Ā (U+0100)
     private static string Describe(IEnumerable<int> characters)
     {
         return string.Join(", ", characters.Select(character =>

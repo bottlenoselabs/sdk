@@ -15,14 +15,12 @@ public sealed partial class ShaderTranslatorTests : IDisposable
     }
 
     [Theory]
-    // Conversions that C# does by itself, and the order of operators
     [InlineData("float a = 1; int i = 2; return a + i * 3;", "return (a + ((float)((i * 3))));")]
     [InlineData("float a = 1; return (a + 2) * -a;", "return ((a + 2.0f) * (-a));")]
     [InlineData("var i = 7; return i / 2;", "return ((float)((i / 2)));")]
     [InlineData("uint i = 7; return i >> 1;", "return ((float)((i >> 1)));")]
     [InlineData("return 1e-30f;", "return 1E-30f;")]
     [InlineData("return float.PositiveInfinity;", "return asfloat(2139095040u);")]
-    // Vectors
     [InlineData("var v = new Vector3(1, 2, 3); return v.Y;", "float3 v = float3(1.0f, 2.0f, 3.0f);")]
     [InlineData("var v = new Vector4(Vector3.One, 2); return v.W;", "float4 v = float4(((float3)1), 2.0f);")]
     [InlineData("var v = Vector2.UnitY; return v.X;", "float2 v = float2(0.0f, 1.0f);")]
@@ -30,20 +28,16 @@ public sealed partial class ShaderTranslatorTests : IDisposable
     [InlineData("var v = Vector3.One; v.X = 2; v *= 3; return v[1];", "v *= 3.0f;")]
     [InlineData("var v = Vector3.One; return v == Vector3.Zero ? 1 : 0;", "(all(v == ((float3)0)) ? 1 : 0)")]
     [InlineData("var v = Vector3.One; return v != Vector3.Zero ? 1 : 0;", "(any(v != ((float3)0)) ? 1 : 0)")]
-    // Functions: those of Shader, MathF and the vectors
     [InlineData("return Saturate(MathF.Sqrt(2) + Vector3.Dot(Vector3.One, Vector3.One));", "return saturate((sqrt(2.0f) + dot(((float3)1), ((float3)1))));")]
     [InlineData("var v = Vector3.One; return v.Length() + v.LengthSquared();", "return (length(v) + dot(v, v));")]
     [InlineData("return Lerp(amount: 0.5f, a: 1, b: 2);", "return lerp(1.0f, 2.0f, 0.5f);")]
-    // Those that only the fragment stage has
     [InlineData("Discard(); return 1;", "clip(-1.0f);")]
     [InlineData("var v = Ddx(Vector3.One) + Ddy(Vector3.One); return v.X;", "float3 v = (ddx(((float3)1)) + ddy(((float3)1)));")]
-    // Whole numbers
     [InlineData("var v = new UInt4(1, 2, 3, 4); return v.W;", "uint4 v = uint4(1u, 2u, 3u, 4u);")]
     [InlineData("var v = new UInt4(); v.Y = 2; var i = 1; return v[i] + v.Z;", "return ((float)((v[i] + v.z)));")]
     [InlineData("var v = new UInt4(); return v == default ? 1 : 0;", "(all(v == ((uint4)0)) ? 1 : 0)")]
     [InlineData("var v = new UInt2(1, 2); v.X = 3; return v.X + v[1];", "return ((float)((v.x + v[1])));")]
     [InlineData("var v = new UInt2(1, 2); return v == default ? 1 : 0;", "(all(v == ((uint2)0)) ? 1 : 0)")]
-    // Matrices: .NET's vectors are rows, on the left, and * isn't HLSL's
     [InlineData("var m = Matrix4x4.Identity; var n = m * m; return n.M11;", "float4x4 n = mul(m, m);")]
     [InlineData("var m = Matrix4x4.Identity; m *= m; return m.M11;", "m = mul(m, m);")]
     [InlineData("var m = Matrix4x4.Identity; m *= 2; return m.M11;", "m *= 2.0f;")]
@@ -57,11 +51,9 @@ public sealed partial class ShaderTranslatorTests : IDisposable
     [InlineData("var m = Matrix4x4.Identity; var v = Vector2.TransformNormal(Vector2.One, m); return v.X;", "mul(float4(((float2)1), 0.0f, 0.0f), m).xy;")]
     [InlineData("var m = Matrix4x4.Identity; m.Translation = Vector3.One; return m[3, 1] + m[2].X + m.W.Y;", "return ((m[3][1] + m[2].x) + m[3].y);")]
     [InlineData("var m = Matrix4x4.Transpose(Matrix4x4.Identity); return m.GetDeterminant();", "return determinant(m);")]
-    // Statements
     [InlineData("var a = 0f; while (a < 2) { a++; if (a == 1) { continue; } break; } return a;", "while ((a < 2.0f))")]
     [InlineData("var a = 0f; do { a += 1; } while (a < 2); return a;", "while ((a < 2.0f));")]
     [InlineData("for (int i = 0, j = 9; i < j; i++, j--) { } return 0;", "for (; (i < j); i++, j--)")]
-    // Names that mean something in HLSL
     [InlineData("float sample = 1; float dot = 2; return sample + dot;", "return (sample_ + dot_);")]
     public void TranslatesCode(string code, string expected)
     {
@@ -86,7 +78,6 @@ public sealed partial class ShaderTranslatorTests : IDisposable
     {
         var exception = Assert.Throws<InvalidDataException>(() => TranslateCode(code));
         Assert.Contains(expected, exception.Message, StringComparison.Ordinal);
-        // With the file, line and column
         Assert.Matches(@"Test\.shader\.cs:8:\d+: error: ", exception.Message);
     }
 
@@ -226,7 +217,6 @@ public sealed partial class ShaderTranslatorTests : IDisposable
                 private static Vector3 Get(StorageBuffer<Vector3> buffer, int index) => buffer[index + 1];
             }
             """);
-        // Textures are in the slots of the other stage
         Assert.Contains("ByteAddressBuffer items : register(t0, space0);", hlsl, StringComparison.Ordinal);
         Assert.Contains("ByteAddressBuffer offsets : register(t1, space0);", hlsl, StringComparison.Ordinal);
         Assert.Contains("Texture2D<float4> image : register(t0, space2);", hlsl, StringComparison.Ordinal);
@@ -262,14 +252,12 @@ public sealed partial class ShaderTranslatorTests : IDisposable
             }
             """);
         Assert.Contains("cbuffer ComputeUniforms0 : register(b0, space2)", hlsl, StringComparison.Ordinal);
-        // Those that it only reads, and those that it changes, each have their own slots
         Assert.Contains("RWByteAddressBuffer items : register(u0, space1);", hlsl, StringComparison.Ordinal);
         Assert.Contains("\nByteAddressBuffer weights : register(t0, space0);", hlsl, StringComparison.Ordinal);
         Assert.Contains("RWByteAddressBuffer counts : register(u1, space1);", hlsl, StringComparison.Ordinal);
         Assert.Contains("[numthreads(64, 1, 1)]\nvoid ComputeMain(uint id : SV_DispatchThreadID)\n", hlsl, StringComparison.Ordinal);
         Assert.Contains("uint storage_address = ((uint)(id)) * 76u;\n        Store_Item(items, storage_address, item);", hlsl, StringComparison.Ordinal);
         Assert.Contains("Store_float4x4(buffer_, address + 12u, value.Transform);", hlsl, StringComparison.Ordinal);
-        // The index is a function that writes, so it's only called once
         Assert.Contains(
             "uint storage_address = ((uint)(Next(counts))) * 4u;\n        Store_uint(counts, storage_address, Load_uint(counts, storage_address) - (2u + id));",
             hlsl,
@@ -295,7 +283,6 @@ public sealed partial class ShaderTranslatorTests : IDisposable
             }
             """);
 
-        // All of them share their slots
         Assert.Contains("Texture2D<float4> image : register(t0, space2);", hlsl, StringComparison.Ordinal);
         Assert.Contains("TextureCube<float4> sky : register(t1, space2);\nSamplerState sky_Sampler : register(s1, space2);", hlsl, StringComparison.Ordinal);
         Assert.Contains("Texture2DArray<float4> images : register(t2, space2);\nSamplerState images_Sampler : register(s2, space2);", hlsl, StringComparison.Ordinal);
@@ -317,7 +304,6 @@ public sealed partial class ShaderTranslatorTests : IDisposable
             }
             """);
 
-        // After those with a sampler, also when the shader has them first
         Assert.Contains(
             "SamplerState unusedImage_Sampler : register(s1, space2);\nTexture2D<float4> unused : register(t2, space2);\nTexture2D<float4> pixels : register(t3, space2);",
             hlsl,
@@ -334,7 +320,6 @@ public sealed partial class ShaderTranslatorTests : IDisposable
             }
             """);
 
-        // Then the storage buffers. SDL only counts those of each kind up to the last one that's used
         Assert.Contains("image : register(t0, space0);", hlsl, StringComparison.Ordinal);
         Assert.Contains("\nTexture2D<float4> pixels : register(t1, space0);", hlsl, StringComparison.Ordinal);
         Assert.Contains("values : register(t2, space0);", hlsl, StringComparison.Ordinal);
@@ -378,7 +363,6 @@ public sealed partial class ShaderTranslatorTests : IDisposable
         Assert.Contains("Texture2D<float4> other : register(t1, space0);\nSamplerState other_Sampler : register(s1, space0);", hlsl, StringComparison.Ordinal);
         Assert.Contains("[[vk::image_format(\"unknown\")]] RWTexture2D<float4> result : register(u0, space1);", hlsl, StringComparison.Ordinal);
         Assert.Contains("[[vk::image_format(\"unknown\")]] RWTexture2D<float4> second : register(u1, space1);", hlsl, StringComparison.Ordinal);
-        // After the textures
         Assert.Contains("\nByteAddressBuffer sizes : register(t2, space0);", hlsl, StringComparison.Ordinal);
         Assert.Contains("RWByteAddressBuffer last : register(u2, space1);", hlsl, StringComparison.Ordinal);
         Assert.Contains("Store_Pixel(result, id, image.SampleLevel(image_Sampler, ((float2)0), 1.0f));", hlsl, StringComparison.Ordinal);
@@ -397,7 +381,6 @@ public sealed partial class ShaderTranslatorTests : IDisposable
                 public void ComputeMain([ThreadId] uint id) => results[id] = values[id] + image.SampleLevel(Vector2.Zero, 0).X;
             }
             """);
-        // SDL only counts the textures up to the last one that's used
         Assert.Contains("image : register(t1, space0);", hlsl, StringComparison.Ordinal);
         Assert.Contains("values : register(t2, space0);", hlsl, StringComparison.Ordinal);
         Assert.Contains("results : register(u0, space1);", hlsl, StringComparison.Ordinal);
@@ -491,10 +474,8 @@ public sealed partial class ShaderTranslatorTests : IDisposable
     }
 
     [Theory]
-    // The compiler writes these
     [InlineData("new S(1).GetHashCode()")]
     [InlineData("new S(1).Equals(new S(2)) ? 1 : 0")]
-    // Not only a field
     [InlineData("new S(1).Twice")]
     public void StructsOnlyHaveMethodsWithCode(string code)
     {

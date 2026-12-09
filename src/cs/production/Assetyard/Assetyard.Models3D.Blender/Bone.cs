@@ -5,9 +5,6 @@ using System.Numerics;
 
 namespace bottlenoselabs.Assetyard.Models3D.Blender;
 
-/// <summary>
-///     A bone of a <see cref="SkeletonObject" />.
-/// </summary>
 public sealed class Bone
 {
     internal Bone(
@@ -24,28 +21,13 @@ public sealed class Bone
         Parent = parent;
     }
 
-    /// <summary>
-    ///     Gets the bone's name, unique in its skeleton.
-    /// </summary>
     public string Name { get; }
 
-    /// <summary>
-    ///     Gets where the bone starts, and turns around, relative to the skeleton.
-    /// </summary>
     public Vector3 Head { get; }
 
-    /// <summary>
-    ///     Gets where the bone ends, relative to the skeleton.
-    /// </summary>
     public Vector3 Tail { get; }
 
-    /// <summary>
-    ///     Gets the bone that this one moves with.
-    /// </summary>
     public Bone? Parent { get; }
 
-    /// <summary>
-    ///     Gets the skeleton that has the bone.
-    /// </summary>
     public SkeletonObject Skeleton { get; }
 }

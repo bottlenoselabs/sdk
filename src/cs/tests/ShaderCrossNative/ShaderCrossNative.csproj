@@ -1,4 +1,3 @@
-<!-- Copied to a temporary folder by test.sh and built there, against the packages in nupkg/ -->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>

@@ -4,7 +4,4 @@
 // ReSharper disable once CheckNamespace
 namespace System.Runtime.CompilerServices;
 
-/// <summary>
-///     Lets records and init-only properties compile for netstandard2.0, which doesn't have this type.
-/// </summary>
 internal static class IsExternalInit;

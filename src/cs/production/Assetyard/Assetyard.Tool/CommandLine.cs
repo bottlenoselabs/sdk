@@ -3,9 +3,6 @@
 
 namespace bottlenoselabs.Assetyard;
 
-/// <summary>
-///     Reads the command line and runs the command: <c>cook</c>, <c>watch</c> or <c>extract</c>.
-/// </summary>
 internal static class CommandLine
 {
     public const int ExitSuccess = 0;

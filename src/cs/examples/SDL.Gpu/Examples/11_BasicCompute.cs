@@ -1,21 +1,16 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from Examples/BasicCompute.c of SDL_gpu_examples: see README.md
 using System.Numerics;
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu.Examples;
 
-/// <summary>
-///     Fills a texture with a compute shader, once, and then draws it.
-/// </summary>
 internal sealed class BasicCompute(Game game) : GpuExample(game)
 {
     private const int TextureWidth = 640;
     private const int TextureHeight = 480;
 
-    // Of the shader, in each direction. The texture's size is a multiple of it, so there's a thread for each pixel
     private const int ThreadsPerGroup = 8;
 
     private GpuGraphicsShader? _vertexShader;
@@ -79,7 +74,6 @@ internal sealed class BasicCompute(Game game) : GpuExample(game)
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
-            // The window is minimized, for example: nothing to draw into this frame
             commandBuffer.Submit();
             return;
         }
@@ -116,7 +110,6 @@ internal sealed class BasicCompute(Game game) : GpuExample(game)
             return false;
         }
 
-        // Textures that a compute shader writes to are given to the pass, and not bound
         var commandBuffer = Device.GetCommandBuffer();
         var computePass = commandBuffer.BeginComputePass(new GpuComputePassParameters
         {
@@ -127,7 +120,6 @@ internal sealed class BasicCompute(Game game) : GpuExample(game)
         computePass.End();
         commandBuffer.Submit();
 
-        // It isn't needed again
         computeShader.Dispose();
         return true;
     }

@@ -12,17 +12,12 @@ using static bottlenoselabs.SDL.Interop;
 
 namespace Outpost;
 
-/// <summary>
-///     The game: each frame, it describes its user interface, then draws the room and the user interface over it.
-/// </summary>
 internal sealed partial class Game(ApplicationOptions options) : Application(options)
 {
     private static readonly Rgba32F Background = new(0.03f, 0.035f, 0.045f, 1);
 
-    // Radians for each pixel the mouse moves
     private const float MouseLookSpeed = 0.004f;
 
-    // How far a stick must be pushed to look, so a worn one that doesn't center doesn't turn the camera
     private const float StickDeadZone = 0.2f;
 
     private readonly Camera _camera = new();
@@ -49,15 +44,10 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
     private Vector2 _rightStick;
     private bool _isPointing;
 
-    // The text of the button with the focus, for the tests
     private string? _focused;
 
-    /// <summary>
-    ///     Gets the process's exit code: 1 if the assets couldn't be loaded.
-    /// </summary>
     public int ExitCode { get; private set; }
 
-    // What the developer menu shows as it changes, and the tests in tests/DnaEngine.Testing.Tests ask
     [DeveloperCommand("The text of the button with the focus, or none")]
     private string Focused => _focused ?? "none";
 
@@ -86,13 +76,11 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         menu.Page.Length == 0 ? "first page" :
         menu.Page;
 
-    // To find the speed that feels right, in the developer menu, while the game runs
     [DeveloperCommand("How fast the right stick turns the camera, in radians a second at the stick's edge", Minimum = 0.5, Maximum = 10, Step = 0.5)]
     private float StickLookSpeed { get; set; } = 2.5f;
 
     protected override void OnStart()
     {
-        // Before the commands of the command line run
         Commands.Add(_settings);
 
         using var windowOptions = new WindowOptions { Title = "Outpost", Width = (int)Hud.DesignWidth, Height = (int)Hud.DesignHeight };
@@ -120,12 +108,10 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
             return;
         }
 
-        // In builds with developer commands: ` opens it
         DeveloperMenu.TryCreate(_device, _window, _font, out _developerMenu);
         Cursor = _cursor;
     }
 
-    // The developer menu first: while it's open, it takes the keys, and the mouse over it
     protected override bool OnPreviewEvent(in SDL_Event e)
     {
         return _developerMenu?.HandleEvent(e) == true;
@@ -144,7 +130,6 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
             return;
         }
 
-        // The north button opens and closes the hologram, and the shoulder buttons switch its tabs, as Q and E do
         switch ((SDL_GamepadButton)e.gbutton.button)
         {
             case SDL_GamepadButton.SDL_GAMEPAD_BUTTON_NORTH:
@@ -193,12 +178,10 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
             case KeyboardKey.Tab when _ui != null && !_pauseMenu.IsOpen:
                 _hologram.Toggle(_ui);
                 break;
-            // A pointer until it's pressed again, to click anything, such as the terminal's screen from the side
             case KeyboardKey.LeftAlt:
                 _isPointing = !_isPointing;
                 break;
 
-            // While the hologram is open, Q and E switch its tabs: the mouse turns
             case KeyboardKey.Q or KeyboardKey.E when _ui != null && _hologram.IsOpen && !_pauseMenu.IsOpen:
                 _hologram.ShowNextTab(_ui);
                 break;
@@ -217,8 +200,6 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
 
     protected override void OnUpdate(TimeSpan deltaTime)
     {
-        // The mouse looks around, also while the hologram is open, and clicks what's in the middle of the screen. Left Alt shows a
-        // pointer instead, until it's pressed again, and the pause menu and the developer menu have one
         var isDeveloperMenuOpen = _developerMenu?.IsOpen == true;
         var isMouseLooking = !_pauseMenu.IsOpen && !_isPointing && !isDeveloperMenuOpen;
         if (_window.IsRelativeMouseMode != isMouseLooking)
@@ -226,7 +207,6 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
             _window.TrySetRelativeMouseMode(isMouseLooking);
         }
 
-        // The pause menu stops the game; the hologram, which is part of it, doesn't
         if (_pauseMenu.IsOpen)
         {
             return;
@@ -288,7 +268,6 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         _window.Dispose();
     }
 
-    // The user interface is described again each frame, as the game is now
     private void DescribeUserInterface(
         TimeSpan deltaTime,
         Matrix4x4 view,
@@ -304,13 +283,11 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
 
         _focused = null;
         Terminal.Describe(ui, _station, _camera.Position, viewProjection, ref _focused);
-        // While the hologram is open, the player looks at it, and the markers would only be in the way
         if (!_hologram.IsOpen)
         {
             Markers.Describe(ui, _camera.Position, view, viewProjection, screenSize);
         }
 
-        // Under the HUD, so it's always readable
         ScreenEffects.Describe(ui, _station, _settings, screenSize);
         _hud.Describe(ui, _station, _settings, _icons!, screenSize, _pauseMenu.IsOpen ? TimeSpan.Zero : deltaTime);
         var isMouseLooking = _window.IsRelativeMouseMode || _pauseMenu.IsOpen;
@@ -369,7 +346,6 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         return _device.TryCreateTexture(textureOptions, out _depthTexture);
     }
 
-    // Escape, or a gamepad's east button: closes what's open, or pauses
     private void GoBack()
     {
         if (_pauseMenu.IsOpen)
@@ -386,8 +362,6 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         }
     }
 
-    // The cursor of the hologram's colors, which the operating system draws. It shows when the mouse doesn't look around: while Left Alt
-    // is held, and in the hologram and the pause menu
     private bool TryLoadCursor([NotNullWhen(true)] out Cursor? cursor)
     {
         cursor = null;
@@ -398,7 +372,6 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
 
         using (image)
         {
-            // For displays at 200%, such as Retina ones
             if (!FileSystem.TryLoadImage(Assets.GetFullPath("Cursors/Pointer@2x.png"), out var largerImage))
             {
                 return false;
@@ -406,7 +379,6 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
 
             using (largerImage)
             {
-                // The dart's tip
                 return Cursor.TryCreate(image, 2, 2, out cursor, largerImage);
             }
         }

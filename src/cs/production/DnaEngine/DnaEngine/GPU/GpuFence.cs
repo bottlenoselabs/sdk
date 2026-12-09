@@ -3,16 +3,9 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Tells when the GPU is done with a <see cref="GpuCommandBuffer" />, such as to read what it downloaded. To get one, call
-///     <see cref="GpuCommandBuffer.TrySubmitWithFence" />.
-/// </summary>
 [PublicAPI]
 public sealed unsafe class GpuFence : GpuResource<SDL_GPUFence>
 {
-    /// <summary>
-    ///     Gets a value indicating whether the GPU is done with the command buffer. It doesn't wait.
-    /// </summary>
     public bool IsDone => SDL_QueryGPUFence(Device.HandleTyped, HandleTyped);
 
     internal GpuFence(GpuDevice device, SDL_GPUFence* handle)
@@ -20,10 +13,6 @@ public sealed unsafe class GpuFence : GpuResource<SDL_GPUFence>
     {
     }
 
-    /// <summary>
-    ///     Blocks until the GPU is done with the command buffer.
-    /// </summary>
-    /// <returns><c>true</c> if it's done; <c>false</c> if waiting failed, such as when the GPU was lost.</returns>
     public bool TryWait()
     {
         var handle = HandleTyped;
@@ -36,7 +25,6 @@ public sealed unsafe class GpuFence : GpuResource<SDL_GPUFence>
         return true;
     }
 
-    /// <inheritdoc />
     protected override void Dispose(bool isDisposing)
     {
         SDL_ReleaseGPUFence(Device.HandleTyped, HandleTyped);

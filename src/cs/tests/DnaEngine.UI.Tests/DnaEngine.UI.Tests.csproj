@@ -1,5 +1,3 @@
-<!-- Unit tests for DnaEngine.UI, from source. `dotnet test` runs them, from src/cs. They don't need a GPU: DnaEngine.Testing.Tests
-     plays Outpost (src/cs/games/Outpost) to test the rest -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>

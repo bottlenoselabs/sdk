@@ -5,9 +5,6 @@ using System.Runtime.InteropServices;
 
 namespace bottlenoselabs.DnaEngine.Testing.Tests.Game;
 
-/// <summary>
-///     Draws a shader, cooked to the file at a path, over its window.
-/// </summary>
 internal abstract class ShaderGame(string shaderPath) : Application
 {
     private Window _window = null!;
@@ -67,16 +64,10 @@ internal abstract class ShaderGame(string shaderPath) : Application
         commandBuffer.Submit();
     }
 
-    /// <summary>
-    ///     Says what the vertices are, if there are any.
-    /// </summary>
     protected virtual void OnCreatePipeline(GpuGraphicsPipelineOptions options)
     {
     }
 
-    /// <summary>
-    ///     Gives the shader what it needs, before it's drawn.
-    /// </summary>
     protected abstract void OnDraw(GpuCommandBuffer commandBuffer, GpuRenderPass renderPass);
 
     protected GpuDataBuffer CreateBuffer<T>(T[] items, GpuDataBufferUsages usages)

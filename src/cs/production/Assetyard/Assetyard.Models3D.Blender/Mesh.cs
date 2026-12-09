@@ -6,46 +6,18 @@ using System.Text.Json;
 
 namespace bottlenoselabs.Assetyard.Models3D.Blender;
 
-/// <summary>
-///     Vertices, and the faces and edges between them. Z is up, as in Blender; the cooked .glb file has Y up, as glTF does.
-/// </summary>
-/// <remarks>
-///     <para>
-///         The shapes made here have a UV map, which is where a texture goes: upright on the sides, once on each side of a box, once around
-///         a round shape, and once on its flat ends. Change it with <see cref="ScaleTexCoords" />, or face by face.
-///     </para>
-/// </remarks>
 public sealed class Mesh
 {
-    /// <summary>
-    ///     Gets the positions of the vertices.
-    /// </summary>
     public IList<Vector3> Vertices { get; } = new List<Vector3>();
 
-    /// <summary>
-    ///     Gets the faces.
-    /// </summary>
     public IList<MeshFace> Faces { get; } = new List<MeshFace>();
 
-    /// <summary>
-    ///     Gets the edges that aren't part of a face, as pairs of vertex indices: a skeleton of lines for <see cref="SkinModifier" />.
-    /// </summary>
     public IList<(int Start, int End)> Edges { get; } = new List<(int Start, int End)>();
 
-    /// <summary>
-    ///     Gets the radius that <see cref="SkinModifier" /> gives the surface around each vertex: either empty, for Blender's own, or one
-    ///     for each vertex. The first vertex is the root.
-    /// </summary>
     public IList<float> SkinRadii { get; } = new List<float>();
 
-    /// <summary>
-    ///     Gets or sets whether light shades the faces as one smooth surface, instead of each face on its own.
-    /// </summary>
     public bool IsSmooth { get; set; }
 
-    /// <summary>
-    ///     Creates a box around the origin.
-    /// </summary>
     public static Mesh CreateBox(Vector3 size)
     {
         var mesh = new Mesh();
@@ -62,7 +34,6 @@ public sealed class Mesh
         mesh.AddFace(1, 3, 7, 5);
         for (var i = 0; i < mesh.Faces.Count; i++)
         {
-            // Right and up, looking at the face from outside
             var corners = mesh.Faces[i].Vertices.Select(vertex => mesh.Vertices[vertex] / size).ToList();
             var normal = Vector3.Cross(corners[1] - corners[0], corners[2] - corners[1]);
             var up = MathF.Abs(normal.Z) > 0.5f ? Vector3.UnitY * normal.Z : Vector3.UnitZ;
@@ -76,9 +47,6 @@ public sealed class Mesh
         return mesh;
     }
 
-    /// <summary>
-    ///     Creates a flat grid around the origin that faces up, such as for terrain: move its vertices up and down.
-    /// </summary>
     public static Mesh CreateGrid(
         Vector2 size,
         int columns,
@@ -110,9 +78,6 @@ public sealed class Mesh
         return mesh;
     }
 
-    /// <summary>
-    ///     Creates a cylinder around the origin, along the Z axis.
-    /// </summary>
     public static Mesh CreateCylinder(
         float radius,
         float height,
@@ -121,9 +86,6 @@ public sealed class Mesh
         return CreateRevolved([(radius, -height / 2), (radius, height / 2)], sides);
     }
 
-    /// <summary>
-    ///     Creates a cone around the origin, along the Z axis, with its tip up.
-    /// </summary>
     public static Mesh CreateCone(
         float radius,
         float height,
@@ -132,9 +94,6 @@ public sealed class Mesh
         return CreateRevolved([(radius, -height / 2), (0, height / 2)], sides);
     }
 
-    /// <summary>
-    ///     Creates a sphere around the origin from rings around the Z axis, as on a globe.
-    /// </summary>
     public static Mesh CreateSphere(
         float radius,
         int sides,
@@ -152,14 +111,6 @@ public sealed class Mesh
         return CreateRevolved(profile, sides);
     }
 
-    /// <summary>
-    ///     Creates a closed shape by turning a profile around the Z axis: a vase, a table leg or a bottle.
-    /// </summary>
-    /// <param name="profile">
-    ///     The radius at each height, from the bottom to the top. A radius of 0 at either end is a tip; any other is closed with a flat
-    ///     face.
-    /// </param>
-    /// <param name="sides">The number of sides around the axis.</param>
     public static Mesh CreateRevolved(IReadOnlyList<(float Radius, float Height)> profile, int sides)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(sides, 3);
@@ -191,7 +142,6 @@ public sealed class Mesh
             ]);
         }
 
-        // How far up each ring is in a texture: along the surface, so it isn't stretched where the profile is flat
         var distances = new float[profile.Count];
         for (var i = 1; i < profile.Count; i++)
         {
@@ -231,7 +181,6 @@ public sealed class Mesh
 
         if (rings[0].Length > 1)
         {
-            // Seen from below, what's right stays right, so what's up turns around
             mesh.AddFace([.. rings[0].Reverse()], [.. Enumerable.Range(0, sides).Reverse().Select(side => GetEndTexCoord(side, sides, -1))]);
         }
 
@@ -243,17 +192,11 @@ public sealed class Mesh
         return mesh;
     }
 
-    /// <summary>
-    ///     Creates a sphere around the origin from triangles of about the same size, which suits shapes like rocks and leaves.
-    /// </summary>
-    /// <param name="radius">The radius.</param>
-    /// <param name="subdivisions">How many times each of the 20 triangles is split into 4: 2 gives 320 triangles.</param>
     public static Mesh CreateIcosphere(float radius, int subdivisions)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(subdivisions);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(subdivisions, 7);
 
-        // Three rectangles with the golden ratio, at right angles, have the corners of an icosahedron
         var g = (1 + MathF.Sqrt(5)) / 2;
         List<Vector3> vertices =
         [
@@ -301,36 +244,22 @@ public sealed class Mesh
         return mesh;
     }
 
-    /// <summary>
-    ///     Adds a vertex, and returns its index.
-    /// </summary>
     public int AddVertex(Vector3 position)
     {
         Vertices.Add(position);
         return Vertices.Count - 1;
     }
 
-    /// <summary>
-    ///     Adds a face with the object's first material, from the indices of its vertices, counterclockwise seen from its front.
-    /// </summary>
     public void AddFace(params int[] vertices)
     {
         Faces.Add(new MeshFace(vertices));
     }
 
-    /// <summary>
-    ///     Adds a face with the object's first material and a place in its texture.
-    /// </summary>
-    /// <param name="vertices">The indices of the face's vertices, counterclockwise seen from its front.</param>
-    /// <param name="texCoords">Where each of them is in the texture: see <see cref="MeshFace.TexCoords" />.</param>
     public void AddFace(IReadOnlyList<int> vertices, IReadOnlyList<Vector2> texCoords)
     {
         Faces.Add(new MeshFace(vertices, 0, texCoords));
     }
 
-    /// <summary>
-    ///     Multiplies where all faces are in the texture: (4, 4) repeats it four times in both directions, such as for grass.
-    /// </summary>
     public void ScaleTexCoords(Vector2 scale)
     {
         for (var i = 0; i < Faces.Count; i++)
@@ -342,11 +271,6 @@ public sealed class Mesh
         }
     }
 
-    /// <summary>
-    ///     Gives every vertex a color by its position, such as darker at the bottom: see <see cref="MeshFace.Colors" />. Vertices that are
-    ///     added or moved afterwards need it again.
-    /// </summary>
-    /// <param name="getColor">Gets the color at a position, as linear red, green and blue from 0 to 1.</param>
     public void SetColors(Func<Vector3, Vector3> getColor)
     {
         ArgumentNullException.ThrowIfNull(getColor);
@@ -357,9 +281,6 @@ public sealed class Mesh
         }
     }
 
-    /// <summary>
-    ///     Adds an edge that isn't part of a face.
-    /// </summary>
     public void AddEdge(int start, int end)
     {
         Edges.Add((start, end));
@@ -449,7 +370,6 @@ public sealed class Mesh
         return (new Vector2(cos, sin * up) / 2) + new Vector2(0.5f);
     }
 
-    // As on a map of the world, for a triangle
     private static Vector2[] GetGlobeTexCoords(params Vector3[] corners)
     {
         var result = new Vector2[corners.Length];
@@ -459,14 +379,12 @@ public sealed class Mesh
             result[i] = new Vector2(MathF.Atan2(direction.Y, direction.X) / MathF.Tau, (MathF.Asin(Math.Clamp(direction.Z, -1, 1)) / MathF.PI) + 0.5f);
         }
 
-        // The map's right edge is also its left edge: a triangle across it continues on the right, where the texture repeats
         var right = result.Max(texCoord => texCoord.X);
         for (var i = 0; i < result.Length; i++)
         {
             result[i].X += right - result[i].X > 0.5f ? 1 : 0;
         }
 
-        // The poles are everywhere on their edge of the map: in the middle of the triangle's other corners
         for (var i = 0; i < result.Length; i++)
         {
             if (new Vector2(corners[i].X, corners[i].Y).Length() < corners[i].Length() * 0.0001f)
@@ -486,7 +404,6 @@ public sealed class Mesh
             return;
         }
 
-        // Two numbers for each vertex of each face
         json.WriteStartArray("face_uvs");
         foreach (var face in Faces)
         {
@@ -513,7 +430,6 @@ public sealed class Mesh
             return;
         }
 
-        // Four numbers for each vertex of each face: Blender's colors have an opacity
         json.WriteStartArray("face_colors");
         foreach (var face in Faces)
         {

@@ -3,9 +3,6 @@
 
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
-/// <summary>
-///     A joint as the vertex shader reads it, 48 bytes: the rows of a 3 by 4 matrix to multiply with a position as a column.
-/// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal readonly record struct GpuModelJoint(
     Vector4 X,

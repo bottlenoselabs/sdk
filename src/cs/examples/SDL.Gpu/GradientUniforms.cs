@@ -5,7 +5,4 @@ using System.Numerics;
 
 namespace Examples.SDL.Gpu;
 
-/// <summary>
-///     What <c>ComputeUniforms.shader.cs</c> is given for each frame. The example and the shader both have this file.
-/// </summary>
 internal readonly record struct GradientUniforms(Vector2 TextureSize, float Time);

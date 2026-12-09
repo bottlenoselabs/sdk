@@ -6,38 +6,15 @@ using System.Runtime.CompilerServices;
 
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
-/// <summary>
-///     Decompresses buffer views of the glTF extensions
-///     <see href="https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_meshopt_compression/README.md">KHR_meshopt_compression</see>,
-///     which Assetyard compresses meshes and animations with, and EXT_meshopt_compression, the same with fewer options. Written from their
-///     specifications: the modes in appendix A, and the filters in appendix B. The data can be anything: a mistake throws
-///     <see cref="InvalidDataException" />, and never reads or writes outside of the spans.
-/// </summary>
 internal static class MeshDecoder
 {
-    /// <summary>
-    ///     The extension.
-    /// </summary>
     public const string Extension = "KHR_meshopt_compression";
 
-    /// <summary>
-    ///     The extension that it comes from, which has the same buffer views.
-    /// </summary>
     public const string OlderExtension = "EXT_meshopt_compression";
 
     private const int GroupSize = 16;
     private const int FifoSize = 16;
 
-    /// <summary>
-    ///     Decompresses a buffer view.
-    /// </summary>
-    /// <param name="source">The compressed bytes.</param>
-    /// <param name="destination">Where to decompress them to: <paramref name="count" /> times <paramref name="stride" /> bytes.</param>
-    /// <param name="count">The number of elements.</param>
-    /// <param name="stride">The size of each element.</param>
-    /// <param name="mode">How they're compressed: ATTRIBUTES, TRIANGLES or INDICES.</param>
-    /// <param name="filter">What to do with them after: NONE, OCTAHEDRAL, QUATERNION, EXPONENTIAL or COLOR.</param>
-    /// <exception cref="InvalidDataException">They can't be decompressed.</exception>
     public static void Decode(
         ReadOnlySpan<byte> source,
         Span<byte> destination,
@@ -87,8 +64,6 @@ internal static class MeshDecoder
         }
     }
 
-    // Mode 0: deltas from the element before, of each byte, in blocks of elements, and in groups of 16 in each. The tail has the element
-    // before the first, and in version 1, how each channel of 4 bytes is a delta
     private static void DecodeAttributes(
         ReadOnlySpan<byte> source,
         Span<byte> destination,
@@ -118,7 +93,6 @@ internal static class MeshDecoder
         var channelModes = version == 1 ? tail[stride..] : [];
         foreach (var channelMode in channelModes)
         {
-            // Byte and 2-byte deltas have no rotation
             if ((channelMode & 0xf) > 2 || ((channelMode & 0xf) < 2 && channelMode >> 4 != 0))
             {
                 throw Damaged("a channel's mode");
@@ -162,8 +136,6 @@ internal static class MeshDecoder
         }
     }
 
-    // A channel of 4 bytes of an element, from its deltas and the element before: 4 byte deltas, 2 deltas of 2 bytes, or a rotated XOR of
-    // 4 bytes. The deltas of each byte are maximumBlockElements apart
     private static void DecodeChannel(
         Span<byte> output,
         ReadOnlySpan<byte> previous,
@@ -194,14 +166,12 @@ internal static class MeshDecoder
                                (deltas[(start + 1) * maximumBlockElements] << 8) |
                                (deltas[(start + 2) * maximumBlockElements] << 16) |
                                (deltas[(start + 3) * maximumBlockElements] << 24));
-            // The encoder rotated the XOR left, so it's rotated back
             var rotation = channelMode >> 4;
             var value = BinaryPrimitives.ReadUInt32LittleEndian(previous[start..]) ^ Rotate(delta, (32 - rotation) & 31);
             BinaryPrimitives.WriteUInt32LittleEndian(output[start..], value);
         }
     }
 
-    // The deltas of one byte of the elements of a block, in whole groups. Version 0 has no control mode (-1)
     private static void DecodeByteDeltas(
         ReadOnlySpan<byte> data,
         ref int position,
@@ -215,7 +185,6 @@ internal static class MeshDecoder
                 deltas.Clear();
                 return;
             case 3:
-                // Only the block's elements, without the rest of its last group
                 deltas.Clear();
                 Read(data, ref position, blockElements).CopyTo(deltas);
                 return;
@@ -236,7 +205,6 @@ internal static class MeshDecoder
         }
     }
 
-    // 16 deltas of 0, 1, 2, 4 or 8 bits each. One with all bits set stands for the next whole byte after them
     private static void DecodeGroup(
         ReadOnlySpan<byte> data,
         ref int position,
@@ -260,14 +228,12 @@ internal static class MeshDecoder
         var perByte = 8 / bits;
         for (var i = 0; i < GroupSize; i++)
         {
-            // 1 bit from the least significant; 2 and 4 bits from the most
             var shift = bits == 1 ? i % 8 : 8 - (bits * ((i % perByte) + 1));
             var value = (packed[i / perByte] >> shift) & sentinel;
             group[i] = value == sentinel ? Read(data, ref position, 1)[0] : (byte)value;
         }
     }
 
-    // Mode 1: each triangle in a byte, mostly, which says which edge and vertex it shares with those before, as it often does
     private static void DecodeTriangles(
         ReadOnlySpan<byte> source,
         Span<byte> destination,
@@ -295,7 +261,6 @@ internal static class MeshDecoder
             uint c;
             if (high < 0xf)
             {
-                // An edge from before, and a vertex
                 (a, b) = state.GetEdge(high);
                 switch (low)
                 {
@@ -322,7 +287,6 @@ internal static class MeshDecoder
             }
             else
             {
-                // Three vertices: the next, ones from before or new ones, from a table, or after the code
                 var isTable = low < 0xe;
                 var extra = isTable ? codeAux[low] : Read(data, ref position, 1)[0];
                 var (z, w) = (extra >> 4, extra & 0xf);
@@ -360,7 +324,6 @@ internal static class MeshDecoder
         }
     }
 
-    // 0 is the next vertex; up to 0xe, one from before; and 0xf, after a code of 0xfe or 0xff, one written out
     private static uint GetTableVertex(
         int value,
         bool isTable,
@@ -376,7 +339,6 @@ internal static class MeshDecoder
         return value < 0xf || isTable ? state.GetVertex(value - 1) : ReadIndex(data, ref position, ref state.Last);
     }
 
-    // Mode 2: each index as a delta from one of two before
     private static void DecodeIndices(
         ReadOnlySpan<byte> source,
         Span<byte> destination,
@@ -406,7 +368,6 @@ internal static class MeshDecoder
         }
     }
 
-    // A unit vector: X and Y of an octahedron, which Z says the scale of; and W as it is
     private static void DecodeOctahedral(Span<byte> data, int stride)
     {
         var componentSize = stride / 4;
@@ -418,12 +379,10 @@ internal static class MeshDecoder
             var direction = new Vector3(ReadSigned(element, 0, componentSize) / one, ReadSigned(element, 1, componentSize) / one, 0);
             direction.Z = 1 - MathF.Abs(direction.X) - MathF.Abs(direction.Y);
 
-            // The other half of the sphere is folded over the first
             var fold = MathF.Min(direction.Z, 0);
             direction.X -= MathF.CopySign(fold, direction.X);
             direction.Y -= MathF.CopySign(fold, direction.Y);
 
-            // In the order of the specification, so the floats round the same
             var length = MathF.Sqrt((direction.X * direction.X) + (direction.Y * direction.Y) + (direction.Z * direction.Z));
             WriteSigned(element, 0, componentSize, ToSigned(direction.X / length, maximum));
             WriteSigned(element, 1, componentSize, ToSigned(direction.Y / length, maximum));
@@ -431,7 +390,6 @@ internal static class MeshDecoder
         }
     }
 
-    // A unit quaternion: three of its components, and which one the largest is, which is positive and follows from them
     private static void DecodeQuaternions(Span<byte> data)
     {
         var range = 1 / MathF.Sqrt(2);
@@ -450,7 +408,6 @@ internal static class MeshDecoder
         }
     }
 
-    // A float: an exponent in the top 8 bits, and a mantissa in the rest, both signed. Exact, as the specification says
     private static void DecodeExponential(Span<byte> data)
     {
         for (var offset = 0; offset < data.Length; offset += 4)
@@ -462,7 +419,6 @@ internal static class MeshDecoder
         }
     }
 
-    // A color: brightness and hue (YCoCg) in K bits, and alpha in K - 1, whose highest bit says K
     private static void DecodeColors(Span<byte> data, int stride)
     {
         var componentSize = stride / 4;
@@ -479,7 +435,6 @@ internal static class MeshDecoder
             var greenOutput = luma + green;
             var blue = luma - orange - green;
 
-            // Alpha has one bit less, which is the lowest repeated
             var alpha = alphaInput & (scale >> 1);
             alpha = (alpha << 1) | (alpha & 1);
 
@@ -491,7 +446,6 @@ internal static class MeshDecoder
         }
     }
 
-    // An index as a delta from the last one: a variable-length integer, whose lowest bit is the sign
     private static uint ReadIndex(
         ReadOnlySpan<byte> data,
         ref int position,
@@ -503,7 +457,6 @@ internal static class MeshDecoder
         return last;
     }
 
-    // Unsigned LEB128: 7 bits in each byte, from the lowest, and the highest bit says whether another byte follows, up to 5 bytes
     private static uint ReadVarInt(ReadOnlySpan<byte> data, ref int position)
     {
         var value = 0u;
@@ -614,7 +567,6 @@ internal static class MeshDecoder
         }
     }
 
-    // Rounded half away from zero, as the specification says. Damaged data can give any number, which stays in range
     private static int ToSigned(float value, int maximum)
     {
         var scaled = MathF.Round(value * maximum, MidpointRounding.AwayFromZero);
@@ -632,7 +584,6 @@ internal static class MeshDecoder
         return new InvalidDataException($"The .glb file is damaged: a compressed buffer view is wrong in {what}.");
     }
 
-    // What the triangle decoder remembers: the next new vertex, the last index written out, and the 16 edges and vertices before
     private ref struct TriangleState
     {
         public uint Next;

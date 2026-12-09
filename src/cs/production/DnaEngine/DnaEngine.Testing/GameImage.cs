@@ -3,9 +3,6 @@
 
 namespace bottlenoselabs.DnaEngine.Testing;
 
-/// <summary>
-///     What a game's window showed, from <see cref="GameDriver.TakeScreenshot" />.
-/// </summary>
 [PublicAPI]
 public sealed class GameImage
 {
@@ -13,19 +10,10 @@ public sealed class GameImage
 
     private readonly byte[] _pixels;
 
-    /// <summary>
-    ///     Gets the width in pixels.
-    /// </summary>
     public int Width { get; }
 
-    /// <summary>
-    ///     Gets the height in pixels.
-    /// </summary>
     public int Height { get; }
 
-    /// <summary>
-    ///     Gets the pixels, in rows from the top: red, green, blue and alpha, a byte each.
-    /// </summary>
     public ReadOnlyMemory<byte> Pixels => _pixels;
 
     internal GameImage(
@@ -38,13 +26,6 @@ public sealed class GameImage
         _pixels = pixels;
     }
 
-    /// <summary>
-    ///     Gets the color of a pixel.
-    /// </summary>
-    /// <param name="x">The distance from the left.</param>
-    /// <param name="y">The distance from the top.</param>
-    /// <returns>The color.</returns>
-    /// <exception cref="ArgumentOutOfRangeException">There's no such pixel.</exception>
     public Rgba8U GetPixel(int x, int y)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(x);
@@ -56,15 +37,6 @@ public sealed class GameImage
         return new Rgba8U(pixel[0], pixel[1], pixel[2], pixel[3]);
     }
 
-    /// <summary>
-    ///     Copies a part of the image.
-    /// </summary>
-    /// <param name="x">The part's distance from the left.</param>
-    /// <param name="y">The part's distance from the top.</param>
-    /// <param name="width">The part's width.</param>
-    /// <param name="height">The part's height.</param>
-    /// <returns>The part.</returns>
-    /// <exception cref="ArgumentOutOfRangeException">The part is empty, or not all of it is in the image.</exception>
     public GameImage Crop(
         int x,
         int y,
@@ -88,15 +60,6 @@ public sealed class GameImage
         return new GameImage(width, height, pixels);
     }
 
-    /// <summary>
-    ///     Counts the pixels that aren't the same in another image of the same size.
-    /// </summary>
-    /// <param name="other">The other image.</param>
-    /// <param name="tolerance">
-    ///     How far the red, green or blue of a pixel can be from the other's, from 0 to 255, to still be the same.
-    /// </param>
-    /// <returns>The number of pixels.</returns>
-    /// <exception cref="ArgumentException">The images have different sizes.</exception>
     public int CountDifferentPixels(GameImage other, int tolerance = 0)
     {
         ArgumentNullException.ThrowIfNull(other);
@@ -119,10 +82,6 @@ public sealed class GameImage
         return count;
     }
 
-    /// <summary>
-    ///     Saves the image as a PNG file, and makes its folder if there's none.
-    /// </summary>
-    /// <param name="filePath">The file's path.</param>
     public void SavePng(string filePath)
     {
         var directory = Path.GetDirectoryName(Path.GetFullPath(filePath));

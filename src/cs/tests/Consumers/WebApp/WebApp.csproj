@@ -1,4 +1,3 @@
-<!-- Nothing else to set: bottlenoselabs.Sdk.WebApp adds Blazor WebAssembly and MudBlazor -->
 <Project Sdk="bottlenoselabs.Sdk.WebApp">
 
   <PropertyGroup>

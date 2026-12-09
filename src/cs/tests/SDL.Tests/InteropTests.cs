@@ -27,14 +27,12 @@ public sealed class InteropTests
     [Fact]
     public void EveryFunctionIsInTheNativeLibrary()
     {
-        // A library that's there but doesn't load is a failure
         var library = NativeLibrary.Load("SDL3", typeof(InteropTests).Assembly, DllImportSearchPath.AssemblyDirectory);
         var names = typeof(Interop).GetMethods(BindingFlags.Public | BindingFlags.Static)
             .Select(static method => method.GetCustomAttribute<LibraryImportAttribute>()?.EntryPoint)
             .OfType<string>()
             .ToArray();
 
-        // As a list of its own, so a failure names the functions
         var missing = names.Where(name => !NativeLibrary.TryGetExport(library, name, out _)).ToArray();
 
         Assert.True(names.Length > 1000);

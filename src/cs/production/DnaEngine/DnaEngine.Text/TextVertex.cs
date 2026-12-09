@@ -6,9 +6,6 @@ using System.Runtime.InteropServices;
 
 namespace bottlenoselabs.DnaEngine.Text;
 
-/// <summary>
-///     A corner of a glyph: where it is in the text, in ems, and where it is in the atlas.
-/// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal readonly record struct TextVertex(
     Vector2 Position,

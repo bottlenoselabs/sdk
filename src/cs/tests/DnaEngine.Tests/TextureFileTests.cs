@@ -12,7 +12,6 @@ public sealed class TextureFileTests
 
         Assert.Equal((TextureFileFormat.Bc7Srgb, 8, 4, 4), (file.Format, file.Width, file.Height, file.LevelCount));
         Assert.True(file.IsCompressed);
-        // 8 by 4 pixels are 2 blocks, and the mipmaps, 4 by 2, 2 by 1 and 1 by 1, are a block each
         Assert.Equal(Enumerable.Range(0, 32).Select(value => (byte)value), file.GetLevel(0).ToArray());
         Assert.Equal(Enumerable.Range(32, 16).Select(value => (byte)value), file.GetLevel(1).ToArray());
         Assert.Equal(16, file.GetLevel(3).Length);
@@ -30,15 +29,10 @@ public sealed class TextureFileTests
     }
 
     [Theory]
-    // An unknown format
     [InlineData(8, 5)]
-    // A width of 0
     [InlineData(12, 0)]
-    // A height larger than any GPU's
     [InlineData(16, 16385)]
-    // More levels than the size has
     [InlineData(20, 5)]
-    // Compressed levels that are longer than the file
     [InlineData(24, 1000)]
     public void NumbersThatCannotBeRightAreDamage(int offset, int value)
     {
@@ -81,7 +75,6 @@ public sealed class TextureFileTests
     [InlineData(TextureFileFormat.R8, 3, 2, 6)]
     [InlineData(TextureFileFormat.Rg8, 3, 2, 12)]
     [InlineData(TextureFileFormat.Rgba8Srgb, 3, 2, 24)]
-    // Whole blocks at the edges
     [InlineData(TextureFileFormat.Bc4, 6, 2, 16)]
     [InlineData(TextureFileFormat.Bc5, 1, 1, 16)]
     [InlineData(TextureFileFormat.Bc7, 8, 8, 64)]
@@ -107,7 +100,6 @@ public sealed class TextureFileTests
         Assert.Equal((int)GpuTextureFormat.BC7_RGBA_UNORM_SRGB, (int)TextureFileFormat.Bc7Srgb);
     }
 
-    // A file whose levels are the numbers 0, 1, 2 and on
     private static byte[] Write(
         TextureFileFormat format,
         int width,

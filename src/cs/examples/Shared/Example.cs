@@ -5,51 +5,25 @@ using bottlenoselabs.DnaEngine;
 
 namespace Examples;
 
-/// <summary>
-///     One example. <see cref="ExampleGame{TGame}" /> creates it when it's shown, and stops it when another one is.
-/// </summary>
 internal abstract class Example
 {
-    /// <summary>
-    ///     The size of the window that the examples draw for.
-    /// </summary>
     public const int Width = 640;
 
-    /// <inheritdoc cref="Width" />
     public const int Height = 480;
 
-    /// <summary>
-    ///     Gets how long the example has been running.
-    /// </summary>
     public TimeSpan Time { get; internal set; }
 
-    /// <summary>
-    ///     Gets the size of the window that the example starts with, if it's another one than usual.
-    /// </summary>
     public virtual Size StartWindowSize => new() { Width = Width, Height = Height };
 
-    /// <summary>
-    ///     Gets a value indicating whether keys 1 and 2 are for the example, instead of going to the previous and the next one.
-    /// </summary>
     public virtual bool UsesNumberKeys => false;
 
-    /// <summary>
-    ///     Gets what the example shows now, and the keys that change it, for the window's title.
-    /// </summary>
     public virtual string Status => string.Empty;
 
-    /// <summary>
-    ///     Creates what the example needs.
-    /// </summary>
-    /// <returns><c>false</c> if something couldn't be created. The engine logs why.</returns>
     public virtual bool TryStart()
     {
         return true;
     }
 
-    /// <summary>
-    ///     Disposes what <see cref="TryStart" /> created, also if it failed halfway.
-    /// </summary>
     public virtual void OnStop()
     {
     }
@@ -158,8 +132,5 @@ internal abstract class Example
     {
     }
 
-    /// <summary>
-    ///     Draws one frame.
-    /// </summary>
     public abstract void OnDraw();
 }

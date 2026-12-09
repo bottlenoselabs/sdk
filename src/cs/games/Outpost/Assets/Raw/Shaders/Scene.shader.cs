@@ -1,7 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Draws the outpost's blocks, lit from above. Assetyard cooks it to Scene.shader
 #:project ../../../../../production/Assetyard/Assetyard.Shaders/Assetyard.Shaders.csproj
 #:property OutputType=Library
 #:include ../../../SceneUniforms.cs
@@ -12,7 +11,6 @@ using Outpost;
 
 internal sealed class SceneShader([VertexUniforms] SceneUniforms uniforms) : Shader
 {
-    // Faces that don't face the light still get some, as if from the room's walls
     private const float AmbientLight = 0.35f;
 
     public Varyings VertexMain(Vertex vertex)
@@ -32,13 +30,11 @@ internal sealed class SceneShader([VertexUniforms] SceneUniforms uniforms) : Sha
         return new Vector4(input.Color.XYZ * light, input.Color.W);
     }
 
-    // SceneVertex's fields
     internal record struct Vertex(
         Vector3 Position,
         Vector3 Normal,
         Vector4 Color);
 
-    // From the vertex shader to the fragment shader
     internal struct Varyings
     {
         public Vector3 Normal;

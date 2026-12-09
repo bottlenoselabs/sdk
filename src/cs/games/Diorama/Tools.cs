@@ -10,9 +10,6 @@ using bottlenoselabs.ImGui;
 
 namespace Diorama;
 
-/// <summary>
-///     Diorama's own windows next to the editor's, and what's chosen in them.
-/// </summary>
 internal sealed class Tools
 {
     private static readonly string[] TextureNames = ["Base color", "Emissive", "Normal", "Metallic and roughness", "Occlusion"];
@@ -36,29 +33,14 @@ internal sealed class Tools
 
     public Vector3 SkyColor => _skyColor;
 
-    /// <summary>
-    ///     Gets whether parts are drawn with fewer triangles far away, as games do, or always with all of them.
-    /// </summary>
     public bool IsUsingLevelsOfDetail => _isUsingLevelsOfDetail;
 
-    /// <summary>
-    ///     Gets or sets the model that the user chose, until the game has tried to load it.
-    /// </summary>
     public string? ChosenModelPath { get; set; }
 
-    /// <summary>
-    ///     Gets a value indicating whether the user clicked the button to open another model, in this frame.
-    /// </summary>
     public bool IsOpeningModel { get; private set; }
 
-    /// <summary>
-    ///     Gets or sets whether the model that the user chose last couldn't be loaded.
-    /// </summary>
     public bool HasLoadFailed { get; set; }
 
-    /// <summary>
-    ///     Forgets what was chosen for the previous model.
-    /// </summary>
     public void ResetModel()
     {
         _morphWeights.Clear();
@@ -66,9 +48,6 @@ internal sealed class Tools
         _materialIndex = 0;
     }
 
-    /// <summary>
-    ///     Sets the shape keys to what the sliders say, instead of the animation.
-    /// </summary>
     public void ApplyMorphTargets(GpuModelPose pose)
     {
         if (!_isMorphing)
@@ -92,10 +71,6 @@ internal sealed class Tools
         ShowTextures(overlay, model);
     }
 
-    /// <summary>
-    ///     Shows how long frames take, how much memory the game uses, and how much there is to the model.
-    /// </summary>
-    /// <returns><c>true</c> if the user changed <paramref name="isWaitingForScreen" />; otherwise, <c>false</c>.</returns>
     public bool ShowPerformance(
         FrameTimes times,
         MemoryHistory memory,
@@ -116,7 +91,6 @@ internal sealed class Tools
         Gui.SetNextWindowPosition(new Vector2(16, 16));
         if (Gui.Begin("Diorama", GuiWindowFlags.AlwaysAutoResize))
         {
-            // Kept until there are others, as the materials below: made in every frame, they would be garbage
             if (_namedModelPaths != modelPaths)
             {
                 _namedModelPaths = modelPaths;
@@ -157,7 +131,6 @@ internal sealed class Tools
         Gui.End();
     }
 
-    // A full path is too long to show
     private static string GetModelName(string path)
     {
         return Path.IsPathRooted(path) ? $"{Path.GetFileName(path)} ({Path.GetFileName(Path.GetDirectoryName(path))})" : path;
@@ -189,7 +162,6 @@ internal sealed class Tools
         Gui.SetNextWindowSize(new Vector2(300, 156));
         if (Gui.Begin("Textures"))
         {
-            // Those with a texture first. The model can be reloaded with fewer
             if (_materialParts != model.Parts)
             {
                 _materialParts = model.Parts;
@@ -228,7 +200,6 @@ internal sealed class Tools
 
     private static void ShowTexture(ImGuiOverlay overlay, GpuTexture texture)
     {
-        // A material without a texture has one of 1 by 1
         Gui.Text($"{texture.Width} by {texture.Height}, {texture.Format}");
         var available = Gui.AvailableSize;
         var scale = Math.Min(available.X / texture.Width, available.Y / texture.Height);

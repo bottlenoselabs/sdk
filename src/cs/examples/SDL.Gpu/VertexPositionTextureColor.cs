@@ -6,10 +6,6 @@ using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu;
 
-/// <summary>
-///     A vertex with a position in a texture, and a color that the texture is multiplied with. <c>ComputeSpriteBatch.shader.cs</c> writes
-///     these: change its <c>Vertex</c> too.
-/// </summary>
 [GpuVertex]
 internal partial struct VertexPositionTextureColor(
     Vector4 position,

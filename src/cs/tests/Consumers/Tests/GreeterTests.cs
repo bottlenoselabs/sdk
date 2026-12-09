@@ -10,7 +10,6 @@ public sealed class GreeterTests
     [Fact]
     public async Task GreetsByName()
     {
-        // Also that tests can await without ConfigureAwait
         await Task.Yield();
         Assert.Equal("Hello, Ada!", Greeter.Greet("Ada"));
     }

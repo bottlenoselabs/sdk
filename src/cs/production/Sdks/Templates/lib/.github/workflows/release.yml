@@ -28,7 +28,6 @@ jobs:
     uses: "bottlenoselabs/sdk/.github/workflows/cs-build.yml@vBOTTLENOSELABS_SDK_VERSION"
     with:
       path: "./src/cs"
-      # Set to true once the solution has test projects
       test: false
 
   release-job:
@@ -36,10 +35,9 @@ jobs:
     needs: [build-job]
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # The NuGet.org trusted publishing policy names this file, release.yml, because the job that logs in is here
     permissions:
-      contents: write # Create the tag and GitHub release
-      id-token: write # NuGet trusted publishing (OIDC)
+      contents: write
+      id-token: write
     steps:
 
       - name: "Release"

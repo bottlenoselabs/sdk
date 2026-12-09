@@ -1,17 +1,12 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from examples/input/04-gamepad-events of SDL: see README.md
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Input;
 
-/// <summary>
-///     Shows what happens on all gamepads, as messages that move down. With events, nothing is missed, also when frames take long.
-/// </summary>
 internal sealed class GamepadEvents(Game game) : RendererExample(game)
 {
-    // Moving a stick or a trigger sends many events, so only a few of them are shown
     private static readonly TimeSpan TimeBetweenMoves = TimeSpan.FromMilliseconds(40);
 
     private EventMessages _messages = null!;
@@ -19,12 +14,10 @@ internal sealed class GamepadEvents(Game game) : RendererExample(game)
 
     public override bool TryStart()
     {
-        // Messages use the window's own size
         Renderer.SetLogicalSize(0, 0, LogicalPresentation.Disabled);
         _messages = new EventMessages(this, Game.Window);
         _messages.Add(0, "Please plug in a gamepad.");
 
-        // Those that were connected before this example was shown
         foreach (var gamepad in Game.Gamepads)
         {
             OnGamepadConnected(gamepad);
@@ -68,7 +61,6 @@ internal sealed class GamepadEvents(Game game) : RendererExample(game)
 
     public override void OnJoystickBatteryChanged(in JoystickBatteryEvent e)
     {
-        // A gamepad is a joystick too, with the same number
         if (e.Joystick.IsGamepad)
         {
             _messages.Add(e.Joystick.Id, $"Gamepad #{e.Joystick.Id} battery -> {EventMessages.FormatBattery(e)}");

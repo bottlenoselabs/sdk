@@ -5,9 +5,6 @@ using bottlenoselabs.DnaEngine.Text;
 
 namespace bottlenoselabs.Assetyard.Tests;
 
-/// <summary>
-///     Cooking fonts: which glyph each character is, the cooked file, and finding glyphs whose multi-channel distance has flaws.
-/// </summary>
 public sealed class FontCookerTests
 {
     private static readonly string FontPath = Path.Combine(AppContext.BaseDirectory, "Assets", "KenVectorFuture.ttf");
@@ -17,7 +14,6 @@ public sealed class FontCookerTests
     {
         var glyphs = CharacterMap.Read(File.ReadAllBytes(FontPath));
 
-        // The numbers that msdf-atlas-gen also finds for these characters
         Assert.Equal(19, glyphs['0']);
         Assert.Equal(36, glyphs['A']);
         Assert.Equal(169, glyphs['é']);
@@ -31,7 +27,6 @@ public sealed class FontCookerTests
         var collection = Assert.Throws<InvalidDataException>(() => CharacterMap.Read("ttcf\0\u0002\0\0"u8));
         Assert.Contains(".ttc", collection.Message, StringComparison.Ordinal);
         Assert.Throws<InvalidDataException>(() => CharacterMap.Read("not a font"u8));
-        // A font that ends before its tables
         Assert.Throws<InvalidDataException>(() => CharacterMap.Read(File.ReadAllBytes(FontPath).AsSpan(0, 100)));
     }
 
@@ -72,16 +67,13 @@ public sealed class FontCookerTests
     [Fact]
     public void FlawsAreWhereTheDistancesDisagreeByMoreThanAPixel()
     {
-        // 3 × 3 pixels: the plain distance in alpha says all of it is far outside the glyph
         var pixels = new byte[3 * 3 * 4];
         var bounds = new FontFile.Bounds(0.5f, 0.5f, 2.5f, 2.5f);
         Assert.False(FontCooker.HasFlaws(pixels, 3, bounds, 16));
 
-        // The multi-channel distance says that the middle is inside it
         pixels.AsSpan(4 * 4, 3).Fill(255);
         Assert.True(FontCooker.HasFlaws(pixels, 3, bounds, 16));
 
-        // Near the edge, they may disagree a little: there, sharp corners differ from round ones
         for (var i = 0; i < 9; i++)
         {
             pixels[(i * 4) + 3] = 120;
@@ -110,25 +102,21 @@ public sealed class FontCookerTests
             Assert.True(FontCooker.Cook(project, rawPath));
             var cookedPath = Path.Combine(folder.FullName, "Assets", "Cooked", "Fonts", "Future.font");
             var font = FontFile.Read(File.ReadAllBytes(cookedPath));
-            // Cooked again, it's the same
             Assert.Null(FontCooker.Cook(project, rawPath));
 
             Assert.Equal((16f, 48f), (font.DistanceRange, font.Size));
             Assert.Equal(File.ReadAllBytes(FontPath), font.Font.ToArray());
             Assert.Equal(font.AtlasWidth * font.AtlasHeight * 4, font.AtlasPixels.Length);
             var glyphs = font.Glyphs.ToDictionary(glyph => glyph.Index);
-            // Glyph 0, for characters the font doesn't have; a space, which has nothing to draw; A; and € from the settings
             Assert.Contains(0, glyphs.Keys);
             Assert.True(glyphs[CharacterMap.Read(File.ReadAllBytes(FontPath))[' ']].AtlasBounds.IsEmpty);
             var a = glyphs[36];
             Assert.Equal('A', a.Character);
-            // Glyph 0's character is one the font doesn't have
             Assert.Equal(0x10FFFF, glyphs[0].Character);
             Assert.False(a.AtlasBounds.IsEmpty);
             Assert.True(a.PlaneBounds.Top < 0 && a.PlaneBounds.Bottom > 0, "A stands on the baseline, with y down");
             Assert.Contains(209, glyphs.Keys);
 
-            // In the middle of A's left leg, it's inside the glyph; in the corner of its rectangle, outside
             var pixels = font.AtlasPixels.Span;
             var middleOfLeg = Pixel(pixels, font.AtlasWidth, (int)a.AtlasBounds.Left + 10, (int)((a.AtlasBounds.Top + a.AtlasBounds.Bottom) / 2));
             var corner = Pixel(pixels, font.AtlasWidth, (int)a.AtlasBounds.Left, (int)a.AtlasBounds.Top);

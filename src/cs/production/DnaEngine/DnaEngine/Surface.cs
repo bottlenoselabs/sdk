@@ -3,58 +3,29 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Represents a two-dimensional array of pixels.
-/// </summary>
 [PublicAPI]
 public sealed unsafe class Surface : NativeHandleTyped<SDL_Surface>
 {
     private readonly bool _isOwned;
 
-    /// <summary>
-    ///     Gets the width of the surface.
-    /// </summary>
     public int Width => HandleTyped == null ? 0 : HandleTyped->w;
 
-    /// <summary>
-    ///     Gets the height of the surface.
-    /// </summary>
     public int Height => HandleTyped == null ? 0 : HandleTyped->h;
 
-    /// <summary>
-    ///     Gets the pixel format of the surface.
-    /// </summary>
     public PixelFormat PixelFormat => HandleTyped == null ? 0 : (PixelFormat)HandleTyped->format;
 
-    /// <summary>
-    ///     Gets the pointer to the surface's raw pixel data.
-    /// </summary>
     public IntPtr DataPointer => HandleTyped == null ? IntPtr.Zero : (IntPtr)HandleTyped->pixels;
 
-    /// <summary>
-    ///     Gets the number of bytes from one row of pixels to the next one. It can be more than the pixels of a row need.
-    /// </summary>
     public int Pitch => HandleTyped == null ? 0 : HandleTyped->pitch;
 
-    /// <summary>
-    ///     Gets the bytes of the pixels, row by row, with <see cref="Pitch" /> bytes for each row. Don't use them after the surface is
-    ///     disposed. In formats that store the brightness and the color apart, such as <see cref="bottlenoselabs.DnaEngine.PixelFormat.Nv12" />, it's
-    ///     only the brightness.
-    /// </summary>
     public Span<byte> Pixels => HandleTyped == null ? default : new Span<byte>(HandleTyped->pixels, HandleTyped->pitch * HandleTyped->h);
 
-    /// <summary>
-    ///     Gets or sets the transparent color of the surface.
-    /// </summary>
     public Rgb8U ColorKey
     {
         get => GetColorKey();
         set => SetColorKey(value);
     }
 
-    /// <summary>
-    ///     Gets or sets the clip rectangle of the surface.
-    /// </summary>
     public Rectangle ClipRectangle
     {
         get
@@ -71,12 +42,6 @@ public sealed unsafe class Surface : NativeHandleTyped<SDL_Surface>
         _isOwned = isOwned;
     }
 
-    /// <summary>
-    ///     Creates a copy of the surface with another pixel format.
-    /// </summary>
-    /// <param name="pixelFormat">The pixel format of the copy.</param>
-    /// <returns>A new <see cref="Surface" /> instance.</returns>
-    /// <exception cref="NativeFunctionFailedException">Native function failed.</exception>
     public Surface ConvertTo(PixelFormat pixelFormat)
     {
         var surface = SDL_ConvertSurface(HandleTyped, (SDL_PixelFormat)pixelFormat);
@@ -88,30 +53,12 @@ public sealed unsafe class Surface : NativeHandleTyped<SDL_Surface>
         return new Surface(surface);
     }
 
-    /// <summary>
-    ///     Maps an RGB color to the closest surface's color pixel format.
-    /// </summary>
-    /// <param name="color">The color to map.</param>
-    /// <returns>A <see cref="Rgb8U" /> mapped to the surface's color pixel format.</returns>
-    /// <remarks>
-    ///     <para>
-    ///         If the surface has a palette, the index of the closest matching color in the palette will be
-    ///         returned.
-    ///     </para>
-    /// </remarks>
     public uint MapRgb(Rgb8U color)
     {
         var mappedColor = SDL_MapSurfaceRGB(HandleTyped, color.R, color.G, color.B);
         return mappedColor;
     }
 
-    /// <summary>
-    ///     Blit the current surface to the destination surface.
-    /// </summary>
-    /// <param name="destinationSurface">The destination surface.</param>
-    /// <param name="scaleMode">
-    ///     The surface scale mode to use. If <c>null</c>, no scaling is performed.
-    /// </param>
     public void BlitTo(Surface destinationSurface, ScaleMode? scaleMode = null)
     {
         var src = HandleTyped;
@@ -138,24 +85,6 @@ public sealed unsafe class Surface : NativeHandleTyped<SDL_Surface>
         }
     }
 
-    /// <summary>
-    ///     Attempts to fast copy the current surface to the destination surface.
-    /// </summary>
-    /// <param name="destinationSurface">The destination surface.</param>
-    /// <param name="sourceRectangle">
-    ///     The source rectangle. If the copy was successful, <paramref name="sourceRectangle" /> is
-    ///     set with the final source rectangle after clipping is performed.
-    /// </param>
-    /// <param name="destinationRectangle">
-    ///     The destination rectangle. Only <see cref="Rectangle.X" /> and <see cref="Rectangle.Y" /> are used as input
-    ///     because the width and height are copied from <paramref name="sourceRectangle" />. If the copy was
-    ///     successful, <paramref name="destinationRectangle" /> is set with the final destination rectangle after
-    ///     clipping is performed.
-    /// </param>
-    /// <param name="scaleMode">
-    ///     The surface scale mode to use. If <c>null</c>, no scaling is performed.
-    /// </param>
-    /// <returns><c>true</c> if the surface was successfully copied; otherwise, <c>false</c>.</returns>
     public bool BlitTo(
         Surface destinationSurface,
         ref Rectangle sourceRectangle,
@@ -195,16 +124,6 @@ public sealed unsafe class Surface : NativeHandleTyped<SDL_Surface>
         return isSuccess;
     }
 
-    /// <summary>
-    ///     Color fills the entire surface.
-    /// </summary>
-    /// <param name="pixelColor">The pixel format color to fill the surface.</param>
-    /// <remarks>
-    ///     <para>
-    ///         If there is a clip rectangle set via <see cref="SetClipRectangle" />, then
-    ///         <see cref="Fill(uint)" /> will fill based on that clip rectangle.
-    ///     </para>
-    /// </remarks>
     public void Fill(uint pixelColor)
     {
         var isSuccess = SDL_FillSurfaceRect(HandleTyped, null, pixelColor);
@@ -214,43 +133,16 @@ public sealed unsafe class Surface : NativeHandleTyped<SDL_Surface>
         }
     }
 
-    /// <summary>
-    ///     Color fills the entire surface.
-    /// </summary>
-    /// <param name="color">The color.</param>
-    /// <remarks>
-    ///     <para>It only fills <see cref="ClipRectangle" />, if there is one.</para>
-    /// </remarks>
     public void Fill(Rgba8U color)
     {
         Fill(SDL_MapSurfaceRGBA(HandleTyped, color.R, color.G, color.B, color.A));
     }
 
-    /// <summary>
-    ///     Color fills a rectangle area of the surface.
-    /// </summary>
-    /// <param name="rectangle">The rectangle area to fill.</param>
-    /// <param name="color">The color.</param>
-    /// <remarks>
-    ///     <para>It only fills the part that's in <see cref="ClipRectangle" />, if there is one.</para>
-    /// </remarks>
     public void FillRectangle(in Rectangle rectangle, Rgba8U color)
     {
         FillRectangle(rectangle, SDL_MapSurfaceRGBA(HandleTyped, color.R, color.G, color.B, color.A));
     }
 
-    /// <summary>
-    ///     Color fills a rectangle area of the surface.
-    /// </summary>
-    /// <param name="rectangle">The rectangle area to fill.</param>
-    /// <param name="pixelColor">The pixel format color to fill the surface.</param>
-    /// <remarks>
-    ///     <para>
-    ///         If there is a clip rectangle set via <see cref="ClipRectangle" />, then
-    ///         <see cref="FillRectangle(in Rectangle, uint)" /> will fill based on the intersection of the clip rectangle and
-    ///         <paramref name="rectangle" />.
-    ///     </para>
-    /// </remarks>
     public void FillRectangle(in Rectangle rectangle, uint pixelColor)
     {
         fixed (Rectangle* rectanglePointer = &rectangle)
@@ -264,7 +156,6 @@ public sealed unsafe class Surface : NativeHandleTyped<SDL_Surface>
         }
     }
 
-    /// <inheritdoc />
     protected override void Dispose(bool isDisposing)
     {
         if (_isOwned)

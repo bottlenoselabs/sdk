@@ -5,8 +5,6 @@ using System.Numerics;
 
 namespace bottlenoselabs.DnaEngine.ImGui;
 
-// The desktop windows that ImGui's windows are in: the game's, and one for each that's dragged out of it. ImGui calls them viewports,
-// and asks for them with the callbacks here, from ImGui_UpdatePlatformWindows. Positions are on the desktop, not in the game's window
 internal sealed unsafe class ImGuiWindows : IDisposable
 {
     private readonly GpuDevice _device;
@@ -25,7 +23,6 @@ internal sealed unsafe class ImGuiWindows : IDisposable
         var viewport = ImGui_GetMainViewport();
         viewport->PlatformHandle = mainWindow.HandleTyped;
 
-        // Only where a program can place its windows, and know where the mouse is outside of them. Not on Wayland
         var videoDriver = Marshal.PtrToStringUTF8(SDL_GetCurrentVideoDriver());
         IsEnabled = videoDriver is "windows" or "cocoa" or "x11";
         if (!IsEnabled)
@@ -47,14 +44,12 @@ internal sealed unsafe class ImGuiWindows : IDisposable
         platform->Platform_SetWindowTitle = new FnPtr_ImGuiViewportPtr_CString_Void(&SetWindowTitle);
         platform->Platform_SetWindowAlpha = new FnPtr_ImGuiViewportPtr_Float_Void(&SetWindowOpacity);
 
-        // Not set directly: C++ can return a vector from a function in another way than C does
         ImGuiPlatformIO_SetPlatform_GetWindowPos(new FnPtr_ImGuiViewportPtr_SystemNumericsVector2Ptr_Void(&GetWindowPosition));
         ImGuiPlatformIO_SetPlatform_GetWindowSize(new FnPtr_ImGuiViewportPtr_SystemNumericsVector2Ptr_Void(&GetWindowSize));
         ImGuiPlatformIO_SetPlatform_GetWindowFramebufferScale(new FnPtr_ImGuiViewportPtr_SystemNumericsVector2Ptr_Void(&GetWindowPixelDensity));
         UpdateMonitors();
     }
 
-    // Whether windows can be outside of the game's
     public bool IsEnabled { get; }
 
     public bool HasOutsideWindows => _outsideWindows.Count > 0;
@@ -65,7 +60,6 @@ internal sealed unsafe class ImGuiWindows : IDisposable
         return window == null ? null : ImGui_FindViewportByPlatformHandle(window);
     }
 
-    // Where a position in a window is for ImGui
     public Vector2 GetPosition(
         SDL_WindowID windowId,
         float x,
@@ -89,7 +83,6 @@ internal sealed unsafe class ImGuiWindows : IDisposable
             return;
         }
 
-        // ImGui frees the list itself, so it has to be from its own memory
         var monitors = &ImGui_GetPlatformIO()->Monitors;
         if (monitors->Capacity < count)
         {
@@ -105,7 +98,7 @@ internal sealed unsafe class ImGuiWindows : IDisposable
             var scale = SDL_GetDisplayContentScale(displays[i]);
             if (scale <= 0 || !SDL_GetDisplayBounds(displays[i], &bounds))
             {
-                continue; // Such as a virtual display that an accessibility tool made
+                continue;
             }
 
             SDL_Rect usableBounds;
@@ -127,7 +120,6 @@ internal sealed unsafe class ImGuiWindows : IDisposable
         SDL_free(displays);
     }
 
-    // SDL quits when the last window closes. Windows outside of the game's shouldn't keep the game running
     public bool IsOnlyOtherWindowOutside()
     {
         int count;
@@ -190,7 +182,7 @@ internal sealed unsafe class ImGuiWindows : IDisposable
         {
             Width = Math.Max((int)viewport->Size.X, 1),
             Height = Math.Max((int)viewport->Size.Y, 1),
-            IsStartingHidden = true, // Until it's in its place
+            IsStartingHidden = true,
             IsBorderless = (viewport->Flags & ImGuiViewportFlags.ImGuiViewportFlags_NoDecoration) != 0,
             IsResizable = (viewport->Flags & ImGuiViewportFlags.ImGuiViewportFlags_NoDecoration) == 0,
             IsUtility = (viewport->Flags & ImGuiViewportFlags.ImGuiViewportFlags_NoTaskBarIcon) != 0,
@@ -201,14 +193,13 @@ internal sealed unsafe class ImGuiWindows : IDisposable
         _outsideWindows.Add(SDL_GetWindowID(window.HandleTyped).Data, window);
         viewport->PlatformHandle = window.HandleTyped;
 
-        // Above the game's window, and closed and minimized with it. On macOS it couldn't be on another display then
         if (!OperatingSystem.IsMacOS())
         {
             _ = SDL_SetWindowParent(window.HandleTyped, _mainWindow.HandleTyped);
         }
 
         _ = window.TrySetPosition((int)viewport->Pos.X, (int)viewport->Pos.Y);
-        _ = _device.TryClaimWindow(window); // SDL logs why if it can't, and the window stays empty
+        _ = _device.TryClaimWindow(window);
     }
 
     private void Close(Window window)
@@ -228,14 +219,10 @@ internal sealed unsafe class ImGuiWindows : IDisposable
         return (SDL_Window*)viewport->PlatformHandle;
     }
 
-    // Returns a byte and not a CBool, which is a struct: C# leaves what's after a struct's only byte in the register as it was, and C++ reads
-    // that too, so false can become true
     private static FnPtr_ImGuiViewportPtr_CBool GetFunctionPointer(delegate* unmanaged[Cdecl]<ImGuiViewport*, byte> function)
     {
         return new FnPtr_ImGuiViewportPtr_CBool((delegate* unmanaged[Cdecl]<ImGuiViewport*, bottlenoselabs.Bindings.Runtime.CBool>)function);
     }
-
-    // What ImGui calls. A callback can't throw, because an exception can't go through C++
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void CreateWindow(ImGuiViewport* viewport)
@@ -246,14 +233,12 @@ internal sealed unsafe class ImGuiWindows : IDisposable
         }
         catch (NativeFunctionFailedException)
         {
-            // Already logged. SDL's functions do nothing without a window, and ImGui goes on
         }
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void DestroyWindow(ImGuiViewport* viewport)
     {
-        // ImGui also calls this for the game's own window, which isn't ImGui's to close
         var windows = Current;
         if (windows.TryGetOutsideWindow(viewport, out var window))
         {
@@ -272,7 +257,6 @@ internal sealed unsafe class ImGuiWindows : IDisposable
             return;
         }
 
-        // On macOS, a window that doesn't become the active one appears below the game's
         var isActivated = OperatingSystem.IsMacOS() || (viewport->Flags & ImGuiViewportFlags.ImGuiViewportFlags_NoFocusOnAppearing) == 0;
         _ = SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, isActivated ? "1"u8 : "0"u8);
         _ = SDL_ShowWindow(GetHandle(viewport));

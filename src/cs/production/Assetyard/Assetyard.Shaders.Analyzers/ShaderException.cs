@@ -5,10 +5,7 @@ using Microsoft.CodeAnalysis;
 
 namespace bottlenoselabs.Assetyard.Shaders.Analyzers;
 
-/// <summary>
-///     Something in a shader that can't be translated. Only inside <see cref="ShaderTranslator" />, which goes on with the next function.
-/// </summary>
-#pragma warning disable CA1032, CA1064 // It never leaves ShaderTranslator, and always has a location
+#pragma warning disable CA1032, CA1064
 internal sealed class ShaderException(
     DiagnosticDescriptor descriptor,
     Location location,

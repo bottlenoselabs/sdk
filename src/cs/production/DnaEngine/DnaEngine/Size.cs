@@ -3,19 +3,10 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Defines a width and a height using 32-bit integer components.
-/// </summary>
 [PublicAPI]
 public record struct Size
 {
-    /// <summary>
-    ///     The width.
-    /// </summary>
     public int Width;
 
-    /// <summary>
-    ///     The height.
-    /// </summary>
     public int Height;
 }

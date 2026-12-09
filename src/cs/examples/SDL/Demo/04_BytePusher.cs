@@ -1,17 +1,11 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Changed from examples/demo/04-bytepusher of SDL: see README.md
 using System.Buffers.Binary;
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Demo;
 
-/// <summary>
-///     A computer that can only copy bytes: <see href="https://esolangs.org/wiki/BytePusher">BytePusher</see>. Drop a program for it on the
-///     window, or add its path. The programs use 16 keys, from 0 to F. Enter changes whether those are the keys with these characters, or the
-///     16 buttons from 1 to V.
-/// </summary>
 internal sealed class BytePusher(Game game) : RendererExample(game)
 {
     private const int ScreenSize = 256;
@@ -20,27 +14,22 @@ internal sealed class BytePusher(Game game) : RendererExample(game)
     private const int CopiesPerFrame = ScreenSize * ScreenSize;
     private const int SamplesPerFrame = 256;
 
-    // When it's as many frames behind, the sound of those isn't played anymore
     private const int MaxLateFramesCount = 5;
 
-    // Where a program finds the keys, and says what's next, what to show and what to play
     private const int KeysAddress = 0;
     private const int ProgramCounterAddress = 2;
     private const int ScreenAddress = 5;
     private const int SoundAddress = 6;
 
-    // 3 seconds. The frame that it's set in counts one down at once
     private const int StatusFramesCount = (FramesPerSecond * 3) + 1;
     private const int MaxStatusLength = (ScreenSize / Renderer2D.DebugTextCharacterSize) - 1;
 
-    // An address has 3 bytes, and a few more than the last one are read
     private readonly byte[] _memory = new byte[MemorySize + 8];
 
     private Palette? _palette;
     private Texture? _screen;
     private AudioStream? _sound;
 
-    // The first frame is at once
     private TimeSpan _lateTime = TimeSpan.FromSeconds(1);
     private int _keys;
     private bool _isPositional;
@@ -52,7 +41,6 @@ internal sealed class BytePusher(Game game) : RendererExample(game)
     {
         get
         {
-            // Up to two thirds of the display
             var zoom = 2;
             if (Game.Window.TryGetUsableDisplayBounds(out var bounds))
             {
@@ -63,7 +51,6 @@ internal sealed class BytePusher(Game game) : RendererExample(game)
         }
     }
 
-    // The programs need keys 1 and 2
     public override bool UsesNumberKeys => true;
 
     public override bool TryStart()
@@ -80,7 +67,6 @@ internal sealed class BytePusher(Game game) : RendererExample(game)
             return false;
         }
 
-        // Programs can be loud
         _sound.Gain = 0.1f;
         _sound.Resume();
 
@@ -124,7 +110,6 @@ internal sealed class BytePusher(Game game) : RendererExample(game)
 
     public override void OnUpdate(TimeSpan deltaTime)
     {
-        // This is multiplied instead of dividing a second, so that nothing is lost: each frame takes a second of it
         _lateTime += deltaTime * FramesPerSecond;
         if (_lateTime < TimeSpan.FromSeconds(1))
         {
@@ -142,7 +127,6 @@ internal sealed class BytePusher(Game game) : RendererExample(game)
             _lateTime -= TimeSpan.FromSeconds(1);
             RunFrame();
 
-            // When it's too late, only the last frame can be heard
             if (!isTooLate || _lateTime < TimeSpan.FromSeconds(1))
             {
                 var samplesAddress = BinaryPrimitives.ReadUInt16BigEndian(_memory.AsSpan(SoundAddress)) << 8;
@@ -179,7 +163,6 @@ internal sealed class BytePusher(Game game) : RendererExample(game)
         Renderer.Present();
     }
 
-    // Red, green and blue have 6 steps each. The other 40 colors are black
     private static Palette CreatePalette()
     {
         const int StepsCount = 6;
@@ -223,7 +206,6 @@ internal sealed class BytePusher(Game game) : RendererExample(game)
         _memory[KeysAddress] = (byte)(_keys >> 8);
         _memory[KeysAddress + 1] = (byte)_keys;
 
-        // An instruction is three addresses: where to copy a byte from, where to, and where the next instruction is
         var instruction = ReadAddress(ProgramCounterAddress);
         for (var i = 0; i < CopiesPerFrame; i++)
         {
@@ -234,7 +216,6 @@ internal sealed class BytePusher(Game game) : RendererExample(game)
         }
     }
 
-    // The highest byte is first
     private int ReadAddress(int address)
     {
         return (_memory[address] << 16) | (_memory[address + 1] << 8) | _memory[address + 2];
@@ -246,7 +227,6 @@ internal sealed class BytePusher(Game game) : RendererExample(game)
         _statusFramesCount = StatusFramesCount;
     }
 
-    // White, with a black shadow
     private void DrawText(
         string text,
         int x,
@@ -258,7 +238,6 @@ internal sealed class BytePusher(Game game) : RendererExample(game)
         Renderer.RenderDebugText(text, x, y);
     }
 
-    // Each of the 16 keys is a bit. Others have none
     private int GetKeyBit(in KeyboardEvent e)
     {
         var key = _isPositional ? GetKey(e.Button) : GetKey(e.Key);

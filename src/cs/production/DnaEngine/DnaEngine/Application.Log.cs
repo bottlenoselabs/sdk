@@ -13,19 +13,11 @@ public unsafe partial class Application
 
     private readonly LogFile? _logFile;
 
-    // As its project has it, for the log file, the crash dialog and recordings of input
     private readonly string _product;
     private readonly string? _version;
 
-    /// <summary>
-    ///     Gets the full path of the file that the application writes what it logs to, or <c>null</c> if it has none. See
-    ///     <see cref="ApplicationOptions.IsEnabledLogFile" />. A game can show it, or open its folder, for a player who wants to send the
-    ///     file.
-    /// </summary>
     public string? LogFilePath => _logFile?.FilePath;
 
-    // Without anything of SDL, so that the file is there before the first native call, and has why an application couldn't start, such as a
-    // native library that's missing
     private static LogFile? TryCreateLogFile(
         ApplicationOptions options,
         string product,
@@ -55,7 +47,6 @@ public unsafe partial class Application
         }
     }
 
-    // The application's name, company and version as its project has them
     private static (string Product, string? Company, string? Version) GetIdentity()
     {
         var assembly = Assembly.GetEntryAssembly();
@@ -64,12 +55,10 @@ public unsafe partial class Application
         var company = assembly?.GetCustomAttribute<AssemblyCompanyAttribute>()?.Company;
         var version = assembly?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
 
-        // A project without a company has its own name as one
         var hasCompany = !string.IsNullOrWhiteSpace(company) && company != assemblyName;
         return (string.IsNullOrWhiteSpace(product) ? assemblyName : product, hasCompany ? company : null, version);
     }
 
-    // Logs in the application's folder for the user who runs it, unless the options have another
     private static string? GetLogDirectory(
         ApplicationOptions options,
         string? company,
@@ -84,14 +73,12 @@ public unsafe partial class Application
         return userDirectory == null ? null : Path.Combine(userDirectory, "Logs");
     }
 
-    // Where the application keeps what's of the user who runs it. The same folder as SDL_GetPrefPath gives for the two names
     internal static string? GetUserDirectory(string? organization, string name)
     {
         var folder = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
             ? Environment.SpecialFolder.ApplicationData
             : Environment.SpecialFolder.LocalApplicationData;
 
-        // Not verified: on Linux, there's none for a folder that isn't there yet
         var root = Environment.GetFolderPath(folder, Environment.SpecialFolderOption.DoNotVerify);
         if (root.Length == 0)
         {
@@ -101,7 +88,6 @@ public unsafe partial class Application
         return organization == null ? Path.Combine(root, name) : Path.Combine(root, organization, name);
     }
 
-    // Also without what only Windows refuses, so that the folders and files have the same names everywhere
     internal static string ToFileName(string name)
     {
         var characters = name.Trim().ToCharArray();
@@ -142,13 +128,11 @@ public unsafe partial class Application
         return string.Join('\n', lines);
     }
 
-    // What the engine says itself is only in the file, so that it's not in the way on a console
     private void WriteToLogFile(string message)
     {
         _logFile?.Write(LogLevel.Information, LogFile.Category, message);
     }
 
-    // After SDL starts
     private void WriteDisplaysToLogFile()
     {
         if (_logFile == null)
@@ -189,7 +173,6 @@ public unsafe partial class Application
             return;
         }
 
-        // The device's own, so not destroyed here. What's of the driver is for Vulkan
         var properties = SDL_GetGPUDeviceProperties(device.HandleTyped);
         var name = CString.ToString(SDL_GetStringProperty(properties, SDL_PROP_GPU_DEVICE_NAME_STRING, default));
         var driverName = CString.ToString(SDL_GetStringProperty(properties, SDL_PROP_GPU_DEVICE_DRIVER_NAME_STRING, default));

@@ -14,13 +14,8 @@ using Microsoft.CodeAnalysis.Text;
 
 namespace bottlenoselabs.Assetyard;
 
-/// <summary>
-///     Reads a shader in C# and the files it includes, and compiles them, without building a project: with this process's own .NET, and
-///     the bottlenoselabs.Assetyard.Shaders next to it.
-/// </summary>
 internal static partial class ShaderSource
 {
-    // What the .NET SDK adds to a single-file C# app
     private const string ImplicitUsings = """
         global using System;
         global using System.Collections.Generic;
@@ -31,12 +26,10 @@ internal static partial class ShaderSource
         global using System.Threading.Tasks;
         """;
 
-    // The feature is for the lines that start with #:, which are for the .NET SDK and editors
     private static readonly CSharpParseOptions ParseOptions =
         new CSharpParseOptions(LanguageVersion.Latest).WithFeatures([new KeyValuePair<string, string>("FileBasedProgram", "true")]);
 
-    // The ones that the bottlenoselabs.Assetyard.Shaders package has for editors
-    private static readonly ImmutableArray<DiagnosticAnalyzer> Analyzers = [new ShaderAnalyzer(), new ParameterLinesAnalyzer(), new DocumentationAnalyzer()];
+    private static readonly ImmutableArray<DiagnosticAnalyzer> Analyzers = [new ShaderAnalyzer(), new ParameterLinesAnalyzer()];
 
     private static readonly Lazy<MetadataReference[]> References = new(() =>
         ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
@@ -46,9 +39,6 @@ internal static partial class ShaderSource
         .Select(path => (MetadataReference)MetadataReference.CreateFromFile(path))
         .ToArray());
 
-    /// <summary>
-    ///     Gets the full paths of the files that a shader includes with #:include, and that those include, whether they're there or not.
-    /// </summary>
     public static IReadOnlyList<string> GetIncludes(string path)
     {
         var paths = new List<string> { path };
@@ -72,10 +62,6 @@ internal static partial class ShaderSource
         return paths[1..];
     }
 
-    /// <summary>
-    ///     Translates a shader to HLSL, with the analyzers' warnings about it, each on a line. Throws <see cref="InvalidDataException" /> with
-    ///     the errors: those of the compiler, of the analyzers, and warnings that .editorconfig makes errors.
-    /// </summary>
     public static (string Hlsl, string? Warnings) Translate(string path)
     {
         var compilation = Compile(path);
@@ -91,9 +77,6 @@ internal static partial class ShaderSource
         return (translation.Hlsl, warnings.Count == 0 ? null : Format(warnings));
     }
 
-    /// <summary>
-    ///     Gets what the analyzers say about a shader, with the options in the .editorconfig files.
-    /// </summary>
     public static IReadOnlyList<Diagnostic> Analyze(CSharpCompilation compilation)
     {
         var editorConfig = EditorConfig.Read(compilation.SyntaxTrees);
@@ -105,9 +88,6 @@ internal static partial class ShaderSource
             .GetResult();
     }
 
-    /// <summary>
-    ///     Reads a shader with the files it includes, whether there are errors in them or not.
-    /// </summary>
     public static CSharpCompilation Compile(string path)
     {
         var trees = new List<SyntaxTree>();
@@ -138,7 +118,6 @@ internal static partial class ShaderSource
         }
     }
 
-    // As the HLSL compiler writes its errors
     private static string Format(IEnumerable<Diagnostic> diagnostics)
     {
         var lines = diagnostics

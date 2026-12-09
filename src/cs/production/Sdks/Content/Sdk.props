@@ -1,36 +1,27 @@
 <Project>
 
-  <!-- The SDK package's version (BottlenoseLabsSdkVersion), written when it's packed; not there when the SDK is used from this repository -->
   <Import Project="$(MSBuildThisFileDirectory)Version.props" Condition=" Exists('$(MSBuildThisFileDirectory)Version.props') " />
 
-  <!-- Git repository root: the closest directory above that has a `.git` folder (normal clone) or a `.git` file (worktree or submodule) -->
   <PropertyGroup>
     <_GitFolderRepositoryPath>$([MSBuild]::GetDirectoryNameOfFileAbove($(MSBuildProjectDirectory), .git/HEAD))</_GitFolderRepositoryPath>
     <_GitFileRepositoryPath>$([MSBuild]::GetDirectoryNameOfFileAbove($(MSBuildProjectDirectory), .git))</_GitFileRepositoryPath>
     <GitRepositoryPath>$(_GitFolderRepositoryPath)</GitRepositoryPath>
     <GitRepositoryPath Condition=" '$(_GitFileRepositoryPath)' != '' AND $(_GitFileRepositoryPath.Length) &gt; $(_GitFolderRepositoryPath.Length) ">$(_GitFileRepositoryPath)</GitRepositoryPath>
-    <!-- Root for build output: the Git repository, or the project directory outside a Git repository -->
     <_BottlenoseLabsRootPath>$(GitRepositoryPath)</_BottlenoseLabsRootPath>
     <_BottlenoseLabsRootPath Condition=" '$(_BottlenoseLabsRootPath)' == '' ">$(MSBuildProjectDirectory)</_BottlenoseLabsRootPath>
   </PropertyGroup>
 
-  <!-- Output: all projects build to <Git repository root>/artifacts (or next to the project outside a Git repository) -->
   <PropertyGroup>
     <UseArtifactsOutput>true</UseArtifactsOutput>
     <ArtifactsPath>$(_BottlenoseLabsRootPath)/artifacts</ArtifactsPath>
-    <!-- Outside a Git repository the output is inside the project folder, so keep it out of the project's own files, as bin/ and obj/ are
-         (web projects would otherwise pick up their own build output as content) -->
     <DefaultItemExcludes>$(DefaultItemExcludes);artifacts/**</DefaultItemExcludes>
   </PropertyGroup>
 
-  <!-- Warnings are errors only in CI, so code can be unfinished while someone writes it. GitHub Actions and most other CI systems set `CI`;
-       Azure Pipelines sets `TF_BUILD` -->
   <PropertyGroup>
     <_IsContinuousIntegration>false</_IsContinuousIntegration>
     <_IsContinuousIntegration Condition=" '$(CI)' == 'true' OR '$(CI)' == '1' OR '$(TF_BUILD)' == 'true' ">true</_IsContinuousIntegration>
   </PropertyGroup>
 
-  <!-- MSBuild project settings -->
   <PropertyGroup>
     <NeutralLanguage>en</NeutralLanguage>
     <LangVersion>latest</LangVersion>
@@ -38,13 +29,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
     <AppendTargetFrameworkToOutputPath>true</AppendTargetFrameworkToOutputPath>
     <AppendRuntimeIdentifierToOutputPath>true</AppendRuntimeIdentifierToOutputPath>
     <MSBuildTreatWarningsAsErrors>$(_IsContinuousIntegration)</MSBuildTreatWarningsAsErrors>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
-  <!-- Platform -->
   <PropertyGroup>
     <IsWindows Condition=" $([MSBuild]::IsOSPlatform('Windows')) ">true</IsWindows>
     <IsMacOS Condition=" $([MSBuild]::IsOSPlatform('OSX')) ">true</IsMacOS>
@@ -57,7 +48,6 @@
     <Is64Bit Condition=" '$(Architecture)' == 'x64' OR '$(Architecture)' == 'arm64' ">true</Is64Bit>
     <Is64Bit Condition=" '$(Architecture)' != 'x64' AND '$(Architecture)' != 'arm64' ">false</Is64Bit>
   </PropertyGroup>
-  <!-- Append, so constants set by earlier imports are kept -->
   <PropertyGroup>
     <DefineConstants Condition=" '$(IsWindows)' == 'true' ">$(DefineConstants);WINDOWS</DefineConstants>
     <DefineConstants Condition=" '$(IsMacOS)' == 'true' ">$(DefineConstants);MACOS</DefineConstants>
@@ -65,10 +55,8 @@
     <DefineConstants Condition=" '$(IsFreeBSD)' == 'true' ">$(DefineConstants);FREEBSD</DefineConstants>
   </PropertyGroup>
 
-  <!-- Code analysis -->
   <Import Project="$(MSBuildThisFileDirectory)/CodeAnalysis/CodeAnalysis.props" />
 
-  <!-- NuGet -->
   <Import Project="$(MSBuildThisFileDirectory)/NuGet/NuGet.props" />
 
 </Project>

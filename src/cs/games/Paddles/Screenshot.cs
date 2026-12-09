@@ -7,14 +7,8 @@ using static bottlenoselabs.SDL.Interop;
 
 namespace Paddles;
 
-/// <summary>
-///     Saves what the renderer has drawn so far to a .bmp file, with SDL's bindings directly; the idiomatic API has no screenshots.
-/// </summary>
 internal static unsafe class Screenshot
 {
-    /// <summary>
-    ///     Call before <see cref="Renderer2D.Present" />, which leaves the drawn frame undefined.
-    /// </summary>
     public static bool TrySave(Renderer2D renderer, string filePath)
     {
         var surface = SDL_RenderReadPixels(renderer.HandleTyped, null);

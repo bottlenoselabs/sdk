@@ -1,8 +1,5 @@
 <Project>
 
-  <!-- Games in this repository, for trying out the SDKs and the engine while working on them. Each uses bottlenoselabs.Sdk.GameApp from
-       source: its project file imports production/Sdks/Sdk.GameApp/Sdk/ directly, which imports the shared SDK content itself, so this
-       file doesn't import src/cs/Directory.Build.props. The engine comes from source too, see Directory.Build.targets -->
   <PropertyGroup>
     <_BottlenoseLabsUseDnaEngineFromSource>true</_BottlenoseLabsUseDnaEngineFromSource>
     <IsPackable>false</IsPackable>

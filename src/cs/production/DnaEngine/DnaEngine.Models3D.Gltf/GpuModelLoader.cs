@@ -5,12 +5,8 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
-// Disposing: the rules don't see that GpuModelResources owns what's added to it, and that the loaded model owns that
 #pragma warning disable CA1001, CA2000
 
-/// <summary>
-///     Reads .glb files and copies them to the GPU.
-/// </summary>
 internal sealed partial class GpuModelLoader
 {
     private readonly GpuDevice _device;
@@ -31,9 +27,6 @@ internal sealed partial class GpuModelLoader
         _resources = new GpuModelResources(source);
     }
 
-    /// <summary>
-    ///     Attempts to read a model from the cooked assets and copy it to the GPU. If it fails, the reason is logged.
-    /// </summary>
     public static bool TryLoad(
         GpuDevice device,
         Assets assets,
@@ -83,7 +76,6 @@ internal sealed partial class GpuModelLoader
         }
         finally
         {
-            // Also when it failed: a command buffer can't be left unused, and what it copied to is released after it
             commandBuffer.Submit();
             if (!isCreated)
             {
@@ -147,7 +139,6 @@ internal sealed partial class GpuModelLoader
 
     private bool TryCreateTextures(GpuCommandBuffer commandBuffer)
     {
-        // For materials without a texture: white changes nothing when it's multiplied, and this normal points straight up
         if (!TryCreateTexture(commandBuffer, "White", 1, 1, false, pixels => pixels.Fill(255), out var white) ||
             !TryCreateTexture(commandBuffer, "Flat", 1, 1, false, pixels => ((ReadOnlySpan<byte>)[128, 128, 255, 255]).CopyTo(pixels), out var flat) ||
             !TryGetSampler(GltfReader.DefaultSampler, out var sampler))
@@ -212,7 +203,6 @@ internal sealed partial class GpuModelLoader
         return true;
     }
 
-    // A texture that Assetyard compressed, with its mipmaps, as it is; or a PNG or JPEG image, decoded, and with mipmaps that the GPU makes
     private bool TryCreateTexture(
         GpuCommandBuffer commandBuffer,
         GltfImage image,
@@ -247,7 +237,6 @@ internal sealed partial class GpuModelLoader
         {
             Type = GpuTextureType.TwoDimensional,
             Format = isSrgb ? GpuTextureFormat.R8G8B8A8_UNORM_SRGB : GpuTextureFormat.R8G8B8A8_UNORM,
-            // SDL makes mipmaps by drawing to them
             Usage = GpuTextureUsages.Sampler | GpuTextureUsages.ColorRenderTarget,
             Width = width,
             Height = height,

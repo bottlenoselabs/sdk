@@ -1,8 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// Vertices with a color, moved by a matrix. Their depth grows evenly with the distance, for DepthOutline.shader.cs
-// Changed from a shader of SDL_gpu_examples: see README.md
 #:project ../../../../../production/Assetyard/Assetyard.Shaders/Assetyard.Shaders.csproj
 #:property OutputType=Library
 
@@ -27,7 +25,6 @@ internal sealed class LinearDepthShader([VertexUniforms] Matrix4x4 camera, [Frag
         return output;
     }
 
-    // A camera's depth changes a lot near it, and only a little far away
     private float GetLinearDepth(float depth)
     {
         var depthFromCenter = (depth * 2) - 1;

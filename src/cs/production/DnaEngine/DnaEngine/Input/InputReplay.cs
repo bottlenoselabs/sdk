@@ -3,16 +3,6 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-/// <summary>
-///     Plays a recording of input back into its application: the recorded events in the frames that they were in, with the recorded times,
-///     instead of the input of the computer that it runs on. See <see cref="InputRecorder" />.
-/// </summary>
-/// <remarks>
-///     <para>
-///         Joysticks and gamepads are SDL's virtual ones, which change before the frame's events, so that what the application asks SDL about
-///         them is what it was in the recording. Windows are resized as they were. A frame of a replay makes no garbage.
-///     </para>
-/// </remarks>
 internal sealed unsafe class InputReplay : IDisposable
 {
     private readonly InputRecordingReader _reader;
@@ -23,30 +13,14 @@ internal sealed unsafe class InputReplay : IDisposable
     private Vector2 _mousePosition;
     private string _clipboardText = string.Empty;
 
-    /// <summary>
-    ///     Gets the recording.
-    /// </summary>
     public InputRecordingReader Recording => _reader;
 
-    /// <summary>
-    ///     Gets the number of frames that were played.
-    /// </summary>
     public int PlayedFrameCount { get; private set; }
 
-    /// <summary>
-    ///     Gets the application's time of the frames that were played.
-    /// </summary>
     public TimeSpan PlayedTime { get; private set; }
 
-    /// <summary>
-    ///     Gets a value indicating whether there's nothing more to play: neither a frame, nor events of a run that ended in the middle of one.
-    /// </summary>
     public bool IsEnded { get; private set; }
 
-    /// <summary>
-    ///     Initializes a new instance of the <see cref="InputReplay" /> class.
-    /// </summary>
-    /// <param name="reader">The recording.</param>
     public InputReplay(InputRecordingReader reader)
     {
         _reader = reader;
@@ -54,9 +28,6 @@ internal sealed unsafe class InputReplay : IDisposable
         IsEnded = !HasPlayableRecord(_position);
     }
 
-    /// <summary>
-    ///     Disconnects the joysticks and gamepads of the replay: the application gets their events in its next frame.
-    /// </summary>
     public void Dispose()
     {
         foreach (var joystick in _joysticks.Values)
@@ -67,10 +38,6 @@ internal sealed unsafe class InputReplay : IDisposable
         _joysticks.Clear();
     }
 
-    /// <summary>
-    ///     Says that the application created a window, which is the one that the recorded run created at the same time.
-    /// </summary>
-    /// <param name="windowId">SDL's ID of the window.</param>
     public void OnWindowCreated(uint windowId)
     {
         var recordedIds = _reader.WindowIds;
@@ -82,15 +49,6 @@ internal sealed unsafe class InputReplay : IDisposable
         _createdWindowCount++;
     }
 
-    /// <summary>
-    ///     Starts a frame: connects, moves and disconnects the replay's joysticks and gamepads, and resizes windows, as in the recording before the
-    ///     frame's events. Then the application drops the events of the computer's own input, and takes the recorded ones.
-    /// </summary>
-    /// <param name="deltaTime">
-    ///     The frame's time, or <c>null</c> if the recording ends with the events of a frame that its run didn't finish, such as because of an
-    ///     exception.
-    /// </param>
-    /// <returns><c>true</c> if there's a frame to play; otherwise, <c>false</c> at the end.</returns>
     public bool TryBeginFrame(out TimeSpan? deltaTime)
     {
         deltaTime = null;
@@ -118,18 +76,11 @@ internal sealed unsafe class InputReplay : IDisposable
         return true;
     }
 
-    /// <summary>
-    ///     Takes the frame's next event, as it is in this run: with its windows and joysticks, and pointing to its text in the recording.
-    /// </summary>
-    /// <param name="e">The event.</param>
-    /// <param name="touchDeviceType">The device of a touch event.</param>
-    /// <returns><c>true</c> if there's one; otherwise, <c>false</c> after the frame's last one.</returns>
     public bool TryTakeEvent(out SDL_Event e, out SDL_TouchDeviceType touchDeviceType)
     {
         e = default;
         touchDeviceType = SDL_TouchDeviceType.SDL_TOUCH_DEVICE_INVALID;
 
-        // What a handler of the event before didn't ask for, in this run
         SkipUntilPlayable();
         var position = _position;
         if (!_reader.TryRead(ref position, out var record) || record.Kind != InputRecordKind.Event)
@@ -143,16 +94,12 @@ internal sealed unsafe class InputReplay : IDisposable
         MapWindow(ref e);
         if (IsJoystickEvent(record.EventType) && _joysticks.TryGetValue(e.jdevice.which.Data, out var joystick))
         {
-            // At the same place in all joystick and gamepad events
             e.jdevice.which.Data = joystick.Id;
         }
 
         return true;
     }
 
-    /// <summary>
-    ///     Ends the frame's events. Then the application updates, and can take what it asked of the mouse and the clipboard in the recording.
-    /// </summary>
     public void EndEvents()
     {
         SkipUntilPlayable();
@@ -167,10 +114,6 @@ internal sealed unsafe class InputReplay : IDisposable
         IsEnded = !HasPlayableRecord(_position);
     }
 
-    /// <summary>
-    ///     Gets where the mouse was when the recorded run asked at this time, or where it was the last time, if it didn't.
-    /// </summary>
-    /// <returns>The position.</returns>
     public Vector2 TakeMousePosition()
     {
         if (TryTake(InputRecordKind.MousePosition, out var record))
@@ -181,10 +124,6 @@ internal sealed unsafe class InputReplay : IDisposable
         return _mousePosition;
     }
 
-    /// <summary>
-    ///     Gets the clipboard's text when the recorded run asked at this time, or what it was the last time, if it didn't.
-    /// </summary>
-    /// <returns>The text.</returns>
     public string TakeClipboardText()
     {
         if (TryTake(InputRecordKind.ClipboardText, out var record))
@@ -209,13 +148,6 @@ internal sealed unsafe class InputReplay : IDisposable
         return true;
     }
 
-    /// <summary>
-    ///     Gets the value of a gamepad's joystick axis that SDL makes a gamepad axis's value of, for the replay's gamepads. A trigger goes through
-    ///     the joystick axis's whole range, and SDL makes it from 0 to the maximum.
-    /// </summary>
-    /// <param name="axis">The gamepad axis.</param>
-    /// <param name="value">Its value.</param>
-    /// <returns>The joystick axis's value.</returns>
     internal static short GetJoystickAxisValue(SDL_GamepadAxis axis, short value)
     {
         if (axis is not (SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFT_TRIGGER or SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) || value < 0)
@@ -223,7 +155,6 @@ internal sealed unsafe class InputReplay : IDisposable
             return value;
         }
 
-        // About 2 joystick values make each trigger value. One of these, as SDL rounds with floats
         const double joystickValuesForEachTriggerValue = (double)(short.MaxValue - short.MinValue) / short.MaxValue;
         var estimate = (int)Math.Ceiling(value * joystickValuesForEachTriggerValue) + short.MinValue;
         for (var joystickValue = Math.Max(estimate - 1, short.MinValue); joystickValue <= Math.Min(estimate + 1, short.MaxValue); joystickValue++)
@@ -237,11 +168,6 @@ internal sealed unsafe class InputReplay : IDisposable
         return (short)Math.Clamp(estimate, short.MinValue, short.MaxValue);
     }
 
-    /// <summary>
-    ///     Gets the trigger's value that SDL makes of a gamepad's joystick axis, as SDL does it.
-    /// </summary>
-    /// <param name="joystickValue">The joystick axis's value.</param>
-    /// <returns>The trigger's value.</returns>
     internal static int GetTriggerValue(int joystickValue)
     {
         var fraction = (float)(joystickValue - short.MinValue) / (short.MaxValue - short.MinValue);
@@ -253,7 +179,6 @@ internal sealed unsafe class InputReplay : IDisposable
         return type is >= SDL_EventType.SDL_EVENT_JOYSTICK_AXIS_MOTION and <= SDL_EventType.SDL_EVENT_GAMEPAD_STEAM_HANDLE_UPDATED;
     }
 
-    // Before the frame's events, as SDL changes them before it sends their events
     private void Prepare(in InputRecord record)
     {
         var e = _reader.GetEvent(record);
@@ -277,7 +202,6 @@ internal sealed unsafe class InputReplay : IDisposable
 
                 break;
             case SDL_EventType.SDL_EVENT_GAMEPAD_ADDED:
-                // SDL sends one for the joystick first. Not of a recording that left it out
                 if (!_joysticks.ContainsKey(e.gdevice.which.Data))
                 {
                     var gamepad = new InputRecordingJoystick(IsGamepad: true, default, 0, 0, 0, 0, 0, 0, false, false);
@@ -288,7 +212,6 @@ internal sealed unsafe class InputReplay : IDisposable
             case SDL_EventType.SDL_EVENT_JOYSTICK_REMOVED:
                 if (_joysticks.TryGetValue(e.jdevice.which.Data, out var removed))
                 {
-                    // Its events of this frame still have its ID
                     removed.Disconnect();
                 }
 
@@ -349,8 +272,6 @@ internal sealed unsafe class InputReplay : IDisposable
         }
     }
 
-    // Past what's only for the application's own questions, and what doesn't need doing: the windows and the start's commands are known from
-    // the start. Where the mouse was is still the latest, for when the application asks at another time than the recorded run
     private void SkipUntilPlayable()
     {
         var position = _position;
@@ -392,7 +313,6 @@ internal sealed unsafe class InputReplay : IDisposable
         return false;
     }
 
-    // Only the next one, so that what the recorded run asked later stays for later
     private bool TryTake(InputRecordKind kind, out InputRecord record)
     {
         var position = _position;
@@ -414,7 +334,6 @@ internal sealed unsafe class InputReplay : IDisposable
         return false;
     }
 
-    // One of SDL's virtual joysticks, open so that its buttons and axes can be set
     private sealed class VirtualJoystick
     {
         private readonly bool _isGamepad;
@@ -441,7 +360,6 @@ internal sealed unsafe class InputReplay : IDisposable
             description.name = name == null ? (CString)"Replayed joystick"u8 : new CString(name);
             if (joystick.IsGamepad)
             {
-                // All of a gamepad's buttons and axes, in SDL's order, as a test's gamepad has them
                 description.type = (ushort)SDL_JoystickType.SDL_JOYSTICK_TYPE_GAMEPAD;
                 description.naxes = (ushort)SDL_GamepadAxis.SDL_GAMEPAD_AXIS_COUNT;
                 description.nbuttons = (ushort)SDL_GamepadButton.SDL_GAMEPAD_BUTTON_COUNT;
@@ -455,7 +373,6 @@ internal sealed unsafe class InputReplay : IDisposable
                 description.nballs = (ushort)joystick.BallsCount;
             }
 
-            // So that the application can tell that it rumbles, as it could
             if (joystick.CanRumble)
             {
                 description.Rumble = new FnPtr_VoidPtr_Ushort_Ushort_CBool(&Rumble);
@@ -470,7 +387,6 @@ internal sealed unsafe class InputReplay : IDisposable
             var handle = id.Data == 0 ? null : SDL_OpenJoystick(id);
             if (handle == null)
             {
-                // The application gets its events, but SDL doesn't have it
                 Error.NativeFunctionFailed(nameof(SDL_AttachVirtualJoystick));
             }
 
@@ -489,7 +405,6 @@ internal sealed unsafe class InputReplay : IDisposable
             _ = SDL_DetachVirtualJoystick(new SDL_JoystickID { Data = Id });
         }
 
-        // A gamepad's buttons and axes are its own, which are also its joystick's in a test's gamepad, and not those of the recorded one
         public void Set(in SDL_Event e)
         {
             if (_handle == null)

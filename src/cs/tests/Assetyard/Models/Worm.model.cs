@@ -1,7 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-// An animated character: a body that a chain of bones moves, with a looping Wiggle animation and a Stretch animation
 #:package bottlenoselabs.Assetyard.Models3D.Blender@*-*
 #:include Palette.cs
 
@@ -20,7 +19,6 @@ for (var i = 0; i < BoneCount; i++)
     parent = skeleton.AddBone($"Spine{i}", new Vector3(0, 0, i * BoneLength), new Vector3(0, 0, (i + 1) * BoneLength), parent);
 }
 
-// Thick in the middle, and rounded at both ends
 const int Rings = BoneCount * 4;
 var profile = Enumerable.Range(0, Rings + 1).Select(i =>
 {
@@ -30,7 +28,6 @@ var profile = Enumerable.Range(0, Rings + 1).Select(i =>
 var body = model.AddMesh("Body", Mesh.CreateRevolved(profile, 10), Palette.Skin);
 body.Skeleton = skeleton;
 
-// Each vertex follows the two bones whose middles it's between
 for (var vertex = 0; vertex < body.Mesh.Vertices.Count; vertex++)
 {
     var position = Math.Clamp((body.Mesh.Vertices[vertex].Z / BoneLength) - 0.5f, 0, BoneCount - 1);

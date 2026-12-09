@@ -7,10 +7,6 @@ using Microsoft.Extensions.Logging;
 
 namespace Lava;
 
-/// <summary>
-///     Draws one shader over the whole window with SDL's GPU API: a triangle that covers it, and a fragment shader that's given
-///     the time and the window's size.
-/// </summary>
 internal sealed partial class Game(ApplicationOptions options) : Application(options)
 {
     private Window _window = null!;
@@ -20,9 +16,6 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
     private GpuGraphicsPipeline? _pipeline;
     private TimeSpan _time;
 
-    /// <summary>
-    ///     Gets the process's exit code: 1 if the shaders couldn't be loaded.
-    /// </summary>
     public int ExitCode { get; private set; }
 
     protected override void OnStart()
@@ -36,8 +29,6 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
             return;
         }
 
-        // Cooked by Assetyard from Assets/Raw/Shaders/Lava.shader.cs. In Debug they're reloaded when they're cooked again, and so
-        // is the pipeline: this code doesn't change
         if (!_device.TryLoadGraphicsShader("Shaders/Lava", GpuGraphicsShaderStage.Vertex, out _vertexShader) ||
             !_device.TryLoadGraphicsShader("Shaders/Lava", GpuGraphicsShaderStage.Fragment, out _fragmentShader))
         {
@@ -81,7 +72,6 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         var commandBuffer = _device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(_window, out var swapchainTexture))
         {
-            // The window is minimized, for example: nothing to draw into this frame
             commandBuffer.Submit();
             return;
         }

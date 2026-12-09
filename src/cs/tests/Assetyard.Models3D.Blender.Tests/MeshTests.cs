@@ -29,12 +29,10 @@ public sealed class MeshTests
             _ => Mesh.CreateIcosphere(1, 4)
         };
 
-        // Each edge is in two faces, once in each direction
         var edges = mesh.Faces.SelectMany(face => face.Vertices.Select((vertex, i) => (vertex, face.Vertices[(i + 1) % face.Vertices.Count]))).ToList();
         Assert.Equal(edges.Count, edges.Distinct().Count());
         Assert.All(edges, edge => Assert.Contains((edge.Item2, edge.vertex), edges));
 
-        // Positive only when faces are counterclockwise seen from outside
         var volume = mesh.Faces.Sum(face => Enumerable.Range(1, face.Vertices.Count - 2).Sum(i =>
             Vector3.Dot(mesh.Vertices[face.Vertices[0]], Vector3.Cross(mesh.Vertices[face.Vertices[i]], mesh.Vertices[face.Vertices[i + 1]])) / 6));
         Assert.InRange(volume, expectedVolume * 0.98f, expectedVolume * 1.001f);
@@ -60,12 +58,10 @@ public sealed class MeshTests
         };
         Assert.All(mesh.Faces, face =>
         {
-            // Counterclockwise in the texture too, so it isn't mirrored
             var texCoords = face.TexCoords!;
             var area = texCoords.Select((a, i) => Cross(a, texCoords[(i + 1) % texCoords.Count])).Sum() / 2;
             Assert.InRange(area, 0.0001f, 1.0001f);
 
-            // On the sides, higher is higher in the texture
             var heights = face.Vertices.Select(vertex => mesh.Vertices[vertex].Z).ToList();
             if (heights.Max() - heights.Min() > 0.1f)
             {

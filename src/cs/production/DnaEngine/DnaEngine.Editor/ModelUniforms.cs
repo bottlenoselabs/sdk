@@ -6,9 +6,6 @@ using System.Runtime.InteropServices;
 
 namespace bottlenoselabs.DnaEngine.Editor;
 
-/// <summary>
-///     What the vertex shader is given for each part. Model.shader.cs includes this file, so it's the same struct there.
-/// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal readonly record struct ModelVertexUniforms(
     Matrix4x4 Transform,
@@ -16,9 +13,6 @@ internal readonly record struct ModelVertexUniforms(
     uint FirstJoint,
     uint FirstMorphVertex);
 
-/// <summary>
-///     What the fragment shader is given for each part: its material, and where the camera is.
-/// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal readonly record struct ModelFragmentUniforms(
     Vector4 BaseColor,

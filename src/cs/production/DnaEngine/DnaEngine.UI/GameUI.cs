@@ -10,37 +10,6 @@ using static bottlenoselabs.SDL.Interop;
 
 namespace bottlenoselabs.DnaEngine.UI;
 
-/// <summary>
-///     The user interface of a game, such as its HUD, menus, inventory, and markers in its world: described again each frame, in panels of
-///     boxes, images, texts and buttons, laid out in rows, columns and grids. A panel can be on the screen or anywhere in a 3D world, and
-///     it's sharp at any size and angle. Buttons are pressed with the mouse, even in the world, or with the keyboard or a gamepad, which
-///     move the focus between them.
-/// </summary>
-/// <remarks>
-///     Give it all events with <see cref="HandleEvent" />. Each frame, call <see cref="BeginFrame" />, describe the panels, then
-///     <see cref="TryUpload" /> them before the render pass, and <see cref="Draw" /> them in it, after the world. It makes no garbage in
-///     a frame, once it has made the texts it needs.
-/// </remarks>
-/// <example>
-///     <code>
-///     // Once
-///     GameUI.TryCreate(device, window, font, out var ui);
-///
-///     // Each frame
-///     ui.BeginFrame(deltaTime);
-///     ui.BeginPanel(1, UIPlacement.OnScreen(new Vector2(20, 20), screenSize), new Vector2(300, 200));
-///     ui.Text($"Health: {health}");
-///     if (ui.Button("Quit"))
-///     {
-///         Exit();
-///     }
-///
-///     ui.EndPanel();
-///     ui.TryUpload(commandBuffer);
-///     // In the render pass
-///     ui.Draw(renderPass);
-///     </code>
-/// </example>
 [PublicAPI]
 public sealed partial class GameUI : Disposable
 {
@@ -64,25 +33,8 @@ public sealed partial class GameUI : Disposable
         _isLinearTarget = IsSrgb(colorFormat);
     }
 
-    /// <summary>
-    ///     Gets or sets how the user interface looks from here on. Make a style once for each look, such as one for the HUD and one for a
-    ///     terminal in the world, and set it before each panel that has it.
-    /// </summary>
     public UIStyle Style { get; set; } = new();
 
-    /// <summary>
-    ///     Attempts to create a user interface for a window.
-    /// </summary>
-    /// <param name="device">The device to draw with, which has claimed the window.</param>
-    /// <param name="window">The window it's drawn in, and whose mouse it uses.</param>
-    /// <param name="font">The font of its texts.</param>
-    /// <param name="ui">If successful, the user interface; otherwise, <c>null</c>.</param>
-    /// <param name="depthFormat">
-    ///     The format of the render pass's depth texture, if it has one. Panels in a 3D world are then hidden behind what's closer, unless
-    ///     their <see cref="UIPlacement.IsDepthTested" /> is false.
-    /// </param>
-    /// <returns><c>true</c> if the user interface was created; otherwise, <c>false</c>.</returns>
-    /// <exception cref="ArgumentException">The window hasn't been claimed by a GPU device.</exception>
     public static bool TryCreate(
         GpuDevice device,
         Window window,
@@ -110,15 +62,10 @@ public sealed partial class GameUI : Disposable
         return false;
     }
 
-    /// <summary>
-    ///     Begins a frame. Panels can be described after this, until <see cref="TryUpload" />.
-    /// </summary>
-    /// <param name="deltaTime">The time since the previous frame, for repeating the focus's moves while a gamepad's direction is held.</param>
     public void BeginFrame(TimeSpan deltaTime)
     {
         ObjectDisposedException.ThrowIf(IsDisposed, this);
 
-        // The previous frame wasn't drawn
         if (_isFrameBegun)
         {
             EndFrame();
@@ -136,7 +83,6 @@ public sealed partial class GameUI : Disposable
         BeginInputFrame(deltaTime);
     }
 
-    /// <inheritdoc />
     protected override void Dispose(bool isDisposing)
     {
         if (!isDisposing)
@@ -164,7 +110,6 @@ public sealed partial class GameUI : Disposable
         SortPanels();
     }
 
-    // sRGB is a curve, with a straight line for the darkest colors
     private static float ToLinear(float srgb)
     {
         return srgb <= 0.04045f ? srgb / 12.92f : MathF.Pow((srgb + 0.055f) / 1.055f, 2.4f);
@@ -177,8 +122,6 @@ public sealed partial class GameUI : Disposable
             (>= GpuTextureFormat.ASTC_4x4_UNORM_SRGB and <= GpuTextureFormat.ASTC_12x12_UNORM_SRGB);
     }
 
-    // Colors are sRGB. A texture in an sRGB format turns linear ones into sRGB when it's drawn in, so it needs them linear. The panel's
-    // opacity fades them
     private Vector4 ToShaderColor(Rgba32F color, float opacity)
     {
         var alpha = color.A * opacity;

@@ -8,32 +8,24 @@ using static bottlenoselabs.SDL.Interop;
 
 namespace bottlenoselabs.DnaEngine.UI;
 
-// The console: what the game logged, from the newest at the bottom, and a line to type a command in, which runs as Application.TryRunCommand
-// runs it, so that it's logged with what it says. Up goes back to the lines that ran, and Tab completes a name or an argument
 public sealed partial class DeveloperMenu
 {
     private const int ConsolePanel = 2;
 
-    // How much of the screen's height it takes, so that the game shows under it
     private const float ConsoleHeight = 0.5f;
     private const float MessageSpacing = 2;
 
-    // A text for each message that's shown, made once, so that showing the messages makes no garbage. Message n has text n % LogTextCount,
-    // so only a new message is laid out again
     private const int LogTextCount = 96;
 
-    // The category of what's typed in the console, and what it says, as the application logs it
     private const string CommandCategory = "Command";
 
     private readonly GpuText?[] _logTexts = new GpuText?[LogTextCount];
     private readonly long[] _logTextNumbers = CreateLogTextNumbers();
 
-    // The number of the message at the bottom, or -1 for the newest, as it changes
     private long _bottomMessage = -1;
     private int _shownMessageCount;
     private TimeSpan _caretTime;
 
-    // Gives where the panel is, in points
     private RectangleF DescribeConsole(
         Vector2 screenSize,
         float scale,
@@ -58,7 +50,6 @@ public sealed partial class DeveloperMenu
         return new RectangleF(position.X, position.Y, size.X, size.Y);
     }
 
-    // From the bottom up, as many as fit. The top one can be cut off, at the panel's edge
     private void DescribeLog(float width, float height)
     {
         var history = _application.LogHistory;
@@ -85,7 +76,6 @@ public sealed partial class DeveloperMenu
         _shownMessageCount = count;
     }
 
-    // What's typed, after a prompt, with the caret, which blinks
     private void DescribeTypedLine()
     {
         var text = _line.Text;
@@ -99,7 +89,6 @@ public sealed partial class DeveloperMenu
         _ui.EndRow();
     }
 
-    // The message's text, which is only laid out again when the message at its place in the history changes
     private GpuText GetLogText(
         long number,
         in LogHistoryEntry message,
@@ -120,7 +109,6 @@ public sealed partial class DeveloperMenu
         }
         else
         {
-            // The last part of the logger's name, such as Application for bottlenoselabs.DnaEngine.Application
             var category = message.Category.AsSpan();
             category = category[(category.LastIndexOf('.') + 1)..];
             text.SetString($"{category}: {message.Message}");
@@ -154,7 +142,6 @@ public sealed partial class DeveloperMenu
         var modifiers = (KeyboardModifiers)key.mod.Data;
         var isWord = (modifiers & (KeyboardModifiers.Control | KeyboardModifiers.Alt)) != 0;
 
-        // On macOS, Command and Left or Right go to the start or the end of the line
         var isLineEdge = (modifiers & KeyboardModifiers.Gui) != 0;
         switch (key.scancode)
         {
@@ -205,8 +192,6 @@ public sealed partial class DeveloperMenu
         }
     }
 
-    // By the key that the keyboard's language has where the letter is: Ctrl+V or Command+V pastes, and Ctrl+A, Ctrl+E and Ctrl+U go to
-    // the start, go to the end, and delete the line, as in terminals
     private void HandleConsoleShortcut(KeyboardKey key, KeyboardModifiers modifiers)
     {
         var isControl = (modifiers & KeyboardModifiers.Control) != 0;
@@ -229,7 +214,6 @@ public sealed partial class DeveloperMenu
         }
     }
 
-    // A gamepad can't type, but it can run a line that a page put there, or one that ran before
     private void HandleConsoleGamepadButtonDown(SDL_GamepadButton button)
     {
         switch (button)
@@ -257,7 +241,6 @@ public sealed partial class DeveloperMenu
         }
     }
 
-    // The history is shown from its newest message again, which the line and what it says are
     private void RunLine()
     {
         var line = _line.Submit();
@@ -269,7 +252,6 @@ public sealed partial class DeveloperMenu
         _bottomMessage = -1;
     }
 
-    // By messages: up to older ones, or down to newer ones. At the newest, it stays there as messages are added
     private void ScrollConsole(int messages)
     {
         var history = _application.LogHistory;

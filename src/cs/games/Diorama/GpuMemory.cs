@@ -6,20 +6,13 @@ using System.Runtime.InteropServices;
 
 namespace Diorama;
 
-/// <summary>
-///     How much memory the game has on the GPU. SDL can't tell, so this asks the operating system; only macOS for now.
-/// </summary>
 internal static unsafe partial class GpuMemory
 {
-    // The same one as SDL's: Metal has one object for each GPU
     private static readonly nint MetalDevice = OperatingSystem.IsMacOS() ? MTLCreateSystemDefaultDevice() : 0;
     private static readonly nint CurrentAllocatedSize = OperatingSystem.IsMacOS() ? GetSelector("currentAllocatedSize"u8) : 0;
 
     public static bool IsMeasured => MetalDevice != 0;
 
-    /// <summary>
-    ///     Gets the size in bytes of all buffers and textures that the game has now, also SDL's own; 0 if it can't be measured.
-    /// </summary>
     public static long Measure()
     {
         return IsMeasured ? (long)SendMessage(MetalDevice, CurrentAllocatedSize) : 0;

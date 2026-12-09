@@ -6,7 +6,6 @@ using bottlenoselabs.ImGui;
 
 namespace bottlenoselabs.DnaEngine.Editor;
 
-// The game's assets: which are cooking or couldn't be cooked, and why
 internal sealed class AssetsPanel : IDisposable
 {
     private static readonly string[] Headers = ["Asset", "Status", string.Empty];
@@ -19,7 +18,6 @@ internal sealed class AssetsPanel : IDisposable
     private AssetyardProcess? _process;
     private bool _isShowingOnlyFailed;
 
-    // Without a project's folder, the game wasn't started from its source code, and there's nothing to cook
     public AssetsPanel(string? projectFolder, IReadOnlyList<string>? command)
     {
         _projectFolder = projectFolder;
@@ -27,7 +25,6 @@ internal sealed class AssetsPanel : IDisposable
         Start();
     }
 
-    // Also when the panel isn't shown, so what Assetyard says doesn't pile up
     public void Update()
     {
         while (_process != null && _process.TryTakeEvent(out var e))
@@ -136,7 +133,6 @@ internal sealed class AssetsPanel : IDisposable
             return;
         }
 
-        // Not foreach, which makes garbage for an interface
         var assets = _assets.FailedFirst;
         for (var i = 0; i < assets.Count; i++)
         {
@@ -148,7 +144,7 @@ internal sealed class AssetsPanel : IDisposable
 
             Gui.PushId(asset.Name);
             Gui.NextColumn();
-            Gui.Text(asset.Name.AsSpan(asset.Name.IndexOf('/', StringComparison.Ordinal) + 1)); // Without Raw/, which they all have
+            Gui.Text(asset.Name.AsSpan(asset.Name.IndexOf('/', StringComparison.Ordinal) + 1));
             if (asset.Error != null)
             {
                 Gui.TextWrapped(asset.Error);

@@ -7,9 +7,6 @@ using static bottlenoselabs.SDL.Interop;
 
 namespace bottlenoselabs.DnaEngine.Tests;
 
-/// <summary>
-///     Vertex types with <see cref="GpuVertexAttribute" />, compiled with the generator, as a game's are.
-/// </summary>
 public sealed partial class GpuVertexTests
 {
     [Fact]
@@ -27,7 +24,6 @@ public sealed partial class GpuVertexTests
     [Fact]
     public void ElementsFollowTheStructsPadding()
     {
-        // The color is 4 bytes with an alignment of 1, then the position is aligned to 4; the struct is 4-aligned overall
         Assert.Equal(
             [
                 new GpuVertexElement(0, GpuVertexElementFormat.UByte4Norm, 0),
@@ -89,7 +85,6 @@ public sealed partial class GpuVertexTests
         return TVertex.VertexElements.ToArray();
     }
 
-    // Only their layout is used, so their fields are never assigned
 #pragma warning disable CS0649
 
     [GpuVertex]

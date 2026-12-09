@@ -11,7 +11,6 @@ public sealed class SoundAndFileTests
         using var game = Games.StartTestGame();
         Assert.Equal(
             [
-                // Nobody hears a test
                 "dummy",
                 "frame 4",
                 "put 8",

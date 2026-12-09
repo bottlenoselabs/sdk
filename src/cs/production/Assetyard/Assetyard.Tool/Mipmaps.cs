@@ -5,24 +5,10 @@ using System.Numerics;
 
 namespace bottlenoselabs.Assetyard;
 
-/// <summary>
-///     Makes the mipmaps of a texture, from images of 8-bit red, green, blue and alpha: each half as wide and high as the one before,
-///     rounded down, and at least 1 pixel.
-/// </summary>
 internal static class Mipmaps
 {
-    // From each byte of sRGB to the light it is, from 0 to 1
     private static readonly float[] SrgbToLinear = CreateSrgbToLinear();
 
-    /// <summary>
-    ///     Makes the next level from a level. Each of its pixels is the average of the area of the level that it covers: two pixels
-    ///     across and down, or three when the level has an odd width or height, of which the outer ones count for what they cover.
-    /// </summary>
-    /// <param name="pixels">The level: red, green, blue and alpha for each pixel, from the top left.</param>
-    /// <param name="width">The level's width in pixels.</param>
-    /// <param name="height">The level's height in pixels.</param>
-    /// <param name="kind">What the image holds, which decides how pixels are averaged.</param>
-    /// <returns>The next level, its width and height from <see cref="GetNextSize" />.</returns>
     public static byte[] Halve(
         ReadOnlySpan<byte> pixels,
         int width,
@@ -57,16 +43,11 @@ internal static class Mipmaps
         return next;
     }
 
-    /// <summary>
-    ///     Gets the width and height of the level after one of this width and height.
-    /// </summary>
     public static (int Width, int Height) GetNextSize(int width, int height)
     {
         return (Math.Max(1, width / 2), Math.Max(1, height / 2));
     }
 
-    // Weighted by opacity, so a pixel that can't be seen doesn't change the color, unless none can be seen. As light: the average of
-    // black and white is the gray that's half as bright, which isn't 128 in sRGB
     private static void AverageColors(
         ReadOnlySpan<byte> pixels,
         Area area,
@@ -95,7 +76,6 @@ internal static class Mipmaps
         pixel[3] = ToByte(opacitySum / weightSum);
     }
 
-    // Each channel on its own
     private static void AverageValues(
         ReadOnlySpan<byte> pixels,
         Area area,
@@ -118,8 +98,6 @@ internal static class Mipmaps
         pixel[3] = ToByte(average.W);
     }
 
-    // As directions, from X and Y: Z is worked out as shaders do, so a map that doesn't have it in blue works too. Bumps that point every
-    // way make a shorter average, which is made 1 long again
     private static void AverageDirections(
         ReadOnlySpan<byte> pixels,
         Area area,
@@ -142,8 +120,6 @@ internal static class Mipmaps
         pixel[3] = 255;
     }
 
-    // For each pixel of the next level, which pixels of a row or column of the level it covers, and how much of each. In units of a
-    // nextSize-th of a pixel, so it's exact: then it's never more than three pixels
     private static Coverage[] GetCoverage(int size, int nextSize)
     {
         var coverage = new Coverage[nextSize];
@@ -164,7 +140,6 @@ internal static class Mipmaps
         return coverage;
     }
 
-    // How much of a pixel lies between start and end
     private static float GetCovered(
         int pixel,
         int start,
@@ -199,7 +174,6 @@ internal static class Mipmaps
         return table;
     }
 
-    // Which pixels of a row or column a pixel of the next level covers: Count of them from First, and how much of each
     private readonly record struct Coverage(
         int First,
         int Count,
@@ -218,7 +192,6 @@ internal static class Mipmaps
         }
     }
 
-    // The pixels of a level that one pixel of the next level covers: what's averaged. Each has an offset in the level's bytes, and a weight
     private readonly record struct Area(
         int Width,
         Coverage Columns,

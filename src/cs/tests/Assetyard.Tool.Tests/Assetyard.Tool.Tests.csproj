@@ -1,7 +1,3 @@
-<!-- Unit tests for Assetyard, and for bottlenoselabs.Assetyard.Shaders, from source. `dotnet test` runs them, from src/cs.
-     ../Assetyard/test.sh tests it as users install it, with the shader compiler and Blender. Cooking a font needs this computer's
-     msdf-atlas-gen in lib/ (ext/build-msdf.sh), compressing a texture its bc7enc (ext/build-bc7enc.sh), and optimizing a mesh its
-     meshoptimizer (ext/build-meshoptimizer.sh): those tests are skipped without them -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -10,17 +6,13 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- KenVector Future by Kenney (www.kenney.nl), under CC0 -->
     <None Include="../SDL.Ttf.Tests/Assets/KenVectorFuture.ttf" Link="Assets/KenVectorFuture.ttf" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- What DNA Engine decompresses textures to on GPUs that can't read them, to check what Assetyard compressed -->
   <ItemGroup>
     <Compile Include="../../production/DnaEngine/DnaEngine/GPU/TextureDecoder.cs" Link="TextureDecoder.cs" />
   </ItemGroup>
 
-  <!-- What DNA Engine reads cooked models with, to check what Assetyard optimized, and models that Blender cooked, from
-       tests/Assetyard/Models -->
   <ItemGroup>
     <ProjectReference Include="../../production/DnaEngine/DnaEngine.Models3D.Gltf/DnaEngine.Models3D.Gltf.csproj" />
     <None Include="../DnaEngine.Models3D.Gltf.Tests/Models/*.glb" Link="Models/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
