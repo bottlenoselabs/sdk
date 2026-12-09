@@ -1,0 +1,33 @@
+// Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
+
+namespace bottlenoselabs.DnaEngine;
+
+[PublicAPI]
+public sealed class JobPool
+{
+    private readonly Jobs _jobs;
+    private readonly JobPoolKind _kind;
+
+    internal JobPool(Jobs jobs, JobPoolKind kind)
+    {
+        _jobs = jobs;
+        _kind = kind;
+    }
+
+    public JobHandle Schedule<TJob>(in TJob job, JobHandle after = default)
+        where TJob : struct, IJob
+    {
+        return _jobs.Schedule(job, after, _kind);
+    }
+
+    public JobHandle ScheduleFor<TJob>(
+        in TJob job,
+        int count,
+        int batchSize,
+        JobHandle after = default)
+        where TJob : struct, IJobFor
+    {
+        return _jobs.ScheduleFor(job, count, batchSize, after, _kind);
+    }
+}

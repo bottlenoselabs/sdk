@@ -18,3 +18,4 @@ BLDNA0010 | bottlenoselabs.DnaEngine | Error | CommandGenerator: a property that
 BLDNA0011 | bottlenoselabs.DnaEngine | Error | CommandGenerator: invalid command name, such as one with a space, or help
 BLDNA0012 | bottlenoselabs.DnaEngine | Error | CommandGenerator: two commands with the same name in one type
 BLDNA0013 | bottlenoselabs.DnaEngine | Error | CommandGenerator: a member with both [DeveloperCommand] and [GameCommand]
+BLDNA0014 | bottlenoselabs.DnaEngine | Error | JobGenerator: a job type, and any type it's nested in, must be partial

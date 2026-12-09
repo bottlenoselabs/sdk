@@ -29,6 +29,10 @@ public sealed class ApplicationOptions : BaseOptions
     /// </summary>
     internal const string RandomSeedVariable = "BOTTLENOSELABS_DNAENGINE_RANDOM_SEED";
 
+    internal const string JobWorkerThreadsVariable = "BOTTLENOSELABS_DNAENGINE_JOB_WORKER_THREADS";
+
+    internal const string BackgroundJobThreadsVariable = "BOTTLENOSELABS_DNAENGINE_BACKGROUND_JOB_THREADS";
+
     /// <summary>
     ///     Gets or sets the <see cref="ILoggerFactory" /> instance used for creating loggers. If <c>null</c>, what's logged is only in the
     ///     log file: pass a factory with a logging provider, such as the console one from the
@@ -99,6 +103,10 @@ public sealed class ApplicationOptions : BaseOptions
         long.TryParse(Environment.GetEnvironmentVariable(RandomSeedVariable), NumberStyles.Integer, CultureInfo.InvariantCulture, out var seed)
             ? seed
             : null;
+
+    public int? JobWorkerThreadCount { get; set; } = GetCount(Environment.GetEnvironmentVariable(JobWorkerThreadsVariable));
+
+    public int? BackgroundJobThreadCount { get; set; } = GetCount(Environment.GetEnvironmentVariable(BackgroundJobThreadsVariable));
 
     /// <summary>
     ///     Gets or sets the folder for the log files. If <c>null</c>: <c>Logs</c> in the application's folder for the user who runs it, which
@@ -188,6 +196,11 @@ public sealed class ApplicationOptions : BaseOptions
         }
 
         return commands.ToImmutable();
+    }
+
+    private static int? GetCount(string? text)
+    {
+        return int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var count) && count > 0 ? count : null;
     }
 
     /// <inheritdoc />

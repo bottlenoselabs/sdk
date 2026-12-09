@@ -14,7 +14,7 @@ The SDK picks the output type, the target framework (the .NET version of the SDK
 
 Every game gets DNA Engine, in the `bottlenoselabs.DnaEngine` package. It's built on [SDL 3](https://github.com/libsdl-org/SDL), and has:
 
-- windows, input, audio, 2D rendering and the GPU, in the `bottlenoselabs.DnaEngine` namespace;
+- windows, input, audio, 2D rendering, the GPU, and [jobs](#jobs) that use all of the CPU's cores, in the `bottlenoselabs.DnaEngine` namespace;
 - [text](../src/cs/production/DnaEngine/DnaEngine.Text/README.md), drawn with the GPU, sharp at any size and angle (`bottlenoselabs.DnaEngine.Text`);
 - [user interfaces](../src/cs/production/DnaEngine/DnaEngine.UI/README.md) such as menus and HUDs, on the screen or in the world (`bottlenoselabs.DnaEngine.UI`);
 - [3D models](#3d-models) from `.glb` files (`bottlenoselabs.DnaEngine.Models3D.Gltf`);
@@ -108,6 +108,65 @@ var version = SDL_GetVersion();
 ```
 
 The bindings use SDL's own types, such as `SDL_Color` and `SDL_FColor`, not the engine's `Rgba8U` and `Rgba32F`, and the types that C strings and booleans need, such as `CString` and `CBool`, from `bottlenoselabs.Bindings.Runtime`. SDL_ttf's bindings are the static class `bottlenoselabs.SDL.Ttf.Interop`.
+
+## Jobs
+
+Jobs use all of the CPU's cores: for work that a frame waits for, such as moving thousands of particles, and for work that takes longer than a frame, such as making a level. A job is a `partial` struct, with what it needs in its fields. `JobData<T>` is data that jobs share: a job with it in a field writes it, and a job with it in a `ReadOnlyJobData<T>` field reads it. From those, the engine has each job wait for the jobs scheduled before it that write what it reads, and for those that read or write what it writes. So jobs that read the same data run at the same time, and jobs that write it run in the order they were scheduled in:
+
+```csharp
+partial struct MoveParticles : IJobFor
+{
+    public JobData<Vector3> Positions;
+    public ReadOnlyJobData<Vector3> Velocities;
+    public float DeltaTime;
+
+    public void Execute(int index)
+    {
+        Positions[index] += Velocities[index] * DeltaTime;
+    }
+}
+
+// Once, such as in OnStart
+_positions = new JobData<Vector3>(10_000, "Particle positions");
+_velocities = new JobData<Vector3>(10_000, "Particle velocities");
+
+// In OnUpdate
+var job = new MoveParticles { Positions = _positions, Velocities = _velocities, DeltaTime = (float)deltaTime.TotalSeconds };
+Jobs.Wait(Jobs.ScheduleFor(job, _positions.Length, batchSize: 1024));
+```
+
+- **`Jobs.Schedule` and `Jobs.ScheduleFor`** run a job on all cores right away: an `IJob` once, and an `IJobFor` once for each item, in batches of the size that you choose. `Jobs.Wait` waits for one, and the main thread runs jobs too while it waits.
+- **`Jobs.Background`** runs jobs that take longer than a frame on threads of their own, at a lower priority, so that they don't hold up the frame's jobs. On macOS, they can run on the CPU's efficiency cores.
+- **`Jobs.MainThread`** runs jobs on the main thread at the start of a frame, before `OnUpdate`, in the order they were scheduled in: for what only the main thread may do, such as giving the GPU what a background job made.
+- **`after:`** has a job wait for another one too, besides those that its data has it wait for. `Jobs.Combine` makes one job of several, to wait for all of them.
+
+The main thread learns that a job is done when it waits for it, or at the start of the frame after the job finished, as `Jobs.IsDone` says. Until then, what the job writes isn't the main thread's, also when the job already finished, so that a [replay](#what-a-replay-needs-from-the-game) goes the same way on a faster or a slower computer. To use what a background job made, check `Jobs.IsDone` in `OnUpdate`, or schedule what uses it on `Jobs.MainThread`:
+
+```csharp
+// The upload reads what the first job writes, so it runs at the start of the frame when the main thread learns that that one's done
+Jobs.Background.Schedule(new MakeTerrain { Heights = _heights, Seed = Random.Next() });
+Jobs.MainThread.Schedule(new UploadTerrain { Heights = _heights, Buffer = _terrainBuffer });
+```
+
+What a job does:
+
+- **It uses only what it has:** its own fields, and the `JobData<T>` in them. Not `Application.Random` (give it a seed instead), the time, or the game's objects that the main thread changes. Only the main thread schedules and waits for jobs.
+- **An `IJobFor` writes only its own item,** at its index, as batches run at the same time. To add items up, such as for a total, add up those of each batch, at the batch's index, and those after the job, in order, so that the total is the same each time.
+- **An exception in a job ends the game,** as one on the main thread does, when the main thread waits for the job or a frame starts. The log file has which job threw it.
+
+Scheduling makes no garbage: the engine keeps jobs in arrays that grow to the most that there were at once, and reuses them. `JobData<T>` starts at a cache line, so that cores don't share one. Make it once and keep it, as it's garbage when it goes. Its items can be written, so to read them on the main thread while a job reads them too, use it as a `ReadOnlyJobData<T>`.
+
+The threads start with the first job, and sleep when there are none, so that the game leaves the rest of the computer alone. By default, there's a thread for each of the CPU's logical processors but one, as the main thread helps, and a quarter of its cores, from 1 to 4, for background jobs. To change those, set `ApplicationOptions.JobWorkerThreadCount` and `BackgroundJobThreadCount`, or the environment variables `BOTTLENOSELABS_DNAENGINE_JOB_WORKER_THREADS` and `BOTTLENOSELABS_DNAENGINE_BACKGROUND_JOB_THREADS`. The [log file](#log-files) has the CPU and the numbers of threads.
+
+In Debug builds, the engine checks how the game uses jobs, as SDL checks the parameters of its functions. A check that fails, such as of the main thread writing `JobData<T>` that a job may still read, or of a job scheduling another one, logs an error, and stops in the debugger if there's one. Release builds leave the checks out, for speed. To choose, set `IsEnabledChecks`:
+
+```xml
+<PropertyGroup>
+  <IsEnabledChecks>true</IsEnabledChecks>
+</PropertyGroup>
+```
+
+A job struct that isn't `partial` is a compile error (`BLDNA0014`): the package's source generator adds what lists its `JobData<T>` to it.
 
 ## Assets
 
@@ -356,6 +415,7 @@ To see a play test again exactly as the player played it, have the game record w
 - **What the game asks** of the mouse with `Window.GetMousePosition`, and of the clipboard with `Clipboard.GetText`.
 - **The seed of `Application.Random`.**
 - **The [commands](#commands-and-the-developer-menu) that it ran when it started,** after `--command`.
+- **Which [jobs](#jobs) the game learned were done** at the start of each frame.
 
 It's next to the [log file](#log-files), with the same name and the extension `.dnainput`, such as `MyGame_2026-12-07_22-35-11Z_79570.dnainput`. The folder keeps those of the last 10 runs. `Application.InputRecordingPath` is the file of this run.
 
@@ -381,7 +441,7 @@ A replay gives the game the same input with the same times, so the game does the
 - **Time from the `deltaTime` that `OnUpdate` gets.** `Stopwatch` and `DateTime` go on in real time.
 - **Input from the engine:** its events, such as `OnKeyDown`, and `Keyboard.IsButtonDown`, joysticks and gamepads. SDL's functions that ask what's down now, such as `SDL_GetKeyboardState` and `SDL_GetMouseState`, don't have the recording's.
 - **The game's logic in `OnUpdate`.** A replay that falls behind skips `OnDraw` to catch up.
-- **Other threads:** what they finish can arrive in another frame each time, such as a level that loads in the background.
+- **[Jobs](#jobs) for work on other threads,** and not threads or tasks of your own, whose work can arrive in another frame each time, such as a level that loads in the background. The replay learns that jobs are done in the same frames as the recorded run, and waits for those that haven't finished. The log file warns when it goes otherwise, such as when a job uses what isn't its own.
 - **Saved games and settings aren't in the recording.** Check `Application.IsReplayingInput` to start the replay as the play test started, and to leave the saved games of whoever watches it alone.
 
 Files that are dropped on the window aren't recorded, and neither are the suggestions of an input method, as for Japanese: they're of what's on the player's computer. The keyboard's layout isn't either: the replay has the player's keys, but what the game asks about the layout, such as with `Keyboard.GetKey`, is of the computer that replays it.

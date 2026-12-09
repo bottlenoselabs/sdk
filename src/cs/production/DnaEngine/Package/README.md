@@ -13,7 +13,7 @@ DNA Engine: what games are made of, on top of [bottlenoselabs.SDL](https://www.n
 
 The editor is in its own package, [bottlenoselabs.DnaEngine.Editor](https://www.nuget.org/packages/bottlenoselabs.DnaEngine.Editor).
 
-A published game only has the C# it uses, because NativeAOT leaves out the rest. ImGui's native library, for Windows, macOS and Linux (x64 and Arm64), is left out of Release builds, unless the project sets `IsEnabledImGui` to `true`. So are the game's developer commands, those with `[DeveloperCommand]`, and the developer menu, unless it sets `IsEnabledImGui` or `IsEnabledDeveloperCommands` to `true`.
+A published game only has the C# it uses, because NativeAOT leaves out the rest. ImGui's native library, for Windows, macOS and Linux (x64 and Arm64), is left out of Release builds, unless the project sets `IsEnabledImGui` to `true`. So are the game's developer commands, those with `[DeveloperCommand]`, and the developer menu, unless it sets `IsEnabledImGui` or `IsEnabledDeveloperCommands` to `true`, and the engine's checks of how the game uses it, such as of its jobs, unless it sets `IsEnabledChecks` to `true`.
 
 MIT license, in `LICENSE`. Dear ImGui is MIT too, in `ImGui-LICENSE.txt`. See [what to include when you ship a game](https://github.com/bottlenoselabs/sdk/blob/main/docs/licenses.md#shipping-a-game).
 

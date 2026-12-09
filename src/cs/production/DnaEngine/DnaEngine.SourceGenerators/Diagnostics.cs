@@ -117,6 +117,14 @@ internal static class Diagnostics
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
+    public static readonly DiagnosticDescriptor JobTypeNotPartial = new(
+        "BLDNA0014",
+        "Job type must be partial",
+        "'{0}' must be partial: DNA Engine adds the JobData that the job reads and writes to it at compile time, or give it a ListJobData of its own",
+        Category,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
     public static readonly ImmutableArray<DiagnosticDescriptor> All =
     [
         VertexTypeNotPartial,
@@ -131,6 +139,7 @@ internal static class Diagnostics
         UnsupportedCommandPropertyType,
         InvalidCommandName,
         DuplicateCommandName,
-        BothCommandAttributes
+        BothCommandAttributes,
+        JobTypeNotPartial
     ];
 }

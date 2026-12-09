@@ -19,6 +19,8 @@ public sealed unsafe class InputRecordingTests : IDisposable
     // In Recordings, of the current version
     private const string CommittedRecordingName = "EachKindOfRecord.dnainput";
 
+    private const string Version1RecordingName = "EachKindOfRecordVersion1.dnainput";
+
     // Of garbage: at most this many measurements of 100 frames each, after 1000 frames
     private const int MeasurementCount = 15;
     private const int MostFrameCount = 1000 + (MeasurementCount * 100);
@@ -329,7 +331,7 @@ public sealed unsafe class InputRecordingTests : IDisposable
     }
 
     [Fact]
-    public void OnlyARecordingOfThisVersionCanBeReplayed()
+    public void OnlyARecordingOfAVersionThatThisOneReplaysCanBeReplayed()
     {
         var path = GetPath();
         Create(path).Dispose();
@@ -340,7 +342,10 @@ public sealed unsafe class InputRecordingTests : IDisposable
         var otherVersion = bytes.ToArray();
         otherVersion[8] = 99;
         exception = Assert.Throws<InvalidDataException>(() => InputRecordingReader.Read(otherVersion));
-        Assert.Equal("It's a recording of version 99, and this version of DNA Engine replays version 1.", exception.Message);
+        Assert.Equal("It's a recording of version 99, and this version of DNA Engine replays versions 1 to 2.", exception.Message);
+        otherVersion[8] = 0;
+        exception = Assert.Throws<InvalidDataException>(() => InputRecordingReader.Read(otherVersion));
+        Assert.Equal("It's a recording of version 0, and this version of DNA Engine replays versions 1 to 2.", exception.Message);
 
         // What a later version could have
         var firstRecord = InputRecordingReader.Read(bytes).FirstRecord;
@@ -383,6 +388,7 @@ public sealed unsafe class InputRecordingTests : IDisposable
             recorder.RecordJoystickAdded(JoystickAdded(7), joystick, "Stick"u8);
             recorder.RecordEvent(JoystickAdded(8));
             recorder.RecordFrame(TimeSpan.FromMilliseconds(16));
+            recorder.RecordJobsFinished(300, [1, 2, 3, 7, 200, 201]);
             recorder.RecordMousePosition(new Vector2(1.5f, -2));
             recorder.RecordClipboardText("Copied ✓");
             recorder.RecordFrame(TimeSpan.FromMilliseconds(17));
@@ -402,27 +408,77 @@ public sealed unsafe class InputRecordingTests : IDisposable
 
         // And it's read as it was recorded
         var recording = InputRecordingReader.Read(committed);
-        Assert.Equal(42, recording.RandomSeed);
-        Assert.Equal(Description, recording.Description);
-        Assert.Equal(TimeSpan.FromMilliseconds(33), recording.Time);
-        Assert.Equal(["say \"Grüße ✓\""], recording.StartCommands);
-        var records = ReadAll(recording);
+        var records = AssertEachKindOfRecord(recording);
+        Assert.Equal(
+            [
+                InputRecordKind.Window, InputRecordKind.StartCommand, InputRecordKind.Frame, InputRecordKind.JobsFinished, InputRecordKind.MousePosition,
+                InputRecordKind.ClipboardText, InputRecordKind.Frame, InputRecordKind.End
+            ],
+            records.Where(static record => record.Kind != InputRecordKind.Event).Select(static record => record.Kind));
+        var jobsFinished = Assert.Single(records, static record => record.Kind == InputRecordKind.JobsFinished);
+        var jobNumbers = new List<long>();
+        recording.GetJobsFinished(jobsFinished, jobNumbers);
+        Assert.Equal(300, jobsFinished.JobsScheduledCount);
+        Assert.Equal([1L, 2, 3, 7, 200, 201], jobNumbers);
+    }
+
+    [Fact]
+    public void ARecordingOfTheVersionBeforeIsReadAsItWasRecorded()
+    {
+        var recording = InputRecordingReader.Read(Path.Combine(AppContext.BaseDirectory, "Recordings", Version1RecordingName));
+
+        Assert.Equal(1, GetVersion(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Recordings", Version1RecordingName))));
         Assert.Equal(
             [
                 InputRecordKind.Window, InputRecordKind.StartCommand, InputRecordKind.Frame, InputRecordKind.MousePosition, InputRecordKind.ClipboardText,
                 InputRecordKind.Frame, InputRecordKind.End
             ],
-            records.Where(static record => record.Kind != InputRecordKind.Event).Select(static record => record.Kind));
-        Assert.Equal(
-            [
-                .. EventTypeOfEachStruct,
-                SDL_EventType.SDL_EVENT_TEXT_INPUT,
-                SDL_EventType.SDL_EVENT_TEXT_EDITING,
-                SDL_EventType.SDL_EVENT_FINGER_DOWN,
-                SDL_EventType.SDL_EVENT_JOYSTICK_ADDED,
-                SDL_EventType.SDL_EVENT_JOYSTICK_ADDED
-            ],
-            records.Where(static record => record.Kind == InputRecordKind.Event).Select(static record => record.EventType));
+            AssertEachKindOfRecord(recording).Where(static record => record.Kind != InputRecordKind.Event).Select(static record => record.Kind));
+    }
+
+    [Fact]
+    public void AReplayHasTheJobsThatTheRecordedRunLearnedHadFinished()
+    {
+        var path = GetPath();
+        using (var recorder = Create(path))
+        {
+            recorder.RecordWindow(1);
+            recorder.RecordFrame(FrameTime);
+            recorder.RecordJobsFinished(3, []);
+            recorder.RecordFrame(FrameTime);
+            recorder.RecordFrame(FrameTime);
+            recorder.RecordJobsFinished(5_000_000_000, [1, 2, 3, 500, 4_999_999_999, 5_000_000_000]);
+            recorder.RecordMousePosition(Vector2.One);
+        }
+
+        using var replay = new InputReplay(InputRecordingReader.Read(path));
+        replay.OnWindowCreated(1);
+        var jobNumbers = new List<long> { 99 };
+
+        Assert.Equal((true, 3L), ReplayFrameUntilJobs(replay, jobNumbers));
+        Assert.Empty(jobNumbers);
+        Assert.Equal((false, 0L), ReplayFrameUntilJobs(replay, jobNumbers));
+        Assert.Empty(jobNumbers);
+        Assert.Equal((true, 5_000_000_000L), ReplayFrameUntilJobs(replay, jobNumbers));
+        Assert.Equal([1L, 2, 3, 500, 4_999_999_999, 5_000_000_000], jobNumbers);
+        Assert.Equal(Vector2.One, replay.TakeMousePosition());
+    }
+
+    [Theory]
+    [InlineData(2, 3)]
+    [InlineData(2, 0)]
+    [InlineData(0, 1)]
+    public void ARecordingOfJobsThatCantHaveFinishedIsntRead(long scheduledCount, long jobNumber)
+    {
+        var path = GetPath();
+        using (var recorder = Create(path))
+        {
+            recorder.RecordFrame(FrameTime);
+            recorder.RecordJobsFinished(scheduledCount, [jobNumber]);
+        }
+
+        var exception = Assert.Throws<InvalidDataException>(() => InputRecordingReader.Read(path));
+        Assert.StartsWith("The recording has jobs that can't have finished at byte ", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -585,8 +641,9 @@ public sealed unsafe class InputRecordingTests : IDisposable
 
         using var replay = new InputReplay(InputRecordingReader.Read(path));
         replay.OnWindowCreated(2);
+        var jobNumbers = new List<long>();
 
-        var sizes = MeasureGarbage(frameCount => ReplayFrames(replay, frameCount));
+        var sizes = MeasureGarbage(frameCount => ReplayFrames(replay, jobNumbers, frameCount));
 
         Assert.True(sizes[^1] == 0, $"Bytes for each 100 frames: {string.Join(", ", sizes)}");
         Assert.False(replay.IsEnded);
@@ -611,6 +668,26 @@ public sealed unsafe class InputRecordingTests : IDisposable
             records.Add(record);
         }
 
+        return records;
+    }
+
+    private static List<InputRecord> AssertEachKindOfRecord(InputRecordingReader recording)
+    {
+        Assert.Equal(42, recording.RandomSeed);
+        Assert.Equal(Description, recording.Description);
+        Assert.Equal(TimeSpan.FromMilliseconds(33), recording.Time);
+        Assert.Equal(["say \"Grüße ✓\""], recording.StartCommands);
+        var records = ReadAll(recording);
+        Assert.Equal(
+            [
+                .. EventTypeOfEachStruct,
+                SDL_EventType.SDL_EVENT_TEXT_INPUT,
+                SDL_EventType.SDL_EVENT_TEXT_EDITING,
+                SDL_EventType.SDL_EVENT_FINGER_DOWN,
+                SDL_EventType.SDL_EVENT_JOYSTICK_ADDED,
+                SDL_EventType.SDL_EVENT_JOYSTICK_ADDED
+            ],
+            records.Where(static record => record.Kind == InputRecordKind.Event).Select(static record => record.EventType));
         return records;
     }
 
@@ -661,12 +738,16 @@ public sealed unsafe class InputRecordingTests : IDisposable
             }
 
             recorder.RecordFrame(FrameTime);
+            recorder.RecordJobsFinished(i + 3, [i + 1, i + 3]);
             recorder.RecordMousePosition(new Vector2(i, i));
             recorder.RecordClipboardText("Copied");
         }
     }
 
-    private static void ReplayFrames(InputReplay replay, int frameCount)
+    private static void ReplayFrames(
+        InputReplay replay,
+        List<long> jobNumbers,
+        int frameCount)
     {
         for (var i = 0; i < frameCount; i++)
         {
@@ -676,8 +757,21 @@ public sealed unsafe class InputRecordingTests : IDisposable
             }
 
             replay.EndEvents();
+            Assert.True(replay.TryTakeJobsFinished(jobNumbers, out _));
             _ = replay.TakeMousePosition();
         }
+    }
+
+    private static (bool IsRecorded, long ScheduledCount) ReplayFrameUntilJobs(InputReplay replay, List<long> jobNumbers)
+    {
+        Assert.True(replay.TryBeginFrame(out _));
+        while (replay.TryTakeEvent(out _, out _))
+        {
+        }
+
+        replay.EndEvents();
+        var isRecorded = replay.TryTakeJobsFinished(jobNumbers, out var scheduledCount);
+        return (isRecorded, scheduledCount);
     }
 
     private SDL_Event[] CreateFrameEvents()

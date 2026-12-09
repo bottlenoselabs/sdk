@@ -72,10 +72,10 @@ internal sealed unsafe class InputRecordingReader
         }
 
         var version = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(magic.Length));
-        if (version != InputRecordingFormat.Version)
+        if (version is < InputRecordingFormat.OldestReplayableVersion or > InputRecordingFormat.Version)
         {
             throw new InvalidDataException(
-                $"It's a recording of version {version}, and this version of DNA Engine replays version {InputRecordingFormat.Version}.");
+                $"It's a recording of version {version}, and this version of DNA Engine replays versions {InputRecordingFormat.OldestReplayableVersion} to {InputRecordingFormat.Version}.");
         }
 
         RandomSeed = BinaryPrimitives.ReadInt64LittleEndian(bytes.AsSpan(magic.Length + sizeof(int)));
@@ -266,6 +266,15 @@ internal sealed unsafe class InputRecordingReader
 
                 record = new InputRecord(kind) { EndReason = (InputRecordingEnd)reason };
                 break;
+            case InputRecordKind.JobsFinished:
+                var jobsStart = reader.Position;
+                if (!reader.TryReadJobsFinished(out var scheduledCount, start))
+                {
+                    return false;
+                }
+
+                record = new InputRecord(kind, Offset: jobsStart, Size: reader.Position - jobsStart) { JobsScheduledCount = scheduledCount };
+                break;
             default:
                 throw new InvalidDataException($"The recording has something unknown at byte {start}: {(byte)kind}.");
         }
@@ -294,6 +303,27 @@ internal sealed unsafe class InputRecordingReader
         }
 
         return e;
+    }
+
+    public void GetJobsFinished(in InputRecord record, List<long> numbers)
+    {
+        numbers.Clear();
+        var reader = new Reader(_bytes, record.Offset, record.Offset + record.Size);
+        _ = reader.TryReadVariableLength(out _);
+        _ = reader.TryReadVariableLength(out var rangeCount);
+        var previousEnd = 0L;
+        for (var i = 0L; i < rangeCount; i++)
+        {
+            _ = reader.TryReadVariableLength(out var gap);
+            _ = reader.TryReadVariableLength(out var length);
+            var start = previousEnd + gap;
+            for (var number = start; number < start + length; number++)
+            {
+                numbers.Add(number);
+            }
+
+            previousEnd = start + length;
+        }
     }
 
     /// <summary>
@@ -387,6 +417,59 @@ internal sealed unsafe class InputRecordingReader
             return true;
         }
 
+        public bool TryReadVariableLength(out long value)
+        {
+            value = 0;
+            for (var shift = 0; shift < 64; shift += 7)
+            {
+                if (!TryRead(out byte part))
+                {
+                    return false;
+                }
+
+                value |= (long)(part & 0x7F) << shift;
+                if ((part & 0x80) == 0)
+                {
+                    return value >= 0;
+                }
+            }
+
+            return false;
+        }
+
+        public bool TryReadJobsFinished(out long scheduledCount, int recordStart)
+        {
+            if (!TryReadVariableLength(out scheduledCount) || !TryReadVariableLength(out var rangeCount))
+            {
+                return false;
+            }
+
+            var previousEnd = 0L;
+            var jobCount = 0L;
+            for (var i = 0L; i < rangeCount; i++)
+            {
+                if (!TryReadVariableLength(out var gap) || !TryReadVariableLength(out var length))
+                {
+                    return false;
+                }
+
+                var start = previousEnd + gap;
+                if (start < 1 ||
+                    start > scheduledCount ||
+                    length < 1 ||
+                    length > scheduledCount - start + 1 ||
+                    length > InputRecordingFormat.MaximumJobsFinished - jobCount)
+                {
+                    throw new InvalidDataException($"The recording has jobs that can't have finished at byte {recordStart}.");
+                }
+
+                previousEnd = start + length;
+                jobCount += length;
+            }
+
+            return true;
+        }
+
         // Returns where the text starts. It ends with a 0
         public bool TryReadText(out int text)
         {
@@ -472,4 +555,6 @@ internal readonly record struct InputRecord(
     ///     Gets why the recording ended.
     /// </summary>
     public InputRecordingEnd EndReason { get; init; }
+
+    public long JobsScheduledCount { get; init; }
 }

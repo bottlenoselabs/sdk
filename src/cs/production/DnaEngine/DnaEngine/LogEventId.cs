@@ -10,6 +10,11 @@ internal static class LogEventId
     public const int LogFileFailed = 2;
     public const int InputRecordingFailed = 3;
     public const int ReplayOfOtherApplication = 4;
+    public const int CheckFailed = 5;
+
+    public const int JobsStarted = 40;
+    public const int JobFailed = 41;
+    public const int ReplayDiverged = 42;
 
     public const int AssetsWatching = 20;
     public const int AssetsWatchFailed = 21;

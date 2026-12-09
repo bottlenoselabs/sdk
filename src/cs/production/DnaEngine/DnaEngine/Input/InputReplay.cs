@@ -195,6 +195,20 @@ internal sealed unsafe class InputReplay : IDisposable
         return _clipboardText;
     }
 
+    public bool TryTakeJobsFinished(List<long> numbers, out long scheduledCount)
+    {
+        if (!TryTake(InputRecordKind.JobsFinished, out var record))
+        {
+            numbers.Clear();
+            scheduledCount = 0;
+            return false;
+        }
+
+        _reader.GetJobsFinished(record, numbers);
+        scheduledCount = record.JobsScheduledCount;
+        return true;
+    }
+
     /// <summary>
     ///     Gets the value of a gamepad's joystick axis that SDL makes a gamepad axis's value of, for the replay's gamepads. A trigger goes through
     ///     the joystick axis's whole range, and SDL makes it from 0 to the maximum.
@@ -341,7 +355,11 @@ internal sealed unsafe class InputReplay : IDisposable
     {
         var position = _position;
         while (_reader.TryRead(ref position, out var record) &&
-               record.Kind is InputRecordKind.Window or InputRecordKind.StartCommand or InputRecordKind.MousePosition or InputRecordKind.ClipboardText)
+               record.Kind is InputRecordKind.Window or
+                   InputRecordKind.StartCommand or
+                   InputRecordKind.MousePosition or
+                   InputRecordKind.ClipboardText or
+                   InputRecordKind.JobsFinished)
         {
             _position = position;
             if (record.Kind == InputRecordKind.MousePosition)
