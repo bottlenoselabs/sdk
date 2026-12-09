@@ -252,7 +252,7 @@ public sealed partial class Jobs
             return;
         }
 
-        if (slot.Kind == JobKind.Combine || (slot.Kind == JobKind.JobFor && slot.RunCount == 0))
+        if (slot.Kind == JobKind.Combine || (slot.Kind == JobKind.JobForEach && slot.RunCount == 0))
         {
             _ = Interlocked.Increment(ref slot.Users);
             Complete(slot);
@@ -261,7 +261,7 @@ public sealed partial class Jobs
         }
 
         var isBackground = slot.Pool == JobPoolKind.Background;
-        var copies = slot.Kind == JobKind.JobFor ? slot.RunCount : 1;
+        var copies = slot.Kind == JobKind.JobForEach ? slot.RunCount : 1;
         _ = Interlocked.Add(ref slot.Users, copies);
         Volatile.Write(ref slot.State, JobState.Queued);
         (isBackground ? _backgroundQueue : _workerQueue).Enqueue(slot.Index, copies);

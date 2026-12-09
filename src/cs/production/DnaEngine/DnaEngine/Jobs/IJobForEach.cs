@@ -6,7 +6,7 @@ using System.ComponentModel;
 namespace bottlenoselabs.DnaEngine;
 
 [PublicAPI]
-public interface IJobFor
+public interface IJobForEach
 {
     void Execute(int index);
 

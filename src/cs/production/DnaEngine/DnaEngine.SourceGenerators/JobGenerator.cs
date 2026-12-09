@@ -13,7 +13,7 @@ namespace bottlenoselabs.DnaEngine.SourceGenerators;
 public sealed class JobGenerator : IIncrementalGenerator
 {
     private const string JobInterfaceName = "bottlenoselabs.DnaEngine.IJob";
-    private const string JobForInterfaceName = "bottlenoselabs.DnaEngine.IJobFor";
+    private const string JobForEachInterfaceName = "bottlenoselabs.DnaEngine.IJobForEach";
     private const string JobDataName = "bottlenoselabs.DnaEngine.JobData`1";
     private const string ReadOnlyJobDataName = "bottlenoselabs.DnaEngine.ReadOnlyJobData`1";
     private const string MethodName = "ListJobData";
@@ -41,9 +41,9 @@ public sealed class JobGenerator : IIncrementalGenerator
 
         var compilation = context.SemanticModel.Compilation;
         var jobInterface = compilation.GetTypeByMetadataName(JobInterfaceName);
-        var jobForInterface = compilation.GetTypeByMetadataName(JobForInterfaceName);
+        var jobForEachInterface = compilation.GetTypeByMetadataName(JobForEachInterfaceName);
         var interfaces = type.AllInterfaces
-            .Where(x => SymbolEqualityComparer.Default.Equals(x, jobInterface) || SymbolEqualityComparer.Default.Equals(x, jobForInterface))
+            .Where(x => SymbolEqualityComparer.Default.Equals(x, jobInterface) || SymbolEqualityComparer.Default.Equals(x, jobForEachInterface))
             .Select(static x => x.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat))
             .ToImmutableArray();
 

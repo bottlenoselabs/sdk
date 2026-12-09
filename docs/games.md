@@ -114,7 +114,7 @@ The bindings use SDL's own types, such as `SDL_Color` and `SDL_FColor`, not the 
 Jobs use all of the CPU's cores: for work that a frame waits for, such as moving thousands of particles, and for work that takes longer than a frame, such as making a level. A job is a `partial` struct, with what it needs in its fields. `JobData<T>` is data that jobs share: a job with it in a field writes it, and a job with it in a `ReadOnlyJobData<T>` field reads it. From those, the engine has each job wait for the jobs scheduled before it that write what it reads, and for those that read or write what it writes. So jobs that read the same data run at the same time, and jobs that write it run in the order they were scheduled in:
 
 ```csharp
-partial struct MoveParticles : IJobFor
+partial struct MoveParticles : IJobForEach
 {
     public JobData<Vector3> Positions;
     public ReadOnlyJobData<Vector3> Velocities;
@@ -132,10 +132,10 @@ _velocities = new JobData<Vector3>(10_000, "Particle velocities");
 
 // In OnUpdate
 var job = new MoveParticles { Positions = _positions, Velocities = _velocities, DeltaTime = (float)deltaTime.TotalSeconds };
-Jobs.Wait(Jobs.ScheduleFor(job, _positions.Length, batchSize: 1024));
+Jobs.Wait(Jobs.ScheduleForEach(job, _positions.Length, batchSize: 1024));
 ```
 
-- **`Jobs.Schedule` and `Jobs.ScheduleFor`** run a job on all cores right away: an `IJob` once, and an `IJobFor` once for each item, in batches of the size that you choose. `Jobs.Wait` waits for one, and the main thread runs jobs too while it waits.
+- **`Jobs.Schedule` and `Jobs.ScheduleForEach`** run a job on all cores right away: an `IJob` once, and an `IJobForEach` once for each item, in batches of the size that you choose. `Jobs.Wait` waits for one, and the main thread runs jobs too while it waits.
 - **`Jobs.Background`** runs jobs that take longer than a frame on threads of their own, at a lower priority, so that they don't hold up the frame's jobs. On macOS, they can run on the CPU's efficiency cores.
 - **`Jobs.MainThread`** runs jobs on the main thread at the start of a frame, before `OnUpdate`, in the order they were scheduled in: for what only the main thread may do, such as giving the GPU what a background job made.
 - **`after:`** has a job wait for another one too, besides those that its data has it wait for. `Jobs.Combine` makes one job of several, to wait for all of them.
@@ -151,7 +151,7 @@ Jobs.MainThread.Schedule(new UploadTerrain { Heights = _heights, Buffer = _terra
 What a job does:
 
 - **It uses only what it has:** its own fields, and the `JobData<T>` in them. Not `Application.Random` (give it a seed instead), the time, or the game's objects that the main thread changes. Only the main thread schedules and waits for jobs.
-- **An `IJobFor` writes only its own item,** at its index, as batches run at the same time. To add items up, such as for a total, add up those of each batch, at the batch's index, and those after the job, in order, so that the total is the same each time.
+- **An `IJobForEach` writes only its own item,** at its index, as batches run at the same time. To add items up, such as for a total, add up those of each batch, at the batch's index, and those after the job, in order, so that the total is the same each time.
 - **An exception in a job ends the game,** as one on the main thread does, when the main thread waits for the job or a frame starts. The log file has which job threw it.
 
 Scheduling makes no garbage: the engine keeps jobs in arrays that grow to the most that there were at once, and reuses them. `JobData<T>` starts at a cache line, so that cores don't share one. Make it once and keep it, as it's garbage when it goes. Its items can be written, so to read them on the main thread while a job reads them too, use it as a `ReadOnlyJobData<T>`.

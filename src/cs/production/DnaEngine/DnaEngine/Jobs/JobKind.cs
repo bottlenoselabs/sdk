@@ -7,7 +7,7 @@ internal enum JobKind
 {
     Job,
 
-    JobFor,
+    JobForEach,
 
     Combine
 }

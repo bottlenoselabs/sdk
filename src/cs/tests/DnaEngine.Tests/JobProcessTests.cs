@@ -21,7 +21,7 @@ public sealed partial class JobProcessTests
         var counts = new JobData<int>(10_000);
         for (var i = 0; i < 10; i++)
         {
-            _ = jobs.ScheduleFor(new CountJob { Counts = counts }, counts.Length, 100);
+            _ = jobs.ScheduleForEach(new CountJob { Counts = counts }, counts.Length, 100);
             _ = jobs.Background.Schedule(new NothingJob());
         }
 
@@ -58,7 +58,7 @@ public sealed partial class JobProcessTests
             {
                 jobs.ObserveFinishedJobs();
                 jobs.RunMainThreadJobs();
-                var moving = jobs.ScheduleFor(new CountJob { Counts = positions }, positions.Length, 100);
+                var moving = jobs.ScheduleForEach(new CountJob { Counts = positions }, positions.Length, 100);
                 var loading = jobs.Background.Schedule(new CopyJob { From = positions, To = model });
                 _ = jobs.MainThread.Schedule(new CopyJob { From = model, To = uploaded });
                 jobs.Wait(jobs.Combine(moving, loading));
@@ -90,7 +90,7 @@ public sealed partial class JobProcessTests
         }
     }
 
-    private partial struct CountJob : IJobFor
+    private partial struct CountJob : IJobForEach
     {
         public JobData<int> Counts;
 

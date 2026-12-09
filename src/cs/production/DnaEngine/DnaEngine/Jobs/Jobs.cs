@@ -47,14 +47,14 @@ public sealed partial class Jobs : IDisposable
         return Schedule(job, after, JobPoolKind.Workers);
     }
 
-    public JobHandle ScheduleFor<TJob>(
+    public JobHandle ScheduleForEach<TJob>(
         in TJob job,
         int count,
         int batchSize,
         JobHandle after = default)
-        where TJob : struct, IJobFor
+        where TJob : struct, IJobForEach
     {
-        return ScheduleFor(job, count, batchSize, after, JobPoolKind.Workers);
+        return ScheduleForEach(job, count, batchSize, after, JobPoolKind.Workers);
     }
 
     public JobHandle Combine(params ReadOnlySpan<JobHandle> handles)
@@ -170,15 +170,15 @@ public sealed partial class Jobs : IDisposable
         return Submit(slot, after);
     }
 
-    internal JobHandle ScheduleFor<TJob>(
+    internal JobHandle ScheduleForEach<TJob>(
         in TJob job,
         int count,
         int batchSize,
         JobHandle after,
         JobPoolKind pool)
-        where TJob : struct, IJobFor
+        where TJob : struct, IJobForEach
     {
-        if (!CheckSchedule(nameof(ScheduleFor)))
+        if (!CheckSchedule(nameof(ScheduleForEach)))
         {
             return default;
         }
@@ -187,12 +187,12 @@ public sealed partial class Jobs : IDisposable
         {
             Checks.Fail(_logger, string.Create(
                 CultureInfo.InvariantCulture,
-                $"Jobs.ScheduleFor of {typeof(TJob).Name} needs a count of 0 or more, and a batch size of 1 or more, not {count} and {batchSize}."));
+                $"Jobs.ScheduleForEach of {typeof(TJob).Name} needs a count of 0 or more, and a batch size of 1 or more, not {count} and {batchSize}."));
             return default;
         }
 
-        var store = GetStore<JobForStore<TJob>>();
-        var slot = RentSlot(JobKind.JobFor, pool);
+        var store = GetStore<JobForEachStore<TJob>>();
+        var slot = RentSlot(JobKind.JobForEach, pool);
         slot.Store = store;
         slot.StoreIndex = store.Add(job);
         slot.Count = Math.Max(count, 0);

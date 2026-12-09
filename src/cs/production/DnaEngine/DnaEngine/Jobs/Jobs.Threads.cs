@@ -255,7 +255,7 @@ public sealed partial class Jobs
         _ = Interlocked.Increment(ref slot.Users);
         Volatile.Write(ref slot.State, JobState.Running);
         _mainThreadRunningJobCount++;
-        if (slot.Kind == JobKind.JobFor && slot.RunCount == 0)
+        if (slot.Kind == JobKind.JobForEach && slot.RunCount == 0)
         {
             Complete(slot);
         }

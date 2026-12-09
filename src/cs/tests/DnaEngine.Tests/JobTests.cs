@@ -35,13 +35,13 @@ public sealed partial class JobTests
     [InlineData(1000, 1000)]
     [InlineData(1000, 5000)]
     [InlineData(100_000, 7)]
-    public void JobForRunsEachItemOnce(int count, int batchSize)
+    public void JobForEachRunsEachItemOnce(int count, int batchSize)
     {
         var logger = new ProblemLogger();
         using var jobs = new Jobs(logger, workerThreadCount: 3, backgroundThreadCount: 1);
         var counts = new JobData<int>(count, "Counts");
 
-        var handle = jobs.ScheduleFor(new CountJob { Counts = counts }, count, batchSize);
+        var handle = jobs.ScheduleForEach(new CountJob { Counts = counts }, count, batchSize);
         jobs.Wait(handle);
 
         Assert.True(jobs.IsDone(handle));
@@ -50,15 +50,15 @@ public sealed partial class JobTests
     }
 
     [Fact]
-    public void JobForOfTheOtherPoolsRunsEachItemOnce()
+    public void JobForEachOfTheOtherPoolsRunsEachItemOnce()
     {
         var logger = new ProblemLogger();
         using var jobs = new Jobs(logger, workerThreadCount: 2, backgroundThreadCount: 2);
         var backgroundCounts = new JobData<int>(1000);
         var mainThreadCounts = new JobData<int>(1000);
 
-        _ = jobs.Background.ScheduleFor(new CountJob { Counts = backgroundCounts }, backgroundCounts.Length, 10);
-        _ = jobs.MainThread.ScheduleFor(new CountJob { Counts = mainThreadCounts }, mainThreadCounts.Length, 10);
+        _ = jobs.Background.ScheduleForEach(new CountJob { Counts = backgroundCounts }, backgroundCounts.Length, 10);
+        _ = jobs.MainThread.ScheduleForEach(new CountJob { Counts = mainThreadCounts }, mainThreadCounts.Length, 10);
         jobs.WaitAll();
 
         Assert.Equal(-1, backgroundCounts.AsSpan().IndexOfAnyExcept(1));
@@ -353,7 +353,7 @@ public sealed partial class JobTests
     }
 
     [Fact]
-    public void JobForWithAnItemThatThrowsRunsItsOtherBatches()
+    public void JobForEachWithAnItemThatThrowsRunsItsOtherBatches()
     {
         var logger = new ProblemLogger();
         using var jobs = new Jobs(logger, workerThreadCount: 2, backgroundThreadCount: 1);
@@ -361,7 +361,7 @@ public sealed partial class JobTests
         jobs.JobFailed = (_, exception) => failures.Add(exception);
         var counts = new JobData<int>(100);
 
-        jobs.Wait(jobs.ScheduleFor(new CountJob { Counts = counts, ThrowingIndex = 15 }, counts.Length, 10));
+        jobs.Wait(jobs.ScheduleForEach(new CountJob { Counts = counts, ThrowingIndex = 15 }, counts.Length, 10));
 
         _ = Assert.Single(failures);
         for (var i = 0; i < counts.Length; i++)
@@ -431,16 +431,16 @@ public sealed partial class JobTests
     [Theory]
     [InlineData(-1, 1)]
     [InlineData(1, 0)]
-    public void JobForOfACountOrBatchSizeThatCantBeIsChecked(int count, int batchSize)
+    public void JobForEachOfACountOrBatchSizeThatCantBeIsChecked(int count, int batchSize)
     {
         var logger = new ProblemLogger();
         using var jobs = new Jobs(logger, workerThreadCount: 2, backgroundThreadCount: 1);
 
-        var handle = jobs.ScheduleFor(new CountJob { Counts = new JobData<int>(1) }, count, batchSize);
+        var handle = jobs.ScheduleForEach(new CountJob { Counts = new JobData<int>(1) }, count, batchSize);
 
         Assert.False(handle.IsValid);
         Assert.True(jobs.IsDone(handle));
-        Assert.StartsWith("Jobs.ScheduleFor of CountJob needs a count of 0 or more, and a batch size of 1 or more", Assert.Single(logger.Messages), StringComparison.Ordinal);
+        Assert.StartsWith("Jobs.ScheduleForEach of CountJob needs a count of 0 or more, and a batch size of 1 or more", Assert.Single(logger.Messages), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -509,7 +509,7 @@ public sealed partial class JobTests
         }
     }
 
-    private partial struct CountJob : IJobFor
+    private partial struct CountJob : IJobForEach
     {
         public JobData<int> Counts;
         public int? ThrowingIndex;

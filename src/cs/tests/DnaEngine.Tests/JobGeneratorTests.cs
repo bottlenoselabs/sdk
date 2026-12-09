@@ -25,7 +25,7 @@ public sealed class JobGeneratorTests
             """
             namespace Game.Particles;
 
-            internal partial struct MoveJob : IJobFor
+            internal partial struct MoveJob : IJobForEach
             {
                 public JobData<Vector3> Positions;
                 public ReadOnlyJobData<Vector3> Velocities;
@@ -42,7 +42,7 @@ public sealed class JobGeneratorTests
         var generatedSource = Assert.Single(generatedSources);
         Assert.Contains("namespace Game.Particles;", generatedSource, StringComparison.Ordinal);
         Assert.Contains(
-            "void global::bottlenoselabs.DnaEngine.IJobFor.ListJobData(ref global::bottlenoselabs.DnaEngine.JobDataList __list)",
+            "void global::bottlenoselabs.DnaEngine.IJobForEach.ListJobData(ref global::bottlenoselabs.DnaEngine.JobDataList __list)",
             generatedSource,
             StringComparison.Ordinal);
         Assert.Contains("__list.Write(this.Positions);", generatedSource, StringComparison.Ordinal);
@@ -72,7 +72,7 @@ public sealed class JobGeneratorTests
                     public void Execute() { }
                 }
 
-                internal partial struct SumJob<TItem> : IJob, IJobFor
+                internal partial struct SumJob<TItem> : IJob, IJobForEach
                     where TItem : unmanaged
                 {
                     public ReadOnlyJobData<TItem> @event;
@@ -91,7 +91,7 @@ public sealed class JobGeneratorTests
         Assert.Contains(generatedSources, x => x.Contains("__list.Write(this.Log);", StringComparison.Ordinal));
         var sumJob = Assert.Single(generatedSources, x => x.Contains("SumJob<TItem>", StringComparison.Ordinal));
         Assert.Contains("IJob.ListJobData", sumJob, StringComparison.Ordinal);
-        Assert.Contains("IJobFor.ListJobData", sumJob, StringComparison.Ordinal);
+        Assert.Contains("IJobForEach.ListJobData", sumJob, StringComparison.Ordinal);
         Assert.Contains("__list.Read(this.@event);", sumJob, StringComparison.Ordinal);
         Assert.DoesNotContain("Shared", sumJob, StringComparison.Ordinal);
     }

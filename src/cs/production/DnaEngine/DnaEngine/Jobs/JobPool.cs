@@ -21,13 +21,13 @@ public sealed class JobPool
         return _jobs.Schedule(job, after, _kind);
     }
 
-    public JobHandle ScheduleFor<TJob>(
+    public JobHandle ScheduleForEach<TJob>(
         in TJob job,
         int count,
         int batchSize,
         JobHandle after = default)
-        where TJob : struct, IJobFor
+        where TJob : struct, IJobForEach
     {
-        return _jobs.ScheduleFor(job, count, batchSize, after, _kind);
+        return _jobs.ScheduleForEach(job, count, batchSize, after, _kind);
     }
 }

@@ -3,8 +3,8 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-internal sealed class JobForStore<TJob> : JobStore<TJob>
-    where TJob : struct, IJobFor
+internal sealed class JobForEachStore<TJob> : JobStore<TJob>
+    where TJob : struct, IJobForEach
 {
     public override void Run(
         Jobs jobs,
