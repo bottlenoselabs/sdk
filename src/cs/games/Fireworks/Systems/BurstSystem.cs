@@ -6,55 +6,6 @@ using bottlenoselabs.DnaEngine;
 
 namespace Fireworks;
 
-internal partial struct LaunchSystem : ISystem
-{
-    private const float VolleyInterval = 0.15f;
-
-    public void Execute(
-        ref Launcher launcher,
-        in Gravity gravity,
-        in FrameTime time,
-        WorldChanges changes)
-    {
-        launcher.Countdown -= time.DeltaSeconds;
-        if (launcher.Countdown > 0)
-        {
-            return;
-        }
-
-        var randomNumbers = launcher.RandomNumbers;
-        var height = randomNumbers.Range(270, 490);
-        var drift = randomNumbers.Range(-30, 30);
-        var rocket = changes.Create();
-        changes.Set(rocket, new Position(new Vector2(launcher.X, Sky.GroundY)));
-        changes.Set(rocket, new Velocity(Rocket.GetLaunchVelocity(height, drift, gravity.Acceleration)));
-        changes.Set(rocket, Rocket.Random(ref randomNumbers));
-
-        if (launcher.VolleyLeft > 0)
-        {
-            launcher.VolleyLeft--;
-            launcher.Countdown = VolleyInterval;
-        }
-        else
-        {
-            launcher.Countdown = randomNumbers.Range(0.6f, 1.5f);
-        }
-
-        launcher.RandomNumbers = randomNumbers;
-    }
-}
-
-internal partial struct StartFinaleSystem : ISystem
-{
-    private const int RocketsEach = 4;
-
-    public void Execute(ref Launcher launcher)
-    {
-        launcher.VolleyLeft += RocketsEach - 1;
-        launcher.Countdown = 0;
-    }
-}
-
 internal partial struct BurstSystem : ISystem
 {
     private const float SparkSpeed = 230;
@@ -103,21 +54,5 @@ internal partial struct BurstSystem : ISystem
     {
         var angle = randomNumbers.Range(0, MathF.Tau);
         return new Vector2(MathF.Cos(angle), MathF.Sin(angle) * tilt);
-    }
-}
-
-internal partial struct FadeSystem : ISystem
-{
-    public void Execute(
-        Entity entity,
-        ref Burst burst,
-        in FrameTime time,
-        WorldChanges changes)
-    {
-        burst.Age += time.DeltaSeconds;
-        if (burst.Age >= burst.Duration)
-        {
-            changes.Destroy(entity);
-        }
     }
 }

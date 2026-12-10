@@ -25,33 +25,3 @@ internal partial struct DrawSparksSystem : ISystem
         Quads.Add(topLeft, new Vector2(Size), new Vector4(color * brightness, 1));
     }
 }
-
-[With<Rocket>]
-internal partial struct DrawRocketsSystem : ISystem
-{
-    private static readonly Vector2 Size = new(3, 14);
-    private static readonly Vector4 HeadColor = new(1, 0.85f, 0.6f, 1);
-    private static readonly Vector4 TrailEndColor = new(0, 0, 0, 1);
-
-    public Quads Quads;
-
-    public void Execute(in Position position)
-    {
-        var topLeft = position.Value - new Vector2(Size.X / 2);
-        Quads.Add(topLeft, Size, HeadColor, TrailEndColor);
-    }
-}
-
-internal partial struct DrawLaunchersSystem : ISystem
-{
-    private static readonly Vector2 Size = new(10, 12);
-    private static readonly Vector4 Color = new(0.2f, 0.19f, 0.26f, 1);
-
-    public Quads Quads;
-
-    public void Execute(in Launcher launcher)
-    {
-        var topLeft = new Vector2(launcher.X - (Size.X / 2), Sky.GroundY - Size.Y);
-        Quads.Add(topLeft, Size, Color);
-    }
-}
