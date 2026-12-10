@@ -8,6 +8,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <UseAppHost>false</UseAppHost>
     <PublishAot>false</PublishAot>
+    <IsEnabledChecks>true</IsEnabledChecks>
   </PropertyGroup>
 
   <ItemGroup>
