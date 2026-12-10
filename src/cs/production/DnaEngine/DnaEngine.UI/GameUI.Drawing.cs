@@ -27,8 +27,11 @@ public sealed partial class GameUI
 
     public bool TryUpload(GpuCommandBuffer commandBuffer)
     {
-        ArgumentNullException.ThrowIfNull(commandBuffer);
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        if (Checks.IsEnabled && IsDisposed)
+        {
+            Checks.Fail("GameUI.TryUpload is for a UI that isn't disposed, and this one was disposed.");
+            return false;
+        }
         if (_isFrameBegun)
         {
             EndFrame();
@@ -62,9 +65,13 @@ public sealed partial class GameUI
 
     public void Draw(GpuRenderPass renderPass)
     {
-        ArgumentNullException.ThrowIfNull(renderPass);
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
-        if (!_isUploaded)
+        if (Checks.IsEnabled && IsDisposed)
+        {
+            Checks.Fail("GameUI.Draw is for a UI that isn't disposed, and this one was disposed.");
+            return;
+        }
+
+        if (!_isUploaded || _vertexBuffer == null || _depthTestedPipeline == null || _overlayPipeline == null)
         {
             return;
         }

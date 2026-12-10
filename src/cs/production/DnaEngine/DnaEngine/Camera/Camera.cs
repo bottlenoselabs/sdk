@@ -38,7 +38,13 @@ public sealed unsafe class Camera : NativeHandleTyped<SDL_Camera>
 
     public bool TryGetFrame(out CameraFrame frame)
     {
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        if (Checks.IsEnabled && IsDisposed)
+        {
+            Checks.Fail("Camera.TryGetFrame is for a camera that isn't disposed, and this one was disposed.");
+            frame = default;
+            return false;
+        }
+
         var handle = _testCamera == null ? SDL_AcquireCameraFrame(HandleTyped, null) : _testCamera.TakeFrame();
         if (handle == null)
         {

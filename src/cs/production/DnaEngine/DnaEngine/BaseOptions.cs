@@ -31,7 +31,12 @@ public abstract class BaseOptions : Disposable
 
     public void Reset()
     {
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        if (Checks.IsEnabled && IsDisposed)
+        {
+            Checks.Fail($"{GetType().Name}.Reset is for options that aren't disposed, and these were disposed.");
+            return;
+        }
+
         OnReset();
         Allocator.Reset();
     }

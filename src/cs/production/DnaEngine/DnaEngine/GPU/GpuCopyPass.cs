@@ -69,7 +69,7 @@ public sealed unsafe class GpuCopyPass : IDisposable
     }
 
     public void UploadToTexture(
-        GpuTransferBuffer? transferBuffer,
+        GpuTransferBuffer transferBuffer,
         int transferBufferOffset,
         in GpuTextureLocation destination,
         int width,
@@ -79,9 +79,6 @@ public sealed unsafe class GpuCopyPass : IDisposable
         int pixelsPerRow = 0,
         int rowsPerLayer = 0)
     {
-        ArgumentNullException.ThrowIfNull(transferBuffer);
-        ArgumentNullException.ThrowIfNull(destination.Texture);
-
         var source = default(SDL_GPUTextureTransferInfo);
         source.transfer_buffer = transferBuffer.HandleTyped;
         source.offset = (uint)transferBufferOffset;
@@ -100,16 +97,13 @@ public sealed unsafe class GpuCopyPass : IDisposable
     }
 
     public void CopyDataBuffer(
-        GpuDataBuffer? source,
+        GpuDataBuffer source,
         int sourceOffset,
-        GpuDataBuffer? destination,
+        GpuDataBuffer destination,
         int destinationOffset,
         int bytesCount,
         bool isCycled = false)
     {
-        ArgumentNullException.ThrowIfNull(source);
-        ArgumentNullException.ThrowIfNull(destination);
-
         var sourceLocation = default(SDL_GPUBufferLocation);
         sourceLocation.buffer = source.HandleTyped;
         sourceLocation.offset = (uint)sourceOffset;
@@ -132,9 +126,6 @@ public sealed unsafe class GpuCopyPass : IDisposable
         int depth = 1,
         bool isCycled = false)
     {
-        ArgumentNullException.ThrowIfNull(source.Texture);
-        ArgumentNullException.ThrowIfNull(destination.Texture);
-
         var sourceLocation = GetLocation(source);
         var destinationLocation = GetLocation(destination);
         SDL_CopyGPUTextureToTexture(
@@ -148,15 +139,12 @@ public sealed unsafe class GpuCopyPass : IDisposable
     }
 
     public void DownloadFromDataBuffer(
-        GpuDataBuffer? dataBuffer,
+        GpuDataBuffer dataBuffer,
         int dataBufferOffset,
-        GpuTransferBuffer? transferBuffer,
+        GpuTransferBuffer transferBuffer,
         int transferBufferOffset,
         int bytesCount)
     {
-        ArgumentNullException.ThrowIfNull(dataBuffer);
-        ArgumentNullException.ThrowIfNull(transferBuffer);
-
         var source = default(SDL_GPUBufferRegion);
         source.buffer = dataBuffer.HandleTyped;
         source.offset = (uint)dataBufferOffset;
@@ -171,13 +159,10 @@ public sealed unsafe class GpuCopyPass : IDisposable
         in GpuTextureLocation source,
         int width,
         int height,
-        GpuTransferBuffer? transferBuffer,
+        GpuTransferBuffer transferBuffer,
         int transferBufferOffset = 0,
         int depth = 1)
     {
-        ArgumentNullException.ThrowIfNull(source.Texture);
-        ArgumentNullException.ThrowIfNull(transferBuffer);
-
         var sourceRegion = GetRegion(source, width, height, depth);
         var destination = default(SDL_GPUTextureTransferInfo);
         destination.transfer_buffer = transferBuffer.HandleTyped;

@@ -32,7 +32,12 @@ public sealed partial class GameUI
 
     public void HandleEvent(in SDL_Event e)
     {
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        if (Checks.IsEnabled && IsDisposed)
+        {
+            Checks.Fail("GameUI.HandleEvent is for a UI that isn't disposed, and this one was disposed.");
+            return;
+        }
+
         switch ((SDL_EventType)e.type)
         {
             case SDL_EventType.SDL_EVENT_KEY_DOWN when e.key.windowID.Data == _windowId:

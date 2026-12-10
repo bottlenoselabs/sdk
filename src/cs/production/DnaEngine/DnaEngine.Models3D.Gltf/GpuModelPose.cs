@@ -1,6 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
@@ -44,17 +45,16 @@ public sealed class GpuModelPose : Disposable
         float weight,
         bool isLooping = true)
     {
-        ArgumentNullException.ThrowIfNull(name);
         Update();
         return _pose.TryBlend(name, time, weight, isLooping);
     }
 
     public bool TrySetMorphTarget(string name, float weight)
     {
-        ArgumentNullException.ThrowIfNull(name);
-        if (!float.IsFinite(weight))
+        if (Checks.IsEnabled && !float.IsFinite(weight))
         {
-            throw new ArgumentOutOfRangeException(nameof(weight), weight, "A weight is a finite number");
+            Checks.Fail($"GpuModelPose.TrySetMorphTarget takes a finite weight, not {weight}.");
+            return false;
         }
 
         Update();
@@ -63,8 +63,12 @@ public sealed class GpuModelPose : Disposable
 
     public bool TryUpload(GpuCommandBuffer commandBuffer)
     {
-        ArgumentNullException.ThrowIfNull(commandBuffer);
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        if (Checks.IsEnabled && IsDisposed)
+        {
+            Checks.Fail("GpuModelPose.TryUpload is for a pose that isn't disposed, and this one was disposed.");
+            return false;
+        }
+
         Update();
 
         var jointSize = checked(_source.Joints.Length * Unsafe.SizeOf<GpuModelJoint>());
@@ -102,21 +106,34 @@ public sealed class GpuModelPose : Disposable
         return true;
     }
 
-    internal GpuDataBuffer GetJointBuffer()
+    internal bool TryGetJointBuffer(string function, [NotNullWhen(true)] out GpuDataBuffer? buffer)
     {
-        return GetUploaded(_jointBuffer);
+        return TryGetUploaded(function, _jointBuffer, out buffer);
     }
 
-    internal GpuDataBuffer GetMorphBuffer()
+    internal bool TryGetMorphBuffer(string function, [NotNullWhen(true)] out GpuDataBuffer? buffer)
     {
-        return GetUploaded(_morphBuffer);
+        return TryGetUploaded(function, _morphBuffer, out buffer);
     }
 
-    private GpuDataBuffer GetUploaded(GpuDataBuffer? buffer)
+    private bool TryGetUploaded(
+        string function,
+        GpuDataBuffer? uploadedBuffer,
+        [NotNullWhen(true)] out GpuDataBuffer? buffer)
     {
-        return buffer != null && _uploadedSource == Model.Source
-            ? buffer
-            : throw new InvalidOperationException("The pose isn't on the GPU: call TryUpload each frame, before the render pass.");
+        if (uploadedBuffer != null && _uploadedSource == Model.Source)
+        {
+            buffer = uploadedBuffer;
+            return true;
+        }
+
+        if (Checks.IsEnabled)
+        {
+            Checks.Fail($"{function} is for a pose on the GPU: call GpuModelPose.TryUpload each frame, before the render pass.");
+        }
+
+        buffer = null;
+        return false;
     }
 
     protected override void Dispose(bool isDisposing)

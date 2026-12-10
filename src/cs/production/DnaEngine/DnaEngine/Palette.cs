@@ -17,13 +17,17 @@ public sealed unsafe class Palette : NativeHandleTyped<SDL_Palette>
 
     public void SetColors(ReadOnlySpan<Rgba8U> colors, int firstIndex = 0)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(firstIndex);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(firstIndex, Count - colors.Length);
+        if (Checks.IsEnabled && (firstIndex < 0 || firstIndex > Count - colors.Length))
+        {
+            Checks.Fail($"Palette.SetColors sets colors from 0 to {Count}, not {colors.Length} from {firstIndex}.");
+            return;
+        }
+
         fixed (SDL_Color* pointer = MemoryMarshal.Cast<Rgba8U, SDL_Color>(colors))
         {
             if (!SDL_SetPaletteColors(HandleTyped, pointer, firstIndex, colors.Length))
             {
-                Error.NativeFunctionFailed(nameof(SDL_SetPaletteColors), isExceptionThrown: true);
+                Error.NativeFunctionFailed(nameof(SDL_SetPaletteColors));
             }
         }
     }

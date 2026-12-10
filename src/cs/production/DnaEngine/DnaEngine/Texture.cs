@@ -70,40 +70,41 @@ public sealed unsafe class Texture : NativeHandleTyped<SDL_Texture>
         int pitch,
         Rectangle? area = null)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pitch);
         var rectangle = area ?? new Rectangle(0, 0, (int)Width, (int)Height);
         var format = SDL_GetPixelFormatDetails(HandleTyped->format);
         if (format == null)
         {
-            Error.NativeFunctionFailed(nameof(SDL_GetPixelFormatDetails), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_GetPixelFormatDetails));
+            return;
         }
 
         var rowSize = (long)rectangle.Width * format->bytes_per_pixel;
-        if (pitch < rowSize || pixels.Length < ((long)pitch * (rectangle.Height - 1)) + rowSize)
+        if (Checks.IsEnabled && (pitch < rowSize || pixels.Length < ((long)pitch * (rectangle.Height - 1)) + rowSize))
         {
-            throw new ArgumentException("There are fewer pixels than the area has.", nameof(pixels));
+            Checks.Fail($"Texture.Update takes rows of at least {rowSize} bytes, and {rowSize * rectangle.Height} bytes for the area, not rows of {pitch} bytes and {pixels.Length} bytes in all.");
+            return;
         }
 
         fixed (byte* pixelsPointer = pixels)
         {
             if (!SDL_UpdateTexture(HandleTyped, (SDL_Rect*)&rectangle, pixelsPointer, pitch))
             {
-                Error.NativeFunctionFailed(nameof(SDL_UpdateTexture), isExceptionThrown: true);
+                Error.NativeFunctionFailed(nameof(SDL_UpdateTexture));
             }
         }
     }
 
     public void Update(Surface surface)
     {
-        ArgumentNullException.ThrowIfNull(surface);
-        if (surface.Width != (int)Width || surface.Height != (int)Height || (SDL_PixelFormat)surface.PixelFormat != HandleTyped->format)
+        if (Checks.IsEnabled && (surface.Width != (int)Width || surface.Height != (int)Height || (SDL_PixelFormat)surface.PixelFormat != HandleTyped->format))
         {
-            throw new ArgumentException("The surface has another size or pixel format than the texture.", nameof(surface));
+            Checks.Fail($"Texture.Update takes a surface of {Width} by {Height} pixels in {(PixelFormat)HandleTyped->format}, not of {surface.Width} by {surface.Height} in {surface.PixelFormat}.");
+            return;
         }
 
         if (!SDL_UpdateTexture(HandleTyped, null, (void*)surface.DataPointer, surface.Pitch))
         {
-            Error.NativeFunctionFailed(nameof(SDL_UpdateTexture), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_UpdateTexture));
         }
     }
 
@@ -140,12 +141,12 @@ public sealed unsafe class Texture : NativeHandleTyped<SDL_Texture>
         Rgba32F color;
         if (!SDL_GetTextureColorModFloat(HandleTyped, &color.R, &color.G, &color.B))
         {
-            Error.NativeFunctionFailed(nameof(SDL_GetTextureColorModFloat), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_GetTextureColorModFloat));
         }
 
         if (!SDL_GetTextureAlphaModFloat(HandleTyped, &color.A))
         {
-            Error.NativeFunctionFailed(nameof(SDL_GetTextureAlphaModFloat), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_GetTextureAlphaModFloat));
         }
 
         return color;
@@ -155,12 +156,12 @@ public sealed unsafe class Texture : NativeHandleTyped<SDL_Texture>
     {
         if (!SDL_SetTextureColorModFloat(HandleTyped, color.R, color.G, color.B))
         {
-            Error.NativeFunctionFailed(nameof(SDL_SetTextureColorModFloat), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_SetTextureColorModFloat));
         }
 
         if (!SDL_SetTextureAlphaModFloat(HandleTyped, color.A))
         {
-            Error.NativeFunctionFailed(nameof(SDL_SetTextureAlphaModFloat), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_SetTextureAlphaModFloat));
         }
     }
 
@@ -173,7 +174,7 @@ public sealed unsafe class Texture : NativeHandleTyped<SDL_Texture>
         var isSuccess = SDL_GetTextureColorMod(HandleTyped, &r, &g, &b);
         if (!isSuccess)
         {
-            Error.NativeFunctionFailed(nameof(SDL_GetTextureColorMod), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_GetTextureColorMod));
         }
 
         var color = new Rgb8U(r, g, b);
@@ -185,7 +186,7 @@ public sealed unsafe class Texture : NativeHandleTyped<SDL_Texture>
         var isSuccess = SDL_SetTextureColorMod(HandleTyped, color.R, color.G, color.B);
         if (!isSuccess)
         {
-            Error.NativeFunctionFailed(nameof(SDL_SetTextureColorMod), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_SetTextureColorMod));
         }
     }
 
@@ -196,7 +197,7 @@ public sealed unsafe class Texture : NativeHandleTyped<SDL_Texture>
         var isSuccess = SDL_GetTextureAlphaMod(HandleTyped, &a);
         if (!isSuccess)
         {
-            Error.NativeFunctionFailed(nameof(SDL_GetTextureAlphaMod), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_GetTextureAlphaMod));
         }
 
         return a;
@@ -207,7 +208,7 @@ public sealed unsafe class Texture : NativeHandleTyped<SDL_Texture>
         var isSuccess = SDL_SetTextureAlphaMod(HandleTyped, value);
         if (!isSuccess)
         {
-            Error.NativeFunctionFailed(nameof(SDL_SetTextureAlphaMod), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_SetTextureAlphaMod));
         }
     }
 
@@ -219,7 +220,7 @@ public sealed unsafe class Texture : NativeHandleTyped<SDL_Texture>
         var isSuccess = SDL_GetTextureBlendMode(HandleTyped, pointer);
         if (!isSuccess)
         {
-            Error.NativeFunctionFailed(nameof(SDL_GetTextureBlendMode), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_GetTextureBlendMode));
         }
 
         return blendMode;
@@ -231,7 +232,7 @@ public sealed unsafe class Texture : NativeHandleTyped<SDL_Texture>
         var isSuccess = SDL_SetTextureBlendMode(HandleTyped, *pointer);
         if (!isSuccess)
         {
-            Error.NativeFunctionFailed(nameof(SDL_SetTextureBlendMode), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_SetTextureBlendMode));
         }
     }
 
@@ -240,7 +241,7 @@ public sealed unsafe class Texture : NativeHandleTyped<SDL_Texture>
         ScaleMode scaleMode;
         if (!SDL_GetTextureScaleMode(HandleTyped, (SDL_ScaleMode*)&scaleMode))
         {
-            Error.NativeFunctionFailed(nameof(SDL_GetTextureScaleMode), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_GetTextureScaleMode));
         }
 
         return scaleMode;
@@ -250,7 +251,7 @@ public sealed unsafe class Texture : NativeHandleTyped<SDL_Texture>
     {
         if (!SDL_SetTextureScaleMode(HandleTyped, (SDL_ScaleMode)scaleMode))
         {
-            Error.NativeFunctionFailed(nameof(SDL_SetTextureScaleMode), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_SetTextureScaleMode));
         }
     }
 
@@ -258,7 +259,7 @@ public sealed unsafe class Texture : NativeHandleTyped<SDL_Texture>
     {
         if (!SDL_SetTexturePalette(HandleTyped, palette == null ? null : palette.HandleTyped))
         {
-            Error.NativeFunctionFailed(nameof(SDL_SetTexturePalette), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_SetTexturePalette));
         }
 
         _palette = palette;

@@ -60,6 +60,11 @@ internal sealed class DepthArray(Game game) : GpuExample(game)
 
     public override void OnDraw()
     {
+        if (_showPipeline == null || _sampler == null)
+        {
+            return;
+        }
+
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
@@ -114,6 +119,11 @@ internal sealed class DepthArray(Game game) : GpuExample(game)
         Vector3 cameraPosition,
         GpuViewport viewport)
     {
+        if (_depthPipeline == null)
+        {
+            return;
+        }
+
         const float fieldOfView = 75 * MathF.PI / 180;
         var view = Matrix4x4.CreateLookAt(cameraPosition, Vector3.Zero, Vector3.UnitY);
         var projection = Matrix4x4.CreatePerspectiveFieldOfView(fieldOfView, viewport.Width / viewport.Height, NearPlane, FarPlane);

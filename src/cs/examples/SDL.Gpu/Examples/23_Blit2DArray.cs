@@ -70,6 +70,11 @@ internal sealed class Blit2DArray(Game game) : GpuExample(game)
 
     public override void OnDraw()
     {
+        if (_pipeline == null || _vertexBuffer == null || _indexBuffer == null || _sourceTexture == null || _sampler == null || _destinationTexture == null)
+        {
+            return;
+        }
+
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {

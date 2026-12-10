@@ -20,7 +20,6 @@ public sealed unsafe class Cursor : NativeHandleTyped<SDL_Cursor>
         [NotNullWhen(true)] out Cursor? cursor,
         params ReadOnlySpan<Surface> largerImages)
     {
-        ArgumentNullException.ThrowIfNull(image);
         cursor = null;
 
         var withLargerImages = largerImages.IsEmpty ? image.HandleTyped : SDL_DuplicateSurface(image.HandleTyped);
@@ -34,7 +33,6 @@ public sealed unsafe class Cursor : NativeHandleTyped<SDL_Cursor>
         {
             foreach (var largerImage in largerImages)
             {
-                ArgumentNullException.ThrowIfNull(largerImage);
                 if (!SDL_AddSurfaceAlternateImage(withLargerImages, largerImage.HandleTyped))
                 {
                     Error.NativeFunctionFailed(nameof(SDL_AddSurfaceAlternateImage));

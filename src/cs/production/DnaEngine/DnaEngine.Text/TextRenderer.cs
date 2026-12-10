@@ -44,8 +44,6 @@ public sealed class TextRenderer : Disposable
         GpuTextureFormat depthFormat = GpuTextureFormat.Invalid,
         bool isDepthTested = true)
     {
-        ArgumentNullException.ThrowIfNull(device);
-
         renderer = new TextRenderer(device, colorFormat);
         if (renderer.TryCreatePipeline(colorFormat, depthFormat, isDepthTested) && renderer.TryCreateSampler())
         {
@@ -70,8 +68,11 @@ public sealed class TextRenderer : Disposable
         Matrix4x4 transform,
         in TextStyle style)
     {
-        ArgumentNullException.ThrowIfNull(text);
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        if (Checks.IsEnabled && IsDisposed)
+        {
+            Checks.Fail("TextRenderer.Add is for a text renderer that isn't disposed, and this one was disposed.");
+            return;
+        }
 
         if (_isUploaded)
         {
@@ -84,8 +85,11 @@ public sealed class TextRenderer : Disposable
 
     public bool TryUpload(GpuCommandBuffer commandBuffer)
     {
-        ArgumentNullException.ThrowIfNull(commandBuffer);
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        if (Checks.IsEnabled && IsDisposed)
+        {
+            Checks.Fail("TextRenderer.TryUpload is for a text renderer that isn't disposed, and this one was disposed.");
+            return false;
+        }
 
         _isUploaded = true;
         var vertexCount = 0;
@@ -130,13 +134,19 @@ public sealed class TextRenderer : Disposable
         int firstText,
         int textCount)
     {
-        ArgumentNullException.ThrowIfNull(renderPass);
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
-        ArgumentOutOfRangeException.ThrowIfNegative(firstText);
-        ArgumentOutOfRangeException.ThrowIfNegative(textCount);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(firstText + textCount, _items.Count, nameof(textCount));
+        if (Checks.IsEnabled && IsDisposed)
+        {
+            Checks.Fail("TextRenderer.Draw is for a text renderer that isn't disposed, and this one was disposed.");
+            return;
+        }
 
-        if (!_isUploaded || _vertexBuffer == null || textCount == 0)
+        if (Checks.IsEnabled && (firstText < 0 || textCount < 0 || firstText + textCount > _items.Count))
+        {
+            Checks.Fail($"TextRenderer.Draw draws texts from 0 to {_items.Count}, not {textCount} from {firstText}.");
+            return;
+        }
+
+        if (!_isUploaded || _pipeline == null || _vertexBuffer == null || textCount == 0)
         {
             return;
         }

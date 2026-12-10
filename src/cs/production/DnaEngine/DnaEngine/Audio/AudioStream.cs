@@ -20,7 +20,8 @@ public sealed unsafe class AudioStream : NativeHandleTyped<SDL_AudioStream>
             var size = SDL_GetAudioStreamQueued(HandleTyped);
             if (size < 0)
             {
-                Error.NativeFunctionFailed(nameof(SDL_GetAudioStreamQueued), isExceptionThrown: true);
+                Error.NativeFunctionFailed(nameof(SDL_GetAudioStreamQueued));
+                return 0;
             }
 
             return size;
@@ -34,7 +35,7 @@ public sealed unsafe class AudioStream : NativeHandleTyped<SDL_AudioStream>
         {
             if (!SDL_SetAudioStreamGain(HandleTyped, value))
             {
-                Error.NativeFunctionFailed(nameof(SDL_SetAudioStreamGain), isExceptionThrown: true);
+                Error.NativeFunctionFailed(nameof(SDL_SetAudioStreamGain));
             }
         }
     }
@@ -65,7 +66,7 @@ public sealed unsafe class AudioStream : NativeHandleTyped<SDL_AudioStream>
     {
         if (!SDL_ResumeAudioStreamDevice(HandleTyped))
         {
-            Error.NativeFunctionFailed(nameof(SDL_ResumeAudioStreamDevice), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_ResumeAudioStreamDevice));
         }
     }
 
@@ -73,7 +74,7 @@ public sealed unsafe class AudioStream : NativeHandleTyped<SDL_AudioStream>
     {
         if (!SDL_PauseAudioStreamDevice(HandleTyped))
         {
-            Error.NativeFunctionFailed(nameof(SDL_PauseAudioStreamDevice), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_PauseAudioStreamDevice));
         }
     }
 
@@ -81,20 +82,27 @@ public sealed unsafe class AudioStream : NativeHandleTyped<SDL_AudioStream>
         where T : unmanaged
     {
         var bytes = MemoryMarshal.AsBytes(samples);
+        if (Checks.IsEnabled && bytes.Length % Spec.FrameSize != 0)
+        {
+            Checks.Fail($"AudioStream.Put takes whole frames, of {Spec.FrameSize} bytes, not {bytes.Length} bytes.");
+            return;
+        }
+
         fixed (byte* bytesPointer = bytes)
         {
             if (!SDL_PutAudioStreamData(HandleTyped, bytesPointer, bytes.Length))
             {
-                Error.NativeFunctionFailed(nameof(SDL_PutAudioStreamData), isExceptionThrown: true);
+                Error.NativeFunctionFailed(nameof(SDL_PutAudioStreamData));
             }
         }
     }
 
     public void PutChannels(params ReadOnlySpan<ReadOnlyMemory<byte>> channels)
     {
-        if (channels.Length != Spec.ChannelsCount)
+        if (Checks.IsEnabled && channels.Length != Spec.ChannelsCount)
         {
-            throw new ArgumentException($"There are {channels.Length} channels, but the stream has {Spec.ChannelsCount}.", nameof(channels));
+            Checks.Fail($"AudioStream.PutChannels takes the stream's {Spec.ChannelsCount} channels, not {channels.Length}.");
+            return;
         }
 
         var size = 0;
@@ -105,9 +113,10 @@ public sealed unsafe class AudioStream : NativeHandleTyped<SDL_AudioStream>
                 continue;
             }
 
-            if (channel.Length % Spec.SampleSize != 0 || (size != 0 && channel.Length != size))
+            if (Checks.IsEnabled && (channel.Length % Spec.SampleSize != 0 || (size != 0 && channel.Length != size)))
             {
-                throw new ArgumentException("A channel has a part of a sample, or another size than the others.", nameof(channels));
+                Checks.Fail($"AudioStream.PutChannels takes channels of whole samples, of {Spec.SampleSize} bytes, that are all as long, and one has {channel.Length} bytes.");
+                return;
             }
 
             size = channel.Length;
@@ -115,7 +124,12 @@ public sealed unsafe class AudioStream : NativeHandleTyped<SDL_AudioStream>
 
         if (size == 0)
         {
-            throw new ArgumentException("All channels are empty.", nameof(channels));
+            if (Checks.IsEnabled)
+            {
+                Checks.Fail("AudioStream.PutChannels takes samples in at least one channel, and all are empty.");
+            }
+
+            return;
         }
 
         var pins = new MemoryHandle[channels.Length];
@@ -130,7 +144,7 @@ public sealed unsafe class AudioStream : NativeHandleTyped<SDL_AudioStream>
 
             if (!SDL_PutAudioStreamPlanarData(HandleTyped, pointers, channels.Length, size / Spec.SampleSize))
             {
-                Error.NativeFunctionFailed(nameof(SDL_PutAudioStreamPlanarData), isExceptionThrown: true);
+                Error.NativeFunctionFailed(nameof(SDL_PutAudioStreamPlanarData));
             }
         }
         finally
@@ -146,7 +160,7 @@ public sealed unsafe class AudioStream : NativeHandleTyped<SDL_AudioStream>
     {
         if (!SDL_FlushAudioStream(HandleTyped))
         {
-            Error.NativeFunctionFailed(nameof(SDL_FlushAudioStream), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_FlushAudioStream));
         }
     }
 
@@ -154,7 +168,7 @@ public sealed unsafe class AudioStream : NativeHandleTyped<SDL_AudioStream>
     {
         if (!SDL_ClearAudioStream(HandleTyped))
         {
-            Error.NativeFunctionFailed(nameof(SDL_ClearAudioStream), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_ClearAudioStream));
         }
     }
 

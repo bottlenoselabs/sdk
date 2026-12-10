@@ -25,14 +25,16 @@ public partial class Pool<T> : Disposable
     private readonly bool _isEnabledTrackLeaks;
 
     public Pool(
-        ILogger? logger,
+        ILogger logger,
         Func<T> createFunc,
         string? name,
         int initialCapacity = 0,
         bool isEnabledTrackLeaks = false)
     {
-        ArgumentNullException.ThrowIfNull(logger);
-        ArgumentOutOfRangeException.ThrowIfLessThan(initialCapacity, 0);
+        if (Checks.IsEnabled && initialCapacity < 0)
+        {
+            Checks.Fail($"A pool starts with a capacity of at least 0, not {initialCapacity}.");
+        }
 
         Name = string.IsNullOrEmpty(name) ? GetType().Name : name;
         Name = name;
@@ -46,11 +48,6 @@ public partial class Pool<T> : Disposable
         for (var i = 0; i < initialCapacity; i++)
         {
             var newInstance = _createFunc();
-            if (newInstance == null)
-            {
-                throw new InvalidOperationException("createFunc returned a null instance.");
-            }
-
             newInstance.Initialize(this, _poolReturnFunc);
             _availableInstances.Add(newInstance);
         }
@@ -118,11 +115,6 @@ public partial class Pool<T> : Disposable
         }
 
         var newInstance = _createFunc();
-        if (newInstance == null)
-        {
-            throw new InvalidOperationException("createFunc returned a null instance.");
-        }
-
         LogPoolObjectCreated(Name, TypeName);
         newInstance.Initialize(this, _poolReturnFunc);
         OnLeasedCore(newInstance);

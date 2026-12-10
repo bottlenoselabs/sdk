@@ -42,12 +42,15 @@ public sealed partial class GameUI : Disposable
         [NotNullWhen(true)] out GameUI? ui,
         GpuTextureFormat depthFormat = GpuTextureFormat.Invalid)
     {
-        ArgumentNullException.ThrowIfNull(device);
-        ArgumentNullException.ThrowIfNull(window);
-        ArgumentNullException.ThrowIfNull(font);
         if (window.Swapchain == null)
         {
-            throw new ArgumentException("A GPU device has to claim the window first.", nameof(window));
+            if (Checks.IsEnabled)
+            {
+                Checks.Fail("GameUI.TryCreate is for a window that a GPU device claimed: call GpuDevice.TryClaimWindow first.");
+            }
+
+            ui = null;
+            return false;
         }
 
         var colorFormat = window.Swapchain.TextureFormat;
@@ -64,7 +67,11 @@ public sealed partial class GameUI : Disposable
 
     public void BeginFrame(TimeSpan deltaTime)
     {
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        if (Checks.IsEnabled && IsDisposed)
+        {
+            Checks.Fail("GameUI.BeginFrame is for a UI that isn't disposed, and this one was disposed.");
+            return;
+        }
 
         if (_isFrameBegun)
         {
@@ -102,7 +109,12 @@ public sealed partial class GameUI : Disposable
     {
         if (_containerCount > 0)
         {
-            throw new InvalidOperationException("A panel, row, column, grid, box or button wasn't ended.");
+            if (Checks.IsEnabled)
+            {
+                Checks.Fail("GameUI ends a frame after its panels, rows, columns, grids, boxes and buttons end, and one didn't.");
+            }
+
+            _containerCount = 0;
         }
 
         _isFrameBegun = false;

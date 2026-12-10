@@ -60,7 +60,7 @@ public sealed unsafe class Gamepad : NativeHandleTyped<SDL_Gamepad>
         float highFrequency,
         TimeSpan duration)
     {
-        var milliseconds = ToRumbleMilliseconds(duration);
+        var milliseconds = ToRumbleMilliseconds(nameof(TryRumble), duration);
         return CanRumble && SDL_RumbleGamepad(HandleTyped, ToRumbleStrength(lowFrequency), ToRumbleStrength(highFrequency), milliseconds);
     }
 
@@ -69,7 +69,7 @@ public sealed unsafe class Gamepad : NativeHandleTyped<SDL_Gamepad>
         float right,
         TimeSpan duration)
     {
-        var milliseconds = ToRumbleMilliseconds(duration);
+        var milliseconds = ToRumbleMilliseconds(nameof(TryRumbleTriggers), duration);
         return CanRumbleTriggers && SDL_RumbleGamepadTriggers(HandleTyped, ToRumbleStrength(left), ToRumbleStrength(right), milliseconds);
     }
 
@@ -88,9 +88,12 @@ public sealed unsafe class Gamepad : NativeHandleTyped<SDL_Gamepad>
         return (ushort)MathF.Round(Math.Clamp(strength, 0, 1) * ushort.MaxValue);
     }
 
-    private static uint ToRumbleMilliseconds(TimeSpan duration)
+    private static uint ToRumbleMilliseconds(string function, TimeSpan duration)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(duration, TimeSpan.Zero);
+        if (Checks.IsEnabled && duration < TimeSpan.Zero)
+        {
+            Checks.Fail($"Gamepad.{function} rumbles for a duration of at least 0, not {duration}.");
+        }
 
         return (uint)Math.Clamp(Math.Ceiling(duration.TotalMilliseconds), 1, ushort.MaxValue);
     }

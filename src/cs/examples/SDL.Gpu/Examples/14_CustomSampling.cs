@@ -45,6 +45,11 @@ internal sealed class CustomSampling(Game game) : GpuExample(game)
 
     public override void OnDraw()
     {
+        if (_pipeline == null)
+        {
+            return;
+        }
+
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {

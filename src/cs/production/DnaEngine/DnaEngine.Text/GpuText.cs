@@ -48,7 +48,12 @@ public sealed unsafe class GpuText : Disposable
         get => _size;
         set
         {
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value);
+            if (Checks.IsEnabled && value <= 0)
+            {
+                Checks.Fail($"GpuText.Size is more than 0, not {value}.");
+                return;
+            }
+
             if (value == _size)
             {
                 return;
@@ -67,8 +72,12 @@ public sealed unsafe class GpuText : Disposable
         get => _wrapWidth;
         set
         {
-            ArgumentOutOfRangeException.ThrowIfNegative(value);
-            ObjectDisposedException.ThrowIf(IsDisposed, this);
+            if (Checks.IsEnabled && (value < 0 || IsDisposed))
+            {
+                Checks.Fail(IsDisposed ? "GpuText.WrapWidth is for a text that isn't disposed, and this one was disposed." : $"GpuText.WrapWidth is at least 0, not {value}.");
+                return;
+            }
+
             if (value == _wrapWidth)
             {
                 return;
@@ -85,7 +94,12 @@ public sealed unsafe class GpuText : Disposable
 
     public void SetString(ReadOnlySpan<char> value)
     {
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        if (Checks.IsEnabled && IsDisposed)
+        {
+            Checks.Fail("GpuText.SetString is for a text that isn't disposed, and this one was disposed.");
+            return;
+        }
+
         if (value.SequenceEqual(String))
         {
             return;
@@ -152,7 +166,12 @@ public sealed unsafe class GpuText : Disposable
 
     private Vector2 LayOut()
     {
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        if (Checks.IsEnabled && IsDisposed)
+        {
+            Checks.Fail("GpuText.Width and Height are for a text that isn't disposed, and this one was disposed.");
+            return Vector2.Zero;
+        }
+
         if (_isLaidOut)
         {
             return _layoutSize;

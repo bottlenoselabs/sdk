@@ -48,7 +48,6 @@ public sealed partial class GpuDevice
 
     public LoadJob<GpuTexture> LoadTextureAsJob(string name)
     {
-        ArgumentNullException.ThrowIfNull(name);
         var application = Application.Current;
         var readJob = application.Jobs.Background.Schedule<ReadTextureJob, GpuTextureRead>(
             new ReadTextureJob(application.Assets, name, SupportedTextureFormats));
@@ -68,7 +67,6 @@ public sealed partial class GpuDevice
         [NotNullWhen(true)] out GpuTexture? texture,
         bool? isSrgb = null)
     {
-        ArgumentNullException.ThrowIfNull(cooked);
         var file = cooked.File;
         if (file.Format != cooked.CookedFormat && !IsTextureFileFormatSupported(cooked.CookedFormat) && _decompressedFormats.Add(cooked.CookedFormat))
         {

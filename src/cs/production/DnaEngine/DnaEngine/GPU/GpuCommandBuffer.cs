@@ -1,7 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 
 namespace bottlenoselabs.DnaEngine;
@@ -38,7 +37,11 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
         Window window,
         [NotNullWhen(true)] out GpuTexture? swapchainTexture)
     {
-        ThrowIfSubmitted();
+        if (!CheckNotSubmitted("GpuCommandBuffer.TryGetSwapchainTexture"))
+        {
+            swapchainTexture = null;
+            return false;
+        }
 
         if (window.IsOccluded)
         {
@@ -82,11 +85,10 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
         in GpuRenderTargetInfoDepthStencil? depthStencilTargetInfo = null,
         params Span<GpuRenderTargetInfoColor> colorTargetInfos)
     {
-        ThrowIfSubmitted();
-
-        if (colorTargetInfos.IsEmpty && depthStencilTargetInfo == null)
+        _ = CheckNotSubmitted("GpuCommandBuffer.BeginRenderPass");
+        if (Checks.IsEnabled && colorTargetInfos.IsEmpty && depthStencilTargetInfo == null)
         {
-            throw new ArgumentException("A render pass needs a color render-target or a depth-stencil render-target.", nameof(colorTargetInfos));
+            Checks.Fail("GpuCommandBuffer.BeginRenderPass begins a render pass with a color render target or a depth-stencil one, and it has neither.");
         }
 
         SDL_GPUDepthStencilTargetInfo* depthStencilInfoPointer;
@@ -144,7 +146,7 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
 
     public GpuCopyPass BeginCopyPass()
     {
-        ThrowIfSubmitted();
+        _ = CheckNotSubmitted("GpuCommandBuffer.BeginCopyPass");
 
         var handle = SDL_BeginGPUCopyPass(HandleTyped);
         _copyPass.Begin(handle);
@@ -153,7 +155,7 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
 
     public GpuComputePass BeginComputePass(in GpuComputePassParameters parameters)
     {
-        ThrowIfSubmitted();
+        _ = CheckNotSubmitted("GpuCommandBuffer.BeginComputePass");
 
         var textureWriteBindingsCount = parameters.TextureWriteBindings.Length;
         var textureWriteBindings =
@@ -270,7 +272,11 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
 
     public bool TrySubmitWithFence([NotNullWhen(true)] out GpuFence? fence)
     {
-        ThrowIfSubmitted();
+        if (!CheckNotSubmitted("GpuCommandBuffer.TrySubmitWithFence"))
+        {
+            fence = null;
+            return false;
+        }
 
         var handle = SDL_SubmitGPUCommandBufferAndAcquireFence(HandleTyped);
 
@@ -314,13 +320,12 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
 
     public void GenerateMipmaps(GpuTexture texture)
     {
-        ArgumentNullException.ThrowIfNull(texture);
         SDL_GenerateMipmapsForGPUTexture(HandleTyped, texture.HandleTyped);
     }
 
     internal void EndRenderPass(GpuRenderPass renderPass)
     {
-        ThrowIfSubmitted();
+        _ = CheckNotSubmitted("GpuRenderPass.End");
         _ = renderPass.TryToReturnToPool();
     }
 
@@ -333,13 +338,15 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
         Array.Clear(_computeUniformSizes);
     }
 
-    [Conditional("DEBUG")]
-    internal void ThrowIfSubmitted()
+    internal bool CheckNotSubmitted(string function)
     {
-        if (_isSubmitted)
+        if (!Checks.IsEnabled || !_isSubmitted)
         {
-            throw new InvalidOperationException("Command buffer can not be used once submitted.");
+            return true;
         }
+
+        Checks.Fail($"{function} is for a command buffer that isn't submitted yet, and this one was submitted already.");
+        return false;
     }
 
     protected override void Reset()
@@ -358,7 +365,7 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
         var isSubmitted = Interlocked.CompareExchange(ref _isSubmitted, true, false);
         if (isSubmitted)
         {
-            ThrowIfSubmitted();
+            _ = CheckNotSubmitted("GpuCommandBuffer.Submit");
             return;
         }
 

@@ -50,9 +50,10 @@ public class GpuGraphicsPipelineOptions : BaseOptions
         where TVertex : unmanaged, IGpuVertex
     {
         var vertexElements = TVertex.VertexElements;
-        if (vertexElements.IsEmpty)
+        if (Checks.IsEnabled && vertexElements.IsEmpty)
         {
-            throw new ArgumentException($"Vertex type {typeof(TVertex).Name} has no vertex elements.");
+            Checks.Fail($"GpuGraphicsPipelineOptions.SetVertexAttributes takes a vertex type with vertex elements, and {typeof(TVertex).Name} has none.");
+            return;
         }
 
         ref var vertexInputState = ref VertexInputState;

@@ -15,7 +15,7 @@ public sealed unsafe class AudioDevice : Disposable
         {
             if (!(value ? SDL_PauseAudioDevice(_id) : SDL_ResumeAudioDevice(_id)))
             {
-                Error.NativeFunctionFailed(value ? nameof(SDL_PauseAudioDevice) : nameof(SDL_ResumeAudioDevice), isExceptionThrown: true);
+                Error.NativeFunctionFailed(value ? nameof(SDL_PauseAudioDevice) : nameof(SDL_ResumeAudioDevice));
             }
         }
     }
@@ -27,7 +27,7 @@ public sealed unsafe class AudioDevice : Disposable
         {
             if (!SDL_SetAudioDeviceGain(_id, value))
             {
-                Error.NativeFunctionFailed(nameof(SDL_SetAudioDeviceGain), isExceptionThrown: true);
+                Error.NativeFunctionFailed(nameof(SDL_SetAudioDeviceGain));
             }
         }
     }

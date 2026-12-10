@@ -16,16 +16,11 @@ public static class GpuModelExtensions
 
     public static LoadJob<GpuModel> LoadModelAsJob(this GpuDevice device, string path)
     {
-        ArgumentNullException.ThrowIfNull(device);
-        ArgumentNullException.ThrowIfNull(path);
         return GpuModelLoader.LoadAsJob(device, path);
     }
 
     public static void BindModel(this GpuRenderPass renderPass, GpuModel model)
     {
-        ArgumentNullException.ThrowIfNull(renderPass);
-        ArgumentNullException.ThrowIfNull(model);
-
         renderPass.BindVertexBuffer(model.VertexBuffer);
         renderPass.BindIndexBuffer(model.IndexBuffer, 0, sizeof(uint));
     }
@@ -35,10 +30,10 @@ public static class GpuModelExtensions
         GpuModelPose pose,
         int slotIndex = 0)
     {
-        ArgumentNullException.ThrowIfNull(renderPass);
-        ArgumentNullException.ThrowIfNull(pose);
-
-        renderPass.BindVertexStorageBuffer(pose.GetJointBuffer(), slotIndex);
+        if (pose.TryGetJointBuffer("GpuRenderPass.BindModelPose", out var buffer))
+        {
+            renderPass.BindVertexStorageBuffer(buffer, slotIndex);
+        }
     }
 
     public static void BindModelMorphTargets(
@@ -46,10 +41,10 @@ public static class GpuModelExtensions
         GpuModelPose pose,
         int slotIndex = 1)
     {
-        ArgumentNullException.ThrowIfNull(renderPass);
-        ArgumentNullException.ThrowIfNull(pose);
-
-        renderPass.BindVertexStorageBuffer(pose.GetMorphBuffer(), slotIndex);
+        if (pose.TryGetMorphBuffer("GpuRenderPass.BindModelMorphTargets", out var buffer))
+        {
+            renderPass.BindVertexStorageBuffer(buffer, slotIndex);
+        }
     }
 
     public static void BindModelTexture(
@@ -57,9 +52,6 @@ public static class GpuModelExtensions
         GpuModelTexture texture,
         int slotIndex = 0)
     {
-        ArgumentNullException.ThrowIfNull(renderPass);
-        ArgumentNullException.ThrowIfNull(texture);
-
         renderPass.BindFragmentSampler(texture.Texture, texture.Sampler, slotIndex);
     }
 
@@ -68,9 +60,6 @@ public static class GpuModelExtensions
         GpuModelPart part,
         int instanceCount = 1)
     {
-        ArgumentNullException.ThrowIfNull(renderPass);
-        ArgumentNullException.ThrowIfNull(part);
-
         renderPass.DrawPrimitivesIndexed(part.IndexCount, instanceCount, part.FirstIndex, 0, 0);
     }
 
@@ -79,8 +68,6 @@ public static class GpuModelExtensions
         GpuModelLevelOfDetail levelOfDetail,
         int instanceCount = 1)
     {
-        ArgumentNullException.ThrowIfNull(renderPass);
-
         renderPass.DrawPrimitivesIndexed(levelOfDetail.IndexCount, instanceCount, levelOfDetail.FirstIndex, 0, 0);
     }
 }

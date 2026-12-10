@@ -75,7 +75,12 @@ public sealed unsafe class NativeFileSystem : Disposable
         [NotNullWhen(true)] out Surface? surface,
         PixelFormat? desiredPixelFormat = null)
     {
-        ThrowIfInvalid(desiredPixelFormat);
+        if (!CheckPixelFormat(desiredPixelFormat))
+        {
+            surface = null;
+            return false;
+        }
+
         var fullFilePath = GetFullFilePath(filePath);
 
         _filePathAllocator.Reset();
@@ -90,8 +95,12 @@ public sealed unsafe class NativeFileSystem : Disposable
         [NotNullWhen(true)] out Surface? surface,
         PixelFormat? desiredPixelFormat = null)
     {
-        ArgumentNullException.ThrowIfNull(file);
-        ThrowIfInvalid(desiredPixelFormat);
+        if (!CheckPixelFormat(desiredPixelFormat))
+        {
+            surface = null;
+            return false;
+        }
+
         var stream = SDL_IOFromMem((void*)file.Data, (ulong)file.Size);
         if (stream == null)
         {
@@ -202,13 +211,16 @@ public sealed unsafe class NativeFileSystem : Disposable
         return file;
     }
 
-    private static void ThrowIfInvalid(PixelFormat? desiredPixelFormat)
+    private static bool CheckPixelFormat(PixelFormat? desiredPixelFormat)
     {
-        if (desiredPixelFormat != null &&
-            (desiredPixelFormat.Value == PixelFormat.Unknown || !Enum.IsDefined(desiredPixelFormat.Value)))
+        if (!Checks.IsEnabled || desiredPixelFormat == null ||
+            (desiredPixelFormat.Value != PixelFormat.Unknown && Enum.IsDefined(desiredPixelFormat.Value)))
         {
-            throw new ArgumentException("Invalid desired pixel format.");
+            return true;
         }
+
+        Checks.Fail($"NativeFileSystem.TryLoadImage converts an image to a pixel format that SDL has, and {desiredPixelFormat.Value} isn't one.");
+        return false;
     }
 
     private static bool TryCreateSurface(

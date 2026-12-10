@@ -266,7 +266,12 @@ internal static class TextureDecoder
                 DecompressBc7(block, pixels);
                 break;
             default:
-                throw new ArgumentOutOfRangeException(nameof(format), format, "It isn't a compressed format.");
+                if (Checks.IsEnabled)
+                {
+                    Checks.Fail($"TextureDecoder decompresses a compressed format, and {format} isn't one.");
+                }
+
+                break;
         }
     }
 

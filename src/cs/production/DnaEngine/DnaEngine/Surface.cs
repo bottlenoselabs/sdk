@@ -129,7 +129,7 @@ public sealed unsafe class Surface : NativeHandleTyped<SDL_Surface>
         var isSuccess = SDL_FillSurfaceRect(HandleTyped, null, pixelColor);
         if (!isSuccess)
         {
-            Error.NativeFunctionFailed(nameof(SDL_FillSurfaceRect), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_FillSurfaceRect));
         }
     }
 
@@ -151,7 +151,7 @@ public sealed unsafe class Surface : NativeHandleTyped<SDL_Surface>
             var isSuccess = SDL_FillSurfaceRect(HandleTyped, rectanglePointer2, pixelColor);
             if (!isSuccess)
             {
-                Error.NativeFunctionFailed(nameof(SDL_FillSurfaceRect), isExceptionThrown: true);
+                Error.NativeFunctionFailed(nameof(SDL_FillSurfaceRect));
             }
         }
     }
@@ -174,7 +174,7 @@ public sealed unsafe class Surface : NativeHandleTyped<SDL_Surface>
             var isSuccess = SDL_GetSurfaceClipRect(HandleTyped, rectanglePointer2);
             if (!isSuccess)
             {
-                Error.NativeFunctionFailed(nameof(SDL_SetSurfaceClipRect), isExceptionThrown: true);
+                Error.NativeFunctionFailed(nameof(SDL_SetSurfaceClipRect));
             }
         }
     }
@@ -187,7 +187,7 @@ public sealed unsafe class Surface : NativeHandleTyped<SDL_Surface>
             var isSuccess = SDL_SetSurfaceClipRect(HandleTyped, rectanglePointer2);
             if (!isSuccess)
             {
-                Error.NativeFunctionFailed(nameof(SDL_SetSurfaceClipRect), isExceptionThrown: true);
+                Error.NativeFunctionFailed(nameof(SDL_SetSurfaceClipRect));
             }
         }
     }
@@ -204,14 +204,16 @@ public sealed unsafe class Surface : NativeHandleTyped<SDL_Surface>
         var isSuccess = SDL_GetSurfaceColorKey(HandleTyped, &colorKeyMapped);
         if (!isSuccess)
         {
-            Error.NativeFunctionFailed(nameof(SDL_GetSurfaceColorKey), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_GetSurfaceColorKey));
+            return Rgb8U.Transparent;
         }
 
         var pixelFormat = (SDL_PixelFormat)PixelFormat;
         var pixelFormatDetails = SDL_GetPixelFormatDetails(pixelFormat);
         if (pixelFormatDetails == null)
         {
-            Error.NativeFunctionFailed(nameof(SDL_GetPixelFormatDetails), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_GetPixelFormatDetails));
+            return Rgb8U.Transparent;
         }
 
         byte r;
@@ -229,7 +231,7 @@ public sealed unsafe class Surface : NativeHandleTyped<SDL_Surface>
         var isSuccess = SDL_SetSurfaceColorKey(HandleTyped, true, colorKeyMapped);
         if (!isSuccess)
         {
-            Error.NativeFunctionFailed(nameof(SDL_SetSurfaceColorKey), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_SetSurfaceColorKey));
         }
     }
 }

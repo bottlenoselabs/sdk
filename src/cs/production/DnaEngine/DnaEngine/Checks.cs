@@ -7,7 +7,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace bottlenoselabs.DnaEngine;
 
-internal static partial class Checks
+[PublicAPI]
+public static partial class Checks
 {
     public const string IsEnabledSwitch = "bottlenoselabs.DnaEngine.IsEnabledChecks";
 
@@ -16,9 +17,14 @@ internal static partial class Checks
     [FeatureSwitchDefinition(IsEnabledSwitch)]
     public static bool IsEnabled => IsEnabledValue;
 
-    public static ILogger Logger { get; set; } = NullLogger.Instance;
+    internal static ILogger Logger { get; set; } = NullLogger.Instance;
 
-    public static void Fail(ILogger logger, string message)
+    public static void Fail(string message)
+    {
+        Fail(Logger, message);
+    }
+
+    internal static void Fail(ILogger logger, string message)
     {
         LogCheckFailed(logger, message);
         if (Debugger.IsAttached)

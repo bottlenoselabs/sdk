@@ -184,13 +184,7 @@ Scheduling makes no garbage: the engine keeps jobs in arrays that grow to the mo
 
 The threads start with the first job, and sleep when there are none, so that the game leaves the rest of the computer alone. By default, there's a thread for each of the CPU's logical processors but one, as the main thread helps, and a quarter of its cores, from 1 to 4, for background jobs. To change those, set `ApplicationOptions.JobWorkerThreadCount` and `BackgroundJobThreadCount`, or the environment variables `BOTTLENOSELABS_DNAENGINE_JOB_WORKER_THREADS` and `BOTTLENOSELABS_DNAENGINE_BACKGROUND_JOB_THREADS`. The [log file](#log-files) has the CPU and the numbers of threads.
 
-In Debug builds, the engine checks how the game uses jobs, as SDL checks the parameters of its functions. A check that fails, such as of the main thread writing `JobData<T>` that a job may still read, or of a job scheduling another one, logs an error, and stops in the debugger if there's one. Release builds leave the checks out, for speed. To choose, set `IsEnabledChecks`:
-
-```xml
-<PropertyGroup>
-  <IsEnabledChecks>true</IsEnabledChecks>
-</PropertyGroup>
-```
+In Debug builds, the engine [checks](#checks) how the game uses jobs, such as that the main thread doesn't write `JobData<T>` that a job may still read, and that a job doesn't schedule another one.
 
 A job struct that isn't `partial` is a compile error (`BLDNA0014`): the package's source generator adds what lists its `JobData<T>` to it.
 
@@ -341,6 +335,28 @@ In Debug, the game runs on the JIT with a console window, so `Console.WriteLine`
 
 ```bash
 dotnet run --project ./src/cs/MyGame
+```
+
+### Checks
+
+In Debug builds, the engine checks how the game uses it, as SDL checks the parameters of its functions. A check that fails, such as of a texture that was disposed and is drawn, or of a number out of its range, logs an error, and stops in the debugger if there's one. The engine then does nothing, or gives an empty value or `false`, and the game goes on. Release builds leave the checks out, for speed, and a game that uses the engine wrong there can crash. To choose, set `IsEnabledChecks`:
+
+```xml
+<PropertyGroup>
+  <IsEnabledChecks>true</IsEnabledChecks>
+</PropertyGroup>
+```
+
+A check is for a mistake in the game's code, not for what can go wrong as it runs, such as a missing file: that gives an error. The engine doesn't check for null, as the compiler does, with nullable reference types.
+
+The game and its libraries can check too, and Release builds leave their checks out as well:
+
+```csharp
+if (Checks.IsEnabled && health < 0)
+{
+    Checks.Fail($"A player's health is at least 0, not {health}.");
+    return;
+}
 ```
 
 ## Commands and the developer menu

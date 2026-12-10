@@ -62,6 +62,11 @@ internal sealed class Cube
 
     public void Draw(GpuRenderPass renderPass)
     {
+        if (_vertexBuffer == null || _indexBuffer == null)
+        {
+            return;
+        }
+
         renderPass.BindVertexBuffer(_vertexBuffer);
         renderPass.BindIndexBuffer(_indexBuffer);
         renderPass.DrawPrimitivesIndexed(IndexCount, 1, 0, 0, 0);

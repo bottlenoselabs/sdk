@@ -116,6 +116,11 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
         GpuRenderPass renderPass,
         GpuTexture target)
     {
+        if (_pipeline == null || _vertexBuffer == null || _indexBuffer == null || _sampler == null)
+        {
+            return;
+        }
+
         var scale = new Vector2(2) / drawData->DisplaySize;
         commandBuffer.PushVertexShaderUniformData(new ImGuiVertexUniforms(scale, -Vector2.One - (drawData->DisplayPos * scale)));
         renderPass.BindPipeline(_pipeline);
@@ -130,7 +135,7 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
             var list = drawData->CmdLists.Data[i];
             for (var j = 0; j < list->CmdBuffer.Size; j++)
             {
-                DrawCommand(&list->CmdBuffer.Data[j], renderPass, drawData->DisplayPos, pixelsPerUnit, target, firstVertex, firstIndex);
+                DrawCommand(&list->CmdBuffer.Data[j], renderPass, _sampler, drawData->DisplayPos, pixelsPerUnit, target, firstVertex, firstIndex);
             }
 
             firstVertex += list->VtxBuffer.Size;
@@ -141,6 +146,7 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
     private void DrawCommand(
         ImDrawCmd* command,
         GpuRenderPass renderPass,
+        GpuSampler sampler,
         Vector2 displayPosition,
         Vector2 pixelsPerUnit,
         GpuTexture target,
@@ -165,7 +171,7 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
 
         renderPass.SetScissorRectangle(new Rectangle { X = (int)minimum.X, Y = (int)minimum.Y, Width = width, Height = height });
         renderPass.CommandBuffer.PushFragmentShaderUniformData(new ImGuiFragmentUniforms(IsSrgb(texture.Format) ? 1u : 0u));
-        renderPass.BindFragmentSampler(texture, _sampler);
+        renderPass.BindFragmentSampler(texture, sampler);
         renderPass.DrawPrimitivesIndexed(
             (int)command->ElemCount, 1, firstIndex + (int)command->IdxOffset, firstVertex + (int)command->VtxOffset, 0);
     }

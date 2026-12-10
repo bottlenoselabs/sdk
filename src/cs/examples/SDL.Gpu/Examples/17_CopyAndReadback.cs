@@ -168,6 +168,11 @@ internal sealed class CopyAndReadback(Game game) : GpuExample(game)
         int pixelsSize,
         int numbersSize)
     {
+        if (_originalBuffer == null || _bufferCopy == null)
+        {
+            return false;
+        }
+
         var (width, height) = (_originalTexture!.Width, _originalTexture.Height);
         var original = new GpuTextureLocation { Texture = _originalTexture };
         var copy = new GpuTextureLocation { Texture = _textureCopy! };

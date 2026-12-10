@@ -73,6 +73,11 @@ internal sealed class BlitCube(Game game) : GpuExample(game)
 
     public override void OnDraw()
     {
+        if (_pipeline == null || _destinationTexture == null || _sampler == null)
+        {
+            return;
+        }
+
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {

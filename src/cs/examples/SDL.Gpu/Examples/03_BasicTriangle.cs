@@ -59,6 +59,11 @@ internal sealed class BasicTriangle(Game game) : GpuExample(game)
 
     public override void OnDraw()
     {
+        if (_fillPipeline == null || _linePipeline == null)
+        {
+            return;
+        }
+
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {

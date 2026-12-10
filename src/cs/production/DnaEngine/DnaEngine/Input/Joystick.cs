@@ -36,20 +36,17 @@ public sealed unsafe class Joystick : NativeHandleTyped<SDL_Joystick>
 
     public float GetAxis(int axis)
     {
-        ThrowIfOutOfRange(axis, AxesCount);
-        return IsDisposed ? 0 : NormalizeAxis(SDL_GetJoystickAxis(HandleTyped, axis));
+        return !CheckIndex(nameof(GetAxis), axis, AxesCount) || IsDisposed ? 0 : NormalizeAxis(SDL_GetJoystickAxis(HandleTyped, axis));
     }
 
     public bool IsButtonDown(int button)
     {
-        ThrowIfOutOfRange(button, ButtonsCount);
-        return !IsDisposed && SDL_GetJoystickButton(HandleTyped, button);
+        return CheckIndex(nameof(IsButtonDown), button, ButtonsCount) && !IsDisposed && SDL_GetJoystickButton(HandleTyped, button);
     }
 
     public JoystickHat GetHat(int hat)
     {
-        ThrowIfOutOfRange(hat, HatsCount);
-        return IsDisposed ? JoystickHat.None : (JoystickHat)SDL_GetJoystickHat(HandleTyped, hat);
+        return !CheckIndex(nameof(GetHat), hat, HatsCount) || IsDisposed ? JoystickHat.None : (JoystickHat)SDL_GetJoystickHat(HandleTyped, hat);
     }
 
     internal static float NormalizeAxis(short value)
@@ -67,9 +64,17 @@ public sealed unsafe class Joystick : NativeHandleTyped<SDL_Joystick>
         base.Dispose(isDisposing);
     }
 
-    private static void ThrowIfOutOfRange(int index, int count)
+    private static bool CheckIndex(
+        string function,
+        int index,
+        int count)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(index);
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, count);
+        if (!Checks.IsEnabled || (index >= 0 && index < count))
+        {
+            return true;
+        }
+
+        Checks.Fail($"Joystick.{function} takes an index from 0 to {count - 1}, not {index}.");
+        return false;
     }
 }

@@ -1,0 +1,102 @@
+// Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
+
+using Microsoft.Extensions.Logging;
+
+namespace bottlenoselabs.DnaEngine.Tests;
+
+[Collection(nameof(CheckTests))]
+[CollectionDefinition(nameof(CheckTests), DisableParallelization = true)]
+public sealed class CheckTests : IDisposable
+{
+    private readonly ILogger _logger = Checks.Logger;
+    private readonly ListLoggerFactory _failures = new();
+
+    public CheckTests()
+    {
+        Checks.Logger = _failures;
+    }
+
+    public void Dispose()
+    {
+        Checks.Logger = _logger;
+        _failures.Dispose();
+    }
+
+    [Fact]
+    public void ChecksAreOnInTests()
+    {
+        Assert.True(Checks.IsEnabled);
+    }
+
+    [Fact]
+    public void AGameCanCheckToo()
+    {
+        Checks.Fail("The door opens before the player enters.");
+
+        Assert.Equal("The door opens before the player enters.", Assert.Single(_failures.Messages));
+    }
+
+    [Fact]
+    public void AnEntryPastTheLogHistoryIsNothing()
+    {
+        var history = new LogHistory();
+        history.Add(LogLevel.Information, "Game", "Hello");
+
+        Assert.Equal(default, history[1]);
+        Assert.Equal("LogHistory gives an entry from 0 to 0, not 1.", Assert.Single(_failures.Messages));
+    }
+
+    [Fact]
+    public void TwoCommandsCantHaveTheSameName()
+    {
+        var commands = new Commands();
+        var jump = new Command("jump", "Jumps", static _ => string.Empty);
+        commands.Add(jump);
+
+        commands.Add(new Command("JUMP", "Jumps", static _ => string.Empty));
+
+        Assert.True(commands.TryGet("jump", out var command));
+        Assert.Same(jump, command);
+        Assert.Equal(
+            "Commands.Add adds a command with a name of its own, and there's a command named 'JUMP' already.",
+            Assert.Single(_failures.Messages));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("two words")]
+    [InlineData("quote\"d")]
+    [InlineData("tab\t")]
+    public void ANameCantHaveSpacesOrQuotes(string name)
+    {
+        _ = new Command(name, "Does something", static _ => string.Empty);
+
+        Assert.Equal(
+            $"A command's name isn't empty, and has no spaces or quotes, unlike '{name}'.",
+            Assert.Single(_failures.Messages));
+    }
+
+    [Fact]
+    public void OnlyTheLastParametersCanBeOptional()
+    {
+        _ = new Command("say", "Says something", static _ => string.Empty)
+        {
+            Parameters = [new CommandParameter("times", "int") { IsOptional = true }, new CommandParameter("text", "string")]
+        };
+
+        Assert.Equal(
+            "Only the last parameters of a command can be optional, and 'text' comes after one that is.",
+            Assert.Single(_failures.Messages));
+    }
+
+    [Fact]
+    public void ARandomNumberOutsideItsRangeIsTheMinimum()
+    {
+        var random = new RandomNumbers(11);
+
+        Assert.Equal(0, random.Next(-1));
+        Assert.Equal(2, random.Next(2, 1));
+        Assert.Equal(2, _failures.Messages.Count);
+    }
+}

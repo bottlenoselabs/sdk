@@ -9,14 +9,12 @@ public readonly record struct Loaded<T>
 {
     public Loaded(T result, UploadJob uploadJob)
     {
-        ArgumentNullException.ThrowIfNull(result);
         Result = result;
         UploadJob = uploadJob;
     }
 
     public Loaded(string error)
     {
-        ArgumentNullException.ThrowIfNull(error);
         Error = error;
     }
 

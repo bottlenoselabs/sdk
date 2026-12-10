@@ -61,6 +61,11 @@ internal sealed class TexturedQuad(Game game) : GpuExample(game)
 
     public override void OnDraw()
     {
+        if (_pipeline == null || _vertexBuffer == null || _indexBuffer == null || _texture == null)
+        {
+            return;
+        }
+
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {

@@ -68,7 +68,6 @@ public sealed partial class Assets : Disposable
 
     public byte[]? ReadFile(string path, out string? error)
     {
-        ArgumentNullException.ThrowIfNull(path);
         try
         {
             error = null;

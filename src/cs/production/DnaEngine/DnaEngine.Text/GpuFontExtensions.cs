@@ -14,9 +14,6 @@ public static class GpuFontExtensions
         string path,
         [NotNullWhen(true)] out GpuFont? font)
     {
-        ArgumentNullException.ThrowIfNull(device);
-        ArgumentNullException.ThrowIfNull(path);
-
         return GpuFont.TryLoad(device, path, out font);
     }
 }
