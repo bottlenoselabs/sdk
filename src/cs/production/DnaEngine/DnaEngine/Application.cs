@@ -132,6 +132,7 @@ public abstract unsafe partial class Application : Disposable
         Error.LoggerNativeFunction = _loggerFactory.CreateLogger("Interop");
         Checks.Logger = _loggerFactory.CreateLogger(nameof(Checks));
         Jobs = CreateJobs(options);
+        World = new World(Jobs, _loggerFactory.CreateLogger<World>());
         FileSystem = new NativeFileSystem(_loggerFactory.CreateLogger<NativeFileSystem>(), options.IsEnabledPoolLeakTracking);
         Assets = new Assets(_loggerFactory.CreateLogger<Assets>(), options);
         if (logFileError is { } logFileFailure)
@@ -205,6 +206,7 @@ public abstract unsafe partial class Application : Disposable
         RunStartCommands();
         Loop();
         OnExit();
+        World.Dispose();
         Jobs.Dispose();
         DisconnectAll();
         return Result.Success;
@@ -255,6 +257,7 @@ public abstract unsafe partial class Application : Disposable
     protected override void Dispose(bool isDisposing)
     {
         Exit();
+        World.Dispose();
         Jobs.Dispose();
         Assets.Dispose();
         if (_isHandlingUnhandledExceptions)
@@ -363,6 +366,7 @@ public abstract unsafe partial class Application : Disposable
         RunStartCommands();
         session.Run();
         OnExit();
+        World.Dispose();
         Jobs.Dispose();
         DisconnectAll();
         TestSession = null;
@@ -404,9 +408,11 @@ public abstract unsafe partial class Application : Disposable
     {
         _inputRecorder?.RecordFrame(deltaTime);
         BeginJobsFrame();
+        World.BeginFrame(deltaTime);
         UploadToGpus();
         ReloadChangedAssets();
         OnUpdate(deltaTime);
+        World.RunSystems();
 
         var isDrawn = isDrawing && !_isInBackground && IsAnyWindowVisible();
         if (isDrawn)

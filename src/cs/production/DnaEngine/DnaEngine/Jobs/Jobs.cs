@@ -219,6 +219,30 @@ public sealed partial class Jobs : IDisposable
         return new JobHandle<TResult>(Submit(slot, after), resultIndex, resultVersion);
     }
 
+    internal JobHandle ScheduleBatches<TStore, TItem>(
+        in TItem item,
+        int batchCount,
+        JobHandle after)
+        where TStore : JobStore<TItem>, new()
+        where TItem : struct
+    {
+        if (!CheckSchedule("World.Schedule"))
+        {
+            return default;
+        }
+
+        var store = GetStore<TStore>();
+        var slot = RentSlot(JobKind.JobForEach, JobPoolKind.Workers);
+        slot.Store = store;
+        slot.StoreIndex = store.Add(item);
+        slot.Count = batchCount;
+        slot.BatchSize = 1;
+        slot.BatchCount = batchCount;
+        slot.RemainingBatches = batchCount;
+        SplitIntoRuns(slot);
+        return Submit(slot, after);
+    }
+
     internal JobHandle ScheduleForEach<TJob>(
         in TJob job,
         int count,

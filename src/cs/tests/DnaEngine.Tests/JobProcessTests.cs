@@ -70,6 +70,33 @@ public sealed partial class JobProcessTests
         Assert.True(sizes[^1] == 0, $"Bytes for each 100 frames: {string.Join(", ", sizes)}");
     }
 
+    [Fact]
+    public void FramesWithSystemsMakeNoGarbage()
+    {
+        using var jobs = new Jobs(NullLogger.Instance, workerThreadCount: 3, backgroundThreadCount: 1);
+        using var world = new World(jobs, NullLogger.Instance);
+        for (var i = 0; i < 5_000; i++)
+        {
+            _ = world.Create(new Lifetime { Frames = i % 100 }, new Speed { Value = i });
+        }
+
+        world.AddSystem(new AgeSystem());
+        world.AddSystem(new ReplaceSystem(), SystemPhase.LateUpdate);
+
+        var sizes = MeasureGarbage(frameCount =>
+        {
+            for (var frame = 0; frame < frameCount; frame++)
+            {
+                jobs.ObserveFinishedJobs();
+                world.BeginFrame(TimeSpan.FromSeconds(1.0 / 60));
+                world.RunSystems();
+            }
+        });
+
+        Assert.True(sizes[^1] == 0, $"Bytes for each 100 frames: {string.Join(", ", sizes)}");
+        Assert.Equal(5_000, world.EntityCount);
+    }
+
     private static List<long> MeasureGarbage(Action<int> runFrames)
     {
         runFrames(1000);
@@ -83,6 +110,47 @@ public sealed partial class JobProcessTests
         while (sizes[^1] != 0 && sizes.Count < MeasurementCount);
 
         return sizes;
+    }
+
+    private struct Lifetime
+    {
+        public int Frames;
+    }
+
+    private struct Speed
+    {
+        public float Value;
+    }
+
+    private partial struct AgeSystem : ISystem
+    {
+        public void Execute(
+            ref Lifetime lifetime,
+            ref Speed speed,
+            in FrameTime time)
+        {
+            lifetime.Frames--;
+            speed.Value += time.DeltaSeconds;
+        }
+    }
+
+    private partial struct ReplaceSystem : ISystem
+    {
+        public void Execute(
+            Entity entity,
+            in Lifetime lifetime,
+            WorldChanges changes)
+        {
+            if (lifetime.Frames > 0)
+            {
+                return;
+            }
+
+            changes.Destroy(entity);
+            var replacement = changes.Create();
+            changes.Set(replacement, new Lifetime { Frames = 100 });
+            changes.Set(replacement, new Speed());
+        }
     }
 
     private partial struct NothingJob : IJob

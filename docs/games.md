@@ -14,7 +14,7 @@ The SDK picks the output type, the target framework (the .NET version of the SDK
 
 Every game gets DNA Engine, in the `bottlenoselabs.DnaEngine` package. It's built on [SDL 3](https://github.com/libsdl-org/SDL), and has:
 
-- windows, input, audio, 2D rendering, the GPU, and [jobs](#jobs) that use all of the CPU's cores, in the `bottlenoselabs.DnaEngine` namespace;
+- windows, input, audio, 2D rendering, the GPU, [jobs](#jobs) that use all of the CPU's cores, and [entities](#entities) with systems that run as jobs, in the `bottlenoselabs.DnaEngine` namespace;
 - [text](../src/cs/production/DnaEngine/DnaEngine.Text/README.md), drawn with the GPU, sharp at any size and angle (`bottlenoselabs.DnaEngine.Text`);
 - [user interfaces](../src/cs/production/DnaEngine/DnaEngine.UI/README.md) such as menus and HUDs, on the screen or in the world (`bottlenoselabs.DnaEngine.UI`);
 - [3D models](#3d-models) from `.glb` files (`bottlenoselabs.DnaEngine.Models3D.Gltf`);
@@ -219,6 +219,74 @@ The threads start with the first job, and sleep when there are none, so that the
 In Debug builds, the engine [checks](#checks) how the game uses jobs, such as that the main thread doesn't write `JobData<T>` that a job may still read, and that a job doesn't schedule another one.
 
 A job struct that isn't `partial` is a compile error (`BLDNA0014`): the package's source generator adds what lists its `JobData<T>` to it.
+
+## Entities
+
+What's in a game, such as ships, bullets and sparks, are entities in the application's `World`. An entity is a handle, like a job's: once the entity is destroyed, its handle stops working instead of pointing at the next entity that takes its place. Its components say what it is. They're unmanaged structs, such as a position or a velocity, and a component without fields, such as `Frozen`, is a tag. Systems change entities each frame:
+
+```csharp
+record struct Position(Vector2 Value);
+record struct Velocity(Vector2 Value);
+struct Frozen;
+
+[Without<Frozen>]
+partial struct MoveSystem : ISystem
+{
+    public void Execute(ref Position position, in Velocity velocity, in FrameTime time)
+    {
+        position.Value += velocity.Value * time.DeltaSeconds;
+    }
+}
+
+// In OnStart
+var ship = World.Create(new Position(Vector2.Zero), new Velocity(new Vector2(100, 0)));
+World.AddSystem(new MoveSystem());
+
+// When the ship is hit
+World.Add<Frozen>(ship);
+```
+
+On the main thread, `World` has `Create`, `Destroy`, `IsAlive`, `Set`, `Add` for tags, `Get`, which gives a `ref`, `TryGet`, `Has` and `Remove`. Entities with the same components are kept together, in a table with a column for each component, in chunks of 16 KB, so that systems read memory in order. Adding or removing a component moves the entity to another table.
+
+A system is a `partial` struct, and its `Execute` method's parameters say what it uses: `ref` for a component that it writes, `in` for one that it only reads, and `Entity` for the entity. It goes through each entity that has all of those components, and `[With<T>]` and `[Without<T>]` on the struct choose further. `FrameTime` is a singleton (see below) that the engine sets each frame. The package's source generator writes what finds the entities, and a system that isn't `partial` (`BLDNA0016`), doesn't have one `Execute` method (`BLDNA0017`), or has a parameter that it can't give (`BLDNA0018`) is a compile error.
+
+- **`World.AddSystem`** runs a system each frame, after `OnUpdate`. Systems of `SystemPhase.Update`, the default, run first, then those of `SystemPhase.LateUpdate`, and in each phase in the order that they were added in.
+- **`World.Schedule`** runs a system once, as a job, and gives its handle.
+- **`World.Run`** runs it on the main thread now, such as one that draws, with the renderer in a field.
+
+Systems are [jobs](#jobs), with a batch for each chunk, so they use all of the CPU's cores. A system that writes a component waits for those added or scheduled before it that use the component, and one that reads it waits for those that write it, so systems end the same way each time. On the main thread, `Get` and `Set` wait for the systems that use the component. `Create`, `Destroy`, `Add`, `Remove`, and a `Set` that gives an entity a component that it didn't have, wait for all of them.
+
+A system can't add or destroy entities itself, as other batches go through the same tables at the same time. It takes a `WorldChanges` parameter for that, which has `Create`, `Destroy`, `Set`, `Add`, `Remove`, `SetParent` and `RemoveParent`. The world makes the changes on the main thread after the phase, or after the system for `World.Run`, in the order of the systems and their batches, so that they're the same each time and [replays](#what-a-replay-needs-from-the-game) work. An entity from `WorldChanges.Create` can be given components and a parent right away, before it's made:
+
+```csharp
+partial struct BurstSystem : ISystem
+{
+    public void Execute(Entity entity, in Position position, in Rocket rocket, WorldChanges changes)
+    {
+        changes.Destroy(entity);
+        for (var i = 0; i < rocket.SparkCount; i++)
+        {
+            var angle = MathF.Tau * i / rocket.SparkCount;
+            var spark = changes.Create();
+            changes.Set(spark, position);
+            changes.Set(spark, new Velocity(new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * 200));
+        }
+    }
+}
+```
+
+Other kinds of components:
+
+- **`[Singleton]`:** a world has one of it, such as the game's gravity. `World.SetSingleton` sets it, `World.GetSingleton` gives a `ref` to it, and a system takes it as an `in` or `ref` parameter.
+- **`[DontFragment]`:** it's kept outside of the tables, so adding and removing it doesn't move the entity, for a component that comes and goes often, such as one that says that an entity burns. A system that takes it goes through the entities with the system's other components, and skips those without it.
+- **Parents:** `World.SetParent(child, parent)` gives the child a `Parent` component. `GetChildren` gives the children, in the order that they were added in, and `GetDepth` how far an entity is from the top. Destroying a parent destroys its children.
+- **`[Relationship]`:** pairs of entities, such as one that likes another: `World.Add<Likes>(source, target)`, or `Set` with a value. `GetTargets` and `GetSources` give the other side of the pairs. With `IsExclusive = true`, a source has one target, which a new one replaces. With `IsDestroyedWithTarget = true`, destroying the target destroys its sources, and otherwise it only removes the pairs. Relationships don't move entities between tables either.
+
+A system reads other entities, such as the target that it follows, through fields: `ReadOnlyComponents<T>` from `World.GetReadOnlyComponents<T>()`, `Components<T>` to write them, `ReadOnlyRelationships<T>` from `World.GetRelationships<T>()`, and `World.Hierarchy` for parents and children.
+
+Frames with systems make no garbage: chunks come from blocks of memory that the world keeps, and the world reuses what it keeps the changes in. Each of those grows to the most that the game had at once. In Debug builds, the engine [checks](#checks) how the game uses the world, such as that a system's singletons are set, and that a system that `World.Run` runs makes its changes with `WorldChanges`, not with the world's own `Create`, `Destroy`, `Add` or `Remove`, which would change the tables that it goes through.
+
+`src/cs/games/Fireworks` has thousands of entities, made and destroyed by systems.
 
 ## Assets
 

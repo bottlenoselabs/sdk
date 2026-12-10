@@ -5,12 +5,7 @@ namespace MyGame;
 
 internal sealed class Game(ApplicationOptions options) : Application(options)
 {
-    private const float SquareSize = 64;
-    private const float SquareSpeed = 240;
-
     private Window _window = null!;
-    private Vector2 _squarePosition;
-    private Vector2 _squareVelocity = new(SquareSpeed, SquareSpeed);
 
     protected override void OnStart()
     {
@@ -22,6 +17,10 @@ internal sealed class Game(ApplicationOptions options) : Application(options)
         }
 
         _window = window;
+
+        _ = World.Create(new Position(Vector2.Zero), new Velocity(new Vector2(240, 240)), new Square(64, Rgba8U.White));
+        World.AddSystem(new MoveSystem());
+        World.AddSystem(new BounceSystem());
     }
 
     protected override void OnKeyDown(in KeyboardEvent e)
@@ -34,19 +33,7 @@ internal sealed class Game(ApplicationOptions options) : Application(options)
 
     protected override void OnUpdate(TimeSpan deltaTime)
     {
-        _squarePosition += _squareVelocity * (float)deltaTime.TotalSeconds;
-        var maximum = new Vector2(_window.Size.Width - SquareSize, _window.Size.Height - SquareSize);
-        if (_squarePosition.X < 0 || _squarePosition.X > maximum.X)
-        {
-            _squareVelocity.X = -_squareVelocity.X;
-        }
-
-        if (_squarePosition.Y < 0 || _squarePosition.Y > maximum.Y)
-        {
-            _squareVelocity.Y = -_squareVelocity.Y;
-        }
-
-        _squarePosition = Vector2.Clamp(_squarePosition, Vector2.Zero, Vector2.Max(maximum, Vector2.Zero));
+        World.SetSingleton(new WindowSize(new Vector2(_window.Size.Width, _window.Size.Height)));
     }
 
     protected override void OnDraw(TimeSpan deltaTime)
@@ -54,14 +41,7 @@ internal sealed class Game(ApplicationOptions options) : Application(options)
         var renderer = _window.Renderer!;
         renderer.DrawColor = Rgba8U.CornflowerBlue;
         renderer.Clear();
-        renderer.DrawColor = Rgba8U.White;
-        renderer.RenderRectangleFill(new RectangleF
-        {
-            X = _squarePosition.X,
-            Y = _squarePosition.Y,
-            Width = SquareSize,
-            Height = SquareSize
-        });
+        World.Run(new DrawSquaresSystem { Renderer = renderer });
         renderer.Present();
     }
 

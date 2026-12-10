@@ -32,4 +32,55 @@ public ref struct JobDataList
             _jobs.UseData(_slot, data.Use, isWrite: true);
         }
     }
+
+    public readonly void Read<T>(ReadOnlyComponents<T> components)
+        where T : unmanaged
+    {
+        if (components.World != null)
+        {
+            UseWorld(components.World, components.World.GetUse(ComponentType.Of<T>()), isWrite: false);
+        }
+    }
+
+    public readonly void Write<T>(Components<T> components)
+        where T : unmanaged
+    {
+        if (components.World != null)
+        {
+            UseWorld(components.World, components.World.GetUse(ComponentType.Of<T>()), isWrite: true);
+        }
+    }
+
+    public readonly void Read<T>(ReadOnlyRelationships<T> relationships)
+        where T : unmanaged
+    {
+        if (relationships.World != null)
+        {
+            UseWorld(relationships.World, relationships.World.GetUse(ComponentType.Of<T>()), isWrite: false);
+        }
+    }
+
+    public readonly void Read(ReadOnlyHierarchy hierarchy)
+    {
+        if (hierarchy.World != null)
+        {
+            UseWorld(hierarchy.World, hierarchy.World.HierarchyUse, isWrite: false);
+        }
+    }
+
+    internal readonly JobHandle Handle => _slot.Handle;
+
+    internal readonly void Use(JobDataUse use, bool isWrite)
+    {
+        _jobs.UseData(_slot, use, isWrite);
+    }
+
+    private readonly void UseWorld(
+        World world,
+        JobDataUse use,
+        bool isWrite)
+    {
+        Use(use, isWrite);
+        world.TrackJob(_slot.Handle);
+    }
 }

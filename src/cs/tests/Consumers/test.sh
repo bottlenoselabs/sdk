@@ -155,6 +155,8 @@ grep -q "Hello from a cooked asset." <<< "$release_output" || { echo "The Releas
 grep -q "SDL_ttf: 3" <<< "$release_output" || { echo "The Release game didn't start SDL_ttf" >&2; exit 1; }
 grep -q "Vertex attributes: 2" <<< "$release_output" || { echo "The Release game's vertex layout is wrong" >&2; exit 1; }
 grep -q "Model vertex attributes: 7" <<< "$release_output" || { echo "The Release game's model vertex layout is wrong" >&2; exit 1; }
+grep -q "Entities: speeds 3 12, burning: True, likes: True, child after the parent: False" <<< "$release_output" ||
+    { echo "The Release game's entities, components or systems are wrong" >&2; exit 1; }
 grep -q "ImGui: False" <<< "$release_output" || { echo "The Release game should not have ImGui" >&2; exit 1; }
 grep -q "Game command: Hello from a game command." <<< "$release_output" || { echo "The Release game should have its game command" >&2; exit 1; }
 grep -q "Developer commands: False, hello: False" <<< "$release_output" || { echo "The Release game should not have developer commands" >&2; exit 1; }

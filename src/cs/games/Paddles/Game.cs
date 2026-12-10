@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Globalization;
+using System.Numerics;
 using bottlenoselabs.DnaEngine;
 
 namespace Paddles;
@@ -11,22 +12,15 @@ internal sealed partial class Game(
     int? frameCount,
     string? screenshotFilePath) : Application(options)
 {
-    private const int WinningScore = 7;
     private const float PaddleMargin = 36;
-    private static readonly TimeSpan ServeDelay = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan AutoPlayFrameTime = TimeSpan.FromSeconds(1.0 / 60);
-
-    private readonly Paddle _left = new(PaddleMargin, 0x4FD1C5FF);
-    private readonly Paddle _right = new(Court.Width - PaddleMargin - Paddle.Width, 0xF6886BFF);
-    private readonly Ball _ball = new();
+    private static readonly Rgba8U LeftColor = 0x4FD1C5FF;
+    private static readonly Rgba8U RightColor = 0xF6886BFF;
 
     private Window _window = null!;
-    private int _leftScore;
-    private int _rightScore;
-    private int _serveNumber;
-    private int _serveDirection = 1;
-    private TimeSpan _serveCountdown = ServeDelay;
-    private bool _isRightPlayedByPerson;
+    private Entity _left;
+    private Entity _right;
+    private Entity _ball;
     private int _frameNumber;
     private int _gamesFinished;
 
@@ -37,7 +31,7 @@ internal sealed partial class Game(
 
     private bool IsAutoPlaying => frameCount != null;
 
-    private bool IsGameOver => _leftScore >= WinningScore || _rightScore >= WinningScore;
+    private bool IsGameOver => World.GetSingleton<Match>().IsOver;
 
     protected override void OnStart()
     {
@@ -57,7 +51,32 @@ internal sealed partial class Game(
 
         _window = window;
 
-        _ball.Reset();
+        _ball = World.Create(
+            new Position(Ball.StartPosition),
+            new Velocity(Vector2.Zero),
+            new Ball(Ball.ServeSpeed, PaddleHitCount: 0),
+            new Box(new Vector2(Ball.Size), Rgba8U.White));
+        _left = CreatePaddle(PaddleMargin, LeftColor);
+        _right = CreatePaddle(Court.Width - PaddleMargin - Paddle.Width, RightColor);
+        World.Set(_right, new ComputerPlayer(_ball));
+        if (IsAutoPlaying)
+        {
+            World.Set(_left, new ComputerPlayer(_ball));
+        }
+
+        World.SetSingleton(Match.First);
+
+        var positions = World.GetReadOnlyComponents<Position>();
+        World.AddSystem(new MovePaddlesSystem());
+        World.AddSystem(new FollowBallSystem
+        {
+            Positions = positions,
+            Velocities = World.GetReadOnlyComponents<Velocity>(),
+            Balls = World.GetReadOnlyComponents<Ball>()
+        });
+        World.AddSystem(new MoveBallSystem { LeftPaddle = _left, RightPaddle = _right, Positions = positions });
+        World.AddSystem(new ServeSystem(), SystemPhase.LateUpdate);
+        World.AddSystem(new ScoreSystem(), SystemPhase.LateUpdate);
     }
 
     protected override void OnKeyDown(in KeyboardEvent e)
@@ -75,8 +94,8 @@ internal sealed partial class Game(
             case KeyboardKey.Space when IsGameOver:
                 StartNewGame();
                 break;
-            case KeyboardKey.Space when !_ball.IsMoving:
-                _serveCountdown = TimeSpan.Zero;
+            case KeyboardKey.Space when World.Get<Velocity>(_ball).Value == Vector2.Zero:
+                World.GetSingleton<Match>().ServeCountdown = TimeSpan.Zero;
                 break;
             default:
                 SetKey(e.Key, isDown: true);
@@ -93,46 +112,15 @@ internal sealed partial class Game(
     {
         if (IsAutoPlaying)
         {
-            deltaTime = AutoPlayFrameTime;
+            World.SetSingleton(new FrameTime(AutoPlayFrameTime));
         }
 
         _frameNumber++;
 
-        if (IsGameOver)
+        if (IsGameOver && IsAutoPlaying)
         {
-            if (IsAutoPlaying)
-            {
-                _gamesFinished++;
-                StartNewGame();
-            }
-
-            return;
-        }
-
-        MovePaddles(deltaTime);
-
-        if (!_ball.IsMoving)
-        {
-            _serveCountdown -= deltaTime;
-            if (_serveCountdown <= TimeSpan.Zero)
-            {
-                _ball.Serve(_serveDirection, _serveNumber++);
-            }
-
-            return;
-        }
-
-        _ball.Update(deltaTime, _left, _right);
-
-        if (_ball.Position.X + Ball.Size < 0)
-        {
-            _rightScore++;
-            StartServe(direction: -1);
-        }
-        else if (_ball.Position.X > Court.Width)
-        {
-            _leftScore++;
-            StartServe(direction: 1);
+            _gamesFinished++;
+            StartNewGame();
         }
     }
 
@@ -143,29 +131,21 @@ internal sealed partial class Game(
 
         const float scoreY = 40;
         const float scoreGap = 48;
-        var isBlinkOff = IsGameOver && (_frameNumber / 30 % 2 == 0);
-        if (!(isBlinkOff && _leftScore >= WinningScore))
+        var match = World.GetSingleton<Match>();
+        var isBlinkOff = match.IsOver && (_frameNumber / 30 % 2 == 0);
+        if (!(isBlinkOff && match.LeftScore >= Match.WinningScore))
         {
-            renderer.DrawColor = _left.Color;
-            Digits.Draw(renderer, _leftScore, (Court.Width / 2) - scoreGap - Digits.MeasureWidth(_leftScore), scoreY);
+            renderer.DrawColor = LeftColor;
+            Digits.Draw(renderer, match.LeftScore, (Court.Width / 2) - scoreGap - Digits.MeasureWidth(match.LeftScore), scoreY);
         }
 
-        if (!(isBlinkOff && _rightScore >= WinningScore))
+        if (!(isBlinkOff && match.RightScore >= Match.WinningScore))
         {
-            renderer.DrawColor = _right.Color;
-            Digits.Draw(renderer, _rightScore, (Court.Width / 2) + scoreGap, scoreY);
+            renderer.DrawColor = RightColor;
+            Digits.Draw(renderer, match.RightScore, (Court.Width / 2) + scoreGap, scoreY);
         }
 
-        renderer.DrawColor = _left.Color;
-        renderer.RenderRectangleFill(_left.Bounds);
-        renderer.DrawColor = _right.Color;
-        renderer.RenderRectangleFill(_right.Bounds);
-
-        if (!IsGameOver)
-        {
-            renderer.DrawColor = Rgba8U.White;
-            renderer.RenderRectangleFill(_ball.Bounds);
-        }
+        World.Run(new DrawBoxesSystem { Renderer = renderer });
 
         if (_frameNumber >= frameCount)
         {
@@ -178,19 +158,21 @@ internal sealed partial class Game(
     [DeveloperCommand("The score: the left player's, a dash, and the right one's")]
     private string Score()
     {
-        return string.Create(CultureInfo.InvariantCulture, $"{_leftScore}-{_rightScore}");
+        var match = World.GetSingleton<Match>();
+        return string.Create(CultureInfo.InvariantCulture, $"{match.LeftScore}-{match.RightScore}");
     }
 
     [DeveloperCommand("How high the paddles are: the left one, and the right one", Name = "paddles")]
     private string PaddleHeights()
     {
-        return string.Create(CultureInfo.InvariantCulture, $"{_left.Y} {_right.Y}");
+        return string.Create(CultureInfo.InvariantCulture, $"{World.Get<Position>(_left).Value.Y} {World.Get<Position>(_right).Value.Y}");
     }
 
     [DeveloperCommand("Where the ball is: how far from the left, and how far from the top", Name = "ball")]
     private string BallPosition()
     {
-        return string.Create(CultureInfo.InvariantCulture, $"{_ball.Position.X} {_ball.Position.Y}");
+        var position = World.Get<Position>(_ball).Value;
+        return string.Create(CultureInfo.InvariantCulture, $"{position.X} {position.Y}");
     }
 
     protected override void OnExit()
@@ -198,9 +180,19 @@ internal sealed partial class Game(
         _window?.Dispose();
     }
 
+    private Entity CreatePaddle(float x, Rgba8U color)
+    {
+        return World.Create(
+            new Position(new Vector2(x, Paddle.StartY)),
+            new Paddle(Direction: 0),
+            new Box(new Vector2(Paddle.Width, Paddle.Height), color));
+    }
+
     private void FinishAutoPlay(Renderer2D renderer)
     {
-        Console.WriteLine($"Paddles: {_leftScore}–{_rightScore} after {_frameNumber} frames, {_gamesFinished} games finished, {_ball.PaddleHitCount} paddle hits");
+        var match = World.GetSingleton<Match>();
+        var paddleHitCount = World.Get<Ball>(_ball).PaddleHitCount;
+        Console.WriteLine($"Paddles: {match.LeftScore}–{match.RightScore} after {_frameNumber} frames, {_gamesFinished} games finished, {paddleHitCount} paddle hits");
         if (screenshotFilePath != null)
         {
             var isSaved = Screenshot.TrySave(renderer, screenshotFilePath);
@@ -208,27 +200,6 @@ internal sealed partial class Game(
         }
 
         Exit();
-    }
-
-    private void MovePaddles(TimeSpan deltaTime)
-    {
-        if (IsAutoPlaying)
-        {
-            _left.FollowBall(_ball, deltaTime);
-        }
-        else
-        {
-            _left.Move(Direction(_isLeftUpDown, _isLeftDownDown), deltaTime);
-        }
-
-        if (_isRightPlayedByPerson)
-        {
-            _right.Move(Direction(_isRightUpDown, _isRightDownDown), deltaTime);
-        }
-        else
-        {
-            _right.FollowBall(_ball, deltaTime);
-        }
     }
 
     private static float Direction(bool isUpDown, bool isDownDown)
@@ -248,30 +219,37 @@ internal sealed partial class Game(
                 break;
             case KeyboardKey.Up:
                 _isRightUpDown = isDown;
-                _isRightPlayedByPerson |= isDown && !IsAutoPlaying;
+                LetPersonPlayRight(isDown);
                 break;
             case KeyboardKey.Down:
                 _isRightDownDown = isDown;
-                _isRightPlayedByPerson |= isDown && !IsAutoPlaying;
+                LetPersonPlayRight(isDown);
                 break;
             default:
-                break;
+                return;
         }
+
+        World.Set(_left, new Paddle(Direction(_isLeftUpDown, _isLeftDownDown)));
+        World.Set(_right, new Paddle(Direction(_isRightUpDown, _isRightDownDown)));
     }
 
-    private void StartServe(int direction)
+    private void LetPersonPlayRight(bool isDown)
     {
-        _ball.Reset();
-        _serveDirection = direction;
-        _serveCountdown = ServeDelay;
+        if (isDown && !IsAutoPlaying && World.Has<ComputerPlayer>(_right))
+        {
+            World.Remove<ComputerPlayer>(_right);
+        }
     }
 
     private void StartNewGame()
     {
-        _leftScore = 0;
-        _rightScore = 0;
-        _left.Reset();
-        _right.Reset();
-        StartServe(direction: _serveNumber % 2 == 0 ? 1 : -1);
+        World.GetSingleton<Match>().StartNewGame();
+        Paddle.Reset(ref World.Get<Position>(_left));
+        Paddle.Reset(ref World.Get<Position>(_right));
+        World.Get<Ball>(_ball).Reset(ref World.Get<Position>(_ball), ref World.Get<Velocity>(_ball));
+        if (World.Has<Hidden>(_ball))
+        {
+            World.Remove<Hidden>(_ball);
+        }
     }
 }

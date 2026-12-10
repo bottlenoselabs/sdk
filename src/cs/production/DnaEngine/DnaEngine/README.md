@@ -1,6 +1,6 @@
 # DNA Engine
 
-The core of DNA Engine, in the `bottlenoselabs.DnaEngine` namespace: windows, input, audio, 2D rendering, the GPU and assets, on top of [SDL 3](https://github.com/libsdl-org/SDL). It's in the [bottlenoselabs.DnaEngine](https://www.nuget.org/packages/bottlenoselabs.DnaEngine) package, which games that use `bottlenoselabs.Sdk.GameApp` already have.
+The core of DNA Engine, in the `bottlenoselabs.DnaEngine` namespace: windows, input, audio, 2D rendering, the GPU, assets, [jobs](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#jobs) and [entities](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#entities), on top of [SDL 3](https://github.com/libsdl-org/SDL). It's in the [bottlenoselabs.DnaEngine](https://www.nuget.org/packages/bottlenoselabs.DnaEngine) package, which games that use `bottlenoselabs.Sdk.GameApp` already have.
 
 For anything the engine doesn't cover, use SDL's bindings ("unsafe" API) in the [bottlenoselabs.SDL](https://www.nuget.org/packages/bottlenoselabs.SDL) package, which the engine depends on. They're the static class `bottlenoselabs.SDL.Interop`, 1:1 with SDL's C API and generated from SDL's headers:
 

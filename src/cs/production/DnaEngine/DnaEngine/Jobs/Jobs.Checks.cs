@@ -5,6 +5,24 @@ namespace bottlenoselabs.DnaEngine;
 
 public sealed partial class Jobs
 {
+    internal bool IsOnMainThread => Environment.CurrentManagedThreadId == MainThreadId && _mainThreadRunningJobCount == 0;
+
+    internal void WaitForUse(JobDataUse use, bool isWrite)
+    {
+        if (Find(use.LastWriter) is { IsObserved: false })
+        {
+            Wait(use.LastWriter);
+        }
+
+        for (var i = 0; isWrite && i < use.ReaderCount; i++)
+        {
+            if (Find(use.Readers[i]) is { IsObserved: false })
+            {
+                Wait(use.Readers[i]);
+            }
+        }
+    }
+
     internal void CheckMainThreadUse(JobDataUse use, bool isWrite)
     {
         if (Environment.CurrentManagedThreadId != MainThreadId || _mainThreadRunningJobCount > 0 || use.FailedCheckFrame == _frame)

@@ -14,12 +14,15 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
     private GpuGraphicsShader? _vertexShader;
     private GpuGraphicsShader? _fragmentShader;
     private GpuGraphicsPipeline? _pipeline;
-    private TimeSpan _time;
+    private Entity _lava;
 
     public int ExitCode { get; private set; }
 
     protected override void OnStart()
     {
+        _lava = World.Create(new ShaderTime(TimeSpan.Zero));
+        World.AddSystem(new AdvanceShaderTimeSystem());
+
         using var windowOptions = new WindowOptions { Title = "Lava", Width = 960, Height = 600 };
         var windowResult = CreateWindow(windowOptions);
         if (!windowResult.TryGetValue(out var window))
@@ -70,11 +73,6 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         }
     }
 
-    protected override void OnUpdate(TimeSpan deltaTime)
-    {
-        _time += deltaTime;
-    }
-
     protected override void OnDraw(TimeSpan deltaTime)
     {
         if (_device == null || _pipeline == null)
@@ -101,8 +99,9 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
             StoreOp = GpuRenderTargetStoreOp.Store
         });
         renderPass.BindPipeline(_pipeline);
+        var time = World.Get<ShaderTime>(_lava).Value;
         commandBuffer.PushFragmentShaderUniformData(new LavaUniforms(
-            (float)_time.TotalSeconds,
+            (float)time.TotalSeconds,
             new Vector2(_window.SizeInPixels.Width, _window.SizeInPixels.Height)));
         renderPass.DrawPrimitives(3, 1, 0, 0);
         renderPass.End();

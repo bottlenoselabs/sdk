@@ -15,8 +15,6 @@ public sealed class JobGenerator : IIncrementalGenerator
     private const string JobInterfaceName = "bottlenoselabs.DnaEngine.IJob";
     private const string JobWithResultInterfaceName = "bottlenoselabs.DnaEngine.IJob`1";
     private const string JobForEachInterfaceName = "bottlenoselabs.DnaEngine.IJobForEach";
-    private const string JobDataName = "bottlenoselabs.DnaEngine.JobData`1";
-    private const string ReadOnlyJobDataName = "bottlenoselabs.DnaEngine.ReadOnlyJobData`1";
     private const string MethodName = "ListJobData";
 
     private const string List = "__list";
@@ -77,27 +75,6 @@ public sealed class JobGenerator : IIncrementalGenerator
             }
         }
 
-        var jobData = compilation.GetTypeByMetadataName(JobDataName);
-        var readOnlyJobData = compilation.GetTypeByMetadataName(ReadOnlyJobDataName);
-        var fields = ImmutableArray.CreateBuilder<JobDataFieldModel>();
-        foreach (var field in type.GetMembers().OfType<IFieldSymbol>())
-        {
-            if (field.IsStatic || field.IsConst || field.Type is not INamedTypeSymbol fieldType)
-            {
-                continue;
-            }
-
-            var definition = fieldType.OriginalDefinition;
-            var isWrite = SymbolEqualityComparer.Default.Equals(definition, jobData);
-            if (!isWrite && !SymbolEqualityComparer.Default.Equals(definition, readOnlyJobData))
-            {
-                continue;
-            }
-
-            var name = field.AssociatedSymbol is IPropertySymbol property ? property.Name : field.Name;
-            fields.Add(new JobDataFieldModel(TypeDeclarations.EscapeIdentifier(name), isWrite));
-        }
-
         var readOnlyModifier = type.IsReadOnly ? "readonly " : string.Empty;
         return new JobModel(
             TypeDeclarations.HintName(type, "Job"),
@@ -105,7 +82,7 @@ public sealed class JobGenerator : IIncrementalGenerator
             TypeDeclarations.ContainingTypeDeclarations(type),
             $"{readOnlyModifier}partial {TypeDeclarations.Keyword(type)} {typeName}",
             new EquatableArray<string>(interfaces),
-            new EquatableArray<JobDataFieldModel>(fields.ToImmutable()),
+            JobDataFields.Find(type, compilation),
             new EquatableArray<DiagnosticModel>(diagnostics.ToImmutable()));
     }
 
