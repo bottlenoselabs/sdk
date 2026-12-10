@@ -20,8 +20,12 @@ public sealed unsafe class NativeFileQueue : NativeHandleTyped<SDL_AsyncIOQueue>
 
     public bool TryLoad(string filePath)
     {
-        ArgumentNullException.ThrowIfNull(filePath);
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        if (Checks.IsEnabled && IsDisposed)
+        {
+            Checks.Fail("NativeFileQueue.TryLoad is for a queue that isn't disposed, and this one was disposed.");
+            return false;
+        }
+
         var id = _lastId + 1;
         if (!_fileSystem.TryLoadFileAsync(filePath, HandleTyped, id))
         {
@@ -35,7 +39,14 @@ public sealed unsafe class NativeFileQueue : NativeHandleTyped<SDL_AsyncIOQueue>
 
     public bool TryTake(out string filePath, out NativeFile? file)
     {
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        if (Checks.IsEnabled && IsDisposed)
+        {
+            Checks.Fail("NativeFileQueue.TryTake is for a queue that isn't disposed, and this one was disposed.");
+            filePath = string.Empty;
+            file = null;
+            return false;
+        }
+
         SDL_AsyncIOOutcome outcome;
         if (!SDL_GetAsyncIOResult(HandleTyped, &outcome))
         {

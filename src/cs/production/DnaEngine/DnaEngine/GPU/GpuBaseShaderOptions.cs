@@ -20,9 +20,10 @@ public abstract class GpuBaseShaderOptions : BaseOptions
 
     public virtual bool TrySetFromFile(NativeFile file)
     {
-        if (!file.HasData)
+        if (Checks.IsEnabled && !file.HasData)
         {
-            throw new InvalidOperationException("File has no data.");
+            Checks.Fail($"{GetType().Name}.TrySetFromFile takes a file that has its data, and {file.FilePath} has none.");
+            return false;
         }
 
         var fileName = Path.GetFileName(file.FilePath!);

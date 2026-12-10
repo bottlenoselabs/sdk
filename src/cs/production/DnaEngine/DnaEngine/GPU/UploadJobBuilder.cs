@@ -24,7 +24,6 @@ public readonly record struct UploadJobBuilder
         ReadOnlyMemory<byte> data,
         int offset = 0)
     {
-        ArgumentNullException.ThrowIfNull(buffer);
         if (CheckBuilding(nameof(AddBuffer)) && !data.IsEmpty)
         {
             _list.Items.Add(GpuUpload.ToBuffer(buffer, offset, data));
@@ -39,7 +38,6 @@ public readonly record struct UploadJobBuilder
         int level = 0,
         bool isGeneratingMipmaps = false)
     {
-        ArgumentNullException.ThrowIfNull(texture);
         if (!CheckBuilding(nameof(AddTexture)) || !CheckPixels(texture, pixels, level))
         {
             return this;
@@ -57,8 +55,6 @@ public readonly record struct UploadJobBuilder
 
     public UploadJobBuilder AddTexture(GpuTexture texture, CookedTexture cooked)
     {
-        ArgumentNullException.ThrowIfNull(texture);
-        ArgumentNullException.ThrowIfNull(cooked);
         if (!CheckBuilding(nameof(AddTexture)))
         {
             return this;

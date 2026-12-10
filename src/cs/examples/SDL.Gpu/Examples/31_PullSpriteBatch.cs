@@ -53,6 +53,11 @@ internal sealed class PullSpriteBatch(Game game) : GpuExample(game)
 
     public override void OnDraw()
     {
+        if (_pipeline == null || _sprites.Buffer is not { } spritesBuffer || _texture == null || _sampler == null)
+        {
+            return;
+        }
+
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
@@ -73,7 +78,7 @@ internal sealed class PullSpriteBatch(Game game) : GpuExample(game)
             StoreOp = GpuRenderTargetStoreOp.Store
         });
         renderPass.BindPipeline(_pipeline);
-        renderPass.BindVertexStorageBuffer(_sprites.Buffer);
+        renderPass.BindVertexStorageBuffer(spritesBuffer);
         renderPass.BindFragmentSampler(_texture, _sampler);
 
         renderPass.DrawPrimitives(Sprites.Count * 6, 1, 0, 0);

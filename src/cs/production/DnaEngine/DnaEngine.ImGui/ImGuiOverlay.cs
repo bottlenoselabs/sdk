@@ -64,14 +64,17 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
         [NotNullWhen(true)] out ImGuiOverlay? overlay,
         string? settingsPath = null)
     {
-        ArgumentNullException.ThrowIfNull(device);
-        ArgumentNullException.ThrowIfNull(window);
+        overlay = null;
         if (window.Swapchain == null)
         {
-            throw new ArgumentException("A GPU device has to claim the window first.", nameof(window));
+            if (Checks.IsEnabled)
+            {
+                Checks.Fail("ImGuiOverlay.TryCreate is for a window that a GPU device claimed: call GpuDevice.TryClaimWindow first.");
+            }
+
+            return false;
         }
 
-        overlay = null;
         if (!bottlenoselabs.ImGui.Interop.TryInitialize())
         {
             LogNativeLibraryMissing(Application.Current.Logger);
@@ -91,12 +94,22 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
 
     public ImTextureRef GetTexture(GpuTexture texture)
     {
-        ArgumentNullException.ThrowIfNull(texture);
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
-        ObjectDisposedException.ThrowIf(texture.IsDisposed, texture);
-        if ((texture.Usages & GpuTextureUsages.Sampler) == 0 || texture.Type != GpuTextureType.TwoDimensional)
+        if (Checks.IsEnabled && IsDisposed)
         {
-            throw new ArgumentException("Only a two-dimensional texture with GpuTextureUsages.Sampler can be shown.", nameof(texture));
+            Checks.Fail("ImGuiOverlay.GetTexture is for an overlay that isn't disposed, and this one was disposed.");
+            return default;
+        }
+
+        if (Checks.IsEnabled && texture.IsDisposed)
+        {
+            Checks.Fail("ImGuiOverlay.GetTexture is for a texture that isn't disposed, and this one was disposed.");
+            return default;
+        }
+
+        if (Checks.IsEnabled && ((texture.Usages & GpuTextureUsages.Sampler) == 0 || texture.Type != GpuTextureType.TwoDimensional))
+        {
+            Checks.Fail($"ImGuiOverlay.GetTexture shows a two-dimensional texture with GpuTextureUsages.Sampler, not a {texture.Type} texture with {texture.Usages}.");
+            return default;
         }
 
         return new ImTextureRef { _TexID = _renderer.AddGameTexture(texture) };
@@ -104,7 +117,12 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
 
     public void HandleEvent(in SDL_Event e)
     {
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        if (Checks.IsEnabled && IsDisposed)
+        {
+            Checks.Fail("ImGuiOverlay.HandleEvent is for an overlay that isn't disposed, and this one was disposed.");
+            return;
+        }
+
         var io = ImGui_GetIO();
         switch ((SDL_EventType)e.type)
         {
@@ -143,7 +161,11 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
 
     public void BeginFrame(TimeSpan deltaTime)
     {
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        if (Checks.IsEnabled && IsDisposed)
+        {
+            Checks.Fail("ImGuiOverlay.BeginFrame is for an overlay that isn't disposed, and this one was disposed.");
+            return;
+        }
 
         if (_isFrameBegun)
         {
@@ -163,11 +185,20 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
 
     public void Draw(GpuCommandBuffer commandBuffer, GpuTexture? target)
     {
-        ArgumentNullException.ThrowIfNull(commandBuffer);
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        if (Checks.IsEnabled && IsDisposed)
+        {
+            Checks.Fail("ImGuiOverlay.Draw is for an overlay that isn't disposed, and this one was disposed.");
+            return;
+        }
+
         if (!_isFrameBegun)
         {
-            throw new InvalidOperationException("Call BeginFrame before Draw.");
+            if (Checks.IsEnabled)
+            {
+                Checks.Fail("ImGuiOverlay.Draw draws a frame that was begun: call BeginFrame first.");
+            }
+
+            return;
         }
 
         EndFrame();

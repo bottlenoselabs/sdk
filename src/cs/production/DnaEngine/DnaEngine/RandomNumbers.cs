@@ -38,13 +38,22 @@ public sealed class RandomNumbers
 
     public int Next(int maxValue)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(maxValue);
+        if (Checks.IsEnabled && maxValue < 0)
+        {
+            Checks.Fail($"RandomNumbers.Next gives a number from 0 to a maximum of at least 0, not {maxValue}.");
+            return 0;
+        }
+
         return (int)NextUInt32((uint)maxValue);
     }
 
     public int Next(int minValue, int maxValue)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(minValue, maxValue);
+        if (Checks.IsEnabled && minValue > maxValue)
+        {
+            Checks.Fail($"RandomNumbers.Next gives a number from a minimum to a maximum that isn't less, not from {minValue} to {maxValue}.");
+            return minValue;
+        }
 
         var range = (uint)(maxValue - minValue);
         return minValue + (int)NextUInt32(range);

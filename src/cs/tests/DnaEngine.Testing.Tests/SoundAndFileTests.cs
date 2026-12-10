@@ -17,11 +17,11 @@ public sealed class SoundAndFileTests
                 "put channels 20",
                 "clear 0",
                 "gain 0.5",
-                "ArgumentException",
-                "ArgumentException",
-                "ArgumentException",
-                "ArgumentException",
-                "NativeFunctionFailedException"
+                "check failed",
+                "check failed",
+                "check failed",
+                "check failed",
+                "check failed"
             ],
             game.SendCommand("sound").Split('\n'));
     }

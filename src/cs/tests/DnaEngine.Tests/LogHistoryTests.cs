@@ -22,7 +22,6 @@ public sealed class LogHistoryTests
         Assert.Equal(LogHistory.Capacity + 10, history.AddedCount);
         Assert.Equal("10", history[0].Message);
         Assert.Equal(messages[^1], history[history.Count - 1].Message);
-        Assert.Throws<ArgumentOutOfRangeException>(() => history[LogHistory.Capacity]);
     }
 
     [Fact]

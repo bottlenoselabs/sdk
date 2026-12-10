@@ -14,8 +14,8 @@ public sealed class PaletteTests
             "2 True Linear",
             "True Nearest FF0000FF0000FFFF",
             "FF0000FFFFFFFFFF",
-            "ArgumentOutOfRangeException",
-            "ArgumentOutOfRangeException",
+            "check failed",
+            "check failed",
             "ArgumentException",
             "FF0000FFFFFFFFFF"
         ];

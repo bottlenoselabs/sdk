@@ -110,35 +110,6 @@ public sealed class CommandTests
     }
 
     [Fact]
-    public void TwoCommandsCantHaveTheSameName()
-    {
-        var commands = new Commands();
-        commands.Add(new Command("jump", "Jumps", static _ => string.Empty));
-
-        var exception = Assert.Throws<InvalidOperationException>(() => commands.Add(new Command("JUMP", "Jumps", static _ => string.Empty)));
-        Assert.Equal("There's a command named 'JUMP' already.", exception.Message);
-    }
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("two words")]
-    [InlineData("quote\"d")]
-    [InlineData("tab\t")]
-    public void ANameCantHaveSpacesOrQuotes(string name)
-    {
-        Assert.Throws<ArgumentException>(() => new Command(name, "Does something", static _ => string.Empty));
-    }
-
-    [Fact]
-    public void OnlyTheLastParametersCanBeOptional()
-    {
-        Assert.Throws<ArgumentException>(() => new Command("say", "Says something", static _ => string.Empty)
-        {
-            Parameters = [new CommandParameter("times", "int") { IsOptional = true }, new CommandParameter("text", "string")]
-        });
-    }
-
-    [Fact]
     public void TheCommandsOfAnObjectAreRemovedWithIt()
     {
         var commands = new Commands();

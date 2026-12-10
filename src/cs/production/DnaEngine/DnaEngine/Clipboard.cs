@@ -21,7 +21,6 @@ public static unsafe class Clipboard
 
     public static bool TrySetText(string text)
     {
-        ArgumentNullException.ThrowIfNull(text);
         if (Application._current?.TestSession is { } testSession)
         {
             testSession.ClipboardText = text;

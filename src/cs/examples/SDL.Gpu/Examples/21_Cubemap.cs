@@ -93,6 +93,11 @@ internal sealed class Cubemap(Game game) : GpuExample(game)
 
     public override void OnDraw()
     {
+        if (_pipeline == null || _texture == null || _sampler == null)
+        {
+            return;
+        }
+
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {

@@ -28,7 +28,6 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         GpuDeviceOptions? options,
         bool isEnabledPoolLeakTracking)
     {
-        ArgumentNullException.ThrowIfNull(logger);
         _logger = logger;
 
         options ??= new GpuDeviceOptions
@@ -202,8 +201,12 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
 
     public bool TrySetAllowedFramesInFlight(int count)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(count, 3);
+        if (Checks.IsEnabled && count is < 1 or > 3)
+        {
+            Checks.Fail($"GpuDevice.TrySetAllowedFramesInFlight allows from 1 to 3 frames in flight, not {count}.");
+            return false;
+        }
+
         if (!SDL_SetGPUAllowedFramesInFlight(HandleTyped, (uint)count))
         {
             Error.NativeFunctionFailed(nameof(SDL_SetGPUAllowedFramesInFlight));
@@ -291,20 +294,18 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         GpuGraphicsPipelineOptions options,
         [NotNullWhen(true)] out GpuGraphicsPipeline? pipeline)
     {
+        pipeline = null;
+        if (options.VertexShader == null || options.FragmentShader == null)
+        {
+            if (Checks.IsEnabled)
+            {
+                Checks.Fail("GpuDevice.TryCreateGraphicsPipeline takes options with a vertex shader and a fragment shader.");
+            }
+
+            return false;
+        }
+
         var info = default(SDL_GPUGraphicsPipelineCreateInfo);
-
-        // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
-        if (options.VertexShader == null)
-        {
-            throw new InvalidOperationException("Vertex shader can not be null.");
-        }
-
-        // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
-        if (options.FragmentShader == null)
-        {
-            throw new InvalidOperationException("Fragment shader can not be null.");
-        }
-
         info.vertex_shader = (SDL_GPUShader*)options.VertexShader.Handle;
         info.fragment_shader = (SDL_GPUShader*)options.FragmentShader.Handle;
 
@@ -573,7 +574,7 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
             return;
         }
 
-        renderPass.CommandBuffer.ThrowIfSubmitted();
+        _ = renderPass.CommandBuffer.CheckNotSubmitted("GpuRenderPass.End");
 
         var handle = renderPass.Handle;
         renderPass.Handle = null;
@@ -588,7 +589,7 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
             return;
         }
 
-        computePass.CommandBuffer.ThrowIfSubmitted();
+        _ = computePass.CommandBuffer.CheckNotSubmitted("GpuComputePass.End");
 
         var handle = computePass.Handle;
         computePass.Handle = null;
@@ -610,6 +611,16 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         Allocator.Dispose();
     }
 
+    private static SDL_GPUSampleCount FailSampleCount(int samplesCount)
+    {
+        if (Checks.IsEnabled)
+        {
+            Checks.Fail($"A GPU texture has 1, 2, 4 or 8 samples, not {samplesCount}.");
+        }
+
+        return SDL_GPUSampleCount.SDL_GPU_SAMPLECOUNT_1;
+    }
+
     private static SDL_GPUSampleCount GetSampleCount(int samplesCount)
     {
         return samplesCount switch
@@ -618,7 +629,7 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
             2 => SDL_GPUSampleCount.SDL_GPU_SAMPLECOUNT_2,
             4 => SDL_GPUSampleCount.SDL_GPU_SAMPLECOUNT_4,
             8 => SDL_GPUSampleCount.SDL_GPU_SAMPLECOUNT_8,
-            _ => throw new ArgumentException("Sample count must be 1, 2, 4, or 8.", nameof(samplesCount))
+            _ => FailSampleCount(samplesCount)
         };
     }
 

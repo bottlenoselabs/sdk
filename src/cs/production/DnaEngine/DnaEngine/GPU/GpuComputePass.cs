@@ -25,7 +25,6 @@ public sealed unsafe class GpuComputePass : Poolable<GpuComputePass>
 
     public void BindShader(GpuComputeShader computeShader)
     {
-        ArgumentNullException.ThrowIfNull(computeShader);
         _shader = computeShader;
         SDL_BindGPUComputePipeline(Handle, computeShader.HandleTyped);
     }
@@ -35,11 +34,10 @@ public sealed unsafe class GpuComputePass : Poolable<GpuComputePass>
         GpuSampler sampler,
         int slotIndex = 0)
     {
-        ArgumentNullException.ThrowIfNull(texture);
-        ArgumentNullException.ThrowIfNull(sampler);
-        if ((texture.Usages & GpuTextureUsages.Sampler) == 0)
+        if (Checks.IsEnabled && (texture.Usages & GpuTextureUsages.Sampler) == 0)
         {
-            throw new ArgumentException("The texture wasn't created with GpuTextureUsages.Sampler.", nameof(texture));
+            Checks.Fail($"GpuComputePass.BindSampler takes a texture made with GpuTextureUsages.Sampler, and {texture.AssetName ?? "this one"} has {texture.Usages}.");
+            return;
         }
 
         var binding = default(SDL_GPUTextureSamplerBinding);
@@ -50,10 +48,10 @@ public sealed unsafe class GpuComputePass : Poolable<GpuComputePass>
 
     public void BindStorageTexture(GpuTexture texture, int slotIndex = 0)
     {
-        ArgumentNullException.ThrowIfNull(texture);
-        if ((texture.Usages & GpuTextureUsages.ComputeStorageRead) == 0)
+        if (Checks.IsEnabled && (texture.Usages & GpuTextureUsages.ComputeStorageRead) == 0)
         {
-            throw new ArgumentException("The texture wasn't created with GpuTextureUsages.ComputeStorageRead.", nameof(texture));
+            Checks.Fail($"GpuComputePass.BindStorageTexture takes a texture made with GpuTextureUsages.ComputeStorageRead, and {texture.AssetName ?? "this one"} has {texture.Usages}.");
+            return;
         }
 
         var handle = texture.HandleTyped;
@@ -62,7 +60,6 @@ public sealed unsafe class GpuComputePass : Poolable<GpuComputePass>
 
     public void BindStorageBuffer(GpuDataBuffer buffer, int slotIndex = 0)
     {
-        ArgumentNullException.ThrowIfNull(buffer);
         var handle = (SDL_GPUBuffer*)buffer.Handle;
         SDL_BindGPUComputeStorageBuffers(Handle, (uint)slotIndex, &handle, 1);
     }

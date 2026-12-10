@@ -71,6 +71,11 @@ internal sealed class BasicCompute(Game game) : GpuExample(game)
 
     public override void OnDraw()
     {
+        if (_pipeline == null || _vertexBuffer == null || _texture == null || _sampler == null)
+        {
+            return;
+        }
+
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {

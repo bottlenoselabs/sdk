@@ -81,6 +81,11 @@ internal sealed class DepthSampler(Game game) : GpuExample(game)
 
     private void DrawScene(GpuCommandBuffer commandBuffer)
     {
+        if (_scenePipeline == null)
+        {
+            return;
+        }
+
         const float fieldOfView = 75 * MathF.PI / 180;
         var aspectRatio = _colorTexture!.Width / (float)_colorTexture.Height;
         var time = (float)_time.TotalSeconds;
@@ -114,6 +119,11 @@ internal sealed class DepthSampler(Game game) : GpuExample(game)
 
     private void DrawOutline(GpuCommandBuffer commandBuffer, GpuTexture swapchainTexture)
     {
+        if (_outlinePipeline == null || _colorTexture == null || _sampler == null)
+        {
+            return;
+        }
+
         commandBuffer.PushFragmentShaderUniformData(new Vector2(_depthTexture!.Width, _depthTexture.Height));
         var renderPass = commandBuffer.BeginRenderPass(null, new GpuRenderTargetInfoColor
         {

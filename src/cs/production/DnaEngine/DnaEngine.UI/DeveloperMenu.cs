@@ -102,9 +102,6 @@ public sealed partial class DeveloperMenu : Disposable
         GpuFont font,
         [NotNullWhen(true)] out DeveloperMenu? menu)
     {
-        ArgumentNullException.ThrowIfNull(device);
-        ArgumentNullException.ThrowIfNull(window);
-        ArgumentNullException.ThrowIfNull(font);
         menu = null;
 
         if (!Commands.IsEnabledDeveloperCommands)
@@ -132,7 +129,12 @@ public sealed partial class DeveloperMenu : Disposable
 
     public void Open()
     {
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        if (Checks.IsEnabled && IsDisposed)
+        {
+            Checks.Fail("DeveloperMenu.Open is for a menu that isn't disposed, and this one was disposed.");
+            return;
+        }
+
         IsOpen = true;
         FocusPage();
         UpdateTextInput();
@@ -140,7 +142,12 @@ public sealed partial class DeveloperMenu : Disposable
 
     public void OpenConsole(string? line = null)
     {
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        if (Checks.IsEnabled && IsDisposed)
+        {
+            Checks.Fail("DeveloperMenu.OpenConsole is for a menu that isn't disposed, and this one was disposed.");
+            return;
+        }
+
         ShowConsole(line);
         IsOpen = true;
         UpdateTextInput();
@@ -148,14 +155,24 @@ public sealed partial class DeveloperMenu : Disposable
 
     public void Close()
     {
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        if (Checks.IsEnabled && IsDisposed)
+        {
+            Checks.Fail("DeveloperMenu.Close is for a menu that isn't disposed, and this one was disposed.");
+            return;
+        }
+
         IsOpen = false;
         UpdateTextInput();
     }
 
     public bool HandleEvent(in SDL_Event e)
     {
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        if (Checks.IsEnabled && IsDisposed)
+        {
+            Checks.Fail("DeveloperMenu.HandleEvent is for a menu that isn't disposed, and this one was disposed.");
+            return false;
+        }
+
         switch ((SDL_EventType)e.type)
         {
             case SDL_EventType.SDL_EVENT_KEY_DOWN when e.key.windowID.Data == _windowId:
@@ -198,8 +215,12 @@ public sealed partial class DeveloperMenu : Disposable
         GpuTexture? texture,
         TimeSpan deltaTime)
     {
-        ArgumentNullException.ThrowIfNull(commandBuffer);
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        if (Checks.IsEnabled && IsDisposed)
+        {
+            Checks.Fail("DeveloperMenu.Draw is for a menu that isn't disposed, and this one was disposed.");
+            return;
+        }
+
         _isTextSwallowed = false;
         if (!IsOpen || texture == null)
         {

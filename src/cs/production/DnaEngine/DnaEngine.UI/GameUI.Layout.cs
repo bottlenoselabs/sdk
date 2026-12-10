@@ -15,6 +15,7 @@ public sealed partial class GameUI
     private readonly List<UITextItem> _textItems = [];
     private readonly List<Child> _children = [];
     private Container[] _containers = new Container[16];
+    private Container _noContainer;
     private int _containerCount;
     private int _usedTextCount;
     private int _panelId;
@@ -35,7 +36,13 @@ public sealed partial class GameUI
         {
             if (_containerCount == 0)
             {
-                throw new InvalidOperationException("Begin a panel first.");
+                if (Checks.IsEnabled)
+                {
+                    Checks.Fail("GameUI lays out what's in a panel, and no panel was begun: call BeginPanel first.");
+                }
+
+                _noContainer = default;
+                return ref _noContainer;
             }
 
             return ref _containers[_containerCount - 1];
@@ -49,15 +56,20 @@ public sealed partial class GameUI
         UIBoxStyle? style = null,
         float opacity = 1)
     {
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
-        if (!_isFrameBegun)
+        if (Checks.IsEnabled && IsDisposed)
         {
-            throw new InvalidOperationException("Call BeginFrame first.");
+            Checks.Fail("GameUI.BeginPanel is for a UI that isn't disposed, and this one was disposed.");
+            return;
         }
 
-        if (_containerCount > 0)
+        if (!_isFrameBegun || _containerCount > 0)
         {
-            throw new InvalidOperationException("End the previous panel first.");
+            if (Checks.IsEnabled)
+            {
+                Checks.Fail(_isFrameBegun ? "GameUI.BeginPanel begins a panel after the previous one ended: call EndPanel first." : "GameUI.BeginPanel begins a panel in a frame: call BeginFrame first.");
+            }
+
+            return;
         }
 
         _panelId = id;
@@ -107,7 +119,12 @@ public sealed partial class GameUI
         Vector2 cellSize,
         float? spacing = null)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(columns);
+        if (Checks.IsEnabled && columns <= 0)
+        {
+            Checks.Fail($"GameUI.BeginGrid lays out at least 1 column, not {columns}.");
+        }
+
+        columns = Math.Max(columns, 1);
         Push(ContainerKind.Grid, Vector2.Zero, 0, spacing ?? Style.Spacing, null, UIAlignment.Start);
         ref var grid = ref Current;
         grid.Columns = columns;
@@ -162,7 +179,6 @@ public sealed partial class GameUI
 
     public void Text(GpuText text, Rgba32F? color = null)
     {
-        ArgumentNullException.ThrowIfNull(text);
         _ = Current;
         AddText(text, color);
     }
@@ -178,7 +194,6 @@ public sealed partial class GameUI
         Vector2 size,
         Rgba32F? tint = null)
     {
-        ArgumentNullException.ThrowIfNull(texture);
         var position = Place(size);
         AddBox(position, size, new UIBoxStyle(tint ?? Rgba32F.White), texture);
     }
@@ -188,7 +203,6 @@ public sealed partial class GameUI
         Vector2 size,
         UIBoxStyle style)
     {
-        ArgumentNullException.ThrowIfNull(texture);
         var position = Place(size);
         AddBox(position, size, style, texture);
     }
@@ -269,10 +283,20 @@ public sealed partial class GameUI
 
     private (Vector2 Position, Vector2 Size) Pop(ContainerKind kind)
     {
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        if (Checks.IsEnabled && IsDisposed)
+        {
+            Checks.Fail($"GameUI.End{kind} is for a UI that isn't disposed, and this one was disposed.");
+            return default;
+        }
+
         if (_containerCount == 0 || _containers[_containerCount - 1].Kind != kind)
         {
-            throw new InvalidOperationException($"No {kind} was begun to end: end what's in it first.");
+            if (Checks.IsEnabled)
+            {
+                Checks.Fail($"GameUI.End{kind} ends a {kind} that was begun, and what's in it has to end first.");
+            }
+
+            return default;
         }
 
         var depth = _containerCount;

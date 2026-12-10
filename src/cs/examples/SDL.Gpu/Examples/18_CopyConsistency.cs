@@ -138,6 +138,11 @@ internal sealed class CopyConsistency(Game game) : GpuExample(game)
         GpuDataBuffer vertexBuffer,
         GpuTexture texture)
     {
+        if (_vertexBuffer == null)
+        {
+            return;
+        }
+
         var copyPass = commandBuffer.BeginCopyPass();
         copyPass.CopyDataBuffer(vertexBuffer, 0, _vertexBuffer, 0, Unsafe.SizeOf<VertexPositionTexture>() * VertexCount);
         copyPass.CopyTexture(
@@ -153,6 +158,11 @@ internal sealed class CopyConsistency(Game game) : GpuExample(game)
         GpuTexture swapchainTexture,
         GpuRenderTargetLoadOperation loadOperation)
     {
+        if (_pipeline == null || _vertexBuffer == null || _indexBuffer == null || _texture == null || _sampler == null)
+        {
+            return;
+        }
+
         var renderPass = commandBuffer.BeginRenderPass(null, new GpuRenderTargetInfoColor
         {
             Texture = swapchainTexture,

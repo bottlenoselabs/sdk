@@ -671,14 +671,21 @@ internal sealed unsafe partial class TestGame(
 
     private static string GetError(Action action)
     {
+        var logger = Checks.Logger;
+        var checks = new CheckLog();
+        Checks.Logger = checks;
         try
         {
             action();
-            return "no error";
+            return checks.FailedCount > 0 ? "check failed" : "no error";
         }
         catch (Exception e) when (e is ArgumentException or NativeFunctionFailedException)
         {
             return e.GetType().Name;
+        }
+        finally
+        {
+            Checks.Logger = logger;
         }
     }
 

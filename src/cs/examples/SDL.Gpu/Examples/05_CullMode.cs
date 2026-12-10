@@ -80,6 +80,11 @@ internal sealed class CullMode(Game game) : GpuExample(game)
 
     public override void OnDraw()
     {
+        if (_pipelines[_mode] is not { } pipeline || _vertexBuffer == null)
+        {
+            return;
+        }
+
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
@@ -94,7 +99,7 @@ internal sealed class CullMode(Game game) : GpuExample(game)
             LoadOperation = GpuRenderTargetLoadOperation.Clear,
             StoreOp = GpuRenderTargetStoreOp.Store
         });
-        renderPass.BindPipeline(_pipelines[_mode]);
+        renderPass.BindPipeline(pipeline);
         renderPass.BindVertexBuffer(_vertexBuffer);
 
         var viewport = new GpuViewport { Width = swapchainTexture.Width / 2f, Height = swapchainTexture.Height, MaxDepth = 1 };

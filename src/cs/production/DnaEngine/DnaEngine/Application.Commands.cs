@@ -24,7 +24,6 @@ public abstract partial class Application
 
     public bool TryRunCommand(string line, out string output)
     {
-        ArgumentNullException.ThrowIfNull(line);
         LogCommand(LogLevel.Information, $"> {line}");
         var isRun = Commands.TryRun(line, out output);
         if (output.Length > 0)

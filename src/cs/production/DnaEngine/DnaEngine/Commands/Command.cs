@@ -19,12 +19,9 @@ public sealed class Command
         string description,
         CommandHandler handler)
     {
-        ArgumentNullException.ThrowIfNull(name);
-        ArgumentNullException.ThrowIfNull(description);
-        ArgumentNullException.ThrowIfNull(handler);
-        if (!IsValidName(name))
+        if (Checks.IsEnabled && !IsValidName(name))
         {
-            throw new ArgumentException($"A command's name can't be empty, or have spaces or quotes: '{name}'.", nameof(name));
+            Checks.Fail($"A command's name isn't empty, and has no spaces or quotes, unlike '{name}'.");
         }
 
         Name = name;
@@ -54,9 +51,9 @@ public sealed class Command
                     continue;
                 }
 
-                if (requiredCount < i)
+                if (Checks.IsEnabled && requiredCount < i)
                 {
-                    throw new ArgumentException($"Only the last parameters of a command can be optional, and '{value[i].Name}' isn't.", nameof(value));
+                    Checks.Fail($"Only the last parameters of a command can be optional, and '{value[i].Name}' comes after one that is.");
                 }
 
                 requiredCount++;

@@ -60,7 +60,6 @@ public sealed class CommandVariable
 
     public static CommandVariable Boolean(Func<bool> get, bool isReadOnly)
     {
-        ArgumentNullException.ThrowIfNull(get);
         return new CommandVariable(
             CommandVariableKind.Boolean,
             isReadOnly,
@@ -77,8 +76,6 @@ public sealed class CommandVariable
         double maximum = double.NaN,
         double step = double.NaN)
     {
-        ArgumentNullException.ThrowIfNull(get);
-        ArgumentNullException.ThrowIfNull(format);
         return new CommandVariable(CommandVariableKind.Number, isReadOnly, format, get)
         {
             IsInteger = isInteger,
@@ -91,8 +88,6 @@ public sealed class CommandVariable
     public static CommandVariable Choice<TEnum>(Func<TEnum> get, bool isReadOnly)
         where TEnum : struct, Enum
     {
-        ArgumentNullException.ThrowIfNull(get);
-
         var values = new List<TEnum>();
         var names = ImmutableArray.CreateBuilder<string>();
         var allValues = Enum.GetValues<TEnum>();
@@ -120,28 +115,38 @@ public sealed class CommandVariable
 
     public static CommandVariable Text(CommandValueFormatter format, bool isReadOnly)
     {
-        ArgumentNullException.ThrowIfNull(format);
         return new CommandVariable(CommandVariableKind.Text, isReadOnly, format, null);
     }
 
     public bool GetBoolean()
     {
-        return _getBoolean?.Invoke() ?? throw new InvalidOperationException($"It's a variable of kind {Kind}.");
+        return _getBoolean?.Invoke() ?? FailKind<bool>(nameof(GetBoolean));
     }
 
     public double GetNumber()
     {
-        return _getNumber?.Invoke() ?? throw new InvalidOperationException($"It's a variable of kind {Kind}.");
+        return _getNumber?.Invoke() ?? FailKind<double>(nameof(GetNumber));
     }
 
     public int GetChoice()
     {
-        return _getChoice?.Invoke() ?? throw new InvalidOperationException($"It's a variable of kind {Kind}.");
+        return _getChoice?.Invoke() ?? FailKind<int>(nameof(GetChoice));
     }
 
     public bool TryFormat(Span<char> destination, out int charsWritten)
     {
         return _format(destination, out charsWritten);
+    }
+
+    private T FailKind<T>(string function)
+        where T : struct
+    {
+        if (Checks.IsEnabled)
+        {
+            Checks.Fail($"CommandVariable.{function} is for a variable of another kind, and this one is {Kind}.");
+        }
+
+        return default;
     }
 
     private static bool FormatChoice<TEnum>(

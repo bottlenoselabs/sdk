@@ -63,6 +63,11 @@ internal sealed class TriangleMSAA(Game game) : GpuExample(game)
 
     public override void OnDraw()
     {
+        if (_pipelines[_index] is not { } pipeline)
+        {
+            return;
+        }
+
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
@@ -80,7 +85,7 @@ internal sealed class TriangleMSAA(Game game) : GpuExample(game)
             StoreOp = isResolved ? GpuRenderTargetStoreOp.MultiSampleResolve : GpuRenderTargetStoreOp.Store,
             ResolveTexture = isResolved ? _resolveTexture : null
         });
-        renderPass.BindPipeline(_pipelines[_index]);
+        renderPass.BindPipeline(pipeline);
         renderPass.DrawPrimitives(3, 1, 0, 0);
         renderPass.End();
 

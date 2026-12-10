@@ -100,7 +100,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
     {
         if (!SDL_SetRenderLogicalPresentation(HandleTyped, width, height, (SDL_RendererLogicalPresentation)presentation))
         {
-            Error.NativeFunctionFailed(nameof(SDL_SetRenderLogicalPresentation), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_SetRenderLogicalPresentation));
         }
     }
 
@@ -109,7 +109,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
         Vector2 position;
         if (!SDL_RenderCoordinatesFromWindow(HandleTyped, windowPosition.X, windowPosition.Y, &position.X, &position.Y))
         {
-            Error.NativeFunctionFailed(nameof(SDL_RenderCoordinatesFromWindow), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_RenderCoordinatesFromWindow));
         }
 
         return position;
@@ -119,7 +119,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
     {
         if (!SDL_SetRenderViewport(HandleTyped, null))
         {
-            Error.NativeFunctionFailed(nameof(SDL_SetRenderViewport), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_SetRenderViewport));
         }
     }
 
@@ -152,7 +152,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
         var isSuccess = SDL_RenderPresent(HandleTyped);
         if (!isSuccess)
         {
-            Error.NativeFunctionFailed(nameof(SDL_RenderPresent), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_RenderPresent));
         }
     }
 
@@ -189,7 +189,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
         var isSuccess = SDL_RenderTexture(HandleTyped, texture.HandleTyped, src, dest);
         if (!isSuccess)
         {
-            Error.NativeFunctionFailed(nameof(SDL_RenderTexture), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_RenderTexture));
         }
     }
 
@@ -241,7 +241,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
             HandleTyped, texture.HandleTyped, src, dest, angle, centerPointer, flip);
         if (!isSuccess)
         {
-            Error.NativeFunctionFailed(nameof(SDL_RenderTextureRotated), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_RenderTextureRotated));
         }
     }
 
@@ -262,7 +262,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
             (SDL_FPoint*)&bottomLeft);
         if (!isSuccess)
         {
-            Error.NativeFunctionFailed(nameof(SDL_RenderTextureAffine), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_RenderTextureAffine));
         }
     }
 
@@ -284,7 +284,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
                     indices.Length);
                 if (!isSuccess)
                 {
-                    Error.NativeFunctionFailed(nameof(SDL_RenderGeometry), isExceptionThrown: true);
+                    Error.NativeFunctionFailed(nameof(SDL_RenderGeometry));
                 }
             }
         }
@@ -301,7 +301,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
         utf8.Free();
         if (!isSuccess)
         {
-            Error.NativeFunctionFailed(nameof(SDL_RenderDebugText), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_RenderDebugText));
         }
     }
 
@@ -311,7 +311,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
         {
             if (!SDL_RenderFillRects(HandleTyped, (SDL_FRect*)pointer, rectangles.Length))
             {
-                Error.NativeFunctionFailed(nameof(SDL_RenderFillRects), isExceptionThrown: true);
+                Error.NativeFunctionFailed(nameof(SDL_RenderFillRects));
             }
         }
     }
@@ -322,7 +322,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
         {
             if (!SDL_RenderRects(HandleTyped, (SDL_FRect*)pointer, rectangles.Length))
             {
-                Error.NativeFunctionFailed(nameof(SDL_RenderRects), isExceptionThrown: true);
+                Error.NativeFunctionFailed(nameof(SDL_RenderRects));
             }
         }
     }
@@ -333,7 +333,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
         {
             if (!SDL_RenderLines(HandleTyped, (SDL_FPoint*)pointer, points.Length))
             {
-                Error.NativeFunctionFailed(nameof(SDL_RenderLines), isExceptionThrown: true);
+                Error.NativeFunctionFailed(nameof(SDL_RenderLines));
             }
         }
     }
@@ -344,7 +344,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
         {
             if (!SDL_RenderPoints(HandleTyped, (SDL_FPoint*)pointer, points.Length))
             {
-                Error.NativeFunctionFailed(nameof(SDL_RenderPoints), isExceptionThrown: true);
+                Error.NativeFunctionFailed(nameof(SDL_RenderPoints));
             }
         }
     }
@@ -367,7 +367,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
         var isSuccess = SDL_RenderFillRect(HandleTyped, rect);
         if (!isSuccess)
         {
-            Error.NativeFunctionFailed(nameof(SDL_RenderFillRect), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_RenderFillRect));
         }
     }
 
@@ -389,7 +389,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
         var isSuccess = SDL_RenderRect(HandleTyped, rect);
         if (!isSuccess)
         {
-            Error.NativeFunctionFailed(nameof(SDL_RenderRect), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_RenderRect));
         }
     }
 
@@ -402,7 +402,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
         var isSuccess = SDL_RenderLine(HandleTyped, x1, y1, x2, y2);
         if (!isSuccess)
         {
-            Error.NativeFunctionFailed(nameof(SDL_RenderLine), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_RenderLine));
         }
     }
 
@@ -411,7 +411,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
         var isSuccess = SDL_RenderPoint(HandleTyped, x, y);
         if (!isSuccess)
         {
-            Error.NativeFunctionFailed(nameof(SDL_RenderPoint), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_RenderPoint));
         }
     }
 
@@ -442,7 +442,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
         var isSuccess = SDL_GetRenderDrawColor(HandleTyped, &r, &g, &b, &a);
         if (!isSuccess)
         {
-            Error.NativeFunctionFailed(nameof(SDL_GetRenderDrawColor), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_GetRenderDrawColor));
         }
 
         var color = new Rgba8U(r, g, b, a);
@@ -454,7 +454,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
         var isSuccess = SDL_SetRenderDrawColor(HandleTyped, color.R, color.G, color.B, color.A);
         if (!isSuccess)
         {
-            Error.NativeFunctionFailed(nameof(SDL_SetRenderDrawColor), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_SetRenderDrawColor));
         }
     }
 
@@ -463,7 +463,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
         Rgba32F color;
         if (!SDL_GetRenderDrawColorFloat(HandleTyped, &color.R, &color.G, &color.B, &color.A))
         {
-            Error.NativeFunctionFailed(nameof(SDL_GetRenderDrawColorFloat), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_GetRenderDrawColorFloat));
         }
 
         return color;
@@ -473,7 +473,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
     {
         if (!SDL_SetRenderDrawColorFloat(HandleTyped, color.R, color.G, color.B, color.A))
         {
-            Error.NativeFunctionFailed(nameof(SDL_SetRenderDrawColorFloat), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_SetRenderDrawColorFloat));
         }
     }
 
@@ -487,7 +487,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
         Rectangle rectangle;
         if (!SDL_GetRenderClipRect(HandleTyped, (SDL_Rect*)&rectangle))
         {
-            Error.NativeFunctionFailed(nameof(SDL_GetRenderClipRect), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_GetRenderClipRect));
         }
 
         return rectangle;
@@ -498,7 +498,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
         var rectangle = value.GetValueOrDefault();
         if (!SDL_SetRenderClipRect(HandleTyped, value == null ? null : (SDL_Rect*)&rectangle))
         {
-            Error.NativeFunctionFailed(nameof(SDL_SetRenderClipRect), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_SetRenderClipRect));
         }
     }
 
@@ -507,7 +507,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
         Vector2 scale;
         if (!SDL_GetRenderScale(HandleTyped, &scale.X, &scale.Y))
         {
-            Error.NativeFunctionFailed(nameof(SDL_GetRenderScale), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_GetRenderScale));
         }
 
         return scale;
@@ -517,7 +517,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
     {
         if (!SDL_SetRenderScale(HandleTyped, scale.X, scale.Y))
         {
-            Error.NativeFunctionFailed(nameof(SDL_SetRenderScale), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_SetRenderScale));
         }
     }
 
@@ -526,7 +526,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
         BlendMode blendMode;
         if (!SDL_GetRenderDrawBlendMode(HandleTyped, (SDL_BlendMode*)&blendMode))
         {
-            Error.NativeFunctionFailed(nameof(SDL_GetRenderDrawBlendMode), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_GetRenderDrawBlendMode));
         }
 
         return blendMode;
@@ -536,7 +536,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
     {
         if (!SDL_SetRenderDrawBlendMode(HandleTyped, (uint)blendMode))
         {
-            Error.NativeFunctionFailed(nameof(SDL_SetRenderDrawBlendMode), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_SetRenderDrawBlendMode));
         }
     }
 
@@ -544,7 +544,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
     {
         if (!SDL_SetRenderTarget(HandleTyped, texture == null ? null : texture.HandleTyped))
         {
-            Error.NativeFunctionFailed(nameof(SDL_SetRenderTarget), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_SetRenderTarget));
         }
 
         _renderTarget = texture;
@@ -556,7 +556,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
         var isSuccess = SDL_GetRenderViewport(HandleTyped, &rect);
         if (!isSuccess)
         {
-            Error.NativeFunctionFailed(nameof(SDL_GetRenderViewport), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_GetRenderViewport));
         }
 
         var viewport = *(Rectangle*)&rect;
@@ -571,7 +571,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
             var isSuccess = SDL_SetRenderViewport(HandleTyped, pointer);
             if (!isSuccess)
             {
-                Error.NativeFunctionFailed(nameof(SDL_SetRenderViewport), isExceptionThrown: true);
+                Error.NativeFunctionFailed(nameof(SDL_SetRenderViewport));
             }
         }
     }

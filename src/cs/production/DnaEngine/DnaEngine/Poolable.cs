@@ -19,10 +19,9 @@ public abstract class Poolable<TSelf> : IPoolable<TSelf>, IDisposable
 
     protected Poolable()
     {
-        if (this is not TSelf)
+        if (Checks.IsEnabled && this is not TSelf)
         {
-            var typeName = GetType().Name;
-            throw new InvalidOperationException($"'{typeName}' is not a type of IPoolable<'{typeName}'>.");
+            Checks.Fail($"{GetType().Name} derives from Poolable<{typeof(TSelf).Name}>, and its type argument has to be {GetType().Name} itself.");
         }
     }
 

@@ -23,16 +23,14 @@ public sealed unsafe class GpuRenderPass : Poolable<GpuRenderPass>
         Handle = null;
     }
 
-    public void BindPipeline(GpuGraphicsPipeline? pipeline)
+    public void BindPipeline(GpuGraphicsPipeline pipeline)
     {
-        ArgumentNullException.ThrowIfNull(pipeline);
         SDL_BindGPUGraphicsPipeline(Handle, (SDL_GPUGraphicsPipeline*)pipeline.Handle);
         _pipeline = pipeline;
     }
 
-    public void BindVertexBuffer(GpuDataBuffer? vertexBuffer, int offset = 0)
+    public void BindVertexBuffer(GpuDataBuffer vertexBuffer, int offset = 0)
     {
-        ArgumentNullException.ThrowIfNull(vertexBuffer);
         var bufferBinding = default(SDL_GPUBufferBinding);
         bufferBinding.buffer = (SDL_GPUBuffer*)vertexBuffer.Handle;
         bufferBinding.offset = (uint)offset;
@@ -40,16 +38,14 @@ public sealed unsafe class GpuRenderPass : Poolable<GpuRenderPass>
     }
 
     public void BindIndexBuffer(
-        GpuDataBuffer? buffer,
+        GpuDataBuffer buffer,
         int offset = 0,
         int indexElementSize = 2)
     {
-        ArgumentNullException.ThrowIfNull(buffer);
-
-        if (indexElementSize != 2 && indexElementSize != 4)
+        if (Checks.IsEnabled && indexElementSize != 2 && indexElementSize != 4)
         {
-            throw new ArgumentOutOfRangeException(
-                nameof(indexElementSize), "Index element size in bytes must be either 2 or 4.");
+            Checks.Fail($"GpuRenderPass.BindIndexBuffer takes indexes of 2 or 4 bytes, not {indexElementSize}.");
+            return;
         }
 
         var indexElementSize2 = indexElementSize == 2
@@ -64,24 +60,21 @@ public sealed unsafe class GpuRenderPass : Poolable<GpuRenderPass>
         SDL_BindGPUIndexBuffer(Handle, &bufferBindingIndex, indexElementSize2);
     }
 
-    public void BindVertexStorageBuffer(GpuDataBuffer? buffer, int slotIndex = 0)
+    public void BindVertexStorageBuffer(GpuDataBuffer buffer, int slotIndex = 0)
     {
-        ArgumentNullException.ThrowIfNull(buffer);
         var handle = (SDL_GPUBuffer*)buffer.Handle;
         SDL_BindGPUVertexStorageBuffers(Handle, (uint)slotIndex, &handle, 1);
     }
 
     public void BindFragmentSampler(
-        GpuTexture? texture,
-        GpuSampler? sampler,
+        GpuTexture texture,
+        GpuSampler sampler,
         int slotIndex = 0)
     {
-        ArgumentNullException.ThrowIfNull(texture);
-        ArgumentNullException.ThrowIfNull(sampler);
-
-        if ((texture.Usages & GpuTextureUsages.Sampler) == 0)
+        if (Checks.IsEnabled && (texture.Usages & GpuTextureUsages.Sampler) == 0)
         {
-            throw new ArgumentException("Texture usage flags are not TextureUsages.Sampler.");
+            Checks.Fail($"GpuRenderPass.BindFragmentSampler takes a texture made with GpuTextureUsages.Sampler, and {texture.AssetName ?? "this one"} has {texture.Usages}.");
+            return;
         }
 
         var samplerBinding = default(SDL_GPUTextureSamplerBinding);
@@ -113,12 +106,12 @@ public sealed unsafe class GpuRenderPass : Poolable<GpuRenderPass>
         SDL_SetGPUStencilReference(Handle, value);
     }
 
-    public void BindFragmentStorageTexture(GpuTexture? texture, int slotIndex = 0)
+    public void BindFragmentStorageTexture(GpuTexture texture, int slotIndex = 0)
     {
-        ArgumentNullException.ThrowIfNull(texture);
-        if ((texture.Usages & GpuTextureUsages.GraphicsStorageRead) == 0)
+        if (Checks.IsEnabled && (texture.Usages & GpuTextureUsages.GraphicsStorageRead) == 0)
         {
-            throw new ArgumentException("The texture wasn't created with GpuTextureUsages.GraphicsStorageRead.", nameof(texture));
+            Checks.Fail($"GpuRenderPass.BindFragmentStorageTexture takes a texture made with GpuTextureUsages.GraphicsStorageRead, and {texture.AssetName ?? "this one"} has {texture.Usages}.");
+            return;
         }
 
         var handle = texture.HandleTyped;
@@ -131,7 +124,11 @@ public sealed unsafe class GpuRenderPass : Poolable<GpuRenderPass>
         int firstVertexIndex,
         int firstInstanceId)
     {
-        CheckBeforeDrawing();
+        if (!CheckBeforeDrawing(nameof(DrawPrimitives)))
+        {
+            return;
+        }
+
         SDL_DrawGPUPrimitives(
             Handle,
             (uint)vertexCount,
@@ -147,7 +144,11 @@ public sealed unsafe class GpuRenderPass : Poolable<GpuRenderPass>
         int vertexOffset,
         int firstInstanceId)
     {
-        CheckBeforeDrawing();
+        if (!CheckBeforeDrawing(nameof(DrawPrimitivesIndexed)))
+        {
+            return;
+        }
+
         SDL_DrawGPUIndexedPrimitives(
             Handle,
             (uint)indexCount,
@@ -158,12 +159,15 @@ public sealed unsafe class GpuRenderPass : Poolable<GpuRenderPass>
     }
 
     public void DrawPrimitivesIndirect(
-        GpuDataBuffer? buffer,
+        GpuDataBuffer buffer,
         int offset = 0,
         int drawCount = 1)
     {
-        ArgumentNullException.ThrowIfNull(buffer);
-        CheckBeforeDrawing();
+        if (!CheckBeforeDrawing(nameof(DrawPrimitivesIndirect)))
+        {
+            return;
+        }
+
         SDL_DrawGPUPrimitivesIndirect(
             Handle,
             buffer.HandleTyped,
@@ -172,12 +176,15 @@ public sealed unsafe class GpuRenderPass : Poolable<GpuRenderPass>
     }
 
     public void DrawPrimitivesIndexedIndirect(
-        GpuDataBuffer? buffer,
+        GpuDataBuffer buffer,
         int offset = 0,
         int drawCount = 1)
     {
-        ArgumentNullException.ThrowIfNull(buffer);
-        CheckBeforeDrawing();
+        if (!CheckBeforeDrawing(nameof(DrawPrimitivesIndexedIndirect)))
+        {
+            return;
+        }
+
         SDL_DrawGPUIndexedPrimitivesIndirect(
             Handle,
             buffer.HandleTyped,
@@ -197,13 +204,19 @@ public sealed unsafe class GpuRenderPass : Poolable<GpuRenderPass>
         _pipeline = null;
     }
 
-    private void CheckBeforeDrawing()
+    private bool CheckBeforeDrawing(string function)
     {
         if (_pipeline == null)
         {
-            throw new InvalidOperationException("A graphics pipeline must be bound before drawing primitives.");
+            if (Checks.IsEnabled)
+            {
+                Checks.Fail($"GpuRenderPass.{function} draws with the graphics pipeline that BindPipeline bound, and none is bound.");
+            }
+
+            return false;
         }
 
         Device.CheckUniformSizes(_pipeline, CommandBuffer.VertexUniformSizes, CommandBuffer.FragmentUniformSizes);
+        return true;
     }
 }

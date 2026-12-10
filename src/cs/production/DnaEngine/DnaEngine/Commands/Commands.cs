@@ -45,7 +45,6 @@ public sealed class Commands
 
     public void Add(Command command)
     {
-        ArgumentNullException.ThrowIfNull(command);
         if (command.IsDeveloper && !IsEnabledDeveloperCommands)
         {
             return;
@@ -53,7 +52,12 @@ public sealed class Commands
 
         if (!_commandsByName.TryAdd(command.Name, command))
         {
-            throw new InvalidOperationException($"There's a command named '{command.Name}' already.");
+            if (Checks.IsEnabled)
+            {
+                Checks.Fail($"Commands.Add adds a command with a name of its own, and there's a command named '{command.Name}' already.");
+            }
+
+            return;
         }
 
         command.Owner = _owner;
@@ -63,7 +67,6 @@ public sealed class Commands
 
     public void Add(ICommandProvider provider)
     {
-        ArgumentNullException.ThrowIfNull(provider);
         var previousOwner = _owner;
         _owner = provider;
         try
@@ -78,7 +81,6 @@ public sealed class Commands
 
     public bool Remove(Command command)
     {
-        ArgumentNullException.ThrowIfNull(command);
         if (!_commandsByName.TryGetValue(command.Name, out var added) || added != command)
         {
             return false;
@@ -92,7 +94,6 @@ public sealed class Commands
 
     public void Remove(ICommandProvider provider)
     {
-        ArgumentNullException.ThrowIfNull(provider);
         for (var i = _commands.Count - 1; i >= 0; i--)
         {
             if (_commands[i].Owner == provider)
@@ -130,7 +131,6 @@ public sealed class Commands
         ReadOnlySpan<string> arguments,
         out string output)
     {
-        ArgumentNullException.ThrowIfNull(name);
         if (!TryGet(name, out var command))
         {
             output = $"There's no command named '{name}'. Type help to see them.";

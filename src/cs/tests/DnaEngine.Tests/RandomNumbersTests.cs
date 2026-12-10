@@ -52,8 +52,6 @@ public sealed class RandomNumbersTests
 
         Assert.Equal(0, random.Next(0));
         Assert.Equal(5, random.Next(5, 5));
-        Assert.Throws<ArgumentOutOfRangeException>(() => random.Next(-1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => random.Next(2, 1));
     }
 
     [Fact]

@@ -166,6 +166,11 @@ internal sealed class Bloom(Game game) : GpuExample(game)
         GpuTexture source,
         GpuRenderTargetLoadOperation loadOperation = GpuRenderTargetLoadOperation.DontCare)
     {
+        if (_sampler == null || _smallerTextures[0] is not { } smallestTexture)
+        {
+            return;
+        }
+
         var renderPass = commandBuffer.BeginRenderPass(null, new GpuRenderTargetInfoColor
         {
             Texture = destination,
@@ -176,7 +181,7 @@ internal sealed class Bloom(Game game) : GpuExample(game)
         renderPass.BindFragmentSampler(source, _sampler);
         if (pipeline == _mixPipeline)
         {
-            renderPass.BindFragmentSampler(_smallerTextures[0], _sampler, 1);
+            renderPass.BindFragmentSampler(smallestTexture, _sampler, 1);
         }
 
         renderPass.DrawPrimitives(3, 1, 0, 0);

@@ -70,6 +70,11 @@ internal sealed class DrawIndirect(Game game) : GpuExample(game)
 
     public override void OnDraw()
     {
+        if (_pipeline == null || _vertexBuffer == null || _indexBuffer == null || _drawBuffer == null)
+        {
+            return;
+        }
+
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {

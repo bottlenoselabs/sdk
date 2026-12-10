@@ -44,8 +44,12 @@ public sealed class LogHistory
             lock (_lock)
             {
                 var count = (int)Math.Min(_addedCount, Capacity);
-                ArgumentOutOfRangeException.ThrowIfNegative(index);
-                ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, count);
+                if (Checks.IsEnabled && (index < 0 || index >= count))
+                {
+                    Checks.Fail($"LogHistory gives an entry from 0 to {count - 1}, not {index}.");
+                    return default;
+                }
+
                 return _entries[(int)((_addedCount - count + index) % Capacity)];
             }
         }
@@ -71,8 +75,6 @@ public sealed class LogHistory
         string category,
         string message)
     {
-        ArgumentNullException.ThrowIfNull(category);
-        ArgumentNullException.ThrowIfNull(message);
         var time = Stopwatch.GetElapsedTime(_startTimestamp);
         lock (_lock)
         {

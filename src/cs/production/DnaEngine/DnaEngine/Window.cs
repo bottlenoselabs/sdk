@@ -146,8 +146,12 @@ public sealed unsafe class Window : NativeHandleTyped<SDL_Window>
 
     public bool TrySetSize(int width, int height)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        if (Checks.IsEnabled && (width <= 0 || height <= 0))
+        {
+            Checks.Fail($"Window.TrySetSize sets a size of at least 1 by 1, not {width} by {height}.");
+            return false;
+        }
+
         if (!SDL_SetWindowSize(HandleTyped, width, height))
         {
             Error.NativeFunctionFailed(nameof(SDL_SetWindowSize));
@@ -292,7 +296,7 @@ public sealed unsafe class Window : NativeHandleTyped<SDL_Window>
         var windowId = (int)SDL_GetWindowID(HandleTyped).Data;
         if (windowId == 0)
         {
-            Error.NativeFunctionFailed(nameof(SDL_GetWindowID), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_GetWindowID));
         }
 
         Application.WindowsById.Remove(windowId);
@@ -334,7 +338,7 @@ public sealed unsafe class Window : NativeHandleTyped<SDL_Window>
         var isSuccess = SDL_GetWindowSize(HandleTyped, &w, &h);
         if (!isSuccess)
         {
-            Error.NativeFunctionFailed(nameof(SDL_GetWindowSize), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_GetWindowSize));
         }
 
         return new Size { Width = w, Height = h };
@@ -347,7 +351,7 @@ public sealed unsafe class Window : NativeHandleTyped<SDL_Window>
         var isSuccess = SDL_GetWindowSizeInPixels(HandleTyped, &w, &h);
         if (!isSuccess)
         {
-            Error.NativeFunctionFailed(nameof(SDL_GetWindowSizeInPixels), isExceptionThrown: true);
+            Error.NativeFunctionFailed(nameof(SDL_GetWindowSizeInPixels));
         }
 
         return new Size { Width = w, Height = h };

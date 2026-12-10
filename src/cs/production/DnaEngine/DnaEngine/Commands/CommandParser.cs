@@ -14,7 +14,6 @@ public static class CommandParser
         string type)
         where T : ISpanParsable<T>
     {
-        ArgumentNullException.ThrowIfNull(text);
         if (!T.TryParse(text, CultureInfo.InvariantCulture, out var value))
         {
             throw new ArgumentException($"{name} can't be '{text}': it's of type {type}.");
@@ -31,7 +30,6 @@ public static class CommandParser
         double maximum = double.NaN)
         where T : INumberBase<T>
     {
-        ArgumentNullException.ThrowIfNull(text);
         if (!T.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
         {
             throw new ArgumentException($"{name} can't be '{text}': it's of type {type}.");
@@ -65,7 +63,6 @@ public static class CommandParser
 
     public static bool ParseBoolean(string text, string name)
     {
-        ArgumentNullException.ThrowIfNull(text);
         if (IsAny(text, "true", "on", "yes", "1"))
         {
             return true;
@@ -82,7 +79,6 @@ public static class CommandParser
     public static TEnum ParseEnum<TEnum>(string text, string name)
         where TEnum : struct, Enum
     {
-        ArgumentNullException.ThrowIfNull(text);
         var trimmed = text.AsSpan().Trim();
         var isNumber = !trimmed.IsEmpty && (char.IsAsciiDigit(trimmed[0]) || trimmed[0] is '-' or '+');
         if (!isNumber && Enum.TryParse<TEnum>(text, ignoreCase: true, out var value))

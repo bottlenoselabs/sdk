@@ -85,6 +85,11 @@ internal sealed class BasicStencil(Game game) : GpuExample(game)
 
     public override void OnDraw()
     {
+        if (_vertexBuffer == null || _maskPipeline == null || _maskedPipeline == null)
+        {
+            return;
+        }
+
         var commandBuffer = Device.GetCommandBuffer();
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {

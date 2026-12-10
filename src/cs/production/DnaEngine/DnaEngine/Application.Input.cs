@@ -16,9 +16,10 @@ public abstract unsafe partial class Application
         get => _cursor is { IsDisposed: false } ? _cursor : null;
         set
         {
-            if (value != null)
+            if (Checks.IsEnabled && value is { IsDisposed: true })
             {
-                ObjectDisposedException.ThrowIf(value.IsDisposed, value);
+                Checks.Fail("Application.Cursor can't be a cursor that was disposed.");
+                return;
             }
 
             if (!SDL_SetCursor(value == null ? SDL_GetDefaultCursor() : value.HandleTyped))
