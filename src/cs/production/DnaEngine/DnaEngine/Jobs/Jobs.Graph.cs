@@ -11,6 +11,8 @@ public sealed partial class Jobs
 
     private JobStore?[] _stores = new JobStore?[16];
 
+    private object?[] _results = new object?[8];
+
     private JobSlot?[] _slots = new JobSlot?[64];
     private int _slotCount = 1;
     private int[] _freeSlots = new int[64];
@@ -104,6 +106,23 @@ public sealed partial class Jobs
         return (TStore)(_stores[index] ??= new TStore());
     }
 
+    private JobResults<TResult> GetResults<TResult>()
+    {
+        var index = JobResultsIndex<TResult>.Value;
+        if (index >= _results.Length)
+        {
+            Array.Resize(ref _results, Math.Max(_results.Length * 2, index + 1));
+        }
+
+        return (JobResults<TResult>)(_results[index] ??= new JobResults<TResult>());
+    }
+
+    private JobResults<TResult>? FindResults<TResult>()
+    {
+        var index = JobResultsIndex<TResult>.Value;
+        return index < _results.Length ? (JobResults<TResult>?)_results[index] : null;
+    }
+
     private JobSlot RentSlot(JobKind kind, JobPoolKind pool)
     {
         JobSlot slot;
@@ -120,7 +139,7 @@ public sealed partial class Jobs
                 Volatile.Write(ref _slots, slots);
             }
 
-            slot = new JobSlot(_slotCount);
+            slot = new JobSlot(this, _slotCount);
             _slots[_slotCount++] = slot;
         }
 
@@ -130,6 +149,7 @@ public sealed partial class Jobs
         slot.IsObserved = false;
         slot.Store = null;
         slot.StoreIndex = 0;
+        slot.ResultIndex = 0;
         slot.Count = 0;
         slot.BatchSize = 0;
         slot.BatchCount = 0;

@@ -45,7 +45,14 @@ internal static class CookedTextureCheck
     {
         using var stream = new MemoryStream();
         file.Write(stream);
-        if (!device.TryCreateTexture(name, stream.ToArray(), out var texture))
+        var cooked = Assets.ReadCookedTexture(stream.ToArray(), device.SupportedTextureFormats, out var error);
+        if (cooked == null)
+        {
+            wrong.Add($"{name}: it wasn't read: {error}");
+            return;
+        }
+
+        if (!device.TryCreateTexture(name, cooked, out var texture))
         {
             wrong.Add($"{name}: it wasn't created");
             return;
@@ -53,6 +60,14 @@ internal static class CookedTextureCheck
 
         using (texture)
         {
+            var uploadJob = device.UploadJob().AddTexture(texture, cooked).Schedule();
+            uploadJob.Wait();
+            if (uploadJob.Error != null)
+            {
+                wrong.Add($"{name}: it wasn't uploaded: {uploadJob.Error}");
+                return;
+            }
+
             var format = TextureDecoder.GetDecompressedFormat(file.Format);
             var channelCount = TextureFile.GetLevelLength(format, 1, 1);
             var tolerance = file.Format is TextureFileFormat.Bc4 or TextureFileFormat.Bc5 && !device.IsDecompressingTextures ? 2 : 0;
@@ -82,7 +97,7 @@ internal static class CookedTextureCheck
         }
     }
 
-    private static byte[] Download(
+    public static byte[] Download(
         GpuDevice device,
         GpuTexture texture,
         int level,

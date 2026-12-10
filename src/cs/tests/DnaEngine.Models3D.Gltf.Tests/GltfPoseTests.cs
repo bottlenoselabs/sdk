@@ -138,7 +138,7 @@ public sealed class GltfPoseTests
     [Fact]
     public void MorphTargetsChangeTheShape()
     {
-        var model = GltfReader.Read(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Models", "Jelly.glb")));
+        var model = TestModels.Read("Jelly.glb");
         Assert.Empty(model.Ignored);
         var pose = new GltfPose(model);
         AssertJelly(0, 0.25f);
@@ -192,7 +192,7 @@ public sealed class GltfPoseTests
 
     private static GltfModel ReadWorm()
     {
-        return GltfReader.Read(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Models", "Worm.glb")));
+        return TestModels.Read("Worm.glb");
     }
 
     private static GltfChannel CreateChannel(

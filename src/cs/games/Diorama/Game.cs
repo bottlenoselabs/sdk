@@ -41,6 +41,9 @@ internal sealed partial class Game(
     private GpuGraphicsPipeline? _blendPipeline;
     private GpuTexture? _depthTexture;
     private GpuModel? _model;
+    private LoadJob<GpuModel> _loadModelJob;
+    private string? _loadModelPath;
+    private long _loadModelStart;
     private GpuModelPose? _pose;
     private ModelInfo? _modelInfo;
     private string? _animationName;
@@ -68,6 +71,9 @@ internal sealed partial class Game(
 
     [DeveloperCommand("How much of the GPU's memory is used, in MB", Name = "vram")]
     private float UsedGpuMemory => _memory.Gpu.Span[_memory.LastIndex];
+
+    [DeveloperCommand("Whether the model that was chosen is loading, failed to load, or loaded", Name = "loading")]
+    private string LoadingState => _tools.IsLoadingModel || _tools.ChosenModelPath != null ? "loading" : _tools.HasLoadFailed ? "failed" : "loaded";
 
     protected override void OnStart()
     {
@@ -222,10 +228,14 @@ internal sealed partial class Game(
     {
         _tools.ChosenModelPath = ModelFileDialog.TakeChosenPath() ?? _tools.ChosenModelPath;
 
-        if (_tools.ChosenModelPath is { } path)
+        if (_loadModelJob.IsDone)
+        {
+            TakeLoadedModel();
+        }
+        else if (!_loadModelJob.IsValid && _tools.ChosenModelPath is { } path)
         {
             _tools.ChosenModelPath = null;
-            _tools.HasLoadFailed = !TryLoadModel(path);
+            LoadModelAsJob(path);
         }
 
         _memory.Update(deltaTime);
@@ -323,12 +333,41 @@ internal sealed partial class Game(
     {
         path = GetModelPath(path);
         var start = Stopwatch.GetTimestamp();
-        if (!_device!.TryLoadModel(path, out var model))
+        var model = _device!.LoadModel(path, out _);
+        if (model == null)
         {
             return false;
         }
 
-        var loadTime = Stopwatch.GetElapsedTime(start);
+        ShowModel(model, path, Stopwatch.GetElapsedTime(start));
+        return true;
+    }
+
+    private void LoadModelAsJob(string path)
+    {
+        _loadModelPath = GetModelPath(path);
+        _loadModelStart = Stopwatch.GetTimestamp();
+        _loadModelJob = _device!.LoadModelAsJob(_loadModelPath);
+        _tools.IsLoadingModel = true;
+    }
+
+    private void TakeLoadedModel()
+    {
+        var model = _loadModelJob.TakeResult(out _);
+        _loadModelJob = default;
+        _tools.IsLoadingModel = false;
+        _tools.HasLoadFailed = model == null;
+        if (model != null)
+        {
+            ShowModel(model, _loadModelPath!, Stopwatch.GetElapsedTime(_loadModelStart));
+        }
+    }
+
+    private void ShowModel(
+        GpuModel model,
+        string path,
+        TimeSpan loadTime)
+    {
         _pose?.Dispose();
         _model?.Dispose();
         _model = model;
@@ -344,7 +383,6 @@ internal sealed partial class Game(
         CollectGarbage();
         _tools.ResetModel();
         _frameTimes.Reset();
-        return true;
     }
 
     private void CollectGarbage()

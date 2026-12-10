@@ -146,6 +146,7 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
             _logger, () => new GpuComputePass(this), "GpuComputePass", isEnabledTrackLeaks: isEnabledPoolLeakTracking);
 
         SupportedShaderFormats = (GpuShaderFormats)(uint)SDL_GetGPUShaderFormats(HandleTyped);
+        Uploads = new GpuUploads(this, logger, options.UploadBytesPerFrame);
 
         if (SDL_GPUTextureSupportsFormat(
                 HandleTyped,
@@ -597,6 +598,7 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
 
     protected override void Dispose(bool isDisposing)
     {
+        Uploads.Dispose();
         PoolRenderPass.Dispose();
         PoolComputePass.Dispose();
         _poolCommandBuffer.Dispose();

@@ -30,8 +30,8 @@ public sealed class ModelMeshesTests
         Assert.NotNull(optimized);
         Assert.Empty(warnings);
         CheckJson(file, optimized);
-        var before = GltfReader.Read(file);
-        var after = GltfReader.Read(optimized);
+        var before = ReadModel(file);
+        var after = ReadModel(optimized);
         Assert.Empty(after.Ignored);
         var corners = MatchTriangles(before, after);
         ComparePoses(before, after, corners);
@@ -58,8 +58,8 @@ public sealed class ModelMeshesTests
         CheckJson(glb, optimized);
 
         Assert.True(optimized.Length < glb.Length * 2 / 5, $"{glb.Length} bytes are {optimized.Length}");
-        var model = GltfReader.Read(optimized);
-        MatchTriangles(GltfReader.Read(glb), model);
+        var model = ReadModel(optimized);
+        MatchTriangles(ReadModel(glb), model);
         var part = Assert.Single(model.Parts);
         CheckLevelsOfDetail(model, part);
 
@@ -137,8 +137,8 @@ public sealed class ModelMeshesTests
         Assert.Equal(6, root["accessors"]!.AsArray().Count);
         Assert.Null(root["accessors"]![4]!["sparse"]);
         Assert.DoesNotContain(ModelMeshes.LevelsOfDetailExtension, GetStrings(root, "extensionsUsed"));
-        var before = GltfReader.Read(glb);
-        var after = GltfReader.Read(optimized);
+        var before = ReadModel(glb);
+        var after = ReadModel(optimized);
         Assert.Equal(2, after.Morphs.Length);
         Assert.Equal(before.Morphs.SelectMany(morph => morph.Targets.Single()), after.Morphs.SelectMany(morph => morph.Targets.Single()));
         ComparePoses(before, after, MatchTriangles(before, after));
@@ -541,4 +541,10 @@ public sealed class ModelMeshesTests
         Vector3[] Positions,
         Vector2[] TextureCoordinates,
         uint[] Indices);
+
+    private static GltfModel ReadModel(byte[] file)
+    {
+        Assert.True(GltfReader.TryRead(file, out var model, out var error), error);
+        return model;
+    }
 }

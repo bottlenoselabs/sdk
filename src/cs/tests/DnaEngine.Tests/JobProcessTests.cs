@@ -61,7 +61,9 @@ public sealed partial class JobProcessTests
                 var moving = jobs.ScheduleForEach(new CountJob { Counts = positions }, positions.Length, 100);
                 var loading = jobs.Background.Schedule(new CopyJob { From = positions, To = model });
                 _ = jobs.MainThread.Schedule(new CopyJob { From = model, To = uploaded });
-                jobs.Wait(jobs.Combine(moving, loading));
+                var summing = jobs.Background.Schedule<SumJob, int>(new SumJob { Numbers = positions });
+                jobs.Combine(moving, loading, summing).Wait();
+                _ = summing.TakeResult();
             }
         });
 
@@ -97,6 +99,22 @@ public sealed partial class JobProcessTests
         public void Execute(int index)
         {
             Counts[index]++;
+        }
+    }
+
+    private partial struct SumJob : IJob<int>
+    {
+        public ReadOnlyJobData<int> Numbers;
+
+        public int Execute()
+        {
+            var sum = 0;
+            foreach (var number in Numbers.AsSpan())
+            {
+                sum += number;
+            }
+
+            return sum;
         }
     }
 

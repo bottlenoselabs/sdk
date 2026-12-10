@@ -47,6 +47,12 @@ public sealed partial class Jobs : IDisposable
         return Schedule(job, after, JobPoolKind.Workers);
     }
 
+    public JobHandle<TResult> Schedule<TJob, TResult>(in TJob job, JobHandle after = default)
+        where TJob : struct, IJob<TResult>
+    {
+        return Schedule<TJob, TResult>(job, after, JobPoolKind.Workers);
+    }
+
     public JobHandle ScheduleForEach<TJob>(
         in TJob job,
         int count,
@@ -59,7 +65,7 @@ public sealed partial class Jobs : IDisposable
 
     public JobHandle Combine(params ReadOnlySpan<JobHandle> handles)
     {
-        if (!CheckSchedule(nameof(Combine)))
+        if (!CheckSchedule("Jobs.Combine"))
         {
             return default;
         }
@@ -73,36 +79,9 @@ public sealed partial class Jobs : IDisposable
         return Submit(slot, default);
     }
 
-    public bool IsDone(JobHandle handle)
-    {
-        if (!CheckMainThread(nameof(IsDone)))
-        {
-            return false;
-        }
-
-        var slot = Find(handle);
-        return slot == null || slot.IsObserved;
-    }
-
-    public void Wait(JobHandle handle)
-    {
-        if (!CheckMainThread(nameof(Wait)) || _isDisposed)
-        {
-            return;
-        }
-
-        var slot = Find(handle);
-        if (slot != null && !slot.IsObserved && WaitUntilFinished(slot))
-        {
-            Observe(slot, isRecorded: false);
-        }
-
-        ReportFailure();
-    }
-
     public void WaitAll()
     {
-        if (!CheckMainThread(nameof(WaitAll)) || _isDisposed)
+        if (!CheckMainThread("Jobs.WaitAll") || _isDisposed)
         {
             return;
         }
@@ -152,13 +131,61 @@ public sealed partial class Jobs : IDisposable
         StopThreads();
     }
 
+    internal bool IsDone(JobHandle handle)
+    {
+        if (!CheckMainThread("JobHandle.IsDone"))
+        {
+            return false;
+        }
+
+        var slot = Find(handle);
+        return slot == null || slot.IsObserved;
+    }
+
+    internal void Wait(JobHandle handle)
+    {
+        if (!CheckMainThread("JobHandle.Wait") || _isDisposed)
+        {
+            return;
+        }
+
+        var slot = Find(handle);
+        if (slot != null && !slot.IsObserved && WaitUntilFinished(slot))
+        {
+            Observe(slot, isRecorded: false);
+        }
+
+        ReportFailure();
+    }
+
+    internal TResult TakeResult<TResult>(JobHandle<TResult> handle)
+    {
+        if (!CheckMainThread("JobHandle.TakeResult"))
+        {
+            return default!;
+        }
+
+        Wait(handle.Job);
+        if (FindResults<TResult>() is { } results && results.TryTake(handle.ResultIndex, handle.ResultVersion, out var result))
+        {
+            return result;
+        }
+
+        if (Checks.IsEnabled)
+        {
+            Checks.Fail(_logger, "JobHandle.TakeResult takes a job's result once, and this one was taken already. Set the handle to default after taking its result.");
+        }
+
+        return default!;
+    }
+
     internal JobHandle Schedule<TJob>(
         in TJob job,
         JobHandle after,
         JobPoolKind pool)
         where TJob : struct, IJob
     {
-        if (!CheckSchedule(nameof(Schedule)))
+        if (!CheckSchedule("Jobs.Schedule"))
         {
             return default;
         }
@@ -170,6 +197,28 @@ public sealed partial class Jobs : IDisposable
         return Submit(slot, after);
     }
 
+    internal JobHandle<TResult> Schedule<TJob, TResult>(
+        in TJob job,
+        JobHandle after,
+        JobPoolKind pool)
+        where TJob : struct, IJob<TResult>
+    {
+        if (!CheckSchedule("Jobs.Schedule"))
+        {
+            return default;
+        }
+
+        var results = GetResults<TResult>();
+        var store = GetStore<JobResultStore<TJob, TResult>>();
+        store.Results ??= results;
+        var slot = RentSlot(JobKind.Job, pool);
+        slot.Store = store;
+        slot.StoreIndex = store.Add(job);
+        slot.ResultIndex = results.Add(out var resultVersion);
+        var resultIndex = slot.ResultIndex;
+        return new JobHandle<TResult>(Submit(slot, after), resultIndex, resultVersion);
+    }
+
     internal JobHandle ScheduleForEach<TJob>(
         in TJob job,
         int count,
@@ -178,7 +227,7 @@ public sealed partial class Jobs : IDisposable
         JobPoolKind pool)
         where TJob : struct, IJobForEach
     {
-        if (!CheckSchedule(nameof(ScheduleForEach)))
+        if (!CheckSchedule("Jobs.ScheduleForEach"))
         {
             return default;
         }

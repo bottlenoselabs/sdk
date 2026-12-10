@@ -226,7 +226,8 @@ internal sealed class ModelsPanel : IDisposable
     {
         Unload();
         _path = path;
-        if (_device.TryLoadModel(path, out _model))
+        _model = _device.LoadModel(path, out _);
+        if (_model != null)
         {
             _pose = _model.CreatePose();
             _animationName = _model.Animations.Length > 0 ? _model.Animations[0].Name : NoAnimation;

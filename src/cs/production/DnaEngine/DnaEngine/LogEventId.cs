@@ -27,6 +27,7 @@ internal static class LogEventId
     public const int TextureReloaded = 28;
     public const int TextureReloadFailed = 29;
     public const int TextureDecompressed = 30;
+    public const int GpuUploadFailed = 31;
 
     public const int PoolDisposed = 10;
     public const int PoolObjectCreated = 11;

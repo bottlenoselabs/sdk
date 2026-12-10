@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Buffers.Binary;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
@@ -52,6 +53,7 @@ internal sealed class GltfReader
     private Matrix4x4[] _matrices = [];
     private Vector3 _min = new(float.PositiveInfinity);
     private Vector3 _max = new(float.NegativeInfinity);
+    private string? _error;
 
     private GltfReader(JsonElement root, ReadOnlyMemory<byte> binary)
     {
@@ -59,42 +61,84 @@ internal sealed class GltfReader
         _binary = binary;
     }
 
-    public static GltfModel Read(ReadOnlyMemory<byte> file)
+    private bool HasFailed => _error != null;
+
+    public static bool TryRead(
+        ReadOnlyMemory<byte> file,
+        [NotNullWhen(true)] out GltfModel? model,
+        [NotNullWhen(false)] out string? error)
     {
+        model = null;
+        if (!TryReadChunks(file, out var json, out var binary, out error))
+        {
+            return false;
+        }
+
+        GltfReader? reader = null;
         try
         {
-            var (json, binary) = ReadChunks(file);
             using var document = JsonDocument.Parse(json);
-            return new GltfReader(document.RootElement, binary).Read();
+            reader = new GltfReader(document.RootElement, binary);
+            model = reader.Read();
         }
         catch (Exception exception) when (exception is JsonException or KeyNotFoundException or InvalidOperationException or FormatException
                                               or ArgumentException or IndexOutOfRangeException or OverflowException)
         {
-            throw new InvalidDataException($"The .glb file is damaged: {exception.Message}", exception);
+            model = null;
+            error = reader?._error ?? $"The .glb file is damaged: {exception.Message}";
+            return false;
         }
+
+        error = reader._error;
+        if (model == null || error != null)
+        {
+            model = null;
+            error ??= "The .glb file is damaged.";
+            return false;
+        }
+
+        return true;
     }
 
-    private static (ReadOnlyMemory<byte> Json, ReadOnlyMemory<byte> Binary) ReadChunks(ReadOnlyMemory<byte> file)
+    private static bool TryReadChunks(
+        ReadOnlyMemory<byte> file,
+        out ReadOnlyMemory<byte> json,
+        out ReadOnlyMemory<byte> binary,
+        [NotNullWhen(false)] out string? error)
     {
+        json = default;
+        binary = default;
         if (file.Length < 12 || ReadUInt32(file, 0) != Magic)
         {
-            throw new InvalidDataException("It isn't a .glb file.");
+            error = "It isn't a .glb file.";
+            return false;
         }
 
         var version = ReadUInt32(file, 4);
         if (version != 2)
         {
-            throw new InvalidDataException($"It's glTF {version}; only glTF 2 is supported.");
+            error = $"It's glTF {version}; only glTF 2 is supported.";
+            return false;
         }
 
-        ReadOnlyMemory<byte> json = default;
-        ReadOnlyMemory<byte> binary = default;
-        var length = checked((int)ReadUInt32(file, 8));
+        var length = ReadUInt32(file, 8);
+        if (length > file.Length)
+        {
+            error = "The .glb file is damaged: it's shorter than its header says.";
+            return false;
+        }
+
         for (var offset = 12; offset + 8 <= length;)
         {
-            var chunkLength = checked((int)ReadUInt32(file, offset));
+            var chunkLength = ReadUInt32(file, offset);
+            if (chunkLength > length - offset - 8)
+            {
+                error = "The .glb file is damaged: a chunk goes past its end.";
+                return false;
+            }
+
             var chunkType = ReadUInt32(file, offset + 4);
-            var chunk = file.Slice(offset + 8, chunkLength);
+            var chunk = file.Slice(offset + 8, (int)chunkLength);
             if (chunkType == ChunkJson)
             {
                 json = chunk;
@@ -104,10 +148,11 @@ internal sealed class GltfReader
                 binary = chunk;
             }
 
-            offset = checked(offset + 8 + chunkLength);
+            offset += 8 + (int)chunkLength;
         }
 
-        return (json, binary);
+        error = null;
+        return true;
     }
 
     private static uint ReadUInt32(ReadOnlyMemory<byte> file, int offset)
@@ -136,7 +181,7 @@ internal sealed class GltfReader
         return element.TryGetProperty("name", out var name) ? name.GetString()! : string.Empty;
     }
 
-    private static float[]? GetFloats(
+    private float[]? GetFloats(
         JsonElement element,
         string name,
         int count)
@@ -147,7 +192,7 @@ internal sealed class GltfReader
         }
 
         var result = value.EnumerateArray().Select(item => item.GetSingle()).ToArray();
-        return result.Length == count ? result : throw new InvalidDataException($"The .glb file is damaged: {name} has {result.Length} numbers.");
+        return result.Length == count ? result : Fail<float[]?>(null, $"The .glb file is damaged: {name} has {result.Length} numbers.");
     }
 
     private GltfNode ReadNode(JsonElement node, int parent)
@@ -192,14 +237,14 @@ internal sealed class GltfReader
         return new Matrix4x4(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11], m[12], m[13], m[14], m[15]);
     }
 
-    private GltfModel Read()
+    private GltfModel? Read()
     {
         var unsupported = _root.TryGetProperty("extensionsRequired", out var extensions)
             ? extensions.EnumerateArray().Select(extension => extension.ToString()).Where(extension => !SupportedRequiredExtensions.Contains(extension)).ToList()
             : [];
         if (unsupported.Count > 0)
         {
-            throw new InvalidDataException($"It needs glTF extensions that aren't supported: {string.Join(", ", unsupported)}.");
+            return Fail<GltfModel?>(null, $"It needs glTF extensions that aren't supported: {string.Join(", ", unsupported)}.");
         }
 
         foreach (var material in GetItems("materials"))
@@ -208,21 +253,34 @@ internal sealed class GltfReader
         }
 
         var nodes = GetItems("nodes");
-        ReadNodes(nodes);
+        if (HasFailed || !TryReadNodes(nodes))
+        {
+            return null;
+        }
+
         foreach (var node in GetNodesInScene(nodes))
         {
             if (nodes[node].TryGetProperty("mesh", out var mesh))
             {
                 ReadMesh(GetName(nodes[node]), mesh.GetInt32(), node, GetInt(nodes[node], "skin", -1));
+                if (HasFailed)
+                {
+                    return null;
+                }
             }
         }
 
         if (_parts.Count == 0)
         {
-            throw new InvalidDataException("It has no meshes.");
+            return Fail<GltfModel?>(null, "It has no meshes.");
         }
 
         var animations = GetItems("animations").Select(ReadAnimation).ToImmutableArray();
+        if (HasFailed)
+        {
+            return null;
+        }
+
         return new GltfModel(
             [.. _vertices],
             [.. _indices],
@@ -249,7 +307,7 @@ internal sealed class GltfReader
         return node.TryGetProperty("children", out var children) ? children.EnumerateArray().Select(child => child.GetInt32()) : [];
     }
 
-    private void ReadNodes(JsonElement[] nodes)
+    private bool TryReadNodes(JsonElement[] nodes)
     {
         var parents = new int[nodes.Length];
         Array.Fill(parents, -1);
@@ -257,7 +315,12 @@ internal sealed class GltfReader
         {
             foreach (var child in GetChildren(nodes[i]))
             {
-                parents[child] = parents[child] < 0 ? i : throw new InvalidDataException("The .glb file is damaged: a node has several parents.");
+                if (parents[child] >= 0)
+                {
+                    return Fail(false, "The .glb file is damaged: a node has several parents.");
+                }
+
+                parents[child] = i;
             }
         }
 
@@ -269,13 +332,14 @@ internal sealed class GltfReader
 
         if (order.Count != nodes.Length)
         {
-            throw new InvalidDataException("The .glb file is damaged: its nodes are in a loop.");
+            return Fail(false, "The .glb file is damaged: its nodes are in a loop.");
         }
 
         _nodes = [.. nodes.Select((node, i) => ReadNode(node, parents[i]))];
         _nodeOrder = [.. order];
         _matrices = new Matrix4x4[nodes.Length];
         GltfPose.GetMatrices(_nodes, _nodeOrder, [.. _nodes.Select(node => node.Rest)], _matrices);
+        return !HasFailed;
     }
 
     private IEnumerable<int> GetNodesInScene(JsonElement[] nodes)
@@ -324,7 +388,7 @@ internal sealed class GltfReader
                 "OPAQUE" => GpuModelAlphaMode.Opaque,
                 "MASK" => GpuModelAlphaMode.Mask,
                 "BLEND" => GpuModelAlphaMode.Blend,
-                _ => throw new InvalidDataException($"The .glb file is damaged: a material has the alpha mode {alphaMode}.")
+                _ => Fail(GpuModelAlphaMode.Opaque, $"The .glb file is damaged: a material has the alpha mode {alphaMode}.")
             },
             AlphaCutoff = GetFloat(material, "alphaCutoff", 0.5f),
             IsDoubleSided = material.TryGetProperty("doubleSided", out var isDoubleSided) && isDoubleSided.GetBoolean(),
@@ -411,7 +475,7 @@ internal sealed class GltfReader
         var image = _root.GetProperty("images")[index];
         if (!image.TryGetProperty("bufferView", out var view))
         {
-            throw new InvalidDataException("It has images in other files, which isn't supported.");
+            return Fail(0, "It has images in other files, which isn't supported.");
         }
 
         result = _images.Count;
@@ -434,6 +498,11 @@ internal sealed class GltfReader
             primitiveIndex++;
             var isSkinned = skin >= 0 && primitive.GetProperty("attributes").TryGetProperty("JOINTS_0", out _);
             var firstJoint = isSkinned ? GetFirstJointOfSkin(skin) : GetFirstJointOfNode(node);
+            if (firstJoint < 0)
+            {
+                return;
+            }
+
             var jointCount = isSkinned ? _root.GetProperty("skins")[skin].GetProperty("joints").GetArrayLength() : 0;
 
             var transform = _joints[firstJoint].InverseBind * _matrices[_joints[firstJoint].Node];
@@ -443,6 +512,11 @@ internal sealed class GltfReader
             if (!_ranges.TryGetValue(key, out var range))
             {
                 range = ReadPrimitive(primitive, isMirrored, jointCount);
+                if (range == null)
+                {
+                    return;
+                }
+
                 _ranges.Add(key, range);
             }
 
@@ -450,7 +524,8 @@ internal sealed class GltfReader
             GpuModelMorphOffset[]? morph = null;
             if (range.Targets.Length != _nodes[node].MorphWeights.Length)
             {
-                throw new InvalidDataException("The .glb file is damaged: the parts of a mesh have different morph targets.");
+                Fail("The .glb file is damaged: the parts of a mesh have different morph targets.");
+                return;
             }
 
             if (range.Targets.Length > 0)
@@ -549,9 +624,10 @@ internal sealed class GltfReader
         if (nodes.Length is 0 or > ushort.MaxValue ||
             nodes.Any(node => node < 0 || node >= _nodes.Length) ||
             size != 16 ||
-            (matrices != null && matrices.Length / size < nodes.Length))
+            (matrices != null && matrices.Length / size < nodes.Length) ||
+            HasFailed)
         {
-            throw new InvalidDataException("The .glb file is damaged: the bones of a skeleton don't fit together.");
+            return Fail(-1, "The .glb file is damaged: the bones of a skeleton don't fit together.");
         }
 
         first = _joints.Count;
@@ -600,10 +676,14 @@ internal sealed class GltfReader
             "LINEAR" => GltfInterpolation.Linear,
             "STEP" => GltfInterpolation.Step,
             "CUBICSPLINE" => GltfInterpolation.CubicSpline,
-            _ => throw new InvalidDataException($"It has an animation with an interpolation that isn't supported: {interpolation}.")
+            _ => Fail(GltfInterpolation.Linear, $"It has an animation with an interpolation that isn't supported: {interpolation}.")
         };
         var times = ReadAccessor(sampler.GetProperty("input").GetInt32(), out var timeSize);
         var numbers = ReadAccessor(sampler.GetProperty("output").GetInt32(), out var size);
+        if (HasFailed)
+        {
+            return [];
+        }
         var valueCount = times.Length * (kind == GltfInterpolation.CubicSpline ? 3 : 1);
         var targetCount = property == GltfProperty.MorphWeight && node >= 0 && node < _nodes.Length ? _nodes[node].MorphWeights.Length : 1;
         if (node < 0 || node >= _nodes.Length ||
@@ -613,7 +693,7 @@ internal sealed class GltfReader
             times.Any(time => !float.IsFinite(time) || time < 0) ||
             !times.SequenceEqual(times.Order()))
         {
-            throw new InvalidDataException("The .glb file is damaged: the keyframes of an animation don't fit together.");
+            return Fail(new List<GltfChannel>(), "The .glb file is damaged: the keyframes of an animation don't fit together.");
         }
 
         if (property == GltfProperty.MorphWeight)
@@ -636,7 +716,7 @@ internal sealed class GltfReader
         return [new GltfChannel(node, property, kind, times, values)];
     }
 
-    private MeshRange ReadPrimitive(
+    private MeshRange? ReadPrimitive(
         JsonElement primitive,
         bool isMirrored,
         int jointCount)
@@ -644,7 +724,7 @@ internal sealed class GltfReader
         var mode = GetInt(primitive, "mode", ModeTriangles);
         if (mode != ModeTriangles)
         {
-            throw new InvalidDataException($"It has a mesh that isn't made of triangles (glTF mode {mode}).");
+            return Fail<MeshRange?>(null, $"It has a mesh that isn't made of triangles (glTF mode {mode}).");
         }
 
         var attributes = primitive.GetProperty("attributes");
@@ -653,12 +733,17 @@ internal sealed class GltfReader
         var texCoords = ReadAttribute(attributes, "TEXCOORD_0", out var texCoordSize);
         var colors = ReadAttribute(attributes, "COLOR_0", out var colorSize);
         var count = positions.Length / positionSize;
+        if (HasFailed)
+        {
+            return null;
+        }
+
         if (positionSize != 3 ||
             (normals != null && (normalSize != 3 || normals.Length / normalSize != count)) ||
             (texCoords != null && (texCoordSize != 2 || texCoords.Length / texCoordSize != count)) ||
             (colors != null && (colorSize is not (3 or 4) || colors.Length / colorSize != count)))
         {
-            throw new InvalidDataException("The .glb file is damaged: the vertices of a mesh don't fit together.");
+            return Fail<MeshRange?>(null, "The .glb file is damaged: the vertices of a mesh don't fit together.");
         }
 
         var vertices = new GpuModelVertex[count];
@@ -673,16 +758,25 @@ internal sealed class GltfReader
         }
 
         ReadJoints(attributes, jointCount, vertices);
-        var targets = ReadTargets(primitive, count);
-        var indices = primitive.TryGetProperty("indices", out var accessor)
+        var targets = HasFailed ? [] : ReadTargets(primitive, count);
+        var indices = HasFailed ? [] : primitive.TryGetProperty("indices", out var accessor)
             ? ReadIndices(accessor.GetInt32(), count)
             : GetOwnIndices(count);
+        if (HasFailed)
+        {
+            return null;
+        }
+
         if (indices.Length % 3 != 0)
         {
-            throw new InvalidDataException($"The .glb file is damaged: a mesh of triangles has {indices.Length} indices.");
+            return Fail<MeshRange?>(null, $"The .glb file is damaged: a mesh of triangles has {indices.Length} indices.");
         }
 
         var levels = normals == null ? [] : ReadLevelsOfDetail(primitive, count);
+        if (HasFailed)
+        {
+            return null;
+        }
         if (normals == null)
         {
             vertices = [.. indices.Select(index => vertices[index])];
@@ -749,9 +843,9 @@ internal sealed class GltfReader
         {
             var indices = ReadIndices(level.GetProperty("indices").GetInt32(), vertexCount);
             var error = GetFloat(level, "error", float.NaN);
-            if (indices.Length % 3 != 0 || !(error >= 0) || !float.IsFinite(error))
+            if (HasFailed || indices.Length % 3 != 0 || !(error >= 0) || !float.IsFinite(error))
             {
-                throw new InvalidDataException("The .glb file is damaged: a level of detail of a mesh.");
+                return Fail(result, "The .glb file is damaged: a level of detail of a mesh.");
             }
 
             result.Add((indices, error));
@@ -797,6 +891,11 @@ internal sealed class GltfReader
 
             var positions = ReadOffsets(target, "POSITION", vertexCount);
             var normals = ReadOffsets(target, "NORMAL", vertexCount);
+            if (HasFailed)
+            {
+                return [];
+            }
+
             var offsets = new GpuModelMorphOffset[vertexCount];
             for (var i = 0; i < vertexCount; i++)
             {
@@ -822,7 +921,7 @@ internal sealed class GltfReader
         }
 
         var result = ReadAccessor(accessor.GetInt32(), out var size, vertexCount);
-        return size == 3 ? result : throw new InvalidDataException("The .glb file is damaged: a morph target doesn't fit its mesh.");
+        return size == 3 ? result : Fail<float[]?>(null, "The .glb file is damaged: a morph target doesn't fit its mesh.");
     }
 
     private void ReadJoints(
@@ -847,9 +946,10 @@ internal sealed class GltfReader
 
         var (_, data, stride, count) = GetAccessor(attributes.GetProperty("JOINTS_0").GetInt32(), out var componentType, out var size);
         var weights = ReadAccessor(attributes.GetProperty("WEIGHTS_0").GetInt32(), out var weightSize);
-        if (size != 4 || weightSize != 4 || componentType is not (5121 or 5123) || count != vertices.Length || weights.Length / 4 != count)
+        if (HasFailed || size != 4 || weightSize != 4 || componentType is not (5121 or 5123) || count != vertices.Length || weights.Length / 4 != count)
         {
-            throw new InvalidDataException("The .glb file is damaged: the bones of a mesh don't fit its vertices.");
+            Fail("The .glb file is damaged: the bones of a mesh don't fit its vertices.");
+            return;
         }
 
         Span<ushort> joints = stackalloc ushort[4];
@@ -860,11 +960,15 @@ internal sealed class GltfReader
             for (var j = 0; j < 4; j++)
             {
                 joints[j] = componentType == 5121 ? element[j] : BinaryPrimitives.ReadUInt16LittleEndian(element[(j * 2)..]);
+                if (joints[j] >= jointCount && weight[j] > 0)
+                {
+                    Fail($"The .glb file is damaged: bone {joints[j]} of {jointCount}.");
+                    return;
+                }
+
                 if (joints[j] >= jointCount)
                 {
-                    joints[j] = weight[j] > 0
-                        ? throw new InvalidDataException($"The .glb file is damaged: bone {joints[j]} of {jointCount}.")
-                        : (ushort)0;
+                    joints[j] = 0;
                 }
             }
 
@@ -888,33 +992,49 @@ internal sealed class GltfReader
     private uint[] ReadIndices(int accessorIndex, int vertexCount)
     {
         var (accessor, data, stride, count) = GetAccessor(accessorIndex, out var componentType, out var size);
+        if (HasFailed)
+        {
+            return [];
+        }
+
         if (size != 1 || accessor.TryGetProperty("sparse", out _))
         {
-            throw new InvalidDataException("The .glb file is damaged: a mesh's indices aren't single numbers.");
+            return Fail<uint[]>([], "The .glb file is damaged: a mesh's indices aren't single numbers.");
+        }
+
+        if (!IsIndexType(componentType))
+        {
+            return Fail<uint[]>([], $"The .glb file is damaged: indices of type {componentType}.");
         }
 
         var result = new uint[count];
         for (var i = 0; i < count; i++)
         {
-            result[i] = (uint)ReadIndex(data.Span[(i * stride)..], componentType, vertexCount);
+            var index = ReadIndex(data.Span[(i * stride)..], componentType);
+            if (index >= vertexCount)
+            {
+                return Fail<uint[]>([], $"The .glb file is damaged: vertex {index} of {vertexCount}.");
+            }
+
+            result[i] = index;
         }
 
         return result;
     }
 
-    private static int ReadIndex(
-        ReadOnlySpan<byte> element,
-        int componentType,
-        int vertexCount)
+    private static bool IsIndexType(int componentType)
     {
-        var index = componentType switch
+        return componentType is 5121 or 5123 or 5125;
+    }
+
+    private static uint ReadIndex(ReadOnlySpan<byte> element, int componentType)
+    {
+        return componentType switch
         {
             5121 => element[0],
             5123 => BinaryPrimitives.ReadUInt16LittleEndian(element),
-            5125 => BinaryPrimitives.ReadUInt32LittleEndian(element),
-            _ => throw new InvalidDataException($"The .glb file is damaged: indices of type {componentType}.")
+            _ => BinaryPrimitives.ReadUInt32LittleEndian(element)
         };
-        return index < vertexCount ? (int)index : throw new InvalidDataException($"The .glb file is damaged: vertex {index} of {vertexCount}.");
     }
 
     private float[] ReadAccessor(
@@ -932,36 +1052,56 @@ internal sealed class GltfReader
         var componentType = accessor.GetProperty("componentType").GetInt32();
         if (accessor.GetProperty("count").GetInt32() != expectedCount)
         {
-            throw new InvalidDataException("The .glb file is damaged: a morph target doesn't fit its mesh.");
+            return Fail<float[]>([], "The .glb file is damaged: a morph target doesn't fit its mesh.");
         }
 
         var result = accessor.TryGetProperty("bufferView", out _)
             ? ReadNumbers(GetData(accessor, accessor, componentType, size, expectedCount), componentType, size)
             : new float[checked(expectedCount * size)];
-        if (!accessor.TryGetProperty("sparse", out var sparse))
+        if (HasFailed || !accessor.TryGetProperty("sparse", out var sparse))
         {
             return result;
         }
 
         var count = sparse.GetProperty("count").GetInt32();
         var (indices, indexType) = (sparse.GetProperty("indices"), sparse.GetProperty("indices").GetProperty("componentType").GetInt32());
+        if (!IsIndexType(indexType))
+        {
+            return Fail<float[]>([], $"The .glb file is damaged: indices of type {indexType}.");
+        }
+
         var (_, indexData, indexStride, _) = GetData(accessor, indices, indexType, 1, count);
         var values = ReadNumbers(GetData(accessor, sparse.GetProperty("values"), componentType, size, count), componentType, size);
+        if (HasFailed)
+        {
+            return [];
+        }
+
         for (var i = 0; i < count; i++)
         {
-            var index = ReadIndex(indexData.Span[(i * indexStride)..], indexType, expectedCount);
-            values.AsSpan(i * size, size).CopyTo(result.AsSpan(index * size));
+            var index = ReadIndex(indexData.Span[(i * indexStride)..], indexType);
+            if (index >= expectedCount)
+            {
+                return Fail<float[]>([], $"The .glb file is damaged: vertex {index} of {expectedCount}.");
+            }
+
+            values.AsSpan(i * size, size).CopyTo(result.AsSpan((int)index * size));
         }
 
         return result;
     }
 
-    private static float[] ReadNumbers(
+    private float[] ReadNumbers(
         (JsonElement Accessor, ReadOnlyMemory<byte> Data, int Stride, int Count) source,
         int componentType,
         int size)
     {
         var (accessor, data, stride, count) = source;
+        if (componentType is not (5120 or 5121 or 5122 or 5123 or 5126))
+        {
+            return Fail<float[]>([], $"It has numbers of a type that isn't supported (glTF component type {componentType}).");
+        }
+
         var isNormalized = accessor.TryGetProperty("normalized", out var normalized) && normalized.GetBoolean();
         var componentSize = GetComponentSize(componentType);
         var result = new float[checked(count * size)];
@@ -980,8 +1120,7 @@ internal sealed class GltfReader
                     (5120, false) => (sbyte)component[0],
                     (5121, false) => component[0],
                     (5122, false) => BinaryPrimitives.ReadInt16LittleEndian(component),
-                    (5123, false) => BinaryPrimitives.ReadUInt16LittleEndian(component),
-                    _ => throw new InvalidDataException($"It has numbers of a type that isn't supported (glTF component type {componentType}).")
+                    _ => BinaryPrimitives.ReadUInt16LittleEndian(component)
                 };
             }
         }
@@ -999,13 +1138,13 @@ internal sealed class GltfReader
         size = GetSize(accessor);
         if (accessor.TryGetProperty("sparse", out _) || !accessor.TryGetProperty("bufferView", out _))
         {
-            throw new InvalidDataException("It has sparse data outside of morph targets, which isn't supported.");
+            return Fail((accessor, ReadOnlyMemory<byte>.Empty, 0, 0), "It has sparse data outside of morph targets, which isn't supported.");
         }
 
         return GetData(accessor, accessor, componentType, size, accessor.GetProperty("count").GetInt32());
     }
 
-    private static int GetSize(JsonElement accessor)
+    private int GetSize(JsonElement accessor)
     {
         return accessor.GetProperty("type").GetString() switch
         {
@@ -1014,7 +1153,7 @@ internal sealed class GltfReader
             "VEC3" => 3,
             "VEC4" => 4,
             "MAT4" => 16,
-            var type => throw new InvalidDataException($"The .glb file is damaged: a mesh has data of type {type}.")
+            var type => Fail(1, $"The .glb file is damaged: a mesh has data of type {type}.")
         };
     }
 
@@ -1026,15 +1165,26 @@ internal sealed class GltfReader
         int count)
     {
         var viewData = GetBufferView(place.GetProperty("bufferView").GetInt32(), out var view);
-        var elementSize = GetComponentSize(componentType) * size;
-        var stride = GetInt(view, "byteStride", elementSize);
-        var data = viewData[GetInt(place, "byteOffset", 0)..];
-        if (count < 1 || stride < elementSize || ((long)(count - 1) * stride) + elementSize > data.Length)
+        var componentSize = GetComponentSize(componentType);
+        if (componentSize == 0)
         {
-            throw new InvalidDataException("The .glb file is damaged: a mesh's data is outside of the file.");
+            return Fail((accessor, ReadOnlyMemory<byte>.Empty, 0, 0), $"The .glb file is damaged: numbers of type {componentType}.");
         }
 
-        return (accessor, data, stride, count);
+        var elementSize = componentSize * size;
+        var stride = GetInt(view, "byteStride", elementSize);
+        var offset = GetInt(place, "byteOffset", 0);
+        if (HasFailed ||
+            offset < 0 ||
+            offset > viewData.Length ||
+            count < 1 ||
+            stride < elementSize ||
+            ((long)(count - 1) * stride) + elementSize > viewData.Length - offset)
+        {
+            return Fail((accessor, ReadOnlyMemory<byte>.Empty, 0, 0), "The .glb file is damaged: a mesh's data is outside of the file.");
+        }
+
+        return (accessor, viewData[offset..], stride, count);
     }
 
     private ReadOnlyMemory<byte> GetBufferView(int index, out JsonElement view)
@@ -1053,7 +1203,17 @@ internal sealed class GltfReader
             var mode = compression.GetProperty("mode").GetString() ?? string.Empty;
             var filter = compression.TryGetProperty("filter", out var value) ? value.GetString() ?? string.Empty : "NONE";
             var decompressed = new byte[checked(count * stride)];
-            MeshDecoder.Decode(GetBuffer(compression).Span, decompressed, count, stride, mode, filter);
+            var compressed = GetBuffer(compression);
+            if (HasFailed)
+            {
+                return ReadOnlyMemory<byte>.Empty;
+            }
+
+            if (!MeshDecoder.TryDecode(compressed.Span, decompressed, count, stride, mode, filter, out var error))
+            {
+                return Fail(ReadOnlyMemory<byte>.Empty, error);
+            }
+
             bytes = decompressed;
             _decompressedViews.Add(index, bytes);
         }
@@ -1066,10 +1226,17 @@ internal sealed class GltfReader
         var buffer = view.GetProperty("buffer").GetInt32();
         if (buffer != 0 || _root.GetProperty("buffers")[0].TryGetProperty("uri", out _))
         {
-            throw new InvalidDataException("It has data in other files, which isn't supported.");
+            return Fail(ReadOnlyMemory<byte>.Empty, "It has data in other files, which isn't supported.");
         }
 
-        return _binary.Slice(GetInt(view, "byteOffset", 0), view.GetProperty("byteLength").GetInt32());
+        var offset = GetInt(view, "byteOffset", 0);
+        var length = view.GetProperty("byteLength").GetInt32();
+        if (offset < 0 || length < 0 || offset > _binary.Length - length)
+        {
+            return Fail(ReadOnlyMemory<byte>.Empty, "The .glb file is damaged: a buffer view is outside of the file.");
+        }
+
+        return _binary.Slice(offset, length);
     }
 
     private static int GetComponentSize(int componentType)
@@ -1079,8 +1246,19 @@ internal sealed class GltfReader
             5120 or 5121 => 1,
             5122 or 5123 => 2,
             5125 or 5126 => 4,
-            _ => throw new InvalidDataException($"The .glb file is damaged: numbers of type {componentType}.")
+            _ => 0
         };
+    }
+
+    private void Fail(string error)
+    {
+        _error ??= error;
+    }
+
+    private T Fail<T>(T value, string error)
+    {
+        Fail(error);
+        return value;
     }
 
     private sealed record MeshRange(

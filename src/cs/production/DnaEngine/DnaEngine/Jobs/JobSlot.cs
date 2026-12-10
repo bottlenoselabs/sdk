@@ -13,16 +13,19 @@ internal sealed class JobSlot
 
     public int Users;
 
-    public JobSlot(int index)
+    public JobSlot(Jobs jobs, int index)
     {
+        Jobs = jobs;
         Index = index;
     }
+
+    public Jobs Jobs { get; }
 
     public int Index { get; }
 
     public int Version { get; set; } = 1;
 
-    public JobHandle Handle => new(Index, Version);
+    public JobHandle Handle => new(Jobs, Index, Version);
 
     public long Number { get; set; }
 
@@ -35,6 +38,8 @@ internal sealed class JobSlot
     public JobStore? Store { get; set; }
 
     public int StoreIndex { get; set; }
+
+    public int ResultIndex { get; set; }
 
     public int Count { get; set; }
 

@@ -58,6 +58,34 @@ public sealed partial class Assets : Disposable
         return Path.GetFullPath(Path.Combine(Directory, path));
     }
 
+    public static CookedTexture? ReadCookedTexture(
+        ReadOnlyMemory<byte> bytes,
+        GpuTextureFormatSupport formats,
+        out string? error)
+    {
+        return TextureFile.TryRead(bytes, out var file, out error) ? CookedTexture.Create(file, formats) : null;
+    }
+
+    public byte[]? ReadFile(string path, out string? error)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        try
+        {
+            error = null;
+            return File.ReadAllBytes(GetFullPath(path));
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            error = $"{exception.Message} Cook the assets with Assetyard: assetyard cook";
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            error = exception.Message;
+        }
+
+        return null;
+    }
+
     internal List<string> TakeChanges()
     {
         if (_changedPaths.IsEmpty || Stopwatch.GetElapsedTime(Interlocked.Read(ref _lastChangeTimestamp)) < QuietTime)

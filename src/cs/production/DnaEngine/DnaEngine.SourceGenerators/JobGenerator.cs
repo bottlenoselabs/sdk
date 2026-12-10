@@ -13,12 +13,16 @@ namespace bottlenoselabs.DnaEngine.SourceGenerators;
 public sealed class JobGenerator : IIncrementalGenerator
 {
     private const string JobInterfaceName = "bottlenoselabs.DnaEngine.IJob";
+    private const string JobWithResultInterfaceName = "bottlenoselabs.DnaEngine.IJob`1";
     private const string JobForEachInterfaceName = "bottlenoselabs.DnaEngine.IJobForEach";
     private const string JobDataName = "bottlenoselabs.DnaEngine.JobData`1";
     private const string ReadOnlyJobDataName = "bottlenoselabs.DnaEngine.ReadOnlyJobData`1";
     private const string MethodName = "ListJobData";
 
     private const string List = "__list";
+
+    private static readonly SymbolDisplayFormat InterfaceFormat =
+        SymbolDisplayFormat.FullyQualifiedFormat.AddMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
@@ -41,10 +45,13 @@ public sealed class JobGenerator : IIncrementalGenerator
 
         var compilation = context.SemanticModel.Compilation;
         var jobInterface = compilation.GetTypeByMetadataName(JobInterfaceName);
+        var jobWithResultInterface = compilation.GetTypeByMetadataName(JobWithResultInterfaceName);
         var jobForEachInterface = compilation.GetTypeByMetadataName(JobForEachInterfaceName);
         var interfaces = type.AllInterfaces
-            .Where(x => SymbolEqualityComparer.Default.Equals(x, jobInterface) || SymbolEqualityComparer.Default.Equals(x, jobForEachInterface))
-            .Select(static x => x.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat))
+            .Where(x => SymbolEqualityComparer.Default.Equals(x, jobInterface) ||
+                        SymbolEqualityComparer.Default.Equals(x.OriginalDefinition, jobWithResultInterface) ||
+                        SymbolEqualityComparer.Default.Equals(x, jobForEachInterface))
+            .Select(static x => x.ToDisplayString(InterfaceFormat))
             .ToImmutableArray();
 
         if (interfaces.IsEmpty || !IsFirstDeclarationWithBaseList(type, typeSyntax, cancellationToken) || HasListJobData(type))

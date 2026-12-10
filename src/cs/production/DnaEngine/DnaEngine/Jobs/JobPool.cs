@@ -21,6 +21,12 @@ public sealed class JobPool
         return _jobs.Schedule(job, after, _kind);
     }
 
+    public JobHandle<TResult> Schedule<TJob, TResult>(in TJob job, JobHandle after = default)
+        where TJob : struct, IJob<TResult>
+    {
+        return _jobs.Schedule<TJob, TResult>(job, after, _kind);
+    }
+
     public JobHandle ScheduleForEach<TJob>(
         in TJob job,
         int count,

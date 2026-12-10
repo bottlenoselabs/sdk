@@ -161,7 +161,7 @@ Each setting is optional: `{}` is a color image, compressed, with mipmaps.
 - `"compressed": false` keeps the pixels as they are, with the channels of the kind, for pixel art and other images that compression would blur. Compressing an image needs a width and height that are multiples of 4.
 - `"mipmaps": false` leaves the mipmaps out, for an image that's always drawn at its own size.
 
-Only PNG images are cooked into textures. Games load them with `GpuDevice.TryLoadTexture` from [DNA Engine](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/DnaEngine/DnaEngine/README.md), which decompresses them for a GPU that can't read them, such as many phones'.
+Only PNG images are cooked into textures. Games load them with `GpuDevice.LoadTexture` from [DNA Engine](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/DnaEngine/DnaEngine/README.md), which decompresses them for a GPU that can't read them, such as many phones'.
 
 ## Platforms
 

@@ -132,21 +132,47 @@ _velocities = new JobData<Vector3>(10_000, "Particle velocities");
 
 // In OnUpdate
 var job = new MoveParticles { Positions = _positions, Velocities = _velocities, DeltaTime = (float)deltaTime.TotalSeconds };
-Jobs.Wait(Jobs.ScheduleForEach(job, _positions.Length, batchSize: 1024));
+Jobs.ScheduleForEach(job, _positions.Length, batchSize: 1024).Wait();
 ```
 
-- **`Jobs.Schedule` and `Jobs.ScheduleForEach`** run a job on all cores right away: an `IJob` once, and an `IJobForEach` once for each item, in batches of the size that you choose. `Jobs.Wait` waits for one, and the main thread runs jobs too while it waits.
+- **`Jobs.Schedule` and `Jobs.ScheduleForEach`** run a job on all cores right away: an `IJob` once, and an `IJobForEach` once for each item, in batches of the size that you choose. They give a handle, whose `Wait` waits for the job, and the main thread runs jobs too while it waits.
 - **`Jobs.Background`** runs jobs that take longer than a frame on threads of their own, at a lower priority, so that they don't hold up the frame's jobs. On macOS, they can run on the CPU's efficiency cores.
 - **`Jobs.MainThread`** runs jobs on the main thread at the start of a frame, before `OnUpdate`, in the order they were scheduled in: for what only the main thread may do, such as giving the GPU what a background job made.
 - **`after:`** has a job wait for another one too, besides those that its data has it wait for. `Jobs.Combine` makes one job of several, to wait for all of them.
 
-The main thread learns that a job is done when it waits for it, or at the start of the frame after the job finished, as `Jobs.IsDone` says. Until then, what the job writes isn't the main thread's, also when the job already finished, so that a [replay](#what-a-replay-needs-from-the-game) goes the same way on a faster or a slower computer. To use what a background job made, check `Jobs.IsDone` in `OnUpdate`, or schedule what uses it on `Jobs.MainThread`:
+The main thread learns that a job is done when it waits for it, or at the start of the frame after the job finished, as its handle's `IsDone` says. A default handle is never done. Until then, what the job writes isn't the main thread's, also when the job already finished, so that a [replay](#what-a-replay-needs-from-the-game) goes the same way on a faster or a slower computer. To use what a background job made, check its handle's `IsDone` in `OnUpdate`, or schedule what uses it on `Jobs.MainThread`:
 
 ```csharp
 // The upload reads what the first job writes, so it runs at the start of the frame when the main thread learns that that one's done
 Jobs.Background.Schedule(new MakeTerrain { Heights = _heights, Seed = Random.Next() });
 Jobs.MainThread.Schedule(new UploadTerrain { Heights = _heights, Buffer = _terrainBuffer });
 ```
+
+A job that gives back what it made, such as a level, is an `IJob<TResult>`: `Execute` returns it, and its handle's `TakeResult` gives it to the main thread. Schedule it with the type of its result too, as C# can't work that out:
+
+```csharp
+partial struct MakeLevel : IJob<Level>
+{
+    public int Seed;
+
+    public Level Execute()
+    {
+        return Level.Generate(Seed);
+    }
+}
+
+// When the player starts a level
+_makeLevelJob = Jobs.Background.Schedule<MakeLevel, Level>(new MakeLevel { Seed = Random.Next() });
+
+// In OnUpdate
+if (_makeLevelJob.IsDone)
+{
+    _level = _makeLevelJob.TakeResult();
+    _makeLevelJob = default;
+}
+```
+
+`TakeResult` waits for the job if it isn't done. Take each result once, as the engine reuses where it kept it, so that scheduling makes no garbage: taking it again fails a check, as below. Set the handle to `default` after taking its result, so that `IsDone` stops being true.
 
 What a job does:
 
@@ -207,10 +233,63 @@ var path = Assets.GetFullPath("Textures/player.png");
 Use [`bottlenoselabs.DnaEngine.Models3D.Gltf`](../src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/README.md) to load and draw `.glb` files:
 
 ```csharp
-device.TryLoadModel("Models/Crate.glb", out var model);
+var model = device.LoadModel("Models/Crate.glb", out var error);
 ```
 
 It loads meshes and their [levels of detail](../src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/README.md#levels-of-detail), objects, materials, textures, skeletons, morph targets (Blender's shape keys) and animations.
+
+### Loading as a job
+
+`LoadModel` and `LoadTexture` hold up the frame until the model or the texture is on the GPU. `LoadModelAsJob` and `LoadTextureAsJob` don't: a [background job](#jobs) reads and decompresses the file, a job on the main thread at the start of a later frame creates the GPU's buffers and textures, and the engine copies the data to them over the next frames, at most `GpuDeviceOptions.UploadBytesPerFrame` in a frame, 32 MB by default. They give a `LoadJob<GpuModel>` or a `LoadJob<GpuTexture>`, whose `IsDone` is true once it's done:
+
+```csharp
+// When the player opens a level
+_loadModelJob = device.LoadModelAsJob("Models/Castle.glb");
+
+// In OnUpdate
+if (_loadModelJob.IsDone)
+{
+    _model = _loadModelJob.TakeResult(out var error);
+    _loadModelJob = default;
+}
+```
+
+`TakeResult` gives the model, or null and why in `error`, which the log has too. It waits if the load isn't done, so `LoadModel` is `LoadModelAsJob` and `TakeResult` at once. As with a job's result, take it once, and take each one that you start, as what it made stays in the GPU's memory until then. A file that's missing or damaged gives an error, never an exception. The budget counts the bytes of the cooked file, also for a texture that's decompressed for the GPU, so that a [replay](#recording-what-the-player-does) takes the model in the same frame on any GPU. Shaders don't load as jobs: `TryLoadGraphicsShader` and `TryLoadComputeShader` load them right away.
+
+### Uploading as a job
+
+To copy data that the game makes to the GPU without holding up the frame, such as a level's terrain, use an upload job. `device.UploadJob()` gives an `UploadJobBuilder`: add each buffer and texture to copy to, then `Schedule` it, in the same frame, which gives the `UploadJob`. A builder that isn't scheduled in the frame that it was made in fails a check.
+
+```csharp
+// When the terrain is made
+_uploadTerrainJob = device.UploadJob()
+    .AddBuffer(vertexBuffer, vertices)
+    .AddBuffer(indexBuffer, indices)
+    .AddTexture(heightTexture, heights, isGeneratingMipmaps: true)
+    .Schedule();
+
+// In OnUpdate
+if (_uploadTerrainJob.IsDone)
+{
+    _isTerrainReady = _uploadTerrainJob.Error == null;
+    _uploadTerrainJob = default;
+}
+```
+
+The engine copies the data at the start of the next frames, before `OnUpdate`, in the order that it was scheduled in, and within the same `UploadBytesPerFrame` as loads. Don't change the data, or draw with the buffers and textures, until `IsDone` is true. `Wait()` copies the rest right away, and `Error` says why when the GPU couldn't take the data. `AddTexture` takes the pixels of one level, in the texture's format; `isGeneratingMipmaps` makes its other levels from them, for a texture made with `GpuTextureUsages.ColorRenderTarget` too.
+
+`AddTexture` also takes a `CookedTexture`, with all its levels. `Assets.ReadFile` reads a file of the cooked assets, and `Assets.ReadCookedTexture` reads a `.texture` file's contents, decompressed when `device.SupportedTextureFormats` says that the GPU can't read their format:
+
+```csharp
+var bytes = Assets.ReadFile("Textures/Grass.texture", out var error);
+var cooked = bytes == null ? null : Assets.ReadCookedTexture(bytes, device.SupportedTextureFormats, out error);
+if (cooked != null && device.TryCreateTexture("Grass", cooked, out var texture))
+{
+    _uploadGrassJob = device.UploadJob().AddTexture(texture, cooked).Schedule();
+}
+```
+
+A library that loads its own kind of asset can give a `LoadJob<T>` too, as [`bottlenoselabs.DnaEngine.Models3D.Gltf`](../src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/README.md) does. Schedule a background job that reads the file, and a job on `Jobs.MainThread` after it that creates what it loads, schedules its upload, and returns a `Loaded<T>`: what it loaded and its `UploadJob`, or an error. `new LoadJob<T>(createJob)` gives its `LoadJob<T>`, whose `IsDone` is true once the upload is done too.
 
 ### Hot reload
 

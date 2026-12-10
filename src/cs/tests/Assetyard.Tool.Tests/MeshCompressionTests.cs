@@ -51,7 +51,7 @@ public sealed class MeshCompressionTests
                     Assert.Equal(data, expected);
 
                     var actual = new byte[data.Length];
-                    MeshDecoder.Decode(encoded, actual, count, stride, "ATTRIBUTES", "NONE");
+                    Assert.True(MeshDecoder.TryDecode(encoded, actual, count, stride, "ATTRIBUTES", "NONE", out var error), error);
                     Assert.True(
                         data.AsSpan().SequenceEqual(actual),
                         $"{kind}: {count} elements of {stride} bytes, version {version}, level {level}: first difference at byte {data.AsSpan().CommonPrefixLength(actual)}");
@@ -72,7 +72,7 @@ public sealed class MeshCompressionTests
                 var expected = new byte[indices.Length * stride];
                 Assert.True(MeshOptimizer.DecodeIndices(expected, indices.Length, stride, encoded));
                 var actual = new byte[expected.Length];
-                MeshDecoder.Decode(encoded, actual, indices.Length, stride, "TRIANGLES", "NONE");
+                Assert.True(MeshDecoder.TryDecode(encoded, actual, indices.Length, stride, "TRIANGLES", "NONE", out var error), error);
                 Assert.True(expected.AsSpan().SequenceEqual(actual), $"{name}, {stride} bytes each: first difference at byte {expected.AsSpan().CommonPrefixLength(actual)}");
 
                 var decoded = ReadIndices(actual, stride);
@@ -109,7 +109,7 @@ public sealed class MeshCompressionTests
                 Assert.True(MeshOptimizer.DecodeIndexSequence(expected, indices.Length, stride, encoded));
                 Assert.Equal(indices, ReadIndices(expected, stride));
                 var actual = new byte[expected.Length];
-                MeshDecoder.Decode(encoded, actual, indices.Length, stride, "INDICES", "NONE");
+                Assert.True(MeshDecoder.TryDecode(encoded, actual, indices.Length, stride, "INDICES", "NONE", out var error), error);
                 Assert.Equal(expected, actual);
             }
         }
@@ -170,16 +170,16 @@ public sealed class MeshCompressionTests
         var destination = new byte[data.Length];
         var indexDestination = new byte[indices.Length * 4];
 
-        Assert.Throws<InvalidDataException>(() => MeshDecoder.Decode(vertices.AsSpan(0, vertices.Length - 1), destination, 100, 12, "ATTRIBUTES", "NONE"));
-        Assert.Throws<InvalidDataException>(() => MeshDecoder.Decode([.. vertices[..^24], 0, .. vertices[^24..]], destination, 100, 12, "ATTRIBUTES", "NONE"));
-        Assert.Throws<InvalidDataException>(() => MeshDecoder.Decode([0xb1, .. vertices[1..]], destination, 100, 12, "ATTRIBUTES", "NONE"));
-        Assert.Throws<InvalidDataException>(() => MeshDecoder.Decode(triangles.AsSpan(0, triangles.Length - 17), indexDestination, indices.Length, 4, "TRIANGLES", "NONE"));
-        Assert.Throws<InvalidDataException>(() => MeshDecoder.Decode([], indexDestination, indices.Length, 4, "TRIANGLES", "NONE"));
+        Assert.False(MeshDecoder.TryDecode(vertices.AsSpan(0, vertices.Length - 1), destination, 100, 12, "ATTRIBUTES", "NONE", out _));
+        Assert.False(MeshDecoder.TryDecode([.. vertices[..^24], 0, .. vertices[^24..]], destination, 100, 12, "ATTRIBUTES", "NONE", out _));
+        Assert.False(MeshDecoder.TryDecode([0xb1, .. vertices[1..]], destination, 100, 12, "ATTRIBUTES", "NONE", out _));
+        Assert.False(MeshDecoder.TryDecode(triangles.AsSpan(0, triangles.Length - 17), indexDestination, indices.Length, 4, "TRIANGLES", "NONE", out _));
+        Assert.False(MeshDecoder.TryDecode([], indexDestination, indices.Length, 4, "TRIANGLES", "NONE", out _));
 
-        Assert.Throws<InvalidDataException>(() => MeshDecoder.Decode(vertices, destination, 100, 12, "ATTRIBUTES", "QUATERNION"));
-        Assert.Throws<InvalidDataException>(() => MeshDecoder.Decode(triangles, indexDestination, indices.Length, 4, "TRIANGLES", "EXPONENTIAL"));
-        Assert.Throws<InvalidDataException>(() => MeshDecoder.Decode(vertices, destination, 100, 12, "OTHER", "NONE"));
-        Assert.Throws<InvalidDataException>(() => MeshDecoder.Decode(vertices, destination.AsSpan(1), 100, 12, "ATTRIBUTES", "NONE"));
+        Assert.False(MeshDecoder.TryDecode(vertices, destination, 100, 12, "ATTRIBUTES", "QUATERNION", out _));
+        Assert.False(MeshDecoder.TryDecode(triangles, indexDestination, indices.Length, 4, "TRIANGLES", "EXPONENTIAL", out _));
+        Assert.False(MeshDecoder.TryDecode(vertices, destination, 100, 12, "OTHER", "NONE", out _));
+        Assert.False(MeshDecoder.TryDecode(vertices, destination.AsSpan(1), 100, 12, "ATTRIBUTES", "NONE", out _));
 
         var random = new TestRandom(5);
         for (var i = 0; i < 1000; i++)
@@ -192,13 +192,7 @@ public sealed class MeshCompressionTests
             }
 
             var mode = i % 3 == 0 ? "ATTRIBUTES" : i % 3 == 1 ? "TRIANGLES" : "INDICES";
-            try
-            {
-                MeshDecoder.Decode(bytes, new byte[48 * 4], 48, 4, mode, "NONE");
-            }
-            catch (InvalidDataException)
-            {
-            }
+            _ = MeshDecoder.TryDecode(bytes, new byte[48 * 4], 48, 4, mode, "NONE", out _);
         }
     }
 
@@ -216,7 +210,7 @@ public sealed class MeshCompressionTests
         var expected = filtered.ToArray();
         decodeFilter(expected);
         var actual = new byte[filtered.Length];
-        MeshDecoder.Decode(encoded, actual, count, stride, "ATTRIBUTES", filter);
+        Assert.True(MeshDecoder.TryDecode(encoded, actual, count, stride, "ATTRIBUTES", filter, out var error), error);
         if (isExact)
         {
             var difference = expected.AsSpan().CommonPrefixLength(actual) / 4 * 4;

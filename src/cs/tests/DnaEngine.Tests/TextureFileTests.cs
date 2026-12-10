@@ -8,7 +8,7 @@ public sealed class TextureFileTests
     [Fact]
     public void ReadsWhatWasWritten()
     {
-        var file = TextureFile.Read(Write(TextureFileFormat.Bc7Srgb, 8, 4, 4));
+        Assert.True(TextureFile.TryRead(Write(TextureFileFormat.Bc7Srgb, 8, 4, 4), out var file, out var error), error);
 
         Assert.Equal((TextureFileFormat.Bc7Srgb, 8, 4, 4), (file.Format, file.Width, file.Height, file.LevelCount));
         Assert.True(file.IsCompressed);
@@ -24,7 +24,7 @@ public sealed class TextureFileTests
         var data = Write(TextureFileFormat.Rgba8, 3, 2, 2);
         for (var length = 0; length < data.Length; length++)
         {
-            Assert.Throws<InvalidDataException>(() => TextureFile.Read(data[..length]));
+            Assert.False(TextureFile.TryRead(data.AsMemory(0, length), out _, out _));
         }
     }
 
@@ -39,8 +39,8 @@ public sealed class TextureFileTests
         var data = Write(TextureFileFormat.Bc4, 8, 4, 2);
         BitConverter.TryWriteBytes(data.AsSpan(offset, 4), value);
 
-        var exception = Assert.Throws<InvalidDataException>(() => TextureFile.Read(data));
-        Assert.Contains("damaged", exception.Message, StringComparison.Ordinal);
+        Assert.False(TextureFile.TryRead(data, out _, out var error));
+        Assert.Contains("damaged", error, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public sealed class TextureFileTests
         var data = Write(TextureFileFormat.R8, 6, 4, 1);
         BitConverter.TryWriteBytes(data.AsSpan(8, 4), (int)TextureFileFormat.Bc4);
 
-        Assert.Throws<InvalidDataException>(() => TextureFile.Read(data));
+        Assert.False(TextureFile.TryRead(data, out _, out _));
     }
 
     [Fact]
@@ -58,8 +58,8 @@ public sealed class TextureFileTests
         var data = Write(TextureFileFormat.R8, 1, 1, 1);
         data[4]++;
 
-        var exception = Assert.Throws<InvalidDataException>(() => TextureFile.Read(data));
-        Assert.Contains("cook it again", exception.Message, StringComparison.Ordinal);
+        Assert.False(TextureFile.TryRead(data, out _, out var error));
+        Assert.Contains("cook it again", error, StringComparison.Ordinal);
     }
 
     [Fact]
