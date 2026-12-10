@@ -8,7 +8,7 @@ A C# game on [`bottlenoselabs.Sdk.GameApp`](https://github.com/bottlenoselabs/sd
 dotnet run --project ./src/cs/MyGame
 ```
 
-A window opens with a square bouncing around; press Escape or close the window to quit. The game is in `src/cs/MyGame/Game.cs`.
+A window opens with a square bouncing around; press Escape or close the window to quit. The game is in `src/cs/MyGame/Game.cs`. The square is an entity, with its components in `src/cs/MyGame/Components/` and its systems in `src/cs/MyGame/Systems/`, one in each file; see [entities](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#entities).
 
 The game uses DNA Engine, on top of [SDL](https://github.com/libsdl-org/SDL), in the `bottlenoselabs.DnaEngine` package, which the SDK adds: see [Games](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#the-engine). It also has text, user interfaces, 3D models, tools to show over the game, and tests that play it.
 

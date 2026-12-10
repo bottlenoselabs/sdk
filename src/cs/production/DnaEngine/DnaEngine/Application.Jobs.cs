@@ -14,6 +14,8 @@ public abstract unsafe partial class Application
 
     public Jobs Jobs { get; }
 
+    public World World { get; }
+
     private Jobs CreateJobs(ApplicationOptions options)
     {
         var jobs = new Jobs(_loggerFactory.CreateLogger<Jobs>(), options.JobWorkerThreadCount, options.BackgroundJobThreadCount)

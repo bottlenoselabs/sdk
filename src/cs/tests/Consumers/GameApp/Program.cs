@@ -39,6 +39,7 @@ Console.WriteLine($"SDL_ttf: {bottlenoselabs.SDL.Ttf.Interop.TTF_Version()}");
 bottlenoselabs.SDL.Ttf.Interop.TTF_Quit();
 
 using var game = new TestGame();
+Console.WriteLine($"Entities: {Entities.Check(game.World)}");
 
 var greeting = game.Commands.Run("greet");
 if (greeting.IsProblem)

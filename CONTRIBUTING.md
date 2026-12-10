@@ -84,7 +84,7 @@ src/cs/
   examples/SDL.Gpu/      Small examples of SDL's GPU API, with their shaders in C#. Its README has what each shows
   examples/SDL/          SDL's official examples in C#. Its README has what each shows
   examples/Shared/       What both have in common: the base class of an example, and the game that goes from one to the next
-  games/                 Small games for trying out the GameApp SDK and the engine from source: Paddles, Lava for shader hot reload, Diorama for 3D models, and Outpost for user interfaces and the developer menu
+  games/                 Small games for trying out the GameApp SDK and the engine from source: Paddles, Fireworks for entities, Lava for shader hot reload, Diorama for 3D models, and Outpost for user interfaces and the developer menu
   tests/DnaEngine.Tests/  Unit tests for the engine's core and its source generators, from source: `dotnet test` in src/cs
   tests/DnaEngine.Text.Tests/  Unit tests for the engine's text layout; skipped without the native libraries in lib/
   tests/DnaEngine.UI.Tests/  Unit tests for DnaEngine.UI's placements; DnaEngine.Testing.Tests plays Outpost for the rest
@@ -223,7 +223,7 @@ To lint workflows, use [actionlint](https://github.com/rhysd/actionlint).
 
 ### Trying changes in a game
 
-`src/cs/games/Paddles` is a small game: two paddles and a ball. It uses `bottlenoselabs.Sdk.GameApp`, the engine and SDL from source, not from packages, so changes to either show up the next time you run it, without packing:
+`src/cs/games/Paddles` is a small game: two paddles and a ball, which are [entities](docs/games.md#entities). It uses `bottlenoselabs.Sdk.GameApp`, the engine and SDL from source, not from packages, so changes to either show up the next time you run it, without packing:
 
 ```bash
 ext/build-sdl.sh                          # Once: the native SDL library for this computer, in lib/
@@ -235,6 +235,14 @@ The left paddle is W and S; the right is the arrow keys, or the computer until s
 `--frames <count>` lets the computer play both sides for that many frames, then prints the score and quits: CI runs it for 600 frames with `SDL_VIDEODRIVER=dummy`. Add `--screenshot <file.bmp>` to save the last frame.
 
 Its project file imports `production/Sdks/Sdk.GameApp/Sdk/` by path instead of `<Project Sdk="...">`. `games/Directory.Build.props` and `Directory.Build.targets` swap the DnaEngine package for project references to what it has and copy the native libraries from `lib/`.
+
+`src/cs/games/Fireworks` launches rockets that burst into thousands of sparks, for trying the engine's [entities](docs/games.md#entities) with many of them. Systems make and destroy the sparks, which are the children of their burst. Click to launch a rocket that bursts there, press Space for a finale, and Escape to quit:
+
+```bash
+dotnet run --project src/cs/games/Fireworks
+```
+
+Its tests, in `tests/DnaEngine.Testing.Tests`, check that its systems take less than half a frame with more than 8,000 entities, and that its frames make no garbage. Its developer commands `entities`, `systems` and `garbage` give the numbers.
 
 `src/cs/games/Lava` draws one shader over its window with SDL's GPU API, for trying Assetyard and hot reload. The shader is in C#. It needs a GPU, so CI only builds it and cooks its shaders:
 

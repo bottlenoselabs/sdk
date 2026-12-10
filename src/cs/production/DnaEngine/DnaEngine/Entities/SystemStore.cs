@@ -1,0 +1,139 @@
+// Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
+
+namespace bottlenoselabs.DnaEngine;
+
+internal readonly record struct SystemRun<TSystem>(TSystem System, SystemRunData Data)
+    where TSystem : struct, ISystem;
+
+internal sealed class SystemRunData
+{
+    private readonly List<WorldChangeBuffer> _buffers = [];
+
+    public SystemRunData(World world)
+    {
+        World = world;
+    }
+
+    public World World { get; }
+
+    public SystemQuery Query { get; private set; } = null!;
+
+    public List<SystemQueryTable> BatchTables { get; } = [];
+
+    public List<int> BatchChunks { get; } = [];
+
+    public int BatchCount => BatchChunks.Count;
+
+    public JobHandle Handle { get; set; }
+
+    public void Begin(SystemQuery query, Func<WorldChangeBuffer> rentBuffer)
+    {
+        Query = query;
+        foreach (var queryTable in query.Tables)
+        {
+            for (var chunk = 0; chunk < queryTable.Table.ChunkCount; chunk++)
+            {
+                BatchTables.Add(queryTable);
+                BatchChunks.Add(chunk);
+            }
+        }
+
+        if (!query.HasChanges)
+        {
+            return;
+        }
+
+        for (var i = 0; i < BatchCount; i++)
+        {
+            _buffers.Add(rentBuffer());
+        }
+    }
+
+    public WorldChangeBuffer? GetBuffer(int batch)
+    {
+        return Query.HasChanges ? _buffers[batch] : null;
+    }
+
+    public void ListUses(ref JobDataList list)
+    {
+        foreach (var term in Query.Terms)
+        {
+            if (term.Kind is SystemTermKind.Read or SystemTermKind.Write)
+            {
+                list.Use(World.GetUse(term.Type), term.Kind == SystemTermKind.Write);
+            }
+        }
+
+        World.TrackJob(list.Handle);
+    }
+
+    public void End(Action<WorldChangeBuffer> returnBuffer)
+    {
+        foreach (var buffer in _buffers)
+        {
+            returnBuffer(buffer);
+        }
+
+        _buffers.Clear();
+        BatchTables.Clear();
+        BatchChunks.Clear();
+        Query = null!;
+        Handle = default;
+    }
+}
+
+internal sealed class SystemStore<TSystem> : JobStore<SystemRun<TSystem>>
+    where TSystem : struct, ISystem
+{
+    public SystemStore()
+        : base(typeof(TSystem).Name)
+    {
+    }
+
+    public override void Run(
+        Jobs jobs,
+        JobSlot slot,
+        int participant)
+    {
+        var run = Items[slot.StoreIndex];
+        var system = run.System;
+        var data = run.Data;
+        var runs = slot.Runs;
+        var runCount = slot.RunCount;
+
+        var firstRun = participant % runCount;
+        for (var i = 0; i < runCount; i++)
+        {
+            ref var batchRun = ref runs[(firstRun + i) % runCount];
+            while (true)
+            {
+                var batch = Interlocked.Increment(ref batchRun.Next) - 1;
+                if (batch >= batchRun.End)
+                {
+                    break;
+                }
+
+                try
+                {
+                    system.ExecuteChunk(new SystemChunk(data.World, data.BatchTables[batch], data.BatchChunks[batch], data.GetBuffer(batch)));
+                }
+                catch (Exception exception) when (jobs.Fail(slot, exception))
+                {
+                }
+
+                if (Interlocked.Decrement(ref slot.RemainingBatches) == 0)
+                {
+                    jobs.Complete(slot);
+                }
+            }
+        }
+    }
+
+    public override void ListJobData(int index, ref JobDataList list)
+    {
+        var run = Items[index];
+        run.System.ListJobData(ref list);
+        run.Data.ListUses(ref list);
+    }
+}

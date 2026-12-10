@@ -35,6 +35,11 @@ internal abstract class JobStore<TJob> : JobStore
     {
     }
 
+    protected JobStore(string jobName)
+        : base(jobName)
+    {
+    }
+
     protected TJob[] Items => Volatile.Read(ref _items);
 
     public int Add(in TJob job)

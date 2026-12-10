@@ -20,3 +20,6 @@ BLDNA0012 | bottlenoselabs.DnaEngine | Error | CommandGenerator: two commands wi
 BLDNA0013 | bottlenoselabs.DnaEngine | Error | CommandGenerator: a member with both [DeveloperCommand] and [GameCommand]
 BLDNA0014 | bottlenoselabs.DnaEngine | Error | JobGenerator: a job type, and any type it's nested in, must be partial
 BLDNA0015 | bottlenoselabs.DnaEngine | Warning | ResultAnalyzer: a returned Result, Result<T> or CommandResult that isn't read
+BLDNA0016 | bottlenoselabs.DnaEngine | Error | SystemGenerator: a system type, and any type it's nested in, must be partial
+BLDNA0017 | bottlenoselabs.DnaEngine | Error | SystemGenerator: a system without one Execute method that returns nothing
+BLDNA0018 | bottlenoselabs.DnaEngine | Error | SystemGenerator: unsupported parameter of a system's Execute

@@ -130,6 +130,30 @@ internal static class Diagnostics
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
 
+    public static readonly DiagnosticDescriptor SystemTypeNotPartial = new(
+        "BLDNA0016",
+        "System type must be partial",
+        "'{0}' must be partial: DNA Engine adds the system's query, and the loop that calls its Execute, to it at compile time",
+        Category,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor SystemExecuteMissing = new(
+        "BLDNA0017",
+        "System needs one Execute method",
+        "'{0}' needs one Execute method that returns nothing, with the components that the system reads and writes as its parameters",
+        Category,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor UnsupportedSystemParameter = new(
+        "BLDNA0018",
+        "Unsupported system parameter",
+        "'{0}' can't be a parameter of a system's Execute: {1}",
+        Category,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
     public static readonly ImmutableArray<DiagnosticDescriptor> All =
     [
         VertexTypeNotPartial,
@@ -146,6 +170,9 @@ internal static class Diagnostics
         DuplicateCommandName,
         BothCommandAttributes,
         JobTypeNotPartial,
-        ResultIgnored
+        ResultIgnored,
+        SystemTypeNotPartial,
+        SystemExecuteMissing,
+        UnsupportedSystemParameter
     ];
 }
