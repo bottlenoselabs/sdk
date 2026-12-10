@@ -206,6 +206,30 @@ public sealed class DioramaTests
     }
 
     [Fact]
+    public void ADroppedModelThatIsDamagedLeavesThePreviousOne()
+    {
+        var folder = Directory.CreateTempSubdirectory("diorama-");
+        try
+        {
+            using var game = Start();
+            var path = Path.Combine(folder.FullName, "Damaged.glb");
+            var cooked = File.ReadAllBytes(Path.Combine(Games.RepositoryPath, "src/cs/games/Diorama/Assets/Cooked/Models/Diorama.glb"));
+            File.WriteAllBytes(path, cooked[..(cooked.Length / 2)]);
+
+            game.SendCommand("drop", path);
+            game.WaitUntil(() => game.SendCommand("loading") != "loading", TimeSpan.FromSeconds(20));
+
+            Assert.Equal("failed", game.SendCommand("loading"));
+            Assert.Equal("Models/Diorama.glb", game.SendCommand("model"));
+            Assert.Contains(game.Output, line => line.Contains("Loading the model", StringComparison.Ordinal) && line.Contains("is damaged", StringComparison.Ordinal));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void ShowsModelsFromOutsideOfTheAssets()
     {
         var folder = Directory.CreateTempSubdirectory("diorama-");
@@ -222,12 +246,10 @@ public sealed class DioramaTests
             Assert.Equal(path, game.SendCommand("model"));
 
             game.SendCommand("drop", otherPath);
-            game.Step(2);
-            Assert.Equal(otherPath, game.SendCommand("model"));
+            game.WaitUntil(() => game.SendCommand("model") == otherPath, TimeSpan.FromSeconds(20));
 
             game.SendCommand("drop", cookedPath);
-            game.Step(2);
-            Assert.Equal("Models/Diorama.glb", game.SendCommand("model"));
+            game.WaitUntil(() => game.SendCommand("model") == "Models/Diorama.glb", TimeSpan.FromSeconds(20));
         }
         finally
         {

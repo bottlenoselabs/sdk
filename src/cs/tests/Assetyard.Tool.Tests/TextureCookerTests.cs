@@ -243,7 +243,8 @@ public sealed class TextureCookerTests
         {
             File.WriteAllText(rawPath + ".json", settings);
             Assert.True(TextureCooker.Cook(Project, rawPath));
-            return TextureFile.Read(File.ReadAllBytes(TexturePath(rawPath)));
+            Assert.True(TextureFile.TryRead(File.ReadAllBytes(TexturePath(rawPath)), out var file, out var error), error);
+            return file;
         }
 
         public void Dispose()

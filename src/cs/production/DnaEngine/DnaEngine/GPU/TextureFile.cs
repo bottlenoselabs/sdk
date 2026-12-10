@@ -1,6 +1,8 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Buffers.Binary;
+using System.Diagnostics.CodeAnalysis;
 using System.IO.Compression;
 using System.Text;
 
@@ -29,59 +31,62 @@ internal sealed record TextureFile(
 
     public bool IsCompressed => IsCompressedFormat(Format);
 
-    public static TextureFile Read(byte[] data)
+    private const string Damaged = "The cooked texture is damaged.";
+
+    private const int HeaderLength = 28;
+
+    public static bool TryRead(
+        ReadOnlyMemory<byte> data,
+        [NotNullWhen(true)] out TextureFile? file,
+        [NotNullWhen(false)] out string? error)
     {
-        if (!data.AsSpan().StartsWith(Magic))
+        file = null;
+        var header = data.Span;
+        if (!header.StartsWith(Magic))
         {
-            throw new InvalidDataException("It isn't a cooked texture.");
+            error = "It isn't a cooked texture.";
+            return false;
         }
 
-        try
+        var version = header.Length >= 8 ? BinaryPrimitives.ReadInt32LittleEndian(header[4..]) : Version;
+        if (version != Version)
         {
-            using var reader = new BinaryReader(new MemoryStream(data, writable: false), Encoding.UTF8);
-            reader.BaseStream.Position = Magic.Length;
-            var version = reader.ReadInt32();
-            if (version != Version)
-            {
-                throw new InvalidDataException(
-                    $"It's a cooked texture of version {version}, and this game reads version {Version}. Use Assetyard and the game engine in the same version, and cook it again.");
-            }
-
-            var format = (TextureFileFormat)reader.ReadInt32();
-            if (!Enum.IsDefined(format))
-            {
-                throw new FormatException();
-            }
-
-            var width = ReadCount(reader, MaximumSize);
-            var height = ReadCount(reader, MaximumSize);
-            var isWholeBlocks = width % BlockSize == 0 && height % BlockSize == 0;
-            if (width == 0 || height == 0 || (IsCompressedFormat(format) && !isWholeBlocks))
-            {
-                throw new FormatException();
-            }
-
-            var levelCount = ReadCount(reader, GetLevelCount(width, height));
-            if (levelCount == 0)
-            {
-                throw new FormatException();
-            }
-
-            var compressedLength = reader.ReadInt32();
-            var start = (int)reader.BaseStream.Position;
-            if (compressedLength < 0 || compressedLength > data.Length - start)
-            {
-                throw new FormatException();
-            }
-
-            var levels = new byte[GetLevelsLength(format, width, height, levelCount)];
-            Decompress(data, start, compressedLength, levels);
-            return new TextureFile(format, width, height, levelCount, levels);
+            error = $"It's a cooked texture of version {version}, and this game reads version {Version}. Use Assetyard and the game engine in the same version, and cook it again.";
+            return false;
         }
-        catch (Exception exception) when (exception is EndOfStreamException or FormatException)
+
+        error = Damaged;
+        if (header.Length < HeaderLength)
         {
-            throw new InvalidDataException("The cooked texture is damaged.", exception);
+            return false;
         }
+
+        var format = (TextureFileFormat)BinaryPrimitives.ReadInt32LittleEndian(header[8..]);
+        var width = BinaryPrimitives.ReadInt32LittleEndian(header[12..]);
+        var height = BinaryPrimitives.ReadInt32LittleEndian(header[16..]);
+        var levelCount = BinaryPrimitives.ReadInt32LittleEndian(header[20..]);
+        var compressedLength = BinaryPrimitives.ReadInt32LittleEndian(header[24..]);
+        if (!Enum.IsDefined(format) ||
+            width is < 1 or > MaximumSize ||
+            height is < 1 or > MaximumSize ||
+            (IsCompressedFormat(format) && (width % BlockSize != 0 || height % BlockSize != 0)) ||
+            levelCount < 1 ||
+            levelCount > GetLevelCount(width, height) ||
+            compressedLength < 0 ||
+            compressedLength > data.Length - HeaderLength)
+        {
+            return false;
+        }
+
+        var levels = new byte[GetLevelsLength(format, width, height, levelCount)];
+        if (!TryDecompress(data.Slice(HeaderLength, compressedLength), levels))
+        {
+            return false;
+        }
+
+        file = new TextureFile(format, width, height, levelCount, levels);
+        error = null;
+        return true;
     }
 
     public static int GetLevelCount(int width, int height)
@@ -156,28 +161,7 @@ internal sealed record TextureFile(
         writer.Write(compressed.GetBuffer().AsSpan(0, (int)compressed.Length));
     }
 
-    private static void Decompress(
-        byte[] data,
-        int start,
-        int length,
-        byte[] levels)
-    {
-        try
-        {
-            using var stream = new ZLibStream(new MemoryStream(data, start, length, writable: false), CompressionMode.Decompress);
-            stream.ReadExactly(levels);
-            if (stream.ReadByte() != -1)
-            {
-                throw new FormatException();
-            }
-        }
-        catch (InvalidDataException exception)
-        {
-            throw new FormatException(exception.Message, exception);
-        }
-    }
-
-    private static int GetLevelsLength(
+    public static int GetLevelsLength(
         TextureFileFormat format,
         int width,
         int height,
@@ -193,15 +177,23 @@ internal sealed record TextureFile(
         return length;
     }
 
+    private static bool TryDecompress(ReadOnlyMemory<byte> compressed, byte[] levels)
+    {
+        var bytes = System.Runtime.InteropServices.MemoryMarshal.TryGetArray(compressed, out var segment) ? segment : new ArraySegment<byte>(compressed.ToArray());
+        try
+        {
+            using var stream = new ZLibStream(new MemoryStream(bytes.Array!, bytes.Offset, bytes.Count, writable: false), CompressionMode.Decompress);
+            return stream.ReadAtLeast(levels, levels.Length, throwOnEndOfStream: false) == levels.Length && stream.ReadByte() == -1;
+        }
+        catch (InvalidDataException)
+        {
+            return false;
+        }
+    }
+
     private static int GetBlockCount(int width, int height)
     {
         return ((width + BlockSize - 1) / BlockSize) * ((height + BlockSize - 1) / BlockSize);
-    }
-
-    private static int ReadCount(BinaryReader reader, int maximum)
-    {
-        var count = reader.ReadInt32();
-        return count >= 0 && count <= maximum ? count : throw new FormatException();
     }
 }
 

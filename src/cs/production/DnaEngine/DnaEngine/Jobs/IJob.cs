@@ -13,3 +13,12 @@ public interface IJob
     [EditorBrowsable(EditorBrowsableState.Never)]
     void ListJobData(ref JobDataList list);
 }
+
+[PublicAPI]
+public interface IJob<TResult>
+{
+    TResult Execute();
+
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    void ListJobData(ref JobDataList list);
+}

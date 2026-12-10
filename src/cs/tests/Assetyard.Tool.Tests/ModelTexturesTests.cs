@@ -75,7 +75,7 @@ public sealed class ModelTexturesTests
         {
             var name = images[image]!["name"]!.GetValue<string>();
             Assert.Equal(TextureFile.GltfMediaType, images[image]!["mimeType"]!.GetValue<string>());
-            var texture = TextureFile.Read(GetView(binary, views, images[image]!["bufferView"]!.GetValue<int>()));
+            Assert.True(TextureFile.TryRead(GetView(binary, views, images[image]!["bufferView"]!.GetValue<int>()), out var texture, out var textureError), textureError);
             Assert.True(
                 (format, width, height, TextureFile.GetLevelCount(width, height)) == (texture.Format, texture.Width, texture.Height, texture.LevelCount),
                 $"{name} is {texture.Format}, {texture.Width} by {texture.Height}, with {texture.LevelCount} levels");

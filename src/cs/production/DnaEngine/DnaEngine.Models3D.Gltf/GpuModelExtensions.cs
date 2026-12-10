@@ -1,32 +1,24 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Diagnostics.CodeAnalysis;
-
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
-
-#pragma warning disable CA2000
 
 [PublicAPI]
 public static class GpuModelExtensions
 {
-    public static bool TryLoadModel(
+    public static GpuModel? LoadModel(
         this GpuDevice device,
         string path,
-        [NotNullWhen(true)] out GpuModel? model)
+        out string? error)
+    {
+        return LoadModelAsJob(device, path).TakeResult(out error);
+    }
+
+    public static LoadJob<GpuModel> LoadModelAsJob(this GpuDevice device, string path)
     {
         ArgumentNullException.ThrowIfNull(device);
         ArgumentNullException.ThrowIfNull(path);
-
-        var application = Application.Current;
-        if (!GpuModelLoader.TryLoad(device, application.Assets, application.Logger, path, out var resources))
-        {
-            model = null;
-            return false;
-        }
-
-        model = new GpuModel(device, application.Assets, application.Logger, path, resources);
-        return true;
+        return GpuModelLoader.LoadAsJob(device, path);
     }
 
     public static void BindModel(this GpuRenderPass renderPass, GpuModel model)

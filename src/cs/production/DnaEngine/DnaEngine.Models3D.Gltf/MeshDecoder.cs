@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Buffers.Binary;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
@@ -14,35 +15,49 @@ internal static class MeshDecoder
 
     private const int GroupSize = 16;
     private const int FifoSize = 16;
+    private const int LongestRead = 256;
 
-    public static void Decode(
+    private static readonly byte[] Zeros = new byte[LongestRead];
+
+    public static bool TryDecode(
         ReadOnlySpan<byte> source,
         Span<byte> destination,
         int count,
         int stride,
         string mode,
-        string filter)
+        string filter,
+        [NotNullWhen(false)] out string? error)
     {
         if (count < 0 || destination.Length != (long)count * stride)
         {
-            throw Damaged("its size");
+            error = Damaged("its size");
+            return false;
         }
 
+        string? wrong;
         switch (mode)
         {
             case "ATTRIBUTES" when stride is >= 4 and <= 256 && stride % 4 == 0:
-                DecodeAttributes(source, destination, count, stride);
+                wrong = DecodeAttributes(source, destination, count, stride);
                 break;
             case "TRIANGLES" when stride is 2 or 4 && count % 3 == 0 && filter == "NONE":
-                DecodeTriangles(source, destination, count, stride);
+                wrong = DecodeTriangles(source, destination, count, stride);
                 break;
             case "INDICES" when stride is 2 or 4 && filter == "NONE":
-                DecodeIndices(source, destination, count, stride);
+                wrong = DecodeIndices(source, destination, count, stride);
                 break;
             default:
-                throw Damaged($"mode {mode} with {stride} bytes for each element");
+                wrong = $"mode {mode} with {stride} bytes for each element";
+                break;
         }
 
+        if (wrong != null)
+        {
+            error = Damaged(wrong);
+            return false;
+        }
+
+        error = null;
         switch (filter)
         {
             case "NONE":
@@ -60,11 +75,14 @@ internal static class MeshDecoder
                 DecodeColors(destination, stride);
                 break;
             default:
-                throw Damaged($"filter {filter} with {stride} bytes for each element");
+                error = Damaged($"filter {filter} with {stride} bytes for each element");
+                break;
         }
+
+        return error == null;
     }
 
-    private static void DecodeAttributes(
+    private static string? DecodeAttributes(
         ReadOnlySpan<byte> source,
         Span<byte> destination,
         int count,
@@ -78,7 +96,7 @@ internal static class MeshDecoder
         };
         if (version < 0)
         {
-            throw Damaged("its header");
+            return "its header";
         }
 
         var channelCount = stride / 4;
@@ -86,7 +104,7 @@ internal static class MeshDecoder
         var tailSize = Math.Max(tailBlockSize, version == 1 ? 24 : 32);
         if (source.Length < 1 + tailSize)
         {
-            throw Damaged("its length");
+            return "its length";
         }
 
         var tail = source[^tailBlockSize..];
@@ -95,26 +113,25 @@ internal static class MeshDecoder
         {
             if ((channelMode & 0xf) > 2 || ((channelMode & 0xf) < 2 && channelMode >> 4 != 0))
             {
-                throw Damaged("a channel's mode");
+                return "a channel's mode";
             }
         }
 
-        var data = source[1..^tailSize];
-        var position = 0;
+        var input = new Input(source[1..^tailSize]);
         var maximumBlockElements = Math.Min((8192 / stride) & ~(GroupSize - 1), 256);
         var deltas = new byte[stride * maximumBlockElements];
         Span<byte> previous = stackalloc byte[256];
         tail[..stride].CopyTo(previous);
-        for (var first = 0; first < count; first += maximumBlockElements)
+        for (var first = 0; first < count && input.Error == null; first += maximumBlockElements)
         {
             var blockElements = Math.Min(count - first, maximumBlockElements);
             var groupCount = (blockElements + GroupSize - 1) / GroupSize;
-            var control = version == 1 ? Read(data, ref position, channelCount) : [];
+            var control = version == 1 ? input.Read(channelCount) : [];
             for (var i = 0; i < stride; i++)
             {
                 var byteDeltas = deltas.AsSpan(i * maximumBlockElements, groupCount * GroupSize);
                 var controlMode = version == 1 ? (control[i / 4] >> (i % 4 * 2)) & 3 : -1;
-                DecodeByteDeltas(data, ref position, byteDeltas, blockElements, controlMode);
+                DecodeByteDeltas(ref input, byteDeltas, blockElements, controlMode);
             }
 
             for (var element = 0; element < blockElements; element++)
@@ -130,10 +147,7 @@ internal static class MeshDecoder
             }
         }
 
-        if (position != data.Length)
-        {
-            throw Damaged("its length");
-        }
+        return input.End();
     }
 
     private static void DecodeChannel(
@@ -173,8 +187,7 @@ internal static class MeshDecoder
     }
 
     private static void DecodeByteDeltas(
-        ReadOnlySpan<byte> data,
-        ref int position,
+        ref Input input,
         Span<byte> deltas,
         int blockElements,
         int controlMode)
@@ -186,12 +199,12 @@ internal static class MeshDecoder
                 return;
             case 3:
                 deltas.Clear();
-                Read(data, ref position, blockElements).CopyTo(deltas);
+                input.Read(blockElements).CopyTo(deltas);
                 return;
         }
 
         var groupCount = deltas.Length / GroupSize;
-        var header = Read(data, ref position, (groupCount + 3) / 4);
+        var header = input.Read((groupCount + 3) / 4);
         for (var group = 0; group < groupCount; group++)
         {
             var headerBits = (header[group / 4] >> (group % 4 * 2)) & 3;
@@ -201,13 +214,12 @@ internal static class MeshDecoder
                 1 => 1 << headerBits,
                 _ => headerBits == 0 ? 0 : 1 << headerBits
             };
-            DecodeGroup(data, ref position, deltas.Slice(group * GroupSize, GroupSize), bits);
+            DecodeGroup(ref input, deltas.Slice(group * GroupSize, GroupSize), bits);
         }
     }
 
     private static void DecodeGroup(
-        ReadOnlySpan<byte> data,
-        ref int position,
+        ref Input input,
         Span<byte> group,
         int bits)
     {
@@ -219,22 +231,22 @@ internal static class MeshDecoder
 
         if (bits == 8)
         {
-            Read(data, ref position, GroupSize).CopyTo(group);
+            input.Read(GroupSize).CopyTo(group);
             return;
         }
 
-        var packed = Read(data, ref position, GroupSize * bits / 8);
+        var packed = input.Read(GroupSize * bits / 8);
         var sentinel = (1 << bits) - 1;
         var perByte = 8 / bits;
         for (var i = 0; i < GroupSize; i++)
         {
             var shift = bits == 1 ? i % 8 : 8 - (bits * ((i % perByte) + 1));
             var value = (packed[i / perByte] >> shift) & sentinel;
-            group[i] = value == sentinel ? Read(data, ref position, 1)[0] : (byte)value;
+            group[i] = value == sentinel ? input.Read(1)[0] : (byte)value;
         }
     }
 
-    private static void DecodeTriangles(
+    private static string? DecodeTriangles(
         ReadOnlySpan<byte> source,
         Span<byte> destination,
         int count,
@@ -243,15 +255,14 @@ internal static class MeshDecoder
         var triangleCount = count / 3;
         if (source.Length < 1 + triangleCount + 16 || source[0] != 0xe1)
         {
-            throw Damaged("its header or length");
+            return "its header or length";
         }
 
         var codes = source.Slice(1, triangleCount);
         var codeAux = source[^16..];
-        var data = source[(1 + triangleCount)..^16];
-        var position = 0;
+        var input = new Input(source[(1 + triangleCount)..^16]);
         var state = new TriangleState();
-        for (var triangle = 0; triangle < triangleCount; triangle++)
+        for (var triangle = 0; triangle < triangleCount && input.Error == null; triangle++)
         {
             var code = codes[triangle];
             var high = code >> 4;
@@ -261,7 +272,7 @@ internal static class MeshDecoder
             uint c;
             if (high < 0xf)
             {
-                (a, b) = state.GetEdge(high);
+                (a, b) = state.GetEdge(high, ref input);
                 switch (low)
                 {
                     case 0:
@@ -269,7 +280,7 @@ internal static class MeshDecoder
                         state.PushVertex(c);
                         break;
                     case < 0xd:
-                        c = state.GetVertex(low);
+                        c = state.GetVertex(low, ref input);
                         break;
                     case 0xd or 0xe:
                         c = low == 0xd ? state.Last - 1 : state.Last + 1;
@@ -277,7 +288,7 @@ internal static class MeshDecoder
                         state.PushVertex(c);
                         break;
                     default:
-                        c = ReadIndex(data, ref position, ref state.Last);
+                        c = ReadIndex(ref input, ref state.Last);
                         state.PushVertex(c);
                         break;
                 }
@@ -288,16 +299,16 @@ internal static class MeshDecoder
             else
             {
                 var isTable = low < 0xe;
-                var extra = isTable ? codeAux[low] : Read(data, ref position, 1)[0];
+                var extra = isTable ? codeAux[low] : input.Read(1)[0];
                 var (z, w) = (extra >> 4, extra & 0xf);
                 if (!isTable && extra == 0)
                 {
                     state.Next = 0;
                 }
 
-                a = low == 0xf ? ReadIndex(data, ref position, ref state.Last) : state.Next++;
-                b = GetTableVertex(z, isTable, data, ref position, ref state);
-                c = GetTableVertex(w, isTable, data, ref position, ref state);
+                a = low == 0xf ? ReadIndex(ref input, ref state.Last) : state.Next++;
+                b = GetTableVertex(z, isTable, ref input, ref state);
+                c = GetTableVertex(w, isTable, ref input, ref state);
                 state.PushEdge(b, a);
                 state.PushEdge(c, b);
                 state.PushEdge(a, c);
@@ -318,17 +329,13 @@ internal static class MeshDecoder
             WriteIndex(destination, (triangle * 3) + 2, stride, c);
         }
 
-        if (position != data.Length)
-        {
-            throw Damaged("its length");
-        }
+        return input.End();
     }
 
     private static uint GetTableVertex(
         int value,
         bool isTable,
-        ReadOnlySpan<byte> data,
-        ref int position,
+        ref Input input,
         ref TriangleState state)
     {
         if (value == 0)
@@ -336,10 +343,10 @@ internal static class MeshDecoder
             return state.Next++;
         }
 
-        return value < 0xf || isTable ? state.GetVertex(value - 1) : ReadIndex(data, ref position, ref state.Last);
+        return value < 0xf || isTable ? state.GetVertex(value - 1, ref input) : ReadIndex(ref input, ref state.Last);
     }
 
-    private static void DecodeIndices(
+    private static string? DecodeIndices(
         ReadOnlySpan<byte> source,
         Span<byte> destination,
         int count,
@@ -347,25 +354,21 @@ internal static class MeshDecoder
     {
         if (source.Length < 1 + 4 || source[0] != 0xd1)
         {
-            throw Damaged("its header or length");
+            return "its header or length";
         }
 
-        var data = source[1..^4];
-        var position = 0;
+        var input = new Input(source[1..^4]);
         Span<uint> last = [0, 0];
-        for (var i = 0; i < count; i++)
+        for (var i = 0; i < count && input.Error == null; i++)
         {
-            var value = ReadVarInt(data, ref position);
+            var value = input.ReadVarInt();
             var baseline = (int)(value & 1);
             var delta = (value & 2) != 0 ? ~(value >> 2) : value >> 2;
             last[baseline] += delta;
             WriteIndex(destination, i, stride, last[baseline]);
         }
 
-        if (position != data.Length)
-        {
-            throw Damaged("its length");
-        }
+        return input.End();
     }
 
     private static void DecodeOctahedral(Span<byte> data, int stride)
@@ -446,46 +449,12 @@ internal static class MeshDecoder
         }
     }
 
-    private static uint ReadIndex(
-        ReadOnlySpan<byte> data,
-        ref int position,
-        ref uint last)
+    private static uint ReadIndex(ref Input input, ref uint last)
     {
-        var value = ReadVarInt(data, ref position);
+        var value = input.ReadVarInt();
         var delta = (value & 1) != 0 ? ~(value >> 1) : value >> 1;
         last += delta;
         return last;
-    }
-
-    private static uint ReadVarInt(ReadOnlySpan<byte> data, ref int position)
-    {
-        var value = 0u;
-        for (var i = 0; i < 5; i++)
-        {
-            var next = Read(data, ref position, 1)[0];
-            value |= (uint)(next & 0x7f) << (7 * i);
-            if ((next & 0x80) == 0)
-            {
-                return value;
-            }
-        }
-
-        throw Damaged("an integer that's too long");
-    }
-
-    private static ReadOnlySpan<byte> Read(
-        ReadOnlySpan<byte> data,
-        ref int position,
-        int length)
-    {
-        if (length > data.Length - position)
-        {
-            throw Damaged("its length");
-        }
-
-        var result = data.Slice(position, length);
-        position += length;
-        return result;
     }
 
     private static void WriteIndex(
@@ -579,9 +548,67 @@ internal static class MeshDecoder
         return float.IsNaN(rounded) ? 0 : (int)Math.Clamp(rounded, 0, maximum);
     }
 
-    private static InvalidDataException Damaged(string what)
+    private static string Damaged(string what)
     {
-        return new InvalidDataException($"The .glb file is damaged: a compressed buffer view is wrong in {what}.");
+        return $"The .glb file is damaged: a compressed buffer view is wrong in {what}.";
+    }
+
+    private ref struct Input
+    {
+        private readonly ReadOnlySpan<byte> _data;
+        private int _position;
+
+        public Input(ReadOnlySpan<byte> data)
+        {
+            _data = data;
+        }
+
+        public string? Error { get; private set; }
+
+        public ReadOnlySpan<byte> Read(int length)
+        {
+            if (Error != null || length > _data.Length - _position)
+            {
+                Fail("its length");
+                return Zeros.AsSpan(0, length);
+            }
+
+            var result = _data.Slice(_position, length);
+            _position += length;
+            return result;
+        }
+
+        public uint ReadVarInt()
+        {
+            var value = 0u;
+            for (var i = 0; i < 5; i++)
+            {
+                var next = Read(1)[0];
+                value |= (uint)(next & 0x7f) << (7 * i);
+                if ((next & 0x80) == 0)
+                {
+                    return value;
+                }
+            }
+
+            Fail("an integer that's too long");
+            return 0;
+        }
+
+        public void Fail(string what)
+        {
+            Error ??= what;
+        }
+
+        public string? End()
+        {
+            if (_position != _data.Length)
+            {
+                Fail("its length");
+            }
+
+            return Error;
+        }
     }
 
     private ref struct TriangleState
@@ -593,22 +620,24 @@ internal static class MeshDecoder
         private int _edgeCount;
         private int _vertexCount;
 
-        public readonly (uint A, uint B) GetEdge(int age)
+        public readonly (uint A, uint B) GetEdge(int age, ref Input input)
         {
             if (age >= Math.Min(_edgeCount, FifoSize))
             {
-                throw Damaged("an edge it hasn't had yet");
+                input.Fail("an edge it hasn't had yet");
+                return (0, 0);
             }
 
             var slot = (_edgeCount - 1 - age) & (FifoSize - 1);
             return (_edges[slot * 2], _edges[(slot * 2) + 1]);
         }
 
-        public readonly uint GetVertex(int age)
+        public readonly uint GetVertex(int age, ref Input input)
         {
             if (age >= Math.Min(_vertexCount, FifoSize))
             {
-                throw Damaged("a vertex it hasn't had yet");
+                input.Fail("a vertex it hasn't had yet");
+                return 0;
             }
 
             return _vertices[(_vertexCount - 1 - age) & (FifoSize - 1)];

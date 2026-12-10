@@ -6,6 +6,8 @@ namespace bottlenoselabs.DnaEngine;
 [PublicAPI]
 public sealed class GpuDeviceOptions : BaseOptions
 {
+    public const int DefaultUploadBytesPerFrame = 32 * 1024 * 1024;
+
     public GpuShaderFormats ShaderFormats { get; set; }
 
     public GpuDriver? Driver { get; set; }
@@ -13,6 +15,8 @@ public sealed class GpuDeviceOptions : BaseOptions
     public bool IsDebugMode { get; set; }
 
     public bool IsLowPowerMode { get; set; }
+
+    public int UploadBytesPerFrame { get; set; } = DefaultUploadBytesPerFrame;
 
     public GpuDeviceOptions(INativeAllocator? allocator = null)
         : base(allocator)
@@ -25,5 +29,6 @@ public sealed class GpuDeviceOptions : BaseOptions
         Driver = null;
         IsDebugMode = false;
         IsLowPowerMode = false;
+        UploadBytesPerFrame = DefaultUploadBytesPerFrame;
     }
 }

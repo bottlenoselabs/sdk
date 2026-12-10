@@ -8,7 +8,7 @@ Load a model by its path in the cooked assets, and draw its parts:
 using bottlenoselabs.DnaEngine;
 using bottlenoselabs.DnaEngine.Models3D.Gltf;
 
-device.TryLoadModel("Models/Crate.glb", out var model);
+var model = device.LoadModel("Models/Crate.glb", out var error);
 
 // The pipeline reads the model's vertices: position, normal, UV, color, joints, weights and morph vertex, as
 // TEXCOORD0 to TEXCOORD6 in HLSL. A shader can leave out those it doesn't use
@@ -28,6 +28,8 @@ foreach (var part in model.Parts)
 ```
 
 A part is one material of one object in the model. The shaders and the lighting are yours. Y is up, as in glTF.
+
+The model is null when the file is missing or damaged, and `error` says why. To load it without holding up frames, use `LoadModelAsJob`, as [Loading as a job](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#loading-as-a-job) shows.
 
 ## Materials and textures
 

@@ -41,6 +41,8 @@ internal sealed class Tools
 
     public bool HasLoadFailed { get; set; }
 
+    public bool IsLoadingModel { get; set; }
+
     public void ResetModel()
     {
         _morphWeights.Clear();
@@ -106,7 +108,11 @@ internal sealed class Tools
             Gui.SameLine();
             IsOpeningModel = Gui.SmallButton("Open...");
 
-            if (HasLoadFailed)
+            if (IsLoadingModel)
+            {
+                Gui.Text("Loading...");
+            }
+            else if (HasLoadFailed)
             {
                 Gui.Text("It can't be loaded. The log says why.", new Vector4(1, 0.45f, 0.4f, 1));
             }

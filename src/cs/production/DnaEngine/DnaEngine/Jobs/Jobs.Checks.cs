@@ -29,7 +29,7 @@ public sealed partial class Jobs
         use.FailedCheckFrame = _frame;
         Checks.Fail(
             _logger,
-            $"The main thread {(isWrite ? "writes" : "reads")} the JobData '{use.Name}' while a job that {runningUse} it may still run. Wait for the job with Jobs.Wait first, or check that it's done with Jobs.IsDone.");
+            $"The main thread {(isWrite ? "writes" : "reads")} the JobData '{use.Name}' while a job that {runningUse} it may still run. Wait for the job with its handle's Wait first, or check that it's done with its IsDone.");
     }
 
     private bool CheckMainThread(string function)
@@ -39,7 +39,7 @@ public sealed partial class Jobs
             return true;
         }
 
-        Checks.Fail(_logger, $"Jobs.{function} is for the main thread, the one that runs the application, and not for other threads, such as a job's.");
+        Checks.Fail(_logger, $"{function} is for the main thread, the one that runs the application, and not for other threads, such as a job's.");
         return false;
     }
 
@@ -57,7 +57,7 @@ public sealed partial class Jobs
 
         if (Checks.IsEnabled)
         {
-            Checks.Fail(_logger, $"Jobs.{function} schedules no job after the application's jobs were disposed, at its end.");
+            Checks.Fail(_logger, $"{function} schedules no job after the application's jobs were disposed, at its end.");
         }
 
         return false;

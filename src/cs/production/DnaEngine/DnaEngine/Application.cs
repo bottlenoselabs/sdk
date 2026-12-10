@@ -284,6 +284,17 @@ public abstract unsafe partial class Application : Disposable
     {
     }
 
+    private void UploadToGpus()
+    {
+        foreach (var device in _gpuDevices)
+        {
+            if (!device.IsDisposed)
+            {
+                device.Uploads.UploadFrame();
+            }
+        }
+    }
+
     private void ReloadChangedAssets()
     {
         if (!Assets.IsHotReloadEnabled)
@@ -360,6 +371,7 @@ public abstract unsafe partial class Application : Disposable
     {
         _inputRecorder?.RecordFrame(deltaTime);
         BeginJobsFrame();
+        UploadToGpus();
         ReloadChangedAssets();
         OnUpdate(deltaTime);
 

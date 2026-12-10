@@ -19,10 +19,10 @@ public sealed partial class JobTests
         var data = new JobData<int>(1, "Numbers");
 
         var handle = jobs.Schedule(new SetJob { Data = data, Value = 7 });
-        jobs.Wait(handle);
+        handle.Wait();
 
         Assert.True(handle.IsValid);
-        Assert.True(jobs.IsDone(handle));
+        Assert.True(handle.IsDone);
         Assert.Equal(7, data[0]);
         Assert.Empty(logger.Messages);
     }
@@ -42,9 +42,9 @@ public sealed partial class JobTests
         var counts = new JobData<int>(count, "Counts");
 
         var handle = jobs.ScheduleForEach(new CountJob { Counts = counts }, count, batchSize);
-        jobs.Wait(handle);
+        handle.Wait();
 
-        Assert.True(jobs.IsDone(handle));
+        Assert.True(handle.IsDone);
         Assert.Equal(-1, counts.AsSpan().IndexOfAnyExcept(1));
         Assert.Empty(logger.Messages);
     }
@@ -97,11 +97,11 @@ public sealed partial class JobTests
         var writer = jobs.Schedule(new SetJob { Data = data, Value = 5 });
         var first = jobs.Schedule(new ReadTogetherJob { Data = data, Readers = readers, Seen = seen, AreTogether = areTogether, Reader = 0 });
         var second = jobs.Schedule(new ReadTogetherJob { Data = data, Readers = readers, Seen = seen, AreTogether = areTogether, Reader = 1 });
-        jobs.Wait(jobs.Combine(first, second));
+        jobs.Combine(first, second).Wait();
 
         Assert.Equal([5, 5], seen);
         Assert.Equal([true, true], areTogether);
-        Assert.True(jobs.IsDone(writer));
+        Assert.True(writer.IsDone);
         Assert.Empty(logger.Messages);
     }
 
@@ -117,11 +117,11 @@ public sealed partial class JobTests
         var firstReader = jobs.Schedule(new TurnJob { Read = data, Turns = turns, Job = 0, Delay = delay });
         var secondReader = jobs.Schedule(new TurnJob { Read = data, Turns = turns, Job = 1, Delay = delay });
         var writer = jobs.Schedule(new TurnJob { Write = data, Turns = turns, Job = 2 });
-        jobs.Wait(writer);
+        writer.Wait();
 
         Assert.Equal(3, turns.Of(2));
-        Assert.True(jobs.IsDone(firstReader));
-        Assert.True(jobs.IsDone(secondReader));
+        Assert.True(firstReader.IsDone);
+        Assert.True(secondReader.IsDone);
         Assert.Empty(logger.Messages);
     }
 
@@ -137,7 +137,7 @@ public sealed partial class JobTests
         Assert.True(ran.Wait(TimeLimit, TestContext.Current.CancellationToken));
         Thread.Sleep(10);
 
-        Assert.False(jobs.IsDone(handle));
+        Assert.False(handle.IsDone);
 
         Assert.True(RunFramesUntilDone(jobs, handle));
         Assert.Equal([1L], jobs.ObservedNumbers);
@@ -155,10 +155,10 @@ public sealed partial class JobTests
 
         var firstHandle = jobs.Schedule(new SetJob { Data = first, Value = 1 });
         var secondHandle = jobs.Background.Schedule(new SetJob { Data = second, Value = 2 });
-        jobs.Wait(jobs.Combine(firstHandle, secondHandle));
+        jobs.Combine(firstHandle, secondHandle).Wait();
 
-        Assert.True(jobs.IsDone(firstHandle));
-        Assert.True(jobs.IsDone(secondHandle));
+        Assert.True(firstHandle.IsDone);
+        Assert.True(secondHandle.IsDone);
         Assert.Equal(1, first[0]);
         Assert.Equal(2, second[0]);
         Assert.Empty(logger.Messages);
@@ -178,13 +178,13 @@ public sealed partial class JobTests
         }
 
         Assert.Empty(numbers);
-        Assert.False(jobs.IsDone(handles[0]));
+        Assert.False(handles[0].IsDone);
 
         jobs.ObserveFinishedJobs();
         jobs.RunMainThreadJobs();
 
         Assert.Equal([1, 2, 3], numbers);
-        Assert.All(handles, handle => Assert.True(jobs.IsDone(handle)));
+        Assert.All(handles, handle => Assert.True(handle.IsDone));
         Assert.Empty(logger.Messages);
     }
 
@@ -210,7 +210,7 @@ public sealed partial class JobTests
         {
             Thread.Sleep(1);
             jobs.ObserveFinishedJobs();
-            isLoaded = jobs.IsDone(loading);
+            isLoaded = loading.IsDone;
             jobs.RunMainThreadJobs();
 
             Assert.Equal(isLoaded ? 1 : 0, uploaded.Count);
@@ -218,7 +218,7 @@ public sealed partial class JobTests
         while (!isLoaded && stopwatch.Elapsed < TimeLimit);
 
         Assert.Equal([4], uploaded);
-        Assert.True(jobs.IsDone(uploading));
+        Assert.True(uploading.IsDone);
         Assert.Empty(logger.Messages);
     }
 
@@ -232,10 +232,86 @@ public sealed partial class JobTests
 
         var setting = jobs.MainThread.Schedule(new SetJob { Data = data, Value = 6 });
         var copying = jobs.Schedule(new CopyJob(data, copy));
-        jobs.Wait(copying);
+        copying.Wait();
 
         Assert.Equal(6, copy[0]);
-        Assert.True(jobs.IsDone(setting));
+        Assert.True(setting.IsDone);
+        Assert.Empty(logger.Messages);
+    }
+
+    [Fact]
+    public void ResultOfAJobIsTakenOnceAfterTheMainThreadLearnsThatTheJobIsDone()
+    {
+        var logger = new ProblemLogger();
+        using var jobs = new Jobs(logger, workerThreadCount: 2, backgroundThreadCount: 1);
+        using var ran = new ManualResetEventSlim();
+
+        var handle = jobs.Background.Schedule<SquareJob, long>(new SquareJob { Number = 9, Ran = ran });
+        Assert.True(ran.Wait(TimeLimit, TestContext.Current.CancellationToken));
+        Thread.Sleep(10);
+
+        Assert.False(handle.IsDone);
+        Assert.True(RunFramesUntilDone(jobs, handle));
+        Assert.Equal(81, handle.TakeResult());
+        Assert.Empty(logger.Messages);
+
+        Assert.Equal(0, handle.TakeResult());
+        Assert.Contains(logger.Messages, message => message.Contains("was taken already", StringComparison.Ordinal));
+        Assert.False(default(JobHandle<long>).IsDone);
+    }
+
+    [Fact]
+    public void TakingTheResultOfAJobThatIsNotDoneWaitsForIt()
+    {
+        var logger = new ProblemLogger();
+        using var jobs = new Jobs(logger, workerThreadCount: 2, backgroundThreadCount: 1);
+
+        var handle = jobs.Background.Schedule<SquareJob, long>(new SquareJob { Number = 12 });
+
+        Assert.Equal(144, handle.TakeResult());
+        Assert.True(handle.IsDone);
+        Assert.Empty(logger.Messages);
+    }
+
+    [Fact]
+    public void ResultsOutliveTheirJobs()
+    {
+        var logger = new ProblemLogger();
+        using var jobs = new Jobs(logger, workerThreadCount: 3, backgroundThreadCount: 1);
+
+        var handles = new JobHandle<long>[200];
+        for (var i = 0; i < handles.Length; i++)
+        {
+            handles[i] = jobs.Schedule<SquareJob, long>(new SquareJob { Number = i });
+        }
+
+        jobs.WaitAll();
+        for (var i = 0; i < handles.Length; i++)
+        {
+            _ = jobs.Schedule(new NothingJob());
+        }
+
+        jobs.WaitAll();
+        for (var i = 0; i < handles.Length; i++)
+        {
+            Assert.Equal((long)i * i, handles[i].TakeResult());
+        }
+
+        Assert.Empty(logger.Messages);
+    }
+
+    [Fact]
+    public void JobOfTheMainThreadTakesTheResultOfTheJobThatItWaitsFor()
+    {
+        var logger = new ProblemLogger();
+        using var jobs = new Jobs(logger, workerThreadCount: 2, backgroundThreadCount: 1);
+        var taken = new List<string>();
+
+        var reading = jobs.Background.Schedule<ReadJob, string>(new ReadJob { Text = "model" });
+        var taking = jobs.MainThread.Schedule(new TakeJob { Reading = reading, Taken = taken }, after: reading);
+
+        Assert.True(RunFramesUntilDone(jobs, taking));
+        Assert.Equal(["model"], taken);
         Assert.Empty(logger.Messages);
     }
 
@@ -256,15 +332,15 @@ public sealed partial class JobTests
         Thread.Sleep(10);
 
         jobs.ObserveRecordedJobs([1], scheduledCount: 2);
-        Assert.True(jobs.IsDone(firstHandle));
-        Assert.False(jobs.IsDone(secondHandle));
+        Assert.True(firstHandle.IsDone);
+        Assert.False(secondHandle.IsDone);
         Assert.Equal(1, first[0]);
 
         jobs.ObserveRecordedJobs([], scheduledCount: null);
-        Assert.False(jobs.IsDone(secondHandle));
+        Assert.False(secondHandle.IsDone);
 
         jobs.ObserveRecordedJobs([2], scheduledCount: 2);
-        Assert.True(jobs.IsDone(secondHandle));
+        Assert.True(secondHandle.IsDone);
         Assert.Equal(1, second[0]);
         Assert.Empty(logger.Messages);
     }
@@ -288,7 +364,7 @@ public sealed partial class JobTests
         jobs.ObserveRecordedJobs([1], scheduledCount: 1);
         opener.Join();
 
-        Assert.True(jobs.IsDone(loading));
+        Assert.True(loading.IsDone);
         Assert.Equal(3, model[0]);
         Assert.Empty(logger.Messages);
     }
@@ -305,7 +381,7 @@ public sealed partial class JobTests
 
         var message = Assert.Single(logger.Messages);
         Assert.StartsWith("The replay goes differently from the recorded run from frame 1: it scheduled 1 jobs by then, and the recorded run 2.", message, StringComparison.Ordinal);
-        Assert.True(jobs.IsDone(handle));
+        Assert.True(handle.IsDone);
     }
 
     [Fact]
@@ -321,14 +397,14 @@ public sealed partial class JobTests
 
         var observed = new List<long>();
         var stopwatch = Stopwatch.StartNew();
-        while (!(jobs.IsDone(drawing) && jobs.IsDone(updating)) && stopwatch.Elapsed < TimeLimit)
+        while (!(drawing.IsDone && updating.IsDone) && stopwatch.Elapsed < TimeLimit)
         {
             Thread.Sleep(1);
             jobs.ObserveFinishedJobs();
             observed.AddRange(jobs.ObservedNumbers);
         }
 
-        Assert.True(jobs.IsDone(drawing));
+        Assert.True(drawing.IsDone);
         Assert.Equal(1, jobs.ScheduledCount);
         Assert.Equal([1L], observed);
         Assert.Empty(logger.Messages);
@@ -343,13 +419,13 @@ public sealed partial class JobTests
         jobs.JobFailed = (jobName, exception) => failures.Add((jobName, exception));
 
         var handle = jobs.Schedule(new ThrowJob());
-        jobs.Wait(handle);
+        handle.Wait();
 
         var (jobName, exception) = Assert.Single(failures);
         Assert.Equal(nameof(ThrowJob), jobName);
         Assert.Equal("The job's own exception.", Assert.IsType<InvalidOperationException>(exception).Message);
         Assert.Equal($"The job {nameof(ThrowJob)} threw an exception.", Assert.Single(logger.Messages));
-        Assert.True(jobs.IsDone(handle));
+        Assert.True(handle.IsDone);
     }
 
     [Fact]
@@ -361,7 +437,7 @@ public sealed partial class JobTests
         jobs.JobFailed = (_, exception) => failures.Add(exception);
         var counts = new JobData<int>(100);
 
-        jobs.Wait(jobs.ScheduleForEach(new CountJob { Counts = counts, ThrowingIndex = 15 }, counts.Length, 10));
+        jobs.ScheduleForEach(new CountJob { Counts = counts, ThrowingIndex = 15 }, counts.Length, 10).Wait();
 
         _ = Assert.Single(failures);
         for (var i = 0; i < counts.Length; i++)
@@ -383,11 +459,11 @@ public sealed partial class JobTests
 
         _ = positions.AsSpan();
         gate.Set();
-        jobs.Wait(handle);
+        handle.Wait();
         _ = positions[0];
 
         Assert.Equal(
-            "The main thread writes the JobData 'Positions' while a job that writes it may still run. Wait for the job with Jobs.Wait first, or check that it's done with Jobs.IsDone.",
+            "The main thread writes the JobData 'Positions' while a job that writes it may still run. Wait for the job with its handle's Wait first, or check that it's done with its IsDone.",
             Assert.Single(logger.Messages));
     }
 
@@ -406,10 +482,10 @@ public sealed partial class JobTests
         Assert.Empty(logger.Messages);
         positions[0] = 1;
         gate.Set();
-        jobs.Wait(handle);
+        handle.Wait();
 
         Assert.Equal(
-            "The main thread writes the JobData 'Positions' while a job that reads it may still run. Wait for the job with Jobs.Wait first, or check that it's done with Jobs.IsDone.",
+            "The main thread writes the JobData 'Positions' while a job that reads it may still run. Wait for the job with its handle's Wait first, or check that it's done with its IsDone.",
             Assert.Single(logger.Messages));
     }
 
@@ -420,7 +496,7 @@ public sealed partial class JobTests
         using var jobs = new Jobs(logger, workerThreadCount: 2, backgroundThreadCount: 1);
         var isScheduled = new bool[1];
 
-        jobs.Wait(jobs.Schedule(new ScheduleJob { Jobs = jobs, IsScheduled = isScheduled }));
+        jobs.Schedule(new ScheduleJob { Jobs = jobs, IsScheduled = isScheduled }).Wait();
 
         Assert.False(isScheduled[0]);
         Assert.Equal(
@@ -439,7 +515,7 @@ public sealed partial class JobTests
         var handle = jobs.ScheduleForEach(new CountJob { Counts = new JobData<int>(1) }, count, batchSize);
 
         Assert.False(handle.IsValid);
-        Assert.True(jobs.IsDone(handle));
+        Assert.False(handle.IsDone);
         Assert.StartsWith("Jobs.ScheduleForEach of CountJob needs a count of 0 or more, and a batch size of 1 or more", Assert.Single(logger.Messages), StringComparison.Ordinal);
     }
 
@@ -449,7 +525,7 @@ public sealed partial class JobTests
         var logger = new ProblemLogger();
         using var jobs = new Jobs(logger, workerThreadCount: 3, backgroundThreadCount: 2);
         Assert.Equal(0, jobs.RunningThreadCount);
-        jobs.Wait(jobs.Schedule(new NothingJob()));
+        jobs.Schedule(new NothingJob()).Wait();
         Assert.Equal(5, jobs.RunningThreadCount);
 
         jobs.Dispose();
@@ -468,7 +544,7 @@ public sealed partial class JobTests
         {
             jobs.ObserveFinishedJobs();
             jobs.RunMainThreadJobs();
-            if (jobs.IsDone(handle))
+            if (handle.IsDone)
             {
                 return true;
             }
@@ -506,6 +582,42 @@ public sealed partial class JobTests
         {
             Data[0] = 1;
             Ran.Set();
+        }
+    }
+
+    private partial struct SquareJob : IJob<long>
+    {
+        public int Number;
+        public ManualResetEventSlim? Ran;
+
+        public long Execute()
+        {
+            Ran?.Set();
+            return (long)Number * Number;
+        }
+    }
+
+    private partial struct ReadJob : IJob<string>
+    {
+        public string Text;
+
+        public string Execute()
+        {
+            return Text;
+        }
+    }
+
+    private partial struct TakeJob : IJob
+    {
+        public JobHandle<string> Reading;
+        public List<string> Taken;
+
+        public void Execute()
+        {
+            if (Reading.IsDone)
+            {
+                Taken.Add(Reading.TakeResult());
+            }
         }
     }
 

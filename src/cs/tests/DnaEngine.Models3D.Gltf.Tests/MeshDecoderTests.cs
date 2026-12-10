@@ -58,7 +58,7 @@ public sealed class MeshDecoderTests
         Assert.Equal([0xffe0u, 96], ReadIndices(Decode(stream, 2, 2, "INDICES", "NONE"), 2));
 
         byte[] tooLong = [0xd1, 0x80, 0x80, 0x80, 0x80, 0x80, 0x00, 0, 0, 0, 0];
-        Assert.Throws<InvalidDataException>(() => Decode(tooLong, 1, 4, "INDICES", "NONE"));
+        AssertDamaged(tooLong, 1, 4, "INDICES", "NONE");
     }
 
     [Fact]
@@ -94,14 +94,14 @@ public sealed class MeshDecoderTests
         var stream = MakeLiteralStream(elements, 4);
         Assert.Equal(elements, Decode(stream, 1, 4, "ATTRIBUTES", "NONE"));
 
-        Assert.Throws<InvalidDataException>(() => Decode([0xa2, .. stream[1..]], 1, 4, "ATTRIBUTES", "NONE"));
-        Assert.Throws<InvalidDataException>(() => Decode([.. stream[..^1], 3], 1, 4, "ATTRIBUTES", "NONE"));
-        Assert.Throws<InvalidDataException>(() => Decode([.. stream[..^1], 0x10], 1, 4, "ATTRIBUTES", "NONE"));
+        AssertDamaged([0xa2, .. stream[1..]], 1, 4, "ATTRIBUTES", "NONE");
+        AssertDamaged([.. stream[..^1], 3], 1, 4, "ATTRIBUTES", "NONE");
+        AssertDamaged([.. stream[..^1], 0x10], 1, 4, "ATTRIBUTES", "NONE");
 
-        Assert.Throws<InvalidDataException>(() => Decode([0xe1, 0x10, .. new byte[16]], 3, 4, "TRIANGLES", "NONE"));
+        AssertDamaged([0xe1, 0x10, .. new byte[16]], 3, 4, "TRIANGLES", "NONE");
 
-        Assert.Throws<InvalidDataException>(() => Decode(stream, 1, 4, "ATTRIBUTES", "QUATERNION"));
-        Assert.Throws<InvalidDataException>(() => Decode([0xd1, 0, 0, 0, 0, 0], 1, 4, "INDICES", "EXPONENTIAL"));
+        AssertDamaged(stream, 1, 4, "ATTRIBUTES", "QUATERNION");
+        AssertDamaged([0xd1, 0, 0, 0, 0, 0], 1, 4, "INDICES", "EXPONENTIAL");
     }
 
     private static byte[] Decode(
@@ -112,8 +112,19 @@ public sealed class MeshDecoderTests
         string filter)
     {
         var destination = new byte[count * stride];
-        MeshDecoder.Decode(stream, destination, count, stride, mode, filter);
+        Assert.True(MeshDecoder.TryDecode(stream, destination, count, stride, mode, filter, out var error), error);
         return destination;
+    }
+
+    private static void AssertDamaged(
+        byte[] stream,
+        int count,
+        int stride,
+        string mode,
+        string filter)
+    {
+        Assert.False(MeshDecoder.TryDecode(stream, new byte[count * stride], count, stride, mode, filter, out var error));
+        Assert.Contains("is damaged", error, StringComparison.Ordinal);
     }
 
     private static byte[] MakeLiteralStream(byte[] elements, int stride)

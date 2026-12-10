@@ -14,7 +14,7 @@ public sealed class GltfReaderTests
     [Fact]
     public void ReadsACookedModel()
     {
-        var model = GltfReader.Read(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Models", "Crate.glb")));
+        var model = TestModels.Read("Crate.glb");
         var part = Assert.Single(model.Parts);
         Assert.Equal("Crate", part.Name);
         Assert.Equal("Wood", part.Material.Name);
@@ -36,7 +36,7 @@ public sealed class GltfReaderTests
     [Fact]
     public void ReadsACharacter()
     {
-        var model = GltfReader.Read(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Models", "Worm.glb")));
+        var model = TestModels.Read("Worm.glb");
         Assert.Equal("Body", Assert.Single(model.Parts).Name);
         Assert.Empty(model.Ignored);
         Assert.Equal(4, model.Joints.Length);
@@ -50,7 +50,7 @@ public sealed class GltfReaderTests
     [Fact]
     public void ReadsTextures()
     {
-        var model = GltfReader.Read(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Models", "Textured.glb")));
+        var model = TestModels.Read("Textured.glb");
         Assert.Empty(model.Ignored);
         var materials = model.Parts.ToDictionary(part => part.Name, part => part.Material);
         Assert.Equal(("Quarters", (64, 64)), GetImage("Png"));
@@ -69,7 +69,8 @@ public sealed class GltfReaderTests
         (string Name, (int Width, int Height) Size) GetImage(string part)
         {
             var image = model.Images[materials[part].Sources.BaseColor!.Image];
-            return (image.Name, GltfImageDecoder.GetSize(image));
+            Assert.True(GltfImageDecoder.TryGetSize(image, out var width, out var height, out var error), error);
+            return (image.Name, (width, height));
         }
     }
 
@@ -124,7 +125,8 @@ public sealed class GltfReaderTests
     [InlineData(new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0, 0, 0, 0, 0, 0, 0 })]
     public void ImagesThatAreNotImagesSaySo(byte[] file)
     {
-        Assert.Contains("Cat", Assert.Throws<InvalidDataException>(() => GltfImageDecoder.GetSize(new GltfImage("Cat", file))).Message, StringComparison.Ordinal);
+        Assert.False(GltfImageDecoder.TryGetSize(new GltfImage("Cat", file), out _, out _, out var error));
+        Assert.Contains("Cat", error, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -232,8 +234,8 @@ public sealed class GltfReaderTests
         AssertClose(new Vector3(2, 2, 0), model.Parts[0].BoundsMax);
         AssertClose(new Vector3(-1, 0, 0), model.Parts[1].BoundsMin);
 
-        Assert.Throws<InvalidDataException>(() => ReadFile(binary, json.Replace("0.25", "-1", StringComparison.Ordinal)));
-        Assert.Throws<InvalidDataException>(() => ReadFile(MakeSquare([0, 1, 4]), json));
+        Assert.Contains("level of detail", TestModels.ReadError(WriteFile(binary, json.Replace("0.25", "-1", StringComparison.Ordinal))), StringComparison.Ordinal);
+        Assert.Contains("vertex 4 of 4", TestModels.ReadError(WriteFile(MakeSquare([0, 1, 4]), json)), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -264,7 +266,7 @@ public sealed class GltfReaderTests
         Assert.Equal([0u, 1, 2, 0, 2, 3], model.Indices);
 
         binary[97] = 0x10;
-        Assert.Contains("compressed buffer view", Assert.Throws<InvalidDataException>(() => ReadFile(binary, json, fallbackBuffer)).Message, StringComparison.Ordinal);
+        Assert.Contains("compressed buffer view", TestModels.ReadError(WriteFile(binary, json, fallbackBuffer)), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -275,7 +277,7 @@ public sealed class GltfReaderTests
     [InlineData(""" "nodes": [{ "mesh": 0 }], "extensionsRequired": ["DNAENGINE_texture", "KHR_draco_mesh_compression"] """, "supported: KHR_draco_mesh_compression.")]
     public void InvalidFilesSayWhatIsWrong(string json, string message)
     {
-        Assert.Contains(message, Assert.Throws<InvalidDataException>(() => Read(Triangle, json)).Message, StringComparison.Ordinal);
+        Assert.Contains(message, TestModels.ReadError(Write(Triangle, json)), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -283,9 +285,9 @@ public sealed class GltfReaderTests
     [InlineData("Worm.glb")]
     [InlineData("Textured.glb")]
     [InlineData("Jelly.glb")]
-    public void DamagedFilesOnlyThrowInvalidData(string name)
+    public void DamagedFilesOnlyGiveErrors(string name)
     {
-        Assert.Throws<InvalidDataException>(() => GltfReader.Read("not a model"u8.ToArray()));
+        Assert.Contains("isn't a .glb file", TestModels.ReadError("not a model"u8.ToArray()), StringComparison.Ordinal);
 
         var file = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Models", name));
 #pragma warning disable CA5394
@@ -299,9 +301,8 @@ public sealed class GltfReaderTests
             }
 #pragma warning restore CA5394
 
-            try
+            if (GltfReader.TryRead(damaged, out var model, out _))
             {
-                var model = GltfReader.Read(damaged);
                 Assert.All(model.Indices, index => Assert.True(index < model.Vertices.Length));
                 Assert.All(model.Vertices, vertex => Assert.True(vertex.Joints.X < model.Joints.Length && vertex.Joints.W < model.Joints.Length));
 
@@ -316,9 +317,6 @@ public sealed class GltfReaderTests
                 Assert.All(model.Parts, part => Assert.True(
                     part.FirstMorphVertex + model.Vertices[model.Indices[part.FirstIndex]].MorphVertex < model.MorphOffsetCount));
             }
-            catch (InvalidDataException)
-            {
-            }
         }
     }
 
@@ -329,8 +327,13 @@ public sealed class GltfReaderTests
 
     private static GltfModel Read(Vector3[] positions, string json)
     {
+        return TestModels.Read(Write(positions, json));
+    }
+
+    private static byte[] Write(Vector3[] positions, string json)
+    {
         var binary = MemoryMarshal.AsBytes(positions.AsSpan()).ToArray();
-        return ReadFile(binary, $$"""
+        return WriteFile(binary, $$"""
               "bufferViews": [{ "buffer": 0, "byteLength": {{binary.Length}} }],
               "accessors": [{ "bufferView": 0, "componentType": 5126, "count": {{positions.Length}}, "type": "VEC3" }],
               "meshes": [{ "primitives": [{ "attributes": { "POSITION": 0 } }] }],
@@ -347,6 +350,14 @@ public sealed class GltfReaderTests
     }
 
     private static GltfModel ReadFile(
+        byte[] binary,
+        string json,
+        string moreBuffers = "")
+    {
+        return TestModels.Read(WriteFile(binary, json, moreBuffers));
+    }
+
+    private static byte[] WriteFile(
         byte[] binary,
         string json,
         string moreBuffers = "")
@@ -370,6 +381,6 @@ public sealed class GltfReaderTests
         writer.Write(binary.Length);
         writer.Write("BIN\0"u8);
         writer.Write(binary);
-        return GltfReader.Read(stream.ToArray());
+        return stream.ToArray();
     }
 }

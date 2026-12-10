@@ -26,6 +26,8 @@ internal sealed unsafe partial class TestGame(
     private bool _isWritingMouseMoves = true;
     private Camera? _camera;
     private Gamepad? _gamepad;
+    private TextureLoadingCheck? _textureLoading;
+    private UploadJobCheck? _uploadJob;
 
     public int ExitCode { get; private set; }
 
@@ -49,11 +51,15 @@ internal sealed unsafe partial class TestGame(
         _window = CreateWindow(options);
         if (drawing == "gpu")
         {
-            _device = CreateGpuDevice();
+            using var deviceOptions = new GpuDeviceOptions { IsDebugMode = true, UploadBytesPerFrame = TextureLoadingCheck.UploadBytesPerFrame };
+            _device = CreateGpuDevice(deviceOptions);
             if (!_device.TryClaimWindow(_window))
             {
                 throw new InvalidOperationException("The GPU device couldn't use the window.");
             }
+
+            _textureLoading = new TextureLoadingCheck(_device);
+            _uploadJob = new UploadJobCheck(_device);
         }
     }
 
@@ -278,6 +284,8 @@ internal sealed unsafe partial class TestGame(
             Logger.Log(LogLevel.Information, default, "A message of a frame.", null, static (message, _) => message);
         }
 
+        _textureLoading?.Update();
+        _uploadJob?.Update();
         _time += deltaTime;
         _updateCount++;
     }
@@ -481,6 +489,36 @@ internal sealed unsafe partial class TestGame(
     private string CookedTextures()
     {
         return CookedTextureCheck.Run(_device!);
+    }
+
+    [DeveloperCommand("Writes a cooked texture, a damaged one or none in a folder, and loads it, which waits for it")]
+    private string LoadTexture(string folder, TextureLoadingFile file)
+    {
+        return _textureLoading!.Load(folder, file);
+    }
+
+    [DeveloperCommand("Writes a cooked texture, a damaged one or none in a folder, and loads it as a job")]
+    private void LoadTextureAsJob(string folder, TextureLoadingFile file)
+    {
+        _textureLoading!.LoadAsJob(folder, file);
+    }
+
+    [DeveloperCommand("How loading the texture went: loading, failed and why, or loaded in how many frames and what's wrong on the GPU")]
+    private string LoadedTexture()
+    {
+        return _textureLoading?.Result ?? "not started";
+    }
+
+    [DeveloperCommand("Uploads a buffer bigger than a frame's upload budget, as a job")]
+    private void UploadBufferAsJob()
+    {
+        _uploadJob!.UploadAsJob();
+    }
+
+    [DeveloperCommand("How uploading the buffer went: uploading, failed and why, or uploaded in how many frames")]
+    private string UploadedBuffer()
+    {
+        return _uploadJob?.Result ?? "not started";
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

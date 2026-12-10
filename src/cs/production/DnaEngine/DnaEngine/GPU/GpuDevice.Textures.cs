@@ -7,7 +7,8 @@ namespace bottlenoselabs.DnaEngine;
 
 public sealed partial class GpuDevice
 {
-    private const int LevelAlignment = 16;
+    private static readonly TextureFileFormat[] CompressedFormats =
+        [TextureFileFormat.Bc4, TextureFileFormat.Bc5, TextureFileFormat.Bc7, TextureFileFormat.Bc7Srgb];
 
     private readonly List<GpuTexture> _assetTextures = [];
 
@@ -15,40 +16,131 @@ public sealed partial class GpuDevice
 
     internal bool IsDecompressingTextures { get; set; }
 
-    public bool TryLoadTexture(string name, [NotNullWhen(true)] out GpuTexture? texture)
-    {
-        texture = TryReadTextureAsset(name, out var file) ? CreateTexture(name, file, null, null) : null;
-        if (texture == null)
-        {
-            return false;
-        }
+    internal GpuUploads Uploads { get; }
 
-        texture.AssetName = name;
-        _assetTextures.Add(texture);
-        return true;
+    public GpuTextureFormatSupport SupportedTextureFormats
+    {
+        get
+        {
+            var formats = 0UL;
+            foreach (var format in CompressedFormats)
+            {
+                var other = format switch
+                {
+                    TextureFileFormat.Bc7 => TextureFileFormat.Bc7Srgb,
+                    TextureFileFormat.Bc7Srgb => TextureFileFormat.Bc7,
+                    _ => format
+                };
+                if (IsDecompressingTextures || !IsTextureFileFormatSupported(format) || !IsTextureFileFormatSupported(other))
+                {
+                    formats |= GpuTextureFormatSupport.GetBit(format);
+                }
+            }
+
+            return new GpuTextureFormatSupport(formats);
+        }
+    }
+
+    public UploadJobBuilder UploadJob()
+    {
+        return Uploads.CreateBuilder();
+    }
+
+    public LoadJob<GpuTexture> LoadTextureAsJob(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        var application = Application.Current;
+        var readJob = application.Jobs.Background.Schedule<ReadTextureJob, GpuTextureRead>(
+            new ReadTextureJob(application.Assets, name, SupportedTextureFormats));
+        var createJob = application.Jobs.MainThread.Schedule<CreateTextureJob, Loaded<GpuTexture>>(
+            new CreateTextureJob(this, name, readJob), readJob);
+        return new LoadJob<GpuTexture>(createJob);
+    }
+
+    public GpuTexture? LoadTexture(string name, out string? error)
+    {
+        return LoadTextureAsJob(name).TakeResult(out error);
     }
 
     public bool TryCreateTexture(
         string name,
-        byte[] cookedTexture,
+        CookedTexture cooked,
         [NotNullWhen(true)] out GpuTexture? texture,
-        GpuCommandBuffer? commandBuffer = null,
         bool? isSrgb = null)
     {
-        TextureFile file;
-        try
+        ArgumentNullException.ThrowIfNull(cooked);
+        var file = cooked.File;
+        if (file.Format != cooked.CookedFormat && !IsTextureFileFormatSupported(cooked.CookedFormat) && _decompressedFormats.Add(cooked.CookedFormat))
         {
-            file = TextureFile.Read(cookedTexture);
-        }
-        catch (InvalidDataException exception)
-        {
-            LogTextureLoadFailed(name, exception.Message);
-            texture = null;
-            return false;
+            LogTextureDecompressed((GpuTextureFormat)cooked.CookedFormat, (GpuTextureFormat)file.Format);
         }
 
-        texture = CreateTexture(name, file, commandBuffer, isSrgb);
-        return texture != null;
+        using var options = new GpuTextureOptions
+        {
+            Name = name,
+            Type = GpuTextureType.TwoDimensional,
+            Format = (GpuTextureFormat)GetFormat(file.Format, isSrgb),
+            Usage = GpuTextureUsages.Sampler,
+            Width = file.Width,
+            Height = file.Height,
+            LayersCountOrDepth = 1,
+            MipmapLevelsCount = file.LevelCount
+        };
+        if (TryCreateTexture(options, out texture))
+        {
+            return true;
+        }
+
+        LogTextureLoadFailed(name, "the GPU couldn't create it");
+        return false;
+    }
+
+    internal static GpuTextureRead ReadTexture(
+        Assets assets,
+        string name,
+        GpuTextureFormatSupport formats)
+    {
+        var bytes = assets.ReadFile(name + TextureFile.Extension, out var error);
+        var texture = bytes == null ? null : Assets.ReadCookedTexture(bytes, formats, out error);
+        return new GpuTextureRead(texture, error);
+    }
+
+    internal Loaded<GpuTexture> CreateLoadedTexture(string name, JobHandle<GpuTextureRead> readJob)
+    {
+        var read = readJob.TakeResult();
+        if (read.Texture == null)
+        {
+            return FailLoad(name, read.Error ?? "it couldn't be read");
+        }
+
+        if (IsDisposed)
+        {
+            return FailLoad(name, "its GPU device was disposed");
+        }
+
+        GpuTexture? texture = null;
+        try
+        {
+            if (!TryCreateTexture(name, read.Texture, out texture))
+            {
+                return new Loaded<GpuTexture>("the GPU couldn't create it");
+            }
+
+            TrackAsset(texture, name);
+            var loaded = new Loaded<GpuTexture>(texture, UploadJob().AddTexture(texture, read.Texture).Schedule());
+            texture = null;
+            return loaded;
+        }
+        finally
+        {
+            ((IDisposable?)texture)?.Dispose();
+        }
+    }
+
+    internal void TrackAsset(GpuTexture texture, string name)
+    {
+        texture.AssetName = name;
+        _assetTextures.Add(texture);
     }
 
     internal void UntrackAsset(GpuTexture texture)
@@ -68,135 +160,15 @@ public sealed partial class GpuDevice
         };
     }
 
-    private static int Align(int offset)
+    private bool IsTextureFileFormatSupported(TextureFileFormat format)
     {
-        return (offset + LevelAlignment - 1) / LevelAlignment * LevelAlignment;
+        return IsTextureFormatSupported((GpuTextureFormat)format, GpuTextureType.TwoDimensional, GpuTextureUsages.Sampler);
     }
 
-    private GpuTexture? CreateTexture(
-        string name,
-        TextureFile file,
-        GpuCommandBuffer? commandBuffer,
-        bool? isSrgb)
+    private Loaded<GpuTexture> FailLoad(string name, string error)
     {
-        var fileFormat = GetFormat(file.Format, isSrgb);
-        var isSupported = !TextureFile.IsCompressedFormat(fileFormat) ||
-                          IsTextureFormatSupported((GpuTextureFormat)fileFormat, GpuTextureType.TwoDimensional, GpuTextureUsages.Sampler);
-        var format = isSupported && !IsDecompressingTextures ? fileFormat : TextureDecoder.GetDecompressedFormat(fileFormat);
-        if (!isSupported && _decompressedFormats.Add(fileFormat))
-        {
-            LogTextureDecompressed((GpuTextureFormat)fileFormat, (GpuTextureFormat)format);
-        }
-
-        using var options = new GpuTextureOptions
-        {
-            Name = name,
-            Type = GpuTextureType.TwoDimensional,
-            Format = (GpuTextureFormat)format,
-            Usage = GpuTextureUsages.Sampler,
-            Width = file.Width,
-            Height = file.Height,
-            LayersCountOrDepth = 1,
-            MipmapLevelsCount = file.LevelCount
-        };
-        GpuTexture? texture = null;
-        try
-        {
-            if (!TryCreateTexture(options, out texture))
-            {
-                LogTextureLoadFailed(name, "the GPU couldn't create it");
-                return null;
-            }
-
-            if (!TryUpload(file, fileFormat, texture, commandBuffer))
-            {
-                LogTextureLoadFailed(name, "it couldn't be copied to the GPU");
-                return null;
-            }
-
-            var created = texture;
-            texture = null;
-            return created;
-        }
-        finally
-        {
-            ((IDisposable?)texture)?.Dispose();
-        }
-    }
-
-    private bool TryUpload(
-        TextureFile file,
-        TextureFileFormat fileFormat,
-        GpuTexture texture,
-        GpuCommandBuffer? commandBuffer)
-    {
-        var format = (TextureFileFormat)texture.Format;
-        var length = 0;
-        for (var level = 0; level < file.LevelCount; level++)
-        {
-            var (width, height) = file.GetLevelSize(level);
-            length = Align(length) + TextureFile.GetLevelLength(format, width, height);
-        }
-
-        GpuTransferBuffer? transferBuffer = null;
-        try
-        {
-            if (!TryCreateUploadTransferBuffer(length, out transferBuffer))
-            {
-                return false;
-            }
-
-            var destination = transferBuffer.MapAsSpan();
-            if (destination.IsEmpty)
-            {
-                return false;
-            }
-
-            var offset = 0;
-            for (var level = 0; level < file.LevelCount; level++)
-            {
-                var (width, height) = file.GetLevelSize(level);
-                offset = Align(offset);
-                var levelDestination = destination[offset..];
-                if (format == fileFormat)
-                {
-                    file.GetLevel(level).Span.CopyTo(levelDestination);
-                }
-                else
-                {
-                    TextureDecoder.Decompress(fileFormat, width, height, file.GetLevel(level).Span, levelDestination);
-                }
-
-                offset += TextureFile.GetLevelLength(format, width, height);
-            }
-
-            transferBuffer.Unmap();
-            var buffer = commandBuffer ?? GetCommandBuffer();
-            using (var copyPass = buffer.BeginCopyPass())
-            {
-                offset = 0;
-                for (var level = 0; level < file.LevelCount; level++)
-                {
-                    var (width, height) = file.GetLevelSize(level);
-                    offset = Align(offset);
-                    copyPass.UploadToTexture(transferBuffer, offset, new GpuTextureLocation { Texture = texture, MipMapLevel = level }, width, height);
-                    offset += TextureFile.GetLevelLength(format, width, height);
-                }
-
-                copyPass.End();
-            }
-
-            if (commandBuffer == null)
-            {
-                buffer.Submit();
-            }
-
-            return true;
-        }
-        finally
-        {
-            transferBuffer?.Dispose();
-        }
+        LogTextureLoadFailed(name, error);
+        return new Loaded<GpuTexture>(error);
     }
 
     private void ReloadTextures(string name)
@@ -207,15 +179,17 @@ public sealed partial class GpuDevice
             return;
         }
 
-        if (!TryReadTextureAsset(name, out var file))
+        var read = ReadTexture(Application.Current.Assets, name, SupportedTextureFormats);
+        if (read.Texture == null)
         {
+            LogTextureLoadFailed(name, read.Error ?? "it couldn't be read");
             LogTextureReloadFailed(name);
             return;
         }
 
         foreach (var texture in textures)
         {
-            using var reloaded = CreateTexture(name, file, null, null);
+            using var reloaded = ReloadTexture(name, read.Texture);
             if (reloaded == null)
             {
                 LogTextureReloadFailed(name);
@@ -228,23 +202,30 @@ public sealed partial class GpuDevice
         LogTextureReloaded(name);
     }
 
-    private bool TryReadTextureAsset(string name, [NotNullWhen(true)] out TextureFile? file)
+    private GpuTexture? ReloadTexture(string name, CookedTexture cooked)
     {
-        file = null;
+        GpuTexture? texture = null;
         try
         {
-            file = TextureFile.Read(File.ReadAllBytes(Application.Current.Assets.GetFullPath(name + TextureFile.Extension)));
-            return true;
+            if (!TryCreateTexture(name, cooked, out texture))
+            {
+                return null;
+            }
+
+            var uploadJob = UploadJob().AddTexture(texture, cooked).Schedule();
+            uploadJob.Wait();
+            if (uploadJob.Error != null)
+            {
+                return null;
+            }
+
+            var reloaded = texture;
+            texture = null;
+            return reloaded;
         }
-        catch (InvalidDataException exception)
+        finally
         {
-            LogTextureLoadFailed(name, exception.Message);
-            return false;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            LogTextureLoadFailed(name, $"{exception.Message} Cook the assets with Assetyard: assetyard cook");
-            return false;
+            ((IDisposable?)texture)?.Dispose();
         }
     }
 

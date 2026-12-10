@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Buffers.Binary;
+using System.Diagnostics.CodeAnalysis;
 using static bottlenoselabs.SDL.Interop;
 
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
@@ -12,29 +13,49 @@ internal static unsafe class GltfImageDecoder
 
     private static ReadOnlySpan<byte> PngSignature => [0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A];
 
-    public static (int Width, int Height) GetSize(GltfImage image)
+    public static bool TryGetSize(
+        GltfImage image,
+        out int width,
+        out int height,
+        [NotNullWhen(false)] out string? error)
     {
         var file = image.File.Span;
-        var (width, height) = IsPng(file) && file.Length >= 24
+        var (fileWidth, fileHeight) = IsPng(file) && file.Length >= 24
             ? (BinaryPrimitives.ReadUInt32BigEndian(file[16..]), BinaryPrimitives.ReadUInt32BigEndian(file[20..]))
             : GetJpegSize(file);
-        if (width == 0 || height == 0)
+        width = 0;
+        height = 0;
+        if (fileWidth == 0 || fileHeight == 0)
         {
-            throw new InvalidDataException($"The image {image.Name} isn't a PNG or JPEG file, or it's damaged.");
+            error = $"The image {image.Name} isn't a PNG or JPEG file, or it's damaged.";
+            return false;
         }
 
-        return width <= MaxSize && height <= MaxSize
-            ? ((int)width, (int)height)
-            : throw new InvalidDataException($"The image {image.Name} is {width} by {height} pixels; the most is {MaxSize} by {MaxSize}.");
+        if (fileWidth > MaxSize || fileHeight > MaxSize)
+        {
+            error = $"The image {image.Name} is {fileWidth} by {fileHeight} pixels; the most is {MaxSize} by {MaxSize}.";
+            return false;
+        }
+
+        width = (int)fileWidth;
+        height = (int)fileHeight;
+        error = null;
+        return true;
     }
 
-    public static void Decode(
+    public static bool TryDecode(
         GltfImage image,
         int width,
         int height,
-        Span<byte> pixels)
+        Span<byte> pixels,
+        [NotNullWhen(false)] out string? error)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(pixels.Length, checked(width * height * 4));
+        if (pixels.Length < width * height * 4)
+        {
+            error = $"The image {image.Name} needs {width * height * 4} bytes for its pixels, and has {pixels.Length}.";
+            return false;
+        }
+
         fixed (byte* file = image.File.Span)
         fixed (byte* destination = pixels)
         {
@@ -49,10 +70,8 @@ internal static unsafe class GltfImageDecoder
                     SDL_PixelFormat.SDL_PIXELFORMAT_ABGR8888,
                     destination,
                     width * 4);
-            if (!isDecoded)
-            {
-                throw new InvalidDataException($"The image {image.Name} can't be read: {Error.GetMessage()}");
-            }
+            error = isDecoded ? null : $"The image {image.Name} can't be read: {Error.GetMessage()}";
+            return isDecoded;
         }
     }
 

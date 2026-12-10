@@ -97,6 +97,39 @@ public sealed class JobGeneratorTests
     }
 
     [Fact]
+    public void JobWithAResultListsTheDataThatItReads()
+    {
+        var (diagnostics, generatedSources) = Compile(
+            """
+            namespace Game.Loading;
+
+            internal partial struct ReadJob : IJob<string?>
+            {
+                public ReadOnlyJobData<byte> File;
+
+                public string? Execute()
+                {
+                    return File.Length > 0 ? "model" : null;
+                }
+            }
+
+            internal partial struct MeasureJob : IJob<(int Width, int Height)>
+            {
+                public (int Width, int Height) Execute()
+                {
+                    return (1, 2);
+                }
+            }
+            """);
+
+        Assert.Empty(diagnostics);
+        Assert.Equal(2, generatedSources.Length);
+        var readJob = Assert.Single(generatedSources, x => x.Contains("ReadJob", StringComparison.Ordinal));
+        Assert.Contains("void global::bottlenoselabs.DnaEngine.IJob<string?>.ListJobData(", readJob, StringComparison.Ordinal);
+        Assert.Contains("__list.Read(this.File);", readJob, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void JobDeclaredInPartsGetsItsListOnce()
     {
         var (diagnostics, generatedSources) = Compile(
