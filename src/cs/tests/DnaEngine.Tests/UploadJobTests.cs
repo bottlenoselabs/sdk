@@ -27,7 +27,7 @@ public sealed class UploadJobTests
         uploads.UploadFrame();
 
         Assert.True(uploadJob.IsDone);
-        Assert.Null(uploadJob.Error);
+        Assert.False(uploadJob.Result.IsError);
         Assert.Empty(logger.Messages);
     }
 }

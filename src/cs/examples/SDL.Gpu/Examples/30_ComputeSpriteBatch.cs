@@ -23,8 +23,8 @@ internal sealed class ComputeSpriteBatch(Game game) : GpuExample(game)
 
     public override bool TryStart()
     {
-        if (!Device.TryLoadGraphicsShader("Shaders/TexturedQuadColor", GpuGraphicsShaderStage.Vertex, out _vertexShader) ||
-            !Device.TryLoadGraphicsShader("Shaders/TexturedQuadColor", GpuGraphicsShaderStage.Fragment, out _fragmentShader))
+        if (!Device.LoadGraphicsShader("Shaders/TexturedQuadColor", GpuGraphicsShaderStage.Vertex).TryGetValue(out _vertexShader) ||
+            !Device.LoadGraphicsShader("Shaders/TexturedQuadColor", GpuGraphicsShaderStage.Fragment).TryGetValue(out _fragmentShader))
         {
             return false;
         }
@@ -47,7 +47,7 @@ internal sealed class ComputeSpriteBatch(Game game) : GpuExample(game)
         blendState.SourceAlphaBlendFactor = GpuBlendFactor.SourceAlpha;
         blendState.DestinationAlphaBlendFactor = GpuBlendFactor.OneMinusSourceAlpha;
         blendState.AlphaBlendOp = SDL_GPUBlendOp.SDL_GPU_BLENDOP_ADD;
-        if (!Device.TryCreateGraphicsPipeline(pipelineOptions, out _pipeline))
+        if (!Device.CreateGraphicsPipeline(pipelineOptions).TryGetValue(out _pipeline))
         {
             return false;
         }
@@ -66,11 +66,11 @@ internal sealed class ComputeSpriteBatch(Game game) : GpuExample(game)
             AddressModeU = GpuSamplerAddressMode.ClampToEdge,
             AddressModeV = GpuSamplerAddressMode.ClampToEdge
         };
-        return Device.TryLoadComputeShader("Shaders/ComputeSpriteBatch", out _computeShader) &&
-               Device.TryCreateDataBuffer<VertexPositionTextureColor>(Sprites.Count * 4, out _vertexBuffer, usages: vertexUsages) &&
+        return Device.LoadComputeShader("Shaders/ComputeSpriteBatch").TryGetValue(out _computeShader) &&
+               Device.CreateDataBuffer<VertexPositionTextureColor>(Sprites.Count * 4, usages: vertexUsages).TryGetValue(out _vertexBuffer) &&
                Device.TryCreateBuffer<int>(indices, GpuDataBufferUsages.Index, out _indexBuffer) &&
                Game.TryLoadTexture("Images/ravioli_atlas.bmp", out _texture) &&
-               Device.TryCreateSampler(samplerOptions, out _sampler) &&
+               Device.CreateSampler(samplerOptions).TryGetValue(out _sampler) &&
                _sprites.TryCreate(Device, Window.Swapchain!, GpuDataBufferUsages.ComputeStorageRead);
     }
 
@@ -81,7 +81,11 @@ internal sealed class ComputeSpriteBatch(Game game) : GpuExample(game)
             return;
         }
 
-        var commandBuffer = Device.GetCommandBuffer();
+        if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return;
+        }
+
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
             commandBuffer.Submit();

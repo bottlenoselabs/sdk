@@ -53,15 +53,15 @@ public sealed class FontCookerTests
         using var stream = new MemoryStream();
         written.Write(stream);
 
-        var read = FontFile.Read(stream.ToArray());
+        Assert.True(FontFile.TryRead(stream.ToArray(), out var read, out var error), error);
 
         Assert.Equal((16f, 48f, 4, 2), (read.DistanceRange, read.Size, read.AtlasWidth, read.AtlasHeight));
         Assert.Equal(glyphs, read.Glyphs);
         Assert.Equal(new byte[] { 1, 2, 3 }, read.Font.ToArray());
         Assert.Equal(pixels, read.AtlasPixels.ToArray());
         Assert.True(read.Glyphs[0].AtlasBounds.IsEmpty);
-        Assert.Throws<InvalidDataException>(() => FontFile.Read("SHDR"u8.ToArray()));
-        Assert.Throws<InvalidDataException>(() => FontFile.Read(stream.ToArray().AsSpan(0, 30).ToArray()));
+        Assert.False(FontFile.TryRead("SHDR"u8.ToArray(), out _, out _));
+        Assert.False(FontFile.TryRead(stream.ToArray().AsMemory(0, 30), out _, out _));
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public sealed class FontCookerTests
 
             Assert.True(FontCooker.Cook(project, rawPath));
             var cookedPath = Path.Combine(folder.FullName, "Assets", "Cooked", "Fonts", "Future.font");
-            var font = FontFile.Read(File.ReadAllBytes(cookedPath));
+            Assert.True(FontFile.TryRead(File.ReadAllBytes(cookedPath), out var font, out var error), error);
             Assert.Null(FontCooker.Cook(project, rawPath));
 
             Assert.Equal((16f, 48f), (font.DistanceRange, font.Size));

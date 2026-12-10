@@ -70,7 +70,7 @@ internal sealed class Icons : IDisposable
         out GpuTexture texture)
     {
         texture = null!;
-        if (!game.FileSystem.TryLoadImage(game.Assets.GetFullPath(path), out var image, PixelFormat.Abgr8888))
+        if (!game.FileSystem.LoadImage(game.Assets.GetFullPath(path), PixelFormat.Abgr8888).TryGetValue(out var image))
         {
             return false;
         }
@@ -90,13 +90,13 @@ internal sealed class Icons : IDisposable
                 MipmapLevelsCount = 1
             };
             var byteCount = image.Width * image.Height * 4;
-            if (!device.TryCreateTexture(options, out var created))
+            if (!device.CreateTexture(options).TryGetValue(out var created))
             {
                 return false;
             }
 
             texture = created;
-            if (!device.TryCreateUploadTransferBuffer(byteCount, out var transferBuffer))
+            if (!device.CreateUploadTransferBuffer(byteCount).TryGetValue(out var transferBuffer))
             {
                 return false;
             }
@@ -107,7 +107,11 @@ internal sealed class Icons : IDisposable
                 Marshal.Copy(image.DataPointer, pixels, 0, byteCount);
                 pixels.CopyTo(transferBuffer.MapAsSpan());
                 transferBuffer.Unmap();
-                var commandBuffer = device.GetCommandBuffer();
+                if (!device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+                {
+                    return false;
+                }
+
                 using (var copyPass = commandBuffer.BeginCopyPass())
                 {
                     copyPass.UploadToTexture(transferBuffer, 0, texture, image.Width, image.Height);

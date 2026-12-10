@@ -14,7 +14,11 @@ internal sealed class ClearScreen(Game game) : GpuExample(game)
 
     public override void OnDraw()
     {
-        var commandBuffer = Device.GetCommandBuffer();
+        if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return;
+        }
+
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
             commandBuffer.Submit();

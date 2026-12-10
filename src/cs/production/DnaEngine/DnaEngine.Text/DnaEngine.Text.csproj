@@ -14,6 +14,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../DnaEngine/DnaEngine.csproj" />
+    <Compile Include="../DnaEngine/Assets/CookedFileReader.cs" Link="CookedFileReader.cs" />
     <ProjectReference Include="../../Bindings/SDL.Ttf/SDL.Ttf.csproj" />
     <PackageReference Include="JetBrains.Annotations" Version="2026.2.0" PrivateAssets="all" />
   </ItemGroup>

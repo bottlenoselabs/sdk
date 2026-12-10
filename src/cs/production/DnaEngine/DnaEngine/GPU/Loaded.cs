@@ -4,23 +4,5 @@
 namespace bottlenoselabs.DnaEngine;
 
 [PublicAPI]
-public readonly record struct Loaded<T>
-    where T : class, IDisposable
-{
-    public Loaded(T result, UploadJob uploadJob)
-    {
-        Result = result;
-        UploadJob = uploadJob;
-    }
-
-    public Loaded(string error)
-    {
-        Error = error;
-    }
-
-    public T? Result { get; }
-
-    public string? Error { get; }
-
-    public UploadJob UploadJob { get; }
-}
+public readonly record struct Loaded<T>(T Value, UploadJob UploadJob)
+    where T : class, IDisposable;

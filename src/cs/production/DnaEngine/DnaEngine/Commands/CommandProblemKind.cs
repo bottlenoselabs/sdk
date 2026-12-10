@@ -3,4 +3,15 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-internal readonly record struct GpuTextureRead(CookedTexture? Texture, string? Error);
+[PublicAPI]
+public enum CommandProblemKind
+{
+    NoCommand,
+    UnknownCommand,
+    QuoteNotClosed,
+    WrongArgumentCount,
+    ArgumentNotParsed,
+    ArgumentOutOfRange,
+    NotPossible,
+    Failed
+}

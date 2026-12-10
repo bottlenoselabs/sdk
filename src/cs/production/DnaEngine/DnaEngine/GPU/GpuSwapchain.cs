@@ -54,7 +54,7 @@ public sealed unsafe class GpuSwapchain : Disposable
         return SDL_WindowSupportsGPUPresentMode(Device.HandleTyped, Window.HandleTyped, (SDL_GPUPresentMode)presentMode);
     }
 
-    public bool TrySetParameters(GpuSwapchainComposition composition, GpuPresentMode presentMode)
+    public Result SetParameters(GpuSwapchainComposition composition, GpuPresentMode presentMode)
     {
         if (!SDL_SetGPUSwapchainParameters(
                 Device.HandleTyped,
@@ -62,8 +62,7 @@ public sealed unsafe class GpuSwapchain : Disposable
                 (SDL_GPUSwapchainComposition)composition,
                 (SDL_GPUPresentMode)presentMode))
         {
-            Error.NativeFunctionFailed(nameof(SDL_SetGPUSwapchainParameters));
-            return false;
+            return Error.NativeFunctionFailed(nameof(SDL_SetGPUSwapchainParameters));
         }
 
         Composition = composition;
@@ -71,7 +70,7 @@ public sealed unsafe class GpuSwapchain : Disposable
 
         ReleaseTestTexture();
         Texture.ResetSwapchain(GetTextureFormat());
-        return true;
+        return Result.Success;
     }
 
     internal bool TryGetTestTexture([NotNullWhen(true)] out GpuTexture? texture)

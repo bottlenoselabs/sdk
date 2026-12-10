@@ -22,8 +22,8 @@ internal sealed class Cubemap(Game game) : GpuExample(game)
 
     public override bool TryStart()
     {
-        if (!Device.TryLoadGraphicsShader("Shaders/Skybox", GpuGraphicsShaderStage.Vertex, out _vertexShader) ||
-            !Device.TryLoadGraphicsShader("Shaders/Skybox", GpuGraphicsShaderStage.Fragment, out _fragmentShader))
+        if (!Device.LoadGraphicsShader("Shaders/Skybox", GpuGraphicsShaderStage.Vertex).TryGetValue(out _vertexShader) ||
+            !Device.LoadGraphicsShader("Shaders/Skybox", GpuGraphicsShaderStage.Fragment).TryGetValue(out _fragmentShader))
         {
             return false;
         }
@@ -37,7 +37,7 @@ internal sealed class Cubemap(Game game) : GpuExample(game)
         pipelineOptions.SetRenderTargetColor(Window.Swapchain!);
         pipelineOptions.SetVertexAttributes<VertexPositionColor>();
         pipelineOptions.SetVertexBufferDescription<VertexPositionColor>();
-        if (!Device.TryCreateGraphicsPipeline(pipelineOptions, out _pipeline))
+        if (!Device.CreateGraphicsPipeline(pipelineOptions).TryGetValue(out _pipeline))
         {
             return false;
         }
@@ -59,13 +59,17 @@ internal sealed class Cubemap(Game game) : GpuExample(game)
             AddressModeW = GpuSamplerAddressMode.ClampToEdge
         };
         if (!_cube.TryCreate(Device) ||
-            !Device.TryCreateTexture(textureOptions, out _texture) ||
-            !Device.TryCreateSampler(samplerOptions, out _sampler))
+            !Device.CreateTexture(textureOptions).TryGetValue(out _texture) ||
+            !Device.CreateSampler(samplerOptions).TryGetValue(out _sampler))
         {
             return false;
         }
 
-        var commandBuffer = Device.GetCommandBuffer();
+        if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return false;
+        }
+
         for (var side = 0; side < SideColors.Length; side++)
         {
             var renderPass = commandBuffer.BeginRenderPass(null, new GpuRenderTargetInfoColor
@@ -98,7 +102,11 @@ internal sealed class Cubemap(Game game) : GpuExample(game)
             return;
         }
 
-        var commandBuffer = Device.GetCommandBuffer();
+        if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return;
+        }
+
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
             commandBuffer.Submit();

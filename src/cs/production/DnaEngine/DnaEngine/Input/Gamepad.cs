@@ -55,22 +55,42 @@ public sealed unsafe class Gamepad : NativeHandleTyped<SDL_Gamepad>
         return !IsDisposed && SDL_GetGamepadButton(HandleTyped, (SDL_GamepadButton)button);
     }
 
-    public bool TryRumble(
+    public Result Rumble(
         float lowFrequency,
         float highFrequency,
         TimeSpan duration)
     {
-        var milliseconds = ToRumbleMilliseconds(nameof(TryRumble), duration);
-        return CanRumble && SDL_RumbleGamepad(HandleTyped, ToRumbleStrength(lowFrequency), ToRumbleStrength(highFrequency), milliseconds);
+        var milliseconds = ToRumbleMilliseconds(nameof(Rumble), duration);
+        if (!CanRumble)
+        {
+            return new Error(ErrorCode.NotSupported, "The gamepad can't rumble.");
+        }
+
+        if (!SDL_RumbleGamepad(HandleTyped, ToRumbleStrength(lowFrequency), ToRumbleStrength(highFrequency), milliseconds))
+        {
+            return Error.NativeFunctionFailed(nameof(SDL_RumbleGamepad));
+        }
+
+        return Result.Success;
     }
 
-    public bool TryRumbleTriggers(
+    public Result RumbleTriggers(
         float left,
         float right,
         TimeSpan duration)
     {
-        var milliseconds = ToRumbleMilliseconds(nameof(TryRumbleTriggers), duration);
-        return CanRumbleTriggers && SDL_RumbleGamepadTriggers(HandleTyped, ToRumbleStrength(left), ToRumbleStrength(right), milliseconds);
+        var milliseconds = ToRumbleMilliseconds(nameof(RumbleTriggers), duration);
+        if (!CanRumbleTriggers)
+        {
+            return new Error(ErrorCode.NotSupported, "The gamepad's triggers can't rumble.");
+        }
+
+        if (!SDL_RumbleGamepadTriggers(HandleTyped, ToRumbleStrength(left), ToRumbleStrength(right), milliseconds))
+        {
+            return Error.NativeFunctionFailed(nameof(SDL_RumbleGamepadTriggers));
+        }
+
+        return Result.Success;
     }
 
     protected override void Dispose(bool isDisposing)

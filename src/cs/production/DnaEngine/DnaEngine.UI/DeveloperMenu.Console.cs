@@ -65,7 +65,11 @@ public sealed partial class DeveloperMenu
                 break;
             }
 
-            var text = GetLogText(number, message, width);
+            if (!GetLogText(number, message, width).TryGetValue(out var text))
+            {
+                break;
+            }
+
             top -= text.Height;
             _ui.PlaceNextAt(new Vector2(0, top));
             _ui.Text(text, GetColor(message));
@@ -89,13 +93,24 @@ public sealed partial class DeveloperMenu
         _ui.EndRow();
     }
 
-    private GpuText GetLogText(
+    private Result<GpuText> GetLogText(
         long number,
         in LogHistoryEntry message,
         float width)
     {
         var slot = (int)(number % LogTextCount);
-        var text = _logTexts[slot] ??= CreateText(SmallTextSize);
+        var text = _logTexts[slot];
+        if (text == null)
+        {
+            var createdResult = CreateText(_font, SmallTextSize);
+            if (!createdResult.TryGetValue(out text))
+            {
+                return createdResult.Error;
+            }
+
+            _logTexts[slot] = text;
+        }
+
         text.WrapWidth = width;
         if (_logTextNumbers[slot] == number)
         {
@@ -246,7 +261,7 @@ public sealed partial class DeveloperMenu
         var line = _line.Submit();
         if (line.Length > 0)
         {
-            _ = _application.TryRunCommand(line, out _);
+            _ = _application.RunCommand(line);
         }
 
         _bottomMessage = -1;

@@ -46,7 +46,7 @@ internal sealed unsafe class TestInput : IDisposable
     {
         if (!SDL_SetWindowSize(window.HandleTyped, width, height))
         {
-            throw new InvalidOperationException($"The window can't be resized: {Error.GetMessage()}");
+            throw new InvalidOperationException($"The window can't be resized: {Error.GetNativeMessage()}");
         }
 
         _ = SDL_SyncWindow(window.HandleTyped);
@@ -370,7 +370,7 @@ internal sealed unsafe class TestInput : IDisposable
         var joystick = id.Data == 0 ? null : SDL_OpenJoystick(id);
         if (joystick == null)
         {
-            throw new InvalidOperationException($"The {CString.ToString(description.name)} can't be connected: {Error.GetMessage()}");
+            throw new InvalidOperationException($"The {CString.ToString(description.name)} can't be connected: {Error.GetNativeMessage()}");
         }
 
         _joysticks.Add(id.Data, (IntPtr)joystick);
@@ -381,7 +381,7 @@ internal sealed unsafe class TestInput : IDisposable
     {
         if (!isSuccess)
         {
-            throw new InvalidOperationException($"The {part} can't be set: {Error.GetMessage()}");
+            throw new InvalidOperationException($"The {part} can't be set: {Error.GetNativeMessage()}");
         }
     }
 
@@ -437,7 +437,7 @@ internal sealed unsafe class TestInput : IDisposable
         {
             if (!SDL_PushEvent(pointer))
             {
-                throw new InvalidOperationException($"SDL didn't take the event: {Error.GetMessage()}");
+                throw new InvalidOperationException($"SDL didn't take the event: {Error.GetNativeMessage()}");
             }
         }
     }

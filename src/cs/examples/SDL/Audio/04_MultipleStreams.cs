@@ -14,19 +14,25 @@ internal sealed class MultipleStreams(Game game) : RendererExample(game)
 
     public override bool TryStart()
     {
-        if (!Game.TryOpenAudioDevice(out _device))
+        if (!Game.OpenAudioDevice().TryGetValue(out _device))
         {
             return false;
         }
 
         foreach (var path in Paths)
         {
-            if (!Game.FileSystem.TryLoadAudio(path, out var sound))
+            if (!Game.FileSystem.LoadAudio(path).TryGetValue(out var sound))
             {
                 return false;
             }
 
-            _sounds.Add((sound, _device.CreateStream(sound.Spec)));
+            if (!_device.CreateStream(sound.Spec).TryGetValue(out var stream))
+            {
+                sound.Dispose();
+                return false;
+            }
+
+            _sounds.Add((sound, stream));
         }
 
         return true;

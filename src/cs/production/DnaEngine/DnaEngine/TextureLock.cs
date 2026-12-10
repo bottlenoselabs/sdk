@@ -4,7 +4,7 @@
 namespace bottlenoselabs.DnaEngine;
 
 [PublicAPI]
-public readonly ref struct TextureLock
+public readonly record struct TextureLock : IDisposable
 {
     private readonly Texture _texture;
 

@@ -20,10 +20,14 @@ internal sealed class LoadBitmaps(Game game) : RendererExample(game)
 
     public override bool TryStart()
     {
-        _queue = Game.FileSystem.CreateQueue();
+        if (!Game.FileSystem.CreateQueue().TryGetValue(out _queue))
+        {
+            return false;
+        }
+
         foreach (var path in Rectangles.Keys)
         {
-            _ = _queue.TryLoad(path);
+            _ = _queue.Load(path);
         }
 
         return true;
@@ -40,18 +44,21 @@ internal sealed class LoadBitmaps(Game game) : RendererExample(game)
 
     public override void OnUpdate(TimeSpan deltaTime)
     {
-        if (!_queue!.TryTake(out var path, out var file) || file == null)
+        if (!_queue!.TryTake(out var path, out var fileResult) || !fileResult.TryGetValue(out var file))
         {
             return;
         }
 
         using (file)
         {
-            if (Game.FileSystem.TryLoadImage(file, out var surface))
+            if (Game.FileSystem.LoadImage(file).TryGetValue(out var surface))
             {
                 using (surface)
                 {
-                    _textures.Add(path, Renderer.CreateTextureFrom(surface));
+                    if (Renderer.CreateTextureFrom(surface).TryGetValue(out var texture))
+                    {
+                        _textures.Add(path, texture);
+                    }
                 }
             }
         }

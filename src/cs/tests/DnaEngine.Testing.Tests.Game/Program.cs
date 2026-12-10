@@ -8,8 +8,7 @@ if (args is ["text", var assetsDirectory])
 {
     using var options = new ApplicationOptions { AssetsDirectory = assetsDirectory };
     using var textGame = new TextGame(options);
-    textGame.Run();
-    return 0;
+    return textGame.Run().IsError ? 1 : 0;
 }
 
 if (args is ["matrices" or "textures" or "storage" or "fragments" or "compute" or "compute-textures", var shaderPath])
@@ -23,8 +22,7 @@ if (args is ["matrices" or "textures" or "storage" or "fragments" or "compute" o
         "compute-textures" => new ComputeTextureGame(shaderPath),
         _ => new FragmentGame(shaderPath)
     };
-    shaderGame.Run();
-    return 0;
+    return shaderGame.Run().IsError ? 1 : 0;
 }
 
 using var gameOptions = new ApplicationOptions();
@@ -37,5 +35,4 @@ if (Environment.GetEnvironmentVariable("DNAENGINE_TESTS_LOG_DIRECTORY") is { Len
 using var game = new TestGame(args[0], isFailing: args is [_, "fail"], gameOptions);
 
 AppDomain.CurrentDomain.UnhandledException += (_, _) => Environment.Exit(70);
-game.Run();
-return game.ExitCode;
+return game.Run().IsError ? 1 : game.ExitCode;

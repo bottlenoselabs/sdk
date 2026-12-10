@@ -17,8 +17,8 @@ internal static class Uploads
         where T : unmanaged
     {
         var bytes = MemoryMarshal.AsBytes(items);
-        if (!device.TryCreateDataBuffer<T>(items.Length, out buffer, usages: usages) ||
-            !device.TryCreateUploadTransferBuffer(bytes.Length, out var transferBuffer))
+        if (!device.CreateDataBuffer<T>(items.Length, usages: usages).TryGetValue(out buffer) ||
+            !device.CreateUploadTransferBuffer(bytes.Length).TryGetValue(out var transferBuffer))
         {
             return false;
         }
@@ -26,7 +26,11 @@ internal static class Uploads
         bytes.CopyTo(transferBuffer.MapAsSpan());
         transferBuffer.Unmap();
 
-        var commandBuffer = device.GetCommandBuffer();
+        if (!device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return false;
+        }
+
         var copyPass = commandBuffer.BeginCopyPass();
         copyPass.UploadToDataBuffer(transferBuffer, 0, buffer, 0, bytes.Length);
         copyPass.End();
@@ -42,7 +46,7 @@ internal static class Uploads
         [NotNullWhen(true)] out byte[]? pixels)
     {
         pixels = null;
-        if (!game.FileSystem.TryLoadImage(game.Assets.GetFullPath(path), out var image, PixelFormat.Abgr8888))
+        if (!game.FileSystem.LoadImage(game.Assets.GetFullPath(path), PixelFormat.Abgr8888).TryGetValue(out var image))
         {
             return false;
         }
@@ -64,7 +68,7 @@ internal static class Uploads
     {
         texture = null;
 
-        if (!game.FileSystem.TryLoadImage(game.Assets.GetFullPath(path), out var image, PixelFormat.Abgr8888))
+        if (!game.FileSystem.LoadImage(game.Assets.GetFullPath(path), PixelFormat.Abgr8888).TryGetValue(out var image))
         {
             return false;
         }
@@ -83,8 +87,8 @@ internal static class Uploads
             };
             var pixels = new byte[image.Width * image.Height * 4];
             Marshal.Copy(image.DataPointer, pixels, 0, pixels.Length);
-            if (!game.Device.TryCreateTexture(textureOptions, out texture) ||
-                !game.Device.TryCreateUploadTransferBuffer(pixels.Length, out var transferBuffer))
+            if (!game.Device.CreateTexture(textureOptions).TryGetValue(out texture) ||
+                !game.Device.CreateUploadTransferBuffer(pixels.Length).TryGetValue(out var transferBuffer))
             {
                 return false;
             }
@@ -92,7 +96,11 @@ internal static class Uploads
             pixels.CopyTo(transferBuffer.MapAsSpan());
             transferBuffer.Unmap();
 
-            var commandBuffer = game.Device.GetCommandBuffer();
+            if (!game.Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+            {
+                return false;
+            }
+
             var copyPass = commandBuffer.BeginCopyPass();
             copyPass.UploadToTexture(transferBuffer, 0, texture, image.Width, image.Height);
             copyPass.End();
@@ -117,7 +125,7 @@ internal static class Uploads
         texture = null;
         for (var layer = 0; layer < paths.Length; layer++)
         {
-            if (!game.FileSystem.TryLoadImage(game.Assets.GetFullPath(paths[layer]), out var image, PixelFormat.Abgr8888))
+            if (!game.FileSystem.LoadImage(game.Assets.GetFullPath(paths[layer]), PixelFormat.Abgr8888).TryGetValue(out var image))
             {
                 return false;
             }
@@ -136,7 +144,7 @@ internal static class Uploads
                         LayersCountOrDepth = paths.Length,
                         MipmapLevelsCount = 1
                     };
-                    if (!game.Device.TryCreateTexture(textureOptions, out texture))
+                    if (!game.Device.CreateTexture(textureOptions).TryGetValue(out texture))
                     {
                         return false;
                     }
@@ -144,7 +152,7 @@ internal static class Uploads
 
                 var pixels = new byte[image.Width * image.Height * 4];
                 Marshal.Copy(image.DataPointer, pixels, 0, pixels.Length);
-                if (!game.Device.TryCreateUploadTransferBuffer(pixels.Length, out var transferBuffer))
+                if (!game.Device.CreateUploadTransferBuffer(pixels.Length).TryGetValue(out var transferBuffer))
                 {
                     return false;
                 }
@@ -152,7 +160,11 @@ internal static class Uploads
                 pixels.CopyTo(transferBuffer.MapAsSpan());
                 transferBuffer.Unmap();
 
-                var commandBuffer = game.Device.GetCommandBuffer();
+                if (!game.Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+                {
+                    return false;
+                }
+
                 var copyPass = commandBuffer.BeginCopyPass();
                 copyPass.UploadToTexture(
                     transferBuffer,
@@ -187,8 +199,8 @@ internal static class Uploads
             LayersCountOrDepth = 1,
             MipmapLevelsCount = 1
         };
-        if (!game.Device.TryCreateTexture(textureOptions, out texture) ||
-            !game.Device.TryCreateUploadTransferBuffer(bytes.Length, out var transferBuffer))
+        if (!game.Device.CreateTexture(textureOptions).TryGetValue(out texture) ||
+            !game.Device.CreateUploadTransferBuffer(bytes.Length).TryGetValue(out var transferBuffer))
         {
             return false;
         }
@@ -196,7 +208,11 @@ internal static class Uploads
         bytes.CopyTo(transferBuffer.MapAsSpan());
         transferBuffer.Unmap();
 
-        var commandBuffer = game.Device.GetCommandBuffer();
+        if (!game.Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return false;
+        }
+
         var copyPass = commandBuffer.BeginCopyPass();
         copyPass.UploadToTexture(transferBuffer, 0, texture, image.Width, image.Height);
         copyPass.End();

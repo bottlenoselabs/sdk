@@ -1,8 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Diagnostics.CodeAnalysis;
-
 namespace bottlenoselabs.DnaEngine;
 
 public sealed unsafe partial class GpuDevice
@@ -11,66 +9,79 @@ public sealed unsafe partial class GpuDevice
     private readonly List<GpuComputeShader> _assetComputeShaders = [];
     private readonly List<GpuGraphicsPipeline> _pipelines = [];
 
-    public bool TryLoadGraphicsShader(
-        string name,
-        GpuGraphicsShaderStage stage,
-        [NotNullWhen(true)] out GpuGraphicsShader? shader)
+    public Result<GpuGraphicsShader> LoadGraphicsShader(string name, GpuGraphicsShaderStage stage)
     {
-        shader = null;
-        if (!TryReadShaderAsset(name, out var file) ||
-            !TryCreateGraphicsShaderHandle(name, file, stage, out var handle, out var format, out var uniformSizes))
+        var file = ReadShaderAsset(name);
+        if (file.IsError)
         {
-            return false;
+            return file.Error;
         }
 
-        shader = new GpuGraphicsShader(this, handle, format, stage, name, uniformSizes);
+        var handle = CreateGraphicsShaderHandle(name, file.Value, stage);
+        if (handle.IsError)
+        {
+            return handle.Error;
+        }
+
+        var shader = new GpuGraphicsShader(this, (SDL_GPUShader*)handle.Value.Pointer, handle.Value.Format, stage, name, handle.Value.UniformSizes);
         _assetGraphicsShaders.Add(shader);
-        return true;
+        return shader;
     }
 
-    public bool TryLoadComputeShader(string name, [NotNullWhen(true)] out GpuComputeShader? shader)
+    public Result<GpuComputeShader> LoadComputeShader(string name)
     {
-        shader = null;
-        if (!TryReadShaderAsset(name, out var file) || !TryCreateComputeShaderHandle(name, file, out var handle, out var uniformSizes))
+        var file = ReadShaderAsset(name);
+        if (file.IsError)
         {
-            return false;
+            return file.Error;
         }
 
-        shader = new GpuComputeShader(this, handle, name, uniformSizes);
+        var handle = CreateComputeShaderHandle(name, file.Value);
+        if (handle.IsError)
+        {
+            return handle.Error;
+        }
+
+        var shader = new GpuComputeShader(this, (SDL_GPUComputePipeline*)handle.Value.Pointer, name, handle.Value.UniformSizes);
         _assetComputeShaders.Add(shader);
-        return true;
+        return shader;
     }
 
-    public bool TryCreateGraphicsShader(
+    public Result<GpuGraphicsShader> CreateGraphicsShader(
         string name,
         byte[] cookedShader,
-        GpuGraphicsShaderStage stage,
-        [NotNullWhen(true)] out GpuGraphicsShader? shader)
+        GpuGraphicsShaderStage stage)
     {
-        shader = null;
-        if (!TryReadShader(name, cookedShader, out var file) ||
-            !TryCreateGraphicsShaderHandle(name, file, stage, out var handle, out var format, out var uniformSizes))
+        var file = ReadShader(name, cookedShader);
+        if (file.IsError)
         {
-            return false;
+            return file.Error;
         }
 
-        shader = new GpuGraphicsShader(this, handle, format, stage, uniformSizes: uniformSizes);
-        return true;
+        var handle = CreateGraphicsShaderHandle(name, file.Value, stage);
+        if (handle.IsError)
+        {
+            return handle.Error;
+        }
+
+        return new GpuGraphicsShader(this, (SDL_GPUShader*)handle.Value.Pointer, handle.Value.Format, stage, uniformSizes: handle.Value.UniformSizes);
     }
 
-    public bool TryCreateComputeShader(
-        string name,
-        byte[] cookedShader,
-        [NotNullWhen(true)] out GpuComputeShader? shader)
+    public Result<GpuComputeShader> CreateComputeShader(string name, byte[] cookedShader)
     {
-        shader = null;
-        if (!TryReadShader(name, cookedShader, out var file) || !TryCreateComputeShaderHandle(name, file, out var handle, out var uniformSizes))
+        var file = ReadShader(name, cookedShader);
+        if (file.IsError)
         {
-            return false;
+            return file.Error;
         }
 
-        shader = new GpuComputeShader(this, handle, uniformSizes: uniformSizes);
-        return true;
+        var handle = CreateComputeShaderHandle(name, file.Value);
+        if (handle.IsError)
+        {
+            return handle.Error;
+        }
+
+        return new GpuComputeShader(this, (SDL_GPUComputePipeline*)handle.Value.Pointer, uniformSizes: handle.Value.UniformSizes);
     }
 
     internal void ReloadAssets(IReadOnlyList<string> changedPaths)
@@ -165,53 +176,48 @@ public sealed unsafe partial class GpuDevice
         List<(IntPtr Handle, int[] UniformSizes)> graphicsHandles,
         List<(IntPtr Handle, int[] UniformSizes)> computeHandles)
     {
-        if (!TryReadShaderAsset(name, out var file))
+        if (!ReadShaderAsset(name).TryGetValue(out var file))
         {
             return false;
         }
 
         foreach (var shader in graphicsShaders)
         {
-            if (!TryCreateGraphicsShaderHandle(name, file, shader.Stage, out var handle, out _, out var uniformSizes))
+            if (!CreateGraphicsShaderHandle(name, file, shader.Stage).TryGetValue(out var handle))
             {
                 return false;
             }
 
-            graphicsHandles.Add(((IntPtr)handle, uniformSizes));
+            graphicsHandles.Add((handle.Pointer, handle.UniformSizes));
         }
 
         for (var i = 0; i < computeShaderCount; i++)
         {
-            if (!TryCreateComputeShaderHandle(name, file, out var handle, out var uniformSizes))
+            if (!CreateComputeShaderHandle(name, file).TryGetValue(out var handle))
             {
                 return false;
             }
 
-            computeHandles.Add(((IntPtr)handle, uniformSizes));
+            computeHandles.Add((handle.Pointer, handle.UniformSizes));
         }
 
         return true;
     }
 
-    private bool TryCreateGraphicsShaderHandle(
+    private Result<ShaderHandle> CreateGraphicsShaderHandle(
         string name,
         ShaderFile file,
-        GpuGraphicsShaderStage stage,
-        out SDL_GPUShader* handle,
-        out GpuShaderFormats format,
-        out int[] uniformSizes)
+        GpuGraphicsShaderStage stage)
     {
-        handle = null;
-        uniformSizes = [];
-        format = GpuShaderFormats.None;
         var fileStage = stage == GpuGraphicsShaderStage.Vertex ? ShaderFileStage.Vertex : ShaderFileStage.Fragment;
-        if (!TryGetCode(name, file, fileStage, out var shader, out var code))
+        var stageCode = GetCode(name, file, fileStage);
+        if (stageCode.IsError)
         {
-            return false;
+            return stageCode.Error;
         }
 
-        format = (GpuShaderFormats)code.Format;
-        uniformSizes = [.. shader.UniformSizes];
+        var (shader, code) = stageCode.Value;
+        var format = (GpuShaderFormats)code.Format;
         var info = default(SDL_GPUShaderCreateInfo);
         info.format = (SDL_GPUShaderFormat)(uint)format;
         info.stage = (SDL_GPUShaderStage)stage;
@@ -219,6 +225,7 @@ public sealed unsafe partial class GpuDevice
         info.num_storage_textures = shader.Counts.StorageTextures;
         info.num_storage_buffers = shader.Counts.StorageBuffers;
         info.num_uniform_buffers = shader.Counts.UniformBuffers;
+        SDL_GPUShader* handle;
         fixed (byte* codePointer = code.Data.Span)
         {
             info.code = codePointer;
@@ -230,27 +237,21 @@ public sealed unsafe partial class GpuDevice
 
         if (handle == null)
         {
-            Error.NativeFunctionFailed(nameof(SDL_CreateGPUShader));
-            return false;
+            return Error.NativeFunctionFailed(nameof(SDL_CreateGPUShader));
         }
 
-        return true;
+        return new ShaderHandle((IntPtr)handle, format, [.. shader.UniformSizes]);
     }
 
-    private bool TryCreateComputeShaderHandle(
-        string name,
-        ShaderFile file,
-        out SDL_GPUComputePipeline* handle,
-        out int[] uniformSizes)
+    private Result<ShaderHandle> CreateComputeShaderHandle(string name, ShaderFile file)
     {
-        handle = null;
-        uniformSizes = [];
-        if (!TryGetCode(name, file, ShaderFileStage.Compute, out var shader, out var code))
+        var stageCode = GetCode(name, file, ShaderFileStage.Compute);
+        if (stageCode.IsError)
         {
-            return false;
+            return stageCode.Error;
         }
 
-        uniformSizes = [.. shader.UniformSizes];
+        var (shader, code) = stageCode.Value;
         var info = default(SDL_GPUComputePipelineCreateInfo);
         info.format = (uint)code.Format;
         info.num_samplers = shader.Counts.Samplers;
@@ -262,6 +263,7 @@ public sealed unsafe partial class GpuDevice
         info.threadcount_x = shader.Counts.ThreadsX;
         info.threadcount_y = shader.Counts.ThreadsY;
         info.threadcount_z = shader.Counts.ThreadsZ;
+        SDL_GPUComputePipeline* handle;
         fixed (byte* codePointer = code.Data.Span)
         {
             info.code = codePointer;
@@ -273,75 +275,50 @@ public sealed unsafe partial class GpuDevice
 
         if (handle == null)
         {
-            Error.NativeFunctionFailed(nameof(SDL_CreateGPUComputePipeline));
-            return false;
+            return Error.NativeFunctionFailed(nameof(SDL_CreateGPUComputePipeline));
         }
 
-        return true;
+        return new ShaderHandle((IntPtr)handle, (GpuShaderFormats)code.Format, [.. shader.UniformSizes]);
     }
 
-    private bool TryReadShader(
-        string name,
-        byte[] cookedShader,
-        [NotNullWhen(true)] out ShaderFile? file)
+    private Result<ShaderFile> ReadShader(string name, byte[] cookedShader)
     {
-        try
-        {
-            file = ShaderFile.Read(cookedShader);
-            return true;
-        }
-        catch (InvalidDataException exception)
-        {
-            LogShaderLoadFailed(name, exception.Message);
-            file = null;
-            return false;
-        }
+        return ShaderFile.TryRead(cookedShader, out var file, out var error)
+            ? file
+            : FailShaderLoad(name, new Error(ErrorCode.FileDamaged, error));
     }
 
-    private bool TryReadShaderAsset(string name, [NotNullWhen(true)] out ShaderFile? file)
+    private Result<ShaderFile> ReadShaderAsset(string name)
     {
-        file = null;
-        try
-        {
-            file = ShaderFile.Read(File.ReadAllBytes(Application.Current.Assets.GetFullPath(name + ShaderFile.Extension)));
-            return true;
-        }
-        catch (InvalidDataException exception)
-        {
-            LogShaderLoadFailed(name, exception.Message);
-            return false;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            LogShaderLoadFailed(name, $"{exception.Message} Cook the assets with Assetyard: assetyard cook");
-            return false;
-        }
+        var bytes = Application.Current.Assets.ReadFile(name + ShaderFile.Extension);
+        return bytes.IsError ? FailShaderLoad(name, bytes.Error) : ReadShader(name, bytes.Value);
     }
 
-    private bool TryGetCode(
+    private Result<(ShaderFile.Stage Stage, ShaderFile.Code Code)> GetCode(
         string name,
         ShaderFile file,
-        ShaderFileStage kind,
-        [NotNullWhen(true)] out ShaderFile.Stage? stage,
-        [NotNullWhen(true)] out ShaderFile.Code? code)
+        ShaderFileStage kind)
     {
-        code = null;
-        stage = file.Stages.FirstOrDefault(stage => stage.Kind == kind);
+        var stage = file.Stages.FirstOrDefault(stage => stage.Kind == kind);
         if (stage == null)
         {
-            LogShaderLoadFailed(name, $"it has no {kind}Main function");
-            return false;
+            return FailShaderLoad(name, new Error(ErrorCode.NotSupported, $"The shader {name} has no {kind}Main function."));
         }
 
         var supportedFormats = SupportedShaderFormats;
-        code = stage.Codes.FirstOrDefault(code => (supportedFormats & (GpuShaderFormats)code.Format) != 0);
+        var code = stage.Codes.FirstOrDefault(code => (supportedFormats & (GpuShaderFormats)code.Format) != 0);
         if (code == null)
         {
-            LogShaderLoadFailed(name, $"it has no code that the {Driver} driver accepts");
-            return false;
+            return FailShaderLoad(name, new Error(ErrorCode.NotSupported, $"The shader {name} has no code that the {Driver} driver accepts."));
         }
 
-        return true;
+        return (stage, code);
+    }
+
+    private Error FailShaderLoad(string name, Error error)
+    {
+        LogShaderLoadFailed(name, error.Message);
+        return error;
     }
 
     internal void CheckUniformSizes(
@@ -387,6 +364,11 @@ public sealed unsafe partial class GpuDevice
 
         return isRight;
     }
+
+    private readonly record struct ShaderHandle(
+        IntPtr Pointer,
+        GpuShaderFormats Format,
+        int[] UniformSizes);
 
     [LoggerMessage(LogEventId.UniformSizeWrong, LogLevel.Error, "The shader {Name} reads wrong uniform data: its {Stage} stage has {Size} bytes in uniform buffer {Slot}, and the game pushed {PushedSize}. Make the C# struct the same as the shader's cbuffer")]
     private partial void LogUniformSizeWrong(

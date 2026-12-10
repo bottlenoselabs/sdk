@@ -45,14 +45,14 @@ internal static class CookedTextureCheck
     {
         using var stream = new MemoryStream();
         file.Write(stream);
-        var cooked = Assets.ReadCookedTexture(stream.ToArray(), device.SupportedTextureFormats, out var error);
-        if (cooked == null)
+        var cookedResult = Assets.ReadCookedTexture(stream.ToArray(), device.SupportedTextureFormats);
+        if (!cookedResult.TryGetValue(out var cooked))
         {
-            wrong.Add($"{name}: it wasn't read: {error}");
+            wrong.Add($"{name}: it wasn't read: {cookedResult.Error.Message}");
             return;
         }
 
-        if (!device.TryCreateTexture(name, cooked, out var texture))
+        if (!device.CreateTexture(name, cooked).TryGetValue(out var texture))
         {
             wrong.Add($"{name}: it wasn't created");
             return;
@@ -61,10 +61,10 @@ internal static class CookedTextureCheck
         using (texture)
         {
             var uploadJob = device.UploadJob().AddTexture(texture, cooked).Schedule();
-            uploadJob.Wait();
-            if (uploadJob.Error != null)
+            var uploadResult = uploadJob.Wait();
+            if (uploadResult.IsError)
             {
-                wrong.Add($"{name}: it wasn't uploaded: {uploadJob.Error}");
+                wrong.Add($"{name}: it wasn't uploaded: {uploadResult.Error.Message}");
                 return;
             }
 
@@ -114,7 +114,7 @@ internal static class CookedTextureCheck
             LayersCountOrDepth = 1,
             MipmapLevelsCount = 1
         };
-        if (!device.TryCreateTexture(options, out var target) || !device.TryCreateDownloadTransferBuffer(width * height * 4, out var transferBuffer))
+        if (!device.CreateTexture(options).TryGetValue(out var target) || !device.CreateDownloadTransferBuffer(width * height * 4).TryGetValue(out var transferBuffer))
         {
             throw new InvalidOperationException("Creating what a texture is downloaded with failed.");
         }
@@ -122,7 +122,11 @@ internal static class CookedTextureCheck
         using (target)
         using (transferBuffer)
         {
-            var commandBuffer = device.GetCommandBuffer();
+            if (!device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+            {
+                throw new InvalidOperationException("Getting a command buffer failed.");
+            }
+
             commandBuffer.BlitTexture(new GpuBlitInfo
             {
                 Source = new GpuBlitInfoTextureRegion { Texture = texture, MipMapLevel = level, Bounds = new Rectangle(0, 0, width, height) },
@@ -136,14 +140,14 @@ internal static class CookedTextureCheck
                 copyPass.End();
             }
 
-            if (!commandBuffer.TrySubmitWithFence(out var fence))
+            if (!commandBuffer.SubmitWithFence().TryGetValue(out var fence))
             {
                 throw new InvalidOperationException("Submitting the download failed.");
             }
 
             using (fence)
             {
-                if (!fence.TryWait())
+                if (fence.Wait().IsError)
                 {
                     throw new InvalidOperationException("Waiting for the download failed.");
                 }

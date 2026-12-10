@@ -6,12 +6,9 @@ namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 [PublicAPI]
 public static class GpuModelExtensions
 {
-    public static GpuModel? LoadModel(
-        this GpuDevice device,
-        string path,
-        out string? error)
+    public static Result<GpuModel> LoadModel(this GpuDevice device, string path)
     {
-        return LoadModelAsJob(device, path).TakeResult(out error);
+        return LoadModelAsJob(device, path).TakeResult();
     }
 
     public static LoadJob<GpuModel> LoadModelAsJob(this GpuDevice device, string path)

@@ -23,29 +23,51 @@ internal sealed partial class TextGame(ApplicationOptions options) : Application
     protected override void OnStart()
     {
         using var windowOptions = new WindowOptions { Title = "Text", Width = TextScene.Width, Height = TextScene.Height };
-        _window = CreateWindow(windowOptions);
-        _device = CreateGpuDevice();
-        if (!_device.TryClaimWindow(_window) ||
-            !_device.TryLoadFont(TextScene.FontPath, out _font) ||
-            !TextRenderer.TryCreate(_device, _window.Swapchain!.TextureFormat, out _screenRenderer) ||
-            !TextRenderer.TryCreate(_device, _window.Swapchain.TextureFormat, out _worldRenderer, _device.SupportedDepthStencilTargetFormat))
+        var windowResult = CreateWindow(windowOptions);
+        if (!windowResult.TryGetValue(out var window))
+        {
+            throw new InvalidOperationException(windowResult.Error.Message);
+        }
+
+        _window = window;
+        var deviceResult = CreateGpuDevice();
+        if (!deviceResult.TryGetValue(out var device))
+        {
+            throw new InvalidOperationException(deviceResult.Error.Message);
+        }
+
+        _device = device;
+
+        if (_device.ClaimWindow(_window).IsError ||
+            !_device.LoadFont(TextScene.FontPath).TryGetValue(out _font) ||
+            !TextRenderer.Create(_device, _window.Swapchain!.TextureFormat).TryGetValue(out _screenRenderer) ||
+            !TextRenderer.Create(_device, _window.Swapchain.TextureFormat, _device.SupportedDepthStencilTargetFormat).TryGetValue(out _worldRenderer))
         {
             throw new InvalidOperationException("The GPU device couldn't use the window, the font or the text renderers.");
         }
 
-        _plain = _font.CreateText(TextScene.PlainString);
+        if (!_font.CreateText(TextScene.PlainString).TryGetValue(out var plain) ||
+            !_font.CreateText(TextScene.StyledString).TryGetValue(out var styled) ||
+            !_font.CreateText(TextScene.WorldString).TryGetValue(out var world) ||
+            !_font.CreateText().TryGetValue(out var counter))
+        {
+            throw new InvalidOperationException("Creating the texts failed.");
+        }
+
+        (_plain, _styled, _world, _counter) = (plain, styled, world, counter);
         _plain.Size = TextScene.Size;
-        _styled = _font.CreateText(TextScene.StyledString);
         _styled.Size = TextScene.Size;
-        _world = _font.CreateText(TextScene.WorldString);
         _world.Size = 1;
-        _counter = _font.CreateText();
         _counter.Size = TextScene.Size;
     }
 
     protected override void OnDraw(TimeSpan deltaTime)
     {
-        var commandBuffer = _device.GetCommandBuffer();
+        if (!_device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return;
+        }
+
         if (commandBuffer.TryGetSwapchainTexture(_window, out var texture) && TryUpdateDepthTexture(texture.Width, texture.Height))
         {
             Draw(commandBuffer, texture);
@@ -79,8 +101,8 @@ internal sealed partial class TextGame(ApplicationOptions options) : Application
         _counter.SetString($"Frame {_frame}");
         _screenRenderer.Add(_counter, Matrix4x4.CreateTranslation(0, texture.Height, 0), Rgba32F.White);
         _worldRenderer!.Add(_world, TextScene.CreateWorldTransform(_world.Width, _world.Height), Rgba32F.White);
-        _screenRenderer.TryUpload(commandBuffer);
-        _worldRenderer.TryUpload(commandBuffer);
+        _ = _screenRenderer.Upload(commandBuffer);
+        _ = _worldRenderer.Upload(commandBuffer);
 
         var screenPass = commandBuffer.BeginRenderPass(null, new GpuRenderTargetInfoColor
         {
@@ -130,6 +152,6 @@ internal sealed partial class TextGame(ApplicationOptions options) : Application
             LayersCountOrDepth = 1,
             MipmapLevelsCount = 1
         };
-        return _device.TryCreateTexture(textureOptions, out _depthTexture);
+        return _device.CreateTexture(textureOptions).TryGetValue(out _depthTexture);
     }
 }

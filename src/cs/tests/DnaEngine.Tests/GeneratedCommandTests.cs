@@ -20,7 +20,7 @@ public sealed partial class GeneratedCommandTests
         var commands = Create(out _);
 
         Assert.Equal(
-            ["help", "is-paused", "shadow-quality", "volume", "enemy-count", "player-name", "load", "speed", "refuse"],
+            ["help", "is-paused", "shadow-quality", "volume", "enemy-count", "player-name", "load", "speed", "refuse", "save", "count-saves"],
             ToNames(commands));
         Assert.True(commands.TryGet("is-paused", out var isPaused));
         Assert.Equal("Fixture/State", isPaused.Menu);
@@ -35,30 +35,64 @@ public sealed partial class GeneratedCommandTests
     {
         var commands = Create(out var fixture);
 
-        Assert.True(commands.TryRun("load \"Models/Old crate.glb\"", out var output));
+        var output = Run(commands, "load \"Models/Old crate.glb\"");
         Assert.Equal("true", output);
         Assert.Equal("Models/Old crate.glb", fixture.LoadedPath);
-        Assert.True(commands.TryRun("speed", out output));
+        output = Run(commands, "speed");
         Assert.Equal("1 High", output);
-        Assert.True(commands.TryRun("speed 0.5 low", out output));
+        output = Run(commands, "speed 0.5 low");
         Assert.Equal("0.5 Low", output);
     }
 
     [Theory]
-    [InlineData("load", "load takes 1 argument: load <path>")]
-    [InlineData("speed 9", "factor can't be 9: it's from 0 to 4.")]
-    [InlineData("speed fast", "factor can't be 'fast': it's of type float.")]
-    [InlineData("speed 1 1", "quality can't be '1': it's one of Low, Medium, High.")]
-    [InlineData("is-paused maybe", "value can't be 'maybe': it's true or false.")]
-    [InlineData("volume 2", "value can't be 2: it's from 0 to 1.")]
-    [InlineData("enemy-count 4", "enemy-count takes no arguments: enemy-count")]
-    [InlineData("refuse", "Not now.")]
-    public void AWrongArgumentSaysWhy(string line, string error)
+    [InlineData("load", CommandProblemKind.WrongArgumentCount, "load takes 1 argument: load <path>")]
+    [InlineData("speed 9", CommandProblemKind.ArgumentOutOfRange, "factor can't be 9: it's from 0 to 4.")]
+    [InlineData("speed fast", CommandProblemKind.ArgumentNotParsed, "factor can't be 'fast': it's of type float.")]
+    [InlineData("speed 1 1", CommandProblemKind.ArgumentNotParsed, "quality can't be '1': it's one of Low, Medium, High.")]
+    [InlineData("is-paused maybe", CommandProblemKind.ArgumentNotParsed, "value can't be 'maybe': it's true or false.")]
+    [InlineData("volume 2", CommandProblemKind.ArgumentOutOfRange, "value can't be 2: it's from 0 to 1.")]
+    [InlineData("enemy-count 4", CommandProblemKind.WrongArgumentCount, "enemy-count takes no arguments: enemy-count")]
+    [InlineData("refuse", CommandProblemKind.NotPossible, "Not now.")]
+    [InlineData("save full", CommandProblemKind.Failed, "The disk is full.")]
+    [InlineData("count-saves true", CommandProblemKind.Failed, "The saves can't be read.")]
+    public void AWrongArgumentSaysWhy(
+        string line,
+        CommandProblemKind kind,
+        string message)
     {
         var commands = Create(out _);
 
-        Assert.False(commands.TryRun(line, out var output));
-        Assert.Equal(error, output);
+        var problem = commands.Run(line).Problem;
+        Assert.NotNull(problem);
+        Assert.Equal(kind, problem.Kind);
+        Assert.Equal(message, problem.Message);
+    }
+
+    [Fact]
+    public void AnArgumentThatIsntReadSaysWhichOne()
+    {
+        var commands = Create(out _);
+
+        var problem = commands.Run("speed 1 fast").Problem;
+        Assert.NotNull(problem);
+        Assert.Equal("speed", problem.Command);
+        Assert.Equal("speed [factor] [quality]", problem.Usage);
+        Assert.Equal("quality", problem.Parameter);
+        Assert.Equal("fast", problem.Argument);
+        Assert.Equal(ErrorCode.NotParsed, problem.Error?.Code);
+    }
+
+    [Fact]
+    public void AMethodThatGivesAResultHasTheErrorAsItsProblemAndTheValueAsItsOutput()
+    {
+        var commands = Create(out _);
+
+        Assert.Equal(string.Empty, Run(commands, "save slot"));
+        Assert.Equal("2", Run(commands, "count-saves"));
+        var problem = commands.Run("save full").Problem;
+        Assert.NotNull(problem);
+        Assert.Equal(ErrorCode.FileUnwritable, problem.Error?.Code);
+        Assert.Equal("save", problem.Command);
     }
 
     [Fact]
@@ -66,17 +100,17 @@ public sealed partial class GeneratedCommandTests
     {
         var commands = Create(out var fixture);
 
-        Assert.True(commands.TryRun("is-paused", out var output));
+        var output = Run(commands, "is-paused");
         Assert.Equal("false", output);
-        Assert.True(commands.TryRun("is-paused on", out output));
+        output = Run(commands, "is-paused on");
         Assert.Equal("true", output);
         Assert.True(fixture.IsPaused);
-        Assert.True(commands.TryRun("shadow-quality HIGH", out output));
+        output = Run(commands, "shadow-quality HIGH");
         Assert.Equal("High", output);
-        Assert.True(commands.TryRun("volume 0.25", out output));
+        output = Run(commands, "volume 0.25");
         Assert.Equal("0.25", output);
         Assert.Equal(0.25f, fixture.Volume);
-        Assert.True(commands.TryRun("player-name \"Grace Hopper\"", out output));
+        output = Run(commands, "player-name \"Grace Hopper\"");
         Assert.Equal("Grace Hopper", output);
 
         var isPaused = GetVariable(commands, "is-paused");
@@ -99,15 +133,15 @@ public sealed partial class GeneratedCommandTests
     {
         var commands = Create(out _);
 
-        Assert.True(commands.TryRun("help speed", out var output));
+        var output = Run(commands, "help speed");
         Assert.Equal(
             "speed [factor] [quality] - How fast the game runs: 1 is normal\n" +
             "  factor: float, 1 if it's left out\n" +
             "  quality: Quality (Low, Medium, High), High if it's left out",
             output);
-        Assert.True(commands.TryRun("help volume", out output));
+        output = Run(commands, "help volume");
         Assert.Equal("volume [value] - How loud it is\n  value: float, optional\n  From 0 to 1\n  It's 0.5", output);
-        Assert.True(commands.TryRun("help enemy-count", out output));
+        output = Run(commands, "help enemy-count");
         Assert.Equal("enemy-count - The number of enemies\n  It's 3, and it can only be read", output);
     }
 
@@ -121,9 +155,9 @@ public sealed partial class GeneratedCommandTests
         Assert.Equal("hello", ToNames(commands)[^1]);
         Assert.True(commands.TryGet("hello", out var hello));
         Assert.Equal("DerivedFixture", hello.Menu);
-        Assert.True(commands.TryRun("load crate.glb", out _));
+        _ = Run(commands, "load crate.glb");
         Assert.Equal("crate.glb", fixture.LoadedPath);
-        Assert.True(commands.TryRun("hello", out var output));
+        var output = Run(commands, "hello");
         Assert.Equal("Hello.", output);
     }
 
@@ -144,6 +178,13 @@ public sealed partial class GeneratedCommandTests
         }
 
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - start);
+    }
+
+    private static string Run(Commands commands, string line)
+    {
+        var result = commands.Run(line);
+        Assert.False(result.IsProblem, result.Problem?.Message);
+        return result.Output;
     }
 
     private static Commands Create(out Fixture fixture)
@@ -232,9 +273,21 @@ public sealed partial class GeneratedCommandTests
         }
 
         [GameCommand("Refuses")]
-        protected static void Refuse()
+        protected static CommandResult Refuse()
         {
-            throw new InvalidOperationException("Not now.");
+            return CommandProblem.NotPossible("Not now.");
+        }
+
+        [DeveloperCommand("Saves the game under a name")]
+        protected static Result Save(string name)
+        {
+            return name == "full" ? new Error(ErrorCode.FileUnwritable, "The disk is full.") : Result.Success;
+        }
+
+        [DeveloperCommand("Counts the saves")]
+        protected static Result<int> CountSaves(bool isFailing = false)
+        {
+            return isFailing ? new Error(ErrorCode.FileUnreadable, "The saves can't be read.") : 2;
         }
     }
 

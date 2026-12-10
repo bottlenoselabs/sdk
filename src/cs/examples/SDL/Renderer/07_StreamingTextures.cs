@@ -13,18 +13,20 @@ internal sealed class StreamingTextures(Game game) : RendererExample(game)
 
     public override bool TryStart()
     {
-        _texture = Renderer.CreateTexture(Size, Size, TextureAccess.Streaming);
-        return true;
+        return Renderer.CreateTexture(Size, Size, TextureAccess.Streaming).TryGetValue(out _texture);
     }
 
     public override void OnDraw()
     {
-        using (var pixels = _texture!.Lock())
+        if (_texture!.Lock().TryGetValue(out var pixels))
         {
-            const int StripHeight = Size / 10;
-            var stripY = (int)((Size - StripHeight) * (Swing + 1) / 2);
-            pixels.Surface.Fill(Rgba8U.Black);
-            pixels.Surface.FillRectangle(new Rectangle(0, stripY, Size, StripHeight), new Rgba8U(0, 255, 0, 255));
+            using (pixels)
+            {
+                const int StripHeight = Size / 10;
+                var stripY = (int)((Size - StripHeight) * (Swing + 1) / 2);
+                pixels.Surface.Fill(Rgba8U.Black);
+                pixels.Surface.FillRectangle(new Rectangle(0, stripY, Size, StripHeight), new Rgba8U(0, 255, 0, 255));
+            }
         }
 
         Renderer.DrawColor = new Rgba8U(66, 66, 66, 255);

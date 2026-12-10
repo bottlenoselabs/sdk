@@ -1,7 +1,9 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Diagnostics.CodeAnalysis;
 using System.IO.Compression;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace bottlenoselabs.DnaEngine.Text;
@@ -22,49 +24,72 @@ internal sealed record FontFile(
     private const int BytesPerPixel = 4;
     private const int MaximumAtlasSize = 16384;
 
+    private const string Damaged = "The cooked font is damaged.";
+
     private static ReadOnlySpan<byte> Magic => "FONT"u8;
 
-    public static FontFile Read(byte[] data)
+    public static bool TryRead(
+        ReadOnlyMemory<byte> data,
+        [NotNullWhen(true)] out FontFile? file,
+        [NotNullWhen(false)] out string? error)
     {
-        if (!data.AsSpan().StartsWith(Magic))
+        file = null;
+        if (!data.Span.StartsWith(Magic))
         {
-            throw new InvalidDataException("It isn't a cooked font.");
+            error = "It isn't a cooked font.";
+            return false;
         }
 
-        try
+        error = Damaged;
+        var reader = new CookedFileReader(data, Magic.Length);
+        if (!reader.TryReadInt32(out var version))
         {
-            using var reader = new BinaryReader(new MemoryStream(data, writable: false), Encoding.UTF8);
-            reader.BaseStream.Position = Magic.Length;
-            var version = reader.ReadInt32();
-            if (version != Version)
-            {
-                throw new InvalidDataException(
-                    $"It's a cooked font of version {version}, and this game reads version {Version}. Use Assetyard and the game engine in the same version, and cook it again.");
-            }
-
-            var distanceRange = reader.ReadSingle();
-            var size = reader.ReadSingle();
-            var atlasWidth = ReadCount(reader, MaximumAtlasSize);
-            var atlasHeight = ReadCount(reader, MaximumAtlasSize);
-            var glyphs = new Glyph[ReadCount(reader, data.Length)];
-            for (var i = 0; i < glyphs.Length; i++)
-            {
-                glyphs[i] = new Glyph(reader.ReadInt32(), reader.ReadInt32(), ReadBounds(reader), ReadBounds(reader));
-            }
-
-            var font = ReadBytes(reader, data);
-            var pixels = new byte[atlasWidth * atlasHeight * BytesPerPixel];
-            using (var compressed = new ZLibStream(new MemoryStream(ReadBytes(reader, data).ToArray()), CompressionMode.Decompress))
-            {
-                compressed.ReadExactly(pixels);
-            }
-
-            return new FontFile(distanceRange, size, atlasWidth, atlasHeight, glyphs, font, pixels);
+            return false;
         }
-        catch (Exception exception) when (exception is EndOfStreamException or FormatException)
+
+        if (version != Version)
         {
-            throw new InvalidDataException("The cooked font is damaged.", exception);
+            error = $"It's a cooked font of version {version}, and this game reads version {Version}. Use Assetyard and the game engine in the same version, and cook it again.";
+            return false;
         }
+
+        if (!reader.TryReadSingle(out var distanceRange) ||
+            !reader.TryReadSingle(out var size) ||
+            !reader.TryReadCount(MaximumAtlasSize, out var atlasWidth) ||
+            !reader.TryReadCount(MaximumAtlasSize, out var atlasHeight) ||
+            !reader.TryReadCount(reader.Remaining, out var glyphCount))
+        {
+            return false;
+        }
+
+        var glyphs = new Glyph[glyphCount];
+        for (var i = 0; i < glyphs.Length; i++)
+        {
+            if (!reader.TryReadInt32(out var index) ||
+                !reader.TryReadInt32(out var character) ||
+                !TryReadBounds(ref reader, out var planeBounds) ||
+                !TryReadBounds(ref reader, out var atlasBounds))
+            {
+                return false;
+            }
+
+            glyphs[i] = new Glyph(index, character, planeBounds, atlasBounds);
+        }
+
+        if (!reader.TryReadBytes(out var font) || !reader.TryReadBytes(out var compressedPixels))
+        {
+            return false;
+        }
+
+        var pixels = new byte[atlasWidth * atlasHeight * BytesPerPixel];
+        if (!TryDecompress(compressedPixels, pixels))
+        {
+            return false;
+        }
+
+        file = new FontFile(distanceRange, size, atlasWidth, atlasHeight, glyphs, font, pixels);
+        error = null;
+        return true;
     }
 
     public void Write(Stream stream)
@@ -97,9 +122,14 @@ internal sealed record FontFile(
         writer.Write(compressed.GetBuffer().AsSpan(0, (int)compressed.Length));
     }
 
-    private static Bounds ReadBounds(BinaryReader reader)
+    private static bool TryReadBounds(ref CookedFileReader reader, out Bounds bounds)
     {
-        return new Bounds(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+        var isRead = reader.TryReadSingle(out var left) &
+                     reader.TryReadSingle(out var top) &
+                     reader.TryReadSingle(out var right) &
+                     reader.TryReadSingle(out var bottom);
+        bounds = new Bounds(left, top, right, bottom);
+        return isRead;
     }
 
     private static void WriteBounds(BinaryWriter writer, Bounds bounds)
@@ -110,23 +140,18 @@ internal sealed record FontFile(
         writer.Write(bounds.Bottom);
     }
 
-    private static ReadOnlyMemory<byte> ReadBytes(BinaryReader reader, byte[] data)
+    private static bool TryDecompress(ReadOnlyMemory<byte> compressed, byte[] pixels)
     {
-        var length = ReadCount(reader, data.Length);
-        var start = (int)reader.BaseStream.Position;
-        if (length > data.Length - start)
+        var bytes = MemoryMarshal.TryGetArray(compressed, out var segment) ? segment : new ArraySegment<byte>(compressed.ToArray());
+        try
         {
-            throw new EndOfStreamException();
+            using var stream = new ZLibStream(new MemoryStream(bytes.Array!, bytes.Offset, bytes.Count, writable: false), CompressionMode.Decompress);
+            return stream.ReadAtLeast(pixels, pixels.Length, throwOnEndOfStream: false) == pixels.Length;
         }
-
-        reader.BaseStream.Position = start + length;
-        return data.AsMemory(start, length);
-    }
-
-    private static int ReadCount(BinaryReader reader, int maximum)
-    {
-        var count = reader.ReadInt32();
-        return count >= 0 && count <= maximum ? count : throw new FormatException();
+        catch (InvalidDataException)
+        {
+            return false;
+        }
     }
 
     internal sealed record Glyph(

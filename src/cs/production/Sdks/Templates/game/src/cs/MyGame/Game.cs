@@ -15,7 +15,13 @@ internal sealed class Game(ApplicationOptions options) : Application(options)
     protected override void OnStart()
     {
         using var windowOptions = new WindowOptions { Title = "MyGame", IsEnabledCreateRenderer = true };
-        _window = CreateWindow(windowOptions);
+        if (!CreateWindow(windowOptions).TryGetValue(out var window))
+        {
+            Exit();
+            return;
+        }
+
+        _window = window;
     }
 
     protected override void OnKeyDown(in KeyboardEvent e)
@@ -61,6 +67,6 @@ internal sealed class Game(ApplicationOptions options) : Application(options)
 
     protected override void OnExit()
     {
-        _window.Dispose();
+        _window?.Dispose();
     }
 }

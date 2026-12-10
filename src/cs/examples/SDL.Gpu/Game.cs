@@ -63,9 +63,23 @@ internal sealed class Game(
             Height = Example.Height,
             IsResizable = false
         };
-        Window = CreateWindow(windowOptions);
-        Device = CreateGpuDevice();
-        if (!Device.TryClaimWindow(Window))
+        var windowResult = CreateWindow(windowOptions);
+        if (!windowResult.TryGetValue(out var window))
+        {
+            ExitWithError(windowResult.Error.Message);
+            return;
+        }
+
+        Window = window;
+        var deviceResult = CreateGpuDevice();
+        if (!deviceResult.TryGetValue(out var device))
+        {
+            ExitWithError(deviceResult.Error.Message);
+            return;
+        }
+
+        Device = device;
+        if (Device.ClaimWindow(Window).IsError)
         {
             ExitWithError("The GPU device couldn't use the window.");
             return;
@@ -85,8 +99,12 @@ internal sealed class Game(
     protected override void OnExit()
     {
         StopExample();
-        Device.ReleaseWindow(Window);
-        Device.Dispose();
+        if (Device != null)
+        {
+            Device.ReleaseWindow(Window);
+            Device.Dispose();
+        }
+
         base.OnExit();
     }
 

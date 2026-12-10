@@ -33,7 +33,7 @@ internal static unsafe class ImGuiPlatform
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void SetClipboardText(ImGuiContext* context, bottlenoselabs.Bindings.Runtime.CString text)
     {
-        _ = Clipboard.TrySetText(Marshal.PtrToStringUTF8((IntPtr)text) ?? string.Empty);
+        _ = Clipboard.SetText(Marshal.PtrToStringUTF8((IntPtr)text) ?? string.Empty);
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]

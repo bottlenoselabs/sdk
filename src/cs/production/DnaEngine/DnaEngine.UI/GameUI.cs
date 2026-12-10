@@ -1,7 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using bottlenoselabs.Bindings.Runtime;
 using bottlenoselabs.DnaEngine.Text;
@@ -35,34 +34,32 @@ public sealed partial class GameUI : Disposable
 
     public UIStyle Style { get; set; } = new();
 
-    public static bool TryCreate(
+    public static Result<GameUI> Create(
         GpuDevice device,
         Window window,
         GpuFont font,
-        [NotNullWhen(true)] out GameUI? ui,
         GpuTextureFormat depthFormat = GpuTextureFormat.Invalid)
     {
         if (window.Swapchain == null)
         {
             if (Checks.IsEnabled)
             {
-                Checks.Fail("GameUI.TryCreate is for a window that a GPU device claimed: call GpuDevice.TryClaimWindow first.");
+                Checks.Fail("GameUI.Create is for a window that a GPU device claimed: call GpuDevice.ClaimWindow first.");
             }
 
-            ui = null;
-            return false;
+            return new Error(ErrorCode.NotSupported, "The window isn't claimed by a GPU device.");
         }
 
         var colorFormat = window.Swapchain.TextureFormat;
-        ui = new GameUI(device, window, font, colorFormat);
-        if (ui.TryCreateResources(colorFormat, depthFormat))
+        var ui = new GameUI(device, window, font, colorFormat);
+        var result = ui.CreateResources(colorFormat, depthFormat);
+        if (result.IsError)
         {
-            return true;
+            ui.Dispose();
+            return result.Error;
         }
 
-        ui.Dispose();
-        ui = null;
-        return false;
+        return ui;
     }
 
     public void BeginFrame(TimeSpan deltaTime)

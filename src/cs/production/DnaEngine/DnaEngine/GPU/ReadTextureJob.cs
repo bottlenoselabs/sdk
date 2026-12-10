@@ -3,7 +3,7 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-internal readonly struct ReadTextureJob : IJob<GpuTextureRead>
+internal readonly struct ReadTextureJob : IJob<Result<CookedTexture>>
 {
     private readonly Assets _assets;
     private readonly string _name;
@@ -19,12 +19,12 @@ internal readonly struct ReadTextureJob : IJob<GpuTextureRead>
         _formats = formats;
     }
 
-    public GpuTextureRead Execute()
+    public Result<CookedTexture> Execute()
     {
         return GpuDevice.ReadTexture(_assets, _name, _formats);
     }
 
-    void IJob<GpuTextureRead>.ListJobData(ref JobDataList list)
+    void IJob<Result<CookedTexture>>.ListJobData(ref JobDataList list)
     {
     }
 }

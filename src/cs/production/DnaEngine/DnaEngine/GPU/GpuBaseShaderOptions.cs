@@ -18,25 +18,29 @@ public abstract class GpuBaseShaderOptions : BaseOptions
     {
     }
 
-    public virtual bool TrySetFromFile(NativeFile file)
+    public virtual Result SetFromFile(NativeFile file)
     {
-        if (Checks.IsEnabled && !file.HasData)
+        if (!file.HasData)
         {
-            Checks.Fail($"{GetType().Name}.TrySetFromFile takes a file that has its data, and {file.FilePath} has none.");
-            return false;
+            if (Checks.IsEnabled)
+            {
+                Checks.Fail($"{GetType().Name}.SetFromFile takes a file that has its data, and {file.FilePath} has none.");
+            }
+
+            return new Error(ErrorCode.FileMissing, $"{file.FilePath} has no data.");
         }
 
         var fileName = Path.GetFileName(file.FilePath!);
         var format = TryGetFormatSingleFromFileName(fileName);
         if (format == null)
         {
-            return false;
+            return new Error(ErrorCode.NotSupported, $"{fileName} isn't a shader the engine knows: its name ends in .spv, .dxil or .msl.");
         }
 
         var entryPoint = TryGetEntryPoint(format.Value);
         if (entryPoint == null)
         {
-            return false;
+            return new Error(ErrorCode.NotSupported, $"{fileName} is a {format.Value} shader, and the engine doesn't know its entry point.");
         }
 
         Format = format.Value;
@@ -44,7 +48,7 @@ public abstract class GpuBaseShaderOptions : BaseOptions
         DataPointer = file.Data;
         DataSize = file.Size;
 
-        return true;
+        return Result.Success;
     }
 
     protected override void OnReset()

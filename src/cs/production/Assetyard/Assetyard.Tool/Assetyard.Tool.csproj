@@ -21,6 +21,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="../../DnaEngine/DnaEngine/Assets/CookedFileReader.cs" Link="CookedFileReader.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Compile Include="../../DnaEngine/DnaEngine/GPU/ShaderFile.cs" Link="ShaderFile.cs" />
   </ItemGroup>
 

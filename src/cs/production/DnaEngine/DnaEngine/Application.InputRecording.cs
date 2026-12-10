@@ -13,7 +13,7 @@ public abstract unsafe partial class Application
     private static readonly TimeSpan ReplayLatenessToForget = TimeSpan.FromMilliseconds(500);
 
     private readonly InputRecorder? _inputRecorder;
-    private readonly string? _inputReplayError;
+    private readonly Error? _inputReplayError;
     private InputReplay? _inputReplay;
     private long _replayStartTimestamp;
 
@@ -70,30 +70,25 @@ public abstract unsafe partial class Application
         return isDrawn;
     }
 
-    private static InputReplay? TryOpenInputReplay(string path, out string? error)
+    private static Result<InputReplay> OpenInputReplay(string path)
     {
-        try
+        var recordingResult = InputRecordingReader.Read(path);
+        if (!recordingResult.TryGetValue(out var recording))
         {
-            error = null;
-            return new InputReplay(InputRecordingReader.Read(path));
+            return new Error(recordingResult.Error.Code, $"The recording of input '{path}' can't be replayed. {recordingResult.Error.Message}");
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or NotSupportedException)
-        {
-            error = $"The recording of input '{path}' can't be replayed. {e.Message}";
-            return null;
-        }
+
+        return new InputReplay(recording);
     }
 
-    private InputRecorder? TryCreateInputRecorder(
+    private Result<InputRecorder> CreateInputRecorder(
         ApplicationOptions options,
         string? company,
         string? version,
-        long randomSeed,
-        out string? error)
+        long randomSeed)
     {
         var name = ToFileName(_product);
         var description = GetLogHeader(_product, version);
-        error = null;
         try
         {
             if (_logFile != null)
@@ -103,14 +98,18 @@ public abstract unsafe partial class Application
                 return InputRecorder.Create(path, randomSeed, description, OnInputRecordingStopped);
             }
 
-            var directory = GetLogDirectory(options, company, name) ?? throw new IOException("There's no folder for the user's files.");
+            var directory = GetLogDirectory(options, company, name);
+            if (directory == null)
+            {
+                return new Error(ErrorCode.FileUnwritable, "There's no folder for the user's files.");
+            }
+
             var handle = LogFile.CreateRunFile(directory, name, InputRecordingFormat.Extension, LogFile.DefaultMaximumFileCount, out var runPath);
             return InputRecorder.Create(handle, runPath, randomSeed, description, OnInputRecordingStopped);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            error = e.Message;
-            return null;
+            return new Error(ErrorCode.FileUnwritable, e.Message);
         }
     }
 
@@ -302,4 +301,7 @@ public abstract unsafe partial class Application
 
     [LoggerMessage(LogEventId.InputRecordingFailed, LogLevel.Warning, "The input recording couldn't be created. {Error}")]
     private static partial void LogInputRecordingFailed(ILogger logger, string error);
+
+    [LoggerMessage(LogEventId.ReplayOpenFailed, LogLevel.Error, "The input replay couldn't be opened. {Error}")]
+    private static partial void LogReplayOpenFailed(ILogger logger, string error);
 }

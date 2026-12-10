@@ -59,24 +59,48 @@ public abstract unsafe partial class Application : Disposable
 
         if (options.ReplayInputPath != null)
         {
-            _inputReplay = TryOpenInputReplay(options.ReplayInputPath, out _inputReplayError);
+            var inputReplayResult = OpenInputReplay(options.ReplayInputPath);
+            if (inputReplayResult.TryGetValue(out var inputReplay))
+            {
+                _inputReplay = inputReplay;
+            }
+            else
+            {
+                _inputReplayError = inputReplayResult.Error;
+            }
         }
 
         var randomSeed = _inputReplay?.Recording.RandomSeed ?? options.RandomSeed;
         Random = randomSeed == null ? new RandomNumbers() : new RandomNumbers(randomSeed.Value);
 
-        string? logFileError = null;
+        Error? logFileError = null;
         var loggerFactory = options.LoggerFactory ?? NullLoggerFactory.Instance;
         (_product, var company, _version) = GetIdentity();
         if (options.IsEnabledLogFile ?? !IsTesting)
         {
-            _logFile = TryCreateLogFile(options, _product, company, _version, out logFileError);
+            var logFileResult = CreateLogFile(options, _product, company, _version);
+            if (logFileResult.TryGetValue(out var logFile))
+            {
+                _logFile = logFile;
+            }
+            else
+            {
+                logFileError = logFileResult.Error;
+            }
         }
 
-        string? inputRecordingError = null;
+        Error? inputRecordingError = null;
         if (options.IsRecordingInput && options.ReplayInputPath == null)
         {
-            _inputRecorder = TryCreateInputRecorder(options, company, _version, Random.Seed, out inputRecordingError);
+            var inputRecorderResult = CreateInputRecorder(options, company, _version, Random.Seed);
+            if (inputRecorderResult.TryGetValue(out var inputRecorder))
+            {
+                _inputRecorder = inputRecorder;
+            }
+            else
+            {
+                inputRecordingError = inputRecorderResult.Error;
+            }
         }
 
         _logHistoryProvider = new LogHistoryProvider(LogHistory);
@@ -110,27 +134,33 @@ public abstract unsafe partial class Application : Disposable
         Jobs = CreateJobs(options);
         FileSystem = new NativeFileSystem(_loggerFactory.CreateLogger<NativeFileSystem>(), options.IsEnabledPoolLeakTracking);
         Assets = new Assets(_loggerFactory.CreateLogger<Assets>(), options);
-        if (logFileError != null)
+        if (logFileError is { } logFileFailure)
         {
-            LogLogFileFailed(Logger, logFileError);
+            LogLogFileFailed(Logger, logFileFailure.Message);
         }
 
-        if (inputRecordingError != null)
+        if (inputRecordingError is { } inputRecordingFailure)
         {
-            LogInputRecordingFailed(Logger, inputRecordingError);
+            LogInputRecordingFailed(Logger, inputRecordingFailure.Message);
         }
 
         WriteInputRecordingToLogFile();
     }
 
-    public void Run()
+    public Result Run()
     {
-        if (_inputReplayError != null)
+        if (_inputReplayError is { } inputReplayError)
         {
-            throw new InvalidOperationException(_inputReplayError);
+            LogReplayOpenFailed(Logger, inputReplayError.Message);
+            return inputReplayError;
         }
 
-        Initialize(this);
+        var initializeResult = Initialize(this);
+        if (initializeResult.IsError)
+        {
+            return initializeResult;
+        }
+
         _mainThreadId = Environment.CurrentManagedThreadId;
         Jobs.MainThreadId = _mainThreadId;
 
@@ -152,21 +182,19 @@ public abstract unsafe partial class Application : Disposable
 
         if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD))
         {
-            Error.NativeFunctionFailed(nameof(SDL_Init), isExceptionThrown: true);
-            return;
+            return Error.NativeFunctionFailed(nameof(SDL_Init));
         }
 
         if (!SDL_AddEventWatch(new SDL_EventFilter(&OnEventWatch), null))
         {
-            Error.NativeFunctionFailed(nameof(SDL_AddEventWatch), isExceptionThrown: true);
-            return;
+            return Error.NativeFunctionFailed(nameof(SDL_AddEventWatch));
         }
 
         WriteDisplaysToLogFile();
         if (_testPipeName != null)
         {
             RunTest(_testPipeName);
-            return;
+            return Result.Success;
         }
 
         using var interrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, OnSignal);
@@ -179,6 +207,7 @@ public abstract unsafe partial class Application : Disposable
         OnExit();
         Jobs.Dispose();
         DisconnectAll();
+        return Result.Success;
     }
 
     public void Exit()
@@ -186,24 +215,28 @@ public abstract unsafe partial class Application : Disposable
         _isExiting = true;
     }
 
-    public Window CreateWindow(WindowOptions options)
+    public Result<Window> CreateWindow(WindowOptions options)
     {
-        var window = new Window(options);
-        if (window.Renderer != null)
+        var created = Window.Create(options);
+        if (created.TryGetValue(out var window) && window.Renderer != null)
         {
             WriteToLogFile($"2D renderer: \"{window.Renderer.Name}\"");
         }
 
-        return window;
+        return created;
     }
 
-    public GpuDevice CreateGpuDevice(GpuDeviceOptions? options = null)
+    public Result<GpuDevice> CreateGpuDevice(GpuDeviceOptions? options = null)
     {
         var logger = _loggerFactory.CreateLogger<GpuDevice>();
-        var device = new GpuDevice(logger, options, _isEnabledPoolLeakTracking);
-        _gpuDevices.Add(device);
-        WriteGpuDeviceToLogFile(device);
-        return device;
+        var created = GpuDevice.Create(logger, options, _isEnabledPoolLeakTracking);
+        if (created.TryGetValue(out var device))
+        {
+            _gpuDevices.Add(device);
+            WriteGpuDeviceToLogFile(device);
+        }
+
+        return created;
     }
 
     public static PowerInfo GetPowerInfo()

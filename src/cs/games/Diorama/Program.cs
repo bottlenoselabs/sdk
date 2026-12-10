@@ -17,8 +17,7 @@ if (args.Contains("--no-hot-reload"))
 }
 
 using var game = new Game(options, GetValue("--model") ?? "Models/Diorama.glb", screenshotPath, isShowingTools: screenshotPath == null || args.Contains("--tools"), GetValue("--settings"));
-game.Run();
-return game.ExitCode;
+return game.Run().IsError ? 1 : game.ExitCode;
 
 string? GetValue(string name)
 {

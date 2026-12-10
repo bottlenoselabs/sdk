@@ -22,16 +22,20 @@ public abstract partial class Application
 
     public LogHistory LogHistory { get; } = new();
 
-    public bool TryRunCommand(string line, out string output)
+    public CommandResult RunCommand(string line)
     {
         LogCommand(LogLevel.Information, $"> {line}");
-        var isRun = Commands.TryRun(line, out output);
-        if (output.Length > 0)
+        var result = Commands.Run(line);
+        if (result.IsProblem)
         {
-            LogCommand(isRun ? LogLevel.Information : LogLevel.Warning, output);
+            LogCommand(LogLevel.Warning, result.Problem.Message);
+        }
+        else if (result.Output.Length > 0)
+        {
+            LogCommand(LogLevel.Information, result.Output);
         }
 
-        return isRun;
+        return result;
     }
 
     protected virtual bool OnPreviewEvent(in SDL_Event e)
@@ -59,7 +63,7 @@ public abstract partial class Application
         foreach (var line in lines)
         {
             _inputRecorder?.RecordStartCommand(line);
-            _ = TryRunCommand(line, out _);
+            _ = RunCommand(line);
         }
     }
 

@@ -12,13 +12,21 @@ internal sealed class ClearScreenMultiWindow(Game game) : GpuExample(game)
     public override bool TryStart()
     {
         using var windowOptions = new WindowOptions { Title = "Second window", Width = 640, Height = 480, IsResizable = false };
-        _secondWindow = Game.CreateWindow(windowOptions);
-        return Device.TryClaimWindow(_secondWindow);
+        if (!Game.CreateWindow(windowOptions).TryGetValue(out _secondWindow))
+        {
+            return false;
+        }
+
+        return !Device.ClaimWindow(_secondWindow).IsError;
     }
 
     public override void OnDraw()
     {
-        var commandBuffer = Device.GetCommandBuffer();
+        if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return;
+        }
+
         Clear(commandBuffer, Window, new Rgba32F(0.3f, 0.4f, 0.5f, 1));
         Clear(commandBuffer, _secondWindow!, new Rgba32F(1, 0.5f, 0.6f, 1));
         commandBuffer.Submit();

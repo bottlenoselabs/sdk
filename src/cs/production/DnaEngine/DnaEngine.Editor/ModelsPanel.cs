@@ -116,7 +116,7 @@ internal sealed class ModelsPanel : IDisposable
 
         if (_renderer == null && !_hasRendererFailed)
         {
-            _hasRendererFailed = !ModelRenderer.TryCreate(_device, out _renderer);
+            _hasRendererFailed = !ModelRenderer.Create(_device).TryGetValue(out _renderer);
         }
 
         if (_model == null || _pose == null || _renderer == null)
@@ -211,7 +211,7 @@ internal sealed class ModelsPanel : IDisposable
     {
         var size = Vector2.Max(Gui.AvailableSize, new Vector2(64, 128));
         var pixels = Vector2.Clamp(size * Gui.PixelDensity, Vector2.One, new Vector2(MaximumTextureSize));
-        if (!renderer.TryResize((int)pixels.X, (int)pixels.Y))
+        if (renderer.Resize((int)pixels.X, (int)pixels.Y).IsError)
         {
             return;
         }
@@ -226,8 +226,7 @@ internal sealed class ModelsPanel : IDisposable
     {
         Unload();
         _path = path;
-        _model = _device.LoadModel(path, out _);
-        if (_model != null)
+        if (_device.LoadModel(path).TryGetValue(out _model))
         {
             _pose = _model.CreatePose();
             _animationName = _model.Animations.Length > 0 ? _model.Animations[0].Name : NoAnimation;

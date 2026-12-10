@@ -18,8 +18,8 @@ internal sealed class CustomSampling(Game game) : GpuExample(game)
 
     public override bool TryStart()
     {
-        if (!Device.TryLoadGraphicsShader("Shaders/CustomSampling", GpuGraphicsShaderStage.Vertex, out _vertexShader) ||
-            !Device.TryLoadGraphicsShader("Shaders/CustomSampling", GpuGraphicsShaderStage.Fragment, out _fragmentShader))
+        if (!Device.LoadGraphicsShader("Shaders/CustomSampling", GpuGraphicsShaderStage.Vertex).TryGetValue(out _vertexShader) ||
+            !Device.LoadGraphicsShader("Shaders/CustomSampling", GpuGraphicsShaderStage.Fragment).TryGetValue(out _fragmentShader))
         {
             return false;
         }
@@ -31,7 +31,7 @@ internal sealed class CustomSampling(Game game) : GpuExample(game)
             PrimitiveType = GpuGraphicsPipelineVertexPrimitiveType.TriangleList
         };
         pipelineOptions.SetRenderTargetColor(Window.Swapchain!);
-        return Device.TryCreateGraphicsPipeline(pipelineOptions, out _pipeline) &&
+        return Device.CreateGraphicsPipeline(pipelineOptions).TryGetValue(out _pipeline) &&
                Game.TryLoadTexture("Images/ravioli.bmp", out _texture, usages: GpuTextureUsages.GraphicsStorageRead);
     }
 
@@ -50,7 +50,11 @@ internal sealed class CustomSampling(Game game) : GpuExample(game)
             return;
         }
 
-        var commandBuffer = Device.GetCommandBuffer();
+        if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return;
+        }
+
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
             commandBuffer.Submit();

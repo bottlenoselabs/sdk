@@ -1,8 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Diagnostics.CodeAnalysis;
-
 namespace bottlenoselabs.DnaEngine;
 
 public sealed unsafe class NativeFileSystem : Disposable
@@ -16,9 +14,7 @@ public sealed unsafe class NativeFileSystem : Disposable
         _poolFile = new Pool<NativeFile>(logger, () => new NativeFile(this), "Files", isEnabledTrackLeaks: isEnabledPoolLeakTracking);
     }
 
-    public bool TryLoadFile(
-        string filePath,
-        out NativeFile file)
+    public Result<NativeFile> LoadFile(string filePath)
     {
         var fullFilePath = GetFullFilePath(filePath);
 
@@ -29,28 +25,30 @@ public sealed unsafe class NativeFileSystem : Disposable
         _filePathAllocator.Reset();
         if (filePointer == null)
         {
-            Error.NativeFunctionFailed(nameof(SDL_LoadFile));
-            file = null!;
-            return false;
+            return Error.NativeFunctionFailed(nameof(SDL_LoadFile));
         }
 
-        var createdFile = CreateFile(fullFilePath, (IntPtr)filePointer, (int)dataSize);
-        file = createdFile!;
-        return createdFile != null;
+        var file = CreateFile(fullFilePath, (IntPtr)filePointer, (int)dataSize);
+        if (file == null)
+        {
+            return new Error(ErrorCode.OutOfRange, $"{fullFilePath} isn't loaded: every file in the pool is in use.");
+        }
+
+        return file;
     }
 
-    public NativeFileQueue CreateQueue()
+    public Result<NativeFileQueue> CreateQueue()
     {
         var handle = SDL_CreateAsyncIOQueue();
         if (handle == null)
         {
-            Error.NativeFunctionFailed(nameof(SDL_CreateAsyncIOQueue), isExceptionThrown: true);
+            return Error.NativeFunctionFailed(nameof(SDL_CreateAsyncIOQueue));
         }
 
         return new NativeFileQueue(this, handle);
     }
 
-    public bool TryLoadAudio(string filePath, [NotNullWhen(true)] out AudioData? audio)
+    public Result<AudioData> LoadAudio(string filePath)
     {
         SDL_AudioSpec spec;
         byte* data;
@@ -61,24 +59,20 @@ public sealed unsafe class NativeFileSystem : Disposable
         _filePathAllocator.Reset();
         if (!isSuccess)
         {
-            Error.NativeFunctionFailed(nameof(SDL_LoadWAV));
-            audio = null;
-            return false;
+            return Error.NativeFunctionFailed(nameof(SDL_LoadWAV));
         }
 
-        audio = new AudioData(new AudioSpec(spec), data, (int)size);
-        return true;
+        return new AudioData(new AudioSpec(spec), data, (int)size);
     }
 
-    public bool TryLoadImage(
+    public Result<Surface> LoadImage(
         string filePath,
-        [NotNullWhen(true)] out Surface? surface,
         PixelFormat? desiredPixelFormat = null)
     {
-        if (!CheckPixelFormat(desiredPixelFormat))
+        var pixelFormatResult = CheckPixelFormat(desiredPixelFormat);
+        if (pixelFormatResult.IsError)
         {
-            surface = null;
-            return false;
+            return pixelFormatResult.Error;
         }
 
         var fullFilePath = GetFullFilePath(filePath);
@@ -87,89 +81,60 @@ public sealed unsafe class NativeFileSystem : Disposable
         var fullFilePathC = _filePathAllocator.AllocateCString(fullFilePath);
         var surfacePointer = SDL_LoadSurface(fullFilePathC);
         _filePathAllocator.Reset();
-        return TryCreateSurface(surfacePointer, nameof(SDL_LoadSurface), desiredPixelFormat, out surface);
+        return CreateSurface(surfacePointer, nameof(SDL_LoadSurface), desiredPixelFormat);
     }
 
-    public bool TryLoadImage(
+    public Result<Surface> LoadImage(
         NativeFile file,
-        [NotNullWhen(true)] out Surface? surface,
         PixelFormat? desiredPixelFormat = null)
     {
-        if (!CheckPixelFormat(desiredPixelFormat))
+        var pixelFormatResult = CheckPixelFormat(desiredPixelFormat);
+        if (pixelFormatResult.IsError)
         {
-            surface = null;
-            return false;
+            return pixelFormatResult.Error;
         }
 
         var stream = SDL_IOFromMem((void*)file.Data, (ulong)file.Size);
         if (stream == null)
         {
-            Error.NativeFunctionFailed(nameof(SDL_IOFromMem));
-            surface = null;
-            return false;
+            return Error.NativeFunctionFailed(nameof(SDL_IOFromMem));
         }
 
-        return TryCreateSurface(SDL_LoadSurface_IO(stream, true), nameof(SDL_LoadSurface_IO), desiredPixelFormat, out surface);
+        return CreateSurface(SDL_LoadSurface_IO(stream, true), nameof(SDL_LoadSurface_IO), desiredPixelFormat);
     }
 
-    public bool TryLoadGraphicsShader(
+    public Result<GpuGraphicsShader> LoadGraphicsShader(
         string filePath,
         GpuDevice device,
-        GpuGraphicsShaderOptions options,
-        [NotNullWhen(true)] out GpuGraphicsShader? shader)
+        GpuGraphicsShaderOptions options)
     {
-        if (!TryLoadFile(filePath, out var file))
+        var fileResult = LoadFile(filePath);
+        if (!fileResult.TryGetValue(out var file))
         {
-            shader = null;
-            return false;
+            return fileResult.Error;
         }
 
-        if (!options.TrySetFromFile(file))
-        {
-            shader = null;
-            file.Dispose();
-            return false;
-        }
-
-        if (!device.TryCreateGraphicsShader(options, out shader))
-        {
-            shader = null;
-            file.Dispose();
-            return false;
-        }
-
+        var optionsResult = options.SetFromFile(file);
+        var shader = optionsResult.IsError ? optionsResult.Error : device.CreateGraphicsShader(options);
         file.Dispose();
-        return true;
+        return shader;
     }
 
-    public bool TryLoadComputeShader(
+    public Result<GpuComputeShader> LoadComputeShader(
         string filePath,
         GpuDevice device,
-        GpuComputeShaderOptions options,
-        [NotNullWhen(true)] out GpuComputeShader? shader)
+        GpuComputeShaderOptions options)
     {
-        if (!TryLoadFile(filePath, out var file))
+        var fileResult = LoadFile(filePath);
+        if (!fileResult.TryGetValue(out var file))
         {
-            shader = null;
-            return false;
+            return fileResult.Error;
         }
 
-        if (!options.TrySetFromFile(file))
-        {
-            shader = null;
-            file.Dispose();
-            return false;
-        }
-
-        if (!device.TryCreateComputeShader(options, out shader))
-        {
-            shader = null;
-            file.Dispose();
-            return false;
-        }
-
+        var optionsResult = options.SetFromFile(file);
+        var shader = optionsResult.IsError ? optionsResult.Error : device.CreateComputeShader(options);
         file.Dispose();
-        return true;
+        return shader;
     }
 
     protected override void Dispose(bool isDisposing)
@@ -178,7 +143,7 @@ public sealed unsafe class NativeFileSystem : Disposable
         _filePathAllocator.Dispose();
     }
 
-    internal bool TryLoadFileAsync(
+    internal Result LoadFileAsync(
         string filePath,
         SDL_AsyncIOQueue* queue,
         IntPtr id)
@@ -189,10 +154,10 @@ public sealed unsafe class NativeFileSystem : Disposable
         _filePathAllocator.Reset();
         if (!isSuccess)
         {
-            Error.NativeFunctionFailed(nameof(SDL_LoadFileAsync));
+            return Error.NativeFunctionFailed(nameof(SDL_LoadFileAsync));
         }
 
-        return isSuccess;
+        return Result.Success;
     }
 
     internal NativeFile? CreateFile(
@@ -211,29 +176,30 @@ public sealed unsafe class NativeFileSystem : Disposable
         return file;
     }
 
-    private static bool CheckPixelFormat(PixelFormat? desiredPixelFormat)
+    private static Result CheckPixelFormat(PixelFormat? desiredPixelFormat)
     {
-        if (!Checks.IsEnabled || desiredPixelFormat == null ||
+        if (desiredPixelFormat == null ||
             (desiredPixelFormat.Value != PixelFormat.Unknown && Enum.IsDefined(desiredPixelFormat.Value)))
         {
-            return true;
+            return Result.Success;
         }
 
-        Checks.Fail($"NativeFileSystem.TryLoadImage converts an image to a pixel format that SDL has, and {desiredPixelFormat.Value} isn't one.");
-        return false;
+        if (Checks.IsEnabled)
+        {
+            Checks.Fail($"NativeFileSystem.LoadImage converts an image to a pixel format that SDL has, and {desiredPixelFormat.Value} isn't one.");
+        }
+
+        return new Error(ErrorCode.NotSupported, $"{desiredPixelFormat.Value} isn't a pixel format that SDL has.");
     }
 
-    private static bool TryCreateSurface(
+    private static Result<Surface> CreateSurface(
         SDL_Surface* surfacePointer,
         string functionName,
-        PixelFormat? desiredPixelFormat,
-        [NotNullWhen(true)] out Surface? surface)
+        PixelFormat? desiredPixelFormat)
     {
-        surface = null;
         if (surfacePointer == null)
         {
-            Error.NativeFunctionFailed(functionName);
-            return false;
+            return Error.NativeFunctionFailed(functionName);
         }
 
         if (desiredPixelFormat is { } pixelFormat && surfacePointer->format != (SDL_PixelFormat)pixelFormat)
@@ -242,15 +208,13 @@ public sealed unsafe class NativeFileSystem : Disposable
             SDL_DestroySurface(surfacePointer);
             if (convertedSurfacePointer == null)
             {
-                Error.NativeFunctionFailed(nameof(SDL_ConvertSurface));
-                return false;
+                return Error.NativeFunctionFailed(nameof(SDL_ConvertSurface));
             }
 
             surfacePointer = convertedSurfacePointer;
         }
 
-        surface = new Surface(surfacePointer);
-        return true;
+        return new Surface(surfacePointer);
     }
 
     private static string GetFullFilePath(string filePath)

@@ -21,16 +21,29 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
     protected override void OnStart()
     {
         using var windowOptions = new WindowOptions { Title = "Lava", Width = 960, Height = 600 };
-        _window = CreateWindow(windowOptions);
-        _device = CreateGpuDevice();
-        if (!_device.TryClaimWindow(_window))
+        var windowResult = CreateWindow(windowOptions);
+        if (!windowResult.TryGetValue(out var window))
+        {
+            ExitWithError(windowResult.Error.Message);
+            return;
+        }
+
+        _window = window;
+        var deviceResult = CreateGpuDevice();
+        if (!deviceResult.TryGetValue(out _device))
+        {
+            ExitWithError(deviceResult.Error.Message);
+            return;
+        }
+
+        if (_device.ClaimWindow(_window).IsError)
         {
             ExitWithError("The GPU device couldn't use the window.");
             return;
         }
 
-        if (!_device.TryLoadGraphicsShader("Shaders/Lava", GpuGraphicsShaderStage.Vertex, out _vertexShader) ||
-            !_device.TryLoadGraphicsShader("Shaders/Lava", GpuGraphicsShaderStage.Fragment, out _fragmentShader))
+        if (!_device.LoadGraphicsShader("Shaders/Lava", GpuGraphicsShaderStage.Vertex).TryGetValue(out _vertexShader) ||
+            !_device.LoadGraphicsShader("Shaders/Lava", GpuGraphicsShaderStage.Fragment).TryGetValue(out _fragmentShader))
         {
             ExitWithError("The shaders aren't cooked. Cook them with: dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/games/Lava");
             return;
@@ -43,7 +56,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
             PrimitiveType = GpuGraphicsPipelineVertexPrimitiveType.TriangleList
         };
         pipelineOptions.SetRenderTargetColor(_window.Swapchain!);
-        if (!_device.TryCreateGraphicsPipeline(pipelineOptions, out _pipeline))
+        if (!_device.CreateGraphicsPipeline(pipelineOptions).TryGetValue(out _pipeline))
         {
             ExitWithError("Creating the pipeline failed.");
         }
@@ -69,7 +82,11 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
             return;
         }
 
-        var commandBuffer = _device.GetCommandBuffer();
+        if (!_device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return;
+        }
+
         if (!commandBuffer.TryGetSwapchainTexture(_window, out var swapchainTexture))
         {
             commandBuffer.Submit();
@@ -99,7 +116,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         _fragmentShader?.Dispose();
         _device?.ReleaseWindow(_window);
         _device?.Dispose();
-        _window.Dispose();
+        _window?.Dispose();
     }
 
     private void ExitWithError(string message)

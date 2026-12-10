@@ -7,5 +7,4 @@ using Outpost;
 using var loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
 using var options = new bottlenoselabs.DnaEngine.ApplicationOptions { LoggerFactory = loggerFactory };
 using var game = new Game(options);
-game.Run();
-return game.ExitCode;
+return game.Run().IsError ? 1 : game.ExitCode;

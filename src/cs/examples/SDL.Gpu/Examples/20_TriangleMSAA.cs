@@ -1,7 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Diagnostics.CodeAnalysis;
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu.Examples;
@@ -25,8 +24,8 @@ internal sealed class TriangleMSAA(Game game) : GpuExample(game)
 
     public override bool TryStart()
     {
-        if (!Device.TryLoadGraphicsShader("Shaders/BasicTriangle", GpuGraphicsShaderStage.Vertex, out _vertexShader) ||
-            !Device.TryLoadGraphicsShader("Shaders/BasicTriangle", GpuGraphicsShaderStage.Fragment, out _fragmentShader))
+        if (!Device.LoadGraphicsShader("Shaders/BasicTriangle", GpuGraphicsShaderStage.Vertex).TryGetValue(out _vertexShader) ||
+            !Device.LoadGraphicsShader("Shaders/BasicTriangle", GpuGraphicsShaderStage.Fragment).TryGetValue(out _fragmentShader))
         {
             return false;
         }
@@ -40,13 +39,13 @@ internal sealed class TriangleMSAA(Game game) : GpuExample(game)
 
             var index = _samplesCounts.Count;
             _samplesCounts.Add(samplesCount);
-            if (!TryCreatePipeline(samplesCount, out _pipelines[index]) || !TryCreateTexture(samplesCount, out _textures[index]))
+            if (!CreatePipeline(samplesCount).TryGetValue(out _pipelines[index]) || !CreateTexture(samplesCount).TryGetValue(out _textures[index]))
             {
                 return false;
             }
         }
 
-        return TryCreateTexture(1, out _resolveTexture);
+        return CreateTexture(1).TryGetValue(out _resolveTexture);
     }
 
     public override void OnKeyDown(in KeyboardEvent e)
@@ -68,7 +67,11 @@ internal sealed class TriangleMSAA(Game game) : GpuExample(game)
             return;
         }
 
-        var commandBuffer = Device.GetCommandBuffer();
+        if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return;
+        }
+
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
             commandBuffer.Submit();
@@ -120,7 +123,7 @@ internal sealed class TriangleMSAA(Game game) : GpuExample(game)
         _fragmentShader?.Dispose();
     }
 
-    private bool TryCreatePipeline(int samplesCount, [NotNullWhen(true)] out GpuGraphicsPipeline? pipeline)
+    private Result<GpuGraphicsPipeline> CreatePipeline(int samplesCount)
     {
         using var pipelineOptions = new GpuGraphicsPipelineOptions
         {
@@ -130,10 +133,10 @@ internal sealed class TriangleMSAA(Game game) : GpuExample(game)
             SamplesCount = samplesCount
         };
         pipelineOptions.SetRenderTargetColor(Window.Swapchain!);
-        return Device.TryCreateGraphicsPipeline(pipelineOptions, out pipeline);
+        return Device.CreateGraphicsPipeline(pipelineOptions);
     }
 
-    private bool TryCreateTexture(int samplesCount, [NotNullWhen(true)] out GpuTexture? texture)
+    private Result<GpuTexture> CreateTexture(int samplesCount)
     {
         using var textureOptions = new GpuTextureOptions
         {
@@ -146,6 +149,6 @@ internal sealed class TriangleMSAA(Game game) : GpuExample(game)
             MipmapLevelsCount = 1,
             SamplesCount = samplesCount
         };
-        return Device.TryCreateTexture(textureOptions, out texture);
+        return Device.CreateTexture(textureOptions);
     }
 }

@@ -18,8 +18,8 @@ internal sealed class Texture2DArray(Game game) : GpuExample(game)
 
     public override bool TryStart()
     {
-        if (!Device.TryLoadGraphicsShader("Shaders/TexturedQuadArray", GpuGraphicsShaderStage.Vertex, out _vertexShader) ||
-            !Device.TryLoadGraphicsShader("Shaders/TexturedQuadArray", GpuGraphicsShaderStage.Fragment, out _fragmentShader))
+        if (!Device.LoadGraphicsShader("Shaders/TexturedQuadArray", GpuGraphicsShaderStage.Vertex).TryGetValue(out _vertexShader) ||
+            !Device.LoadGraphicsShader("Shaders/TexturedQuadArray", GpuGraphicsShaderStage.Fragment).TryGetValue(out _fragmentShader))
         {
             return false;
         }
@@ -33,7 +33,7 @@ internal sealed class Texture2DArray(Game game) : GpuExample(game)
         pipelineOptions.SetRenderTargetColor(Window.Swapchain!);
         pipelineOptions.SetVertexAttributes<VertexPositionTexture>();
         pipelineOptions.SetVertexBufferDescription<VertexPositionTexture>();
-        if (!Device.TryCreateGraphicsPipeline(pipelineOptions, out _pipeline))
+        if (!Device.CreateGraphicsPipeline(pipelineOptions).TryGetValue(out _pipeline))
         {
             return false;
         }
@@ -56,7 +56,7 @@ internal sealed class Texture2DArray(Game game) : GpuExample(game)
         return Device.TryCreateBuffer(vertices, GpuDataBufferUsages.Vertex, out _vertexBuffer) &&
                Device.TryCreateBuffer(indices, GpuDataBufferUsages.Index, out _indexBuffer) &&
                Game.TryLoadTexture(GpuTextureType.TwoDimensionalArray, images, out _texture) &&
-               Device.TryCreateSampler(samplerOptions, out _sampler);
+               Device.CreateSampler(samplerOptions).TryGetValue(out _sampler);
     }
 
     public override void OnDraw()
@@ -66,7 +66,11 @@ internal sealed class Texture2DArray(Game game) : GpuExample(game)
             return;
         }
 
-        var commandBuffer = Device.GetCommandBuffer();
+        if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return;
+        }
+
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
             commandBuffer.Submit();

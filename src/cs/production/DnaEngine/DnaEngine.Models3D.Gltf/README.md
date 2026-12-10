@@ -8,7 +8,10 @@ Load a model by its path in the cooked assets, and draw its parts:
 using bottlenoselabs.DnaEngine;
 using bottlenoselabs.DnaEngine.Models3D.Gltf;
 
-var model = device.LoadModel("Models/Crate.glb", out var error);
+if (!device.LoadModel("Models/Crate.glb").TryGetValue(out var model))
+{
+    return;
+}
 
 // The pipeline reads the model's vertices: position, normal, UV, color, joints, weights and morph vertex, as
 // TEXCOORD0 to TEXCOORD6 in HLSL. A shader can leave out those it doesn't use
@@ -64,7 +67,7 @@ var pose = model.CreatePose();
 // Each frame, before the render pass
 pose.TrySetAnimation("Walk", time);                       // The time since it started; it loops, unless isLooping is false
 pose.TryBlendAnimation("Run", time, 0.3f);                // Optional: 30% of the way from walking to running
-pose.TryUpload(commandBuffer);
+_ = pose.Upload(commandBuffer);
 
 // In the render pass, after BindModel
 renderPass.BindModelPose(pose);

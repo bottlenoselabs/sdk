@@ -27,8 +27,8 @@ internal sealed class WindowResize(Game game) : GpuExample(game)
 
     public override bool TryStart()
     {
-        if (!Device.TryLoadGraphicsShader("Shaders/BasicTriangle", GpuGraphicsShaderStage.Vertex, out _vertexShader) ||
-            !Device.TryLoadGraphicsShader("Shaders/BasicTriangle", GpuGraphicsShaderStage.Fragment, out _fragmentShader))
+        if (!Device.LoadGraphicsShader("Shaders/BasicTriangle", GpuGraphicsShaderStage.Vertex).TryGetValue(out _vertexShader) ||
+            !Device.LoadGraphicsShader("Shaders/BasicTriangle", GpuGraphicsShaderStage.Fragment).TryGetValue(out _fragmentShader))
         {
             return false;
         }
@@ -40,7 +40,7 @@ internal sealed class WindowResize(Game game) : GpuExample(game)
             PrimitiveType = GpuGraphicsPipelineVertexPrimitiveType.TriangleList
         };
         pipelineOptions.SetRenderTargetColor(Window.Swapchain!);
-        return Device.TryCreateGraphicsPipeline(pipelineOptions, out _pipeline);
+        return Device.CreateGraphicsPipeline(pipelineOptions).TryGetValue(out _pipeline);
     }
 
     public override void OnKeyDown(in KeyboardEvent e)
@@ -68,7 +68,11 @@ internal sealed class WindowResize(Game game) : GpuExample(game)
             return;
         }
 
-        var commandBuffer = Device.GetCommandBuffer();
+        if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return;
+        }
+
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
             commandBuffer.Submit();
@@ -98,7 +102,7 @@ internal sealed class WindowResize(Game game) : GpuExample(game)
 
     private void SetWindowSize(Size size)
     {
-        _ = Window.TrySetSize(size.Width, size.Height);
-        _ = Window.TryCenter();
+        _ = Window.SetSize(size.Width, size.Height);
+        _ = Window.Center();
     }
 }

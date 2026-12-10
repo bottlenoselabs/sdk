@@ -1,7 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using bottlenoselabs.DnaEngine;
 
@@ -22,7 +21,7 @@ internal sealed class CopyAndReadback(Game game) : GpuExample(game)
 
     public override bool TryStart()
     {
-        if (!Game.FileSystem.TryLoadImage(Game.Assets.GetFullPath("Images/ravioli.bmp"), out var image, PixelFormat.Abgr8888))
+        if (!Game.FileSystem.LoadImage(Game.Assets.GetFullPath("Images/ravioli.bmp"), PixelFormat.Abgr8888).TryGetValue(out var image))
         {
             return false;
         }
@@ -32,22 +31,25 @@ internal sealed class CopyAndReadback(Game game) : GpuExample(game)
             var pixels = new byte[image.Width * image.Height * 4];
             Marshal.Copy(image.DataPointer, pixels, 0, pixels.Length);
             ReadOnlySpan<uint> numbers = [2, 4, 8, 16, 32, 64, 128, 0];
-            return TryCreateTexture(image.Width, image.Height, GpuTextureUsages.Sampler, out _originalTexture) &&
-                   TryCreateTexture(image.Width, image.Height, GpuTextureUsages.Sampler, out _textureCopy) &&
-                   TryCreateTexture(
+            return CreateTexture(image.Width, image.Height, GpuTextureUsages.Sampler).TryGetValue(out _originalTexture) &&
+                   CreateTexture(image.Width, image.Height, GpuTextureUsages.Sampler).TryGetValue(out _textureCopy) &&
+                   CreateTexture(
                        image.Width / 2,
                        image.Height / 2,
-                       GpuTextureUsages.Sampler | GpuTextureUsages.ColorRenderTarget,
-                       out _smallTexture) &&
-                   Device.TryCreateDataBuffer<uint>(numbers.Length, out _originalBuffer, usages: GpuDataBufferUsages.GraphicsStorageRead) &&
-                   Device.TryCreateDataBuffer<uint>(numbers.Length, out _bufferCopy, usages: GpuDataBufferUsages.GraphicsStorageRead) &&
+                       GpuTextureUsages.Sampler | GpuTextureUsages.ColorRenderTarget).TryGetValue(out _smallTexture) &&
+                   Device.CreateDataBuffer<uint>(numbers.Length, usages: GpuDataBufferUsages.GraphicsStorageRead).TryGetValue(out _originalBuffer) &&
+                   Device.CreateDataBuffer<uint>(numbers.Length, usages: GpuDataBufferUsages.GraphicsStorageRead).TryGetValue(out _bufferCopy) &&
                    TryCopyAndCompare(pixels, MemoryMarshal.AsBytes(numbers));
         }
     }
 
     public override void OnDraw()
     {
-        var commandBuffer = Device.GetCommandBuffer();
+        if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return;
+        }
+
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
             commandBuffer.Submit();
@@ -107,11 +109,10 @@ internal sealed class CopyAndReadback(Game game) : GpuExample(game)
         });
     }
 
-    private bool TryCreateTexture(
+    private Result<GpuTexture> CreateTexture(
         int width,
         int height,
-        GpuTextureUsages usages,
-        [NotNullWhen(true)] out GpuTexture? texture)
+        GpuTextureUsages usages)
     {
         using var textureOptions = new GpuTextureOptions
         {
@@ -123,20 +124,20 @@ internal sealed class CopyAndReadback(Game game) : GpuExample(game)
             LayersCountOrDepth = 1,
             MipmapLevelsCount = 1
         };
-        return Device.TryCreateTexture(textureOptions, out texture);
+        return Device.CreateTexture(textureOptions);
     }
 
     private bool TryCopyAndCompare(ReadOnlySpan<byte> pixels, ReadOnlySpan<byte> numbers)
     {
         var size = pixels.Length + numbers.Length;
-        if (!Device.TryCreateUploadTransferBuffer(size, out var uploadBuffer))
+        if (!Device.CreateUploadTransferBuffer(size).TryGetValue(out var uploadBuffer))
         {
             return false;
         }
 
         using (uploadBuffer)
         {
-            if (!Device.TryCreateDownloadTransferBuffer(size, out var downloadBuffer))
+            if (!Device.CreateDownloadTransferBuffer(size).TryGetValue(out var downloadBuffer))
             {
                 return false;
             }
@@ -176,7 +177,10 @@ internal sealed class CopyAndReadback(Game game) : GpuExample(game)
         var (width, height) = (_originalTexture!.Width, _originalTexture.Height);
         var original = new GpuTextureLocation { Texture = _originalTexture };
         var copy = new GpuTextureLocation { Texture = _textureCopy! };
-        var commandBuffer = Device.GetCommandBuffer();
+        if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return false;
+        }
 
         var copyPass = commandBuffer.BeginCopyPass();
         copyPass.UploadToTexture(uploadBuffer, 0, _originalTexture, width, height);
@@ -198,14 +202,14 @@ internal sealed class CopyAndReadback(Game game) : GpuExample(game)
         copyPass.DownloadFromDataBuffer(_bufferCopy, 0, downloadBuffer, pixelsSize, numbersSize);
         copyPass.End();
 
-        if (!commandBuffer.TrySubmitWithFence(out var fence))
+        if (!commandBuffer.SubmitWithFence().TryGetValue(out var fence))
         {
             return false;
         }
 
         using (fence)
         {
-            return fence.TryWait();
+            return !fence.Wait().IsError;
         }
     }
 }

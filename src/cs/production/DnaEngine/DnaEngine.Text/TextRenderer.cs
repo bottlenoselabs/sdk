@@ -1,7 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -37,22 +36,26 @@ public sealed class TextRenderer : Disposable
         return Matrix4x4.CreateOrthographicOffCenter(0, width, height, 0, 0, 1);
     }
 
-    public static bool TryCreate(
+    public static Result<TextRenderer> Create(
         GpuDevice device,
         GpuTextureFormat colorFormat,
-        [NotNullWhen(true)] out TextRenderer? renderer,
         GpuTextureFormat depthFormat = GpuTextureFormat.Invalid,
         bool isDepthTested = true)
     {
-        renderer = new TextRenderer(device, colorFormat);
-        if (renderer.TryCreatePipeline(colorFormat, depthFormat, isDepthTested) && renderer.TryCreateSampler())
+        var renderer = new TextRenderer(device, colorFormat);
+        var result = renderer.CreatePipeline(colorFormat, depthFormat, isDepthTested);
+        if (!result.IsError)
         {
-            return true;
+            result = renderer.CreateSampler();
         }
 
-        renderer.Dispose();
-        renderer = null;
-        return false;
+        if (result.IsError)
+        {
+            renderer.Dispose();
+            return result.Error;
+        }
+
+        return renderer;
     }
 
     public void Add(
@@ -83,12 +86,16 @@ public sealed class TextRenderer : Disposable
         _items.Add(new Item(text, transform, style));
     }
 
-    public bool TryUpload(GpuCommandBuffer commandBuffer)
+    public Result Upload(GpuCommandBuffer commandBuffer)
     {
-        if (Checks.IsEnabled && IsDisposed)
+        if (IsDisposed)
         {
-            Checks.Fail("TextRenderer.TryUpload is for a text renderer that isn't disposed, and this one was disposed.");
-            return false;
+            if (Checks.IsEnabled)
+            {
+                Checks.Fail("TextRenderer.Upload is for a text renderer that isn't disposed, and this one was disposed.");
+            }
+
+            return new Error(ErrorCode.Disposed, "The text renderer is disposed.");
         }
 
         _isUploaded = true;
@@ -102,12 +109,13 @@ public sealed class TextRenderer : Disposable
 
         if (vertexCount == 0)
         {
-            return true;
+            return Result.Success;
         }
 
-        if (!TryGrowBuffers(vertexCount))
+        var growResult = GrowBuffers(vertexCount);
+        if (growResult.IsError)
         {
-            return false;
+            return growResult;
         }
 
         var destination = MemoryMarshal.Cast<byte, TextVertex>(_transferBuffer!.MapAsSpan(true));
@@ -118,9 +126,9 @@ public sealed class TextRenderer : Disposable
 
         _transferBuffer.Unmap();
         using var copyPass = commandBuffer.BeginCopyPass();
-        copyPass.UploadToDataBuffer(_transferBuffer, 0, _vertexBuffer, 0, vertexCount * Unsafe.SizeOf<TextVertex>(), true);
+        copyPass.UploadToDataBuffer(_transferBuffer, 0, _vertexBuffer!, 0, vertexCount * Unsafe.SizeOf<TextVertex>(), true);
         copyPass.End();
-        return true;
+        return Result.Success;
     }
 
     public void Draw(GpuRenderPass renderPass, Matrix4x4 viewProjection)
@@ -243,11 +251,11 @@ public sealed class TextRenderer : Disposable
             (>= GpuTextureFormat.ASTC_4x4_UNORM_SRGB and <= GpuTextureFormat.ASTC_12x12_UNORM_SRGB);
     }
 
-    private bool TryGrowBuffers(int vertexCount)
+    private Result GrowBuffers(int vertexCount)
     {
         if (_transferBuffer != null && vertexCount <= _vertexCapacity)
         {
-            return true;
+            return Result.Success;
         }
 
         _transferBuffer?.Dispose();
@@ -256,22 +264,56 @@ public sealed class TextRenderer : Disposable
         _vertexBuffer = null;
 
         _vertexCapacity = Math.Max(vertexCount + (vertexCount / 2), 6 * 256);
-        return _device.TryCreateDataBuffer<TextVertex>(_vertexCapacity, out _vertexBuffer, "Text vertices") &&
-               _device.TryCreateUploadTransferBuffer(_vertexCapacity * Unsafe.SizeOf<TextVertex>(), out _transferBuffer);
+        var vertexBufferResult = _device.CreateDataBuffer<TextVertex>(_vertexCapacity, "Text vertices");
+        if (!vertexBufferResult.TryGetValue(out var vertexBuffer))
+        {
+            return vertexBufferResult.Error;
+        }
+
+        _vertexBuffer = vertexBuffer;
+        var transferBufferResult = _device.CreateUploadTransferBuffer(_vertexCapacity * Unsafe.SizeOf<TextVertex>());
+        if (!transferBufferResult.TryGetValue(out var transferBuffer))
+        {
+            return transferBufferResult.Error;
+        }
+
+        _transferBuffer = transferBuffer;
+        return Result.Success;
     }
 
-    private bool TryCreatePipeline(
+    private Result CreatePipeline(
         GpuTextureFormat colorFormat,
         GpuTextureFormat depthFormat,
         bool isDepthTested)
     {
-        using var vertexShader = LoadShader(GpuGraphicsShaderStage.Vertex);
-        using var fragmentShader = LoadShader(GpuGraphicsShaderStage.Fragment);
-        if (vertexShader == null || fragmentShader == null)
+        var vertexShaderResult = LoadShader(GpuGraphicsShaderStage.Vertex);
+        if (!vertexShaderResult.TryGetValue(out var vertexShader))
         {
-            return false;
+            return vertexShaderResult.Error;
         }
 
+        using (vertexShader)
+        {
+            var fragmentShaderResult = LoadShader(GpuGraphicsShaderStage.Fragment);
+            if (!fragmentShaderResult.TryGetValue(out var fragmentShader))
+            {
+                return fragmentShaderResult.Error;
+            }
+
+            using (fragmentShader)
+            {
+                return CreatePipeline(vertexShader, fragmentShader, colorFormat, depthFormat, isDepthTested);
+            }
+        }
+    }
+
+    private Result CreatePipeline(
+        GpuGraphicsShader vertexShader,
+        GpuGraphicsShader fragmentShader,
+        GpuTextureFormat colorFormat,
+        GpuTextureFormat depthFormat,
+        bool isDepthTested)
+    {
         using var options = new GpuGraphicsPipelineOptions
         {
             VertexShader = vertexShader,
@@ -298,18 +340,25 @@ public sealed class TextRenderer : Disposable
         blendState.SourceAlphaBlendFactor = GpuBlendFactor.One;
         blendState.DestinationAlphaBlendFactor = GpuBlendFactor.OneMinusSourceAlpha;
         blendState.AlphaBlendOp = SDL_GPUBlendOp.SDL_GPU_BLENDOP_ADD;
-        return _device.TryCreateGraphicsPipeline(options, out _pipeline);
+        var pipelineResult = _device.CreateGraphicsPipeline(options);
+        if (!pipelineResult.TryGetValue(out var pipeline))
+        {
+            return pipelineResult.Error;
+        }
+
+        _pipeline = pipeline;
+        return Result.Success;
     }
 
-    private GpuGraphicsShader? LoadShader(GpuGraphicsShaderStage stage)
+    private Result<GpuGraphicsShader> LoadShader(GpuGraphicsShaderStage stage)
     {
         using var stream = typeof(TextRenderer).Assembly.GetManifestResourceStream("Text.shader")!;
         var cookedShader = new byte[stream.Length];
         stream.ReadExactly(cookedShader);
-        return _device.TryCreateGraphicsShader("Text", cookedShader, stage, out var shader) ? shader : null;
+        return _device.CreateGraphicsShader("Text", cookedShader, stage);
     }
 
-    private bool TryCreateSampler()
+    private Result CreateSampler()
     {
         using var options = new GpuSamplerOptions
         {
@@ -319,7 +368,14 @@ public sealed class TextRenderer : Disposable
             AddressModeV = GpuSamplerAddressMode.ClampToEdge,
             AddressModeW = GpuSamplerAddressMode.ClampToEdge
         };
-        return _device.TryCreateSampler(options, out _sampler);
+        var samplerResult = _device.CreateSampler(options);
+        if (!samplerResult.TryGetValue(out var sampler))
+        {
+            return samplerResult.Error;
+        }
+
+        _sampler = sampler;
+        return Result.Success;
     }
 
     private readonly record struct Item(

@@ -93,7 +93,7 @@ internal sealed partial class InfiniteMonkeys(Game game) : RendererExample(game)
             return true;
         }
 
-        if (!Game.FileSystem.TryLoadFile(Path.GetFullPath(arguments[0]), out var file))
+        if (!Game.FileSystem.LoadFile(Path.GetFullPath(arguments[0])).TryGetValue(out var file))
         {
             return false;
         }

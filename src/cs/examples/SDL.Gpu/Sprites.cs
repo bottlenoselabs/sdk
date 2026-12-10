@@ -35,11 +35,11 @@ internal sealed class Sprites
         }
 
         _swapchain = swapchain;
-        _ = swapchain.TrySetParameters(GpuSwapchainComposition.SDR, presentMode);
+        _ = swapchain.SetParameters(GpuSwapchainComposition.SDR, presentMode);
 
         SDL_srand(1);
-        return device.TryCreateDataBuffer<Sprite>(Count, out _buffer, usages: usages) &&
-               device.TryCreateUploadTransferBuffer(Unsafe.SizeOf<Sprite>() * Count, out _transferBuffer);
+        return device.CreateDataBuffer<Sprite>(Count, usages: usages).TryGetValue(out _buffer) &&
+               device.CreateUploadTransferBuffer(Unsafe.SizeOf<Sprite>() * Count).TryGetValue(out _transferBuffer);
     }
 
     public void Update(GpuCommandBuffer commandBuffer, Size windowSize)
@@ -63,7 +63,7 @@ internal sealed class Sprites
 
     public void Dispose()
     {
-        _ = _swapchain?.TrySetParameters(GpuSwapchainComposition.SDR, GpuPresentMode.VSync);
+        _ = _swapchain?.SetParameters(GpuSwapchainComposition.SDR, GpuPresentMode.VSync);
         _transferBuffer?.Dispose();
         _buffer?.Dispose();
     }

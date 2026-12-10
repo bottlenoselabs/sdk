@@ -15,13 +15,14 @@ public sealed class CommandParserTests
         {
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
 
-            Assert.Equal(0.5f, CommandParser.ParseNumber<float>("0.5", "factor", "float"));
-            Assert.Equal(-1e3, CommandParser.ParseNumber<double>(" -1E3 ", "factor", "double"));
+            Assert.Equal(0.5f, GetValue(CommandParser.ParseNumber<float>("0.5", "factor", "float")));
+            Assert.Equal(-1e3, GetValue(CommandParser.ParseNumber<double>(" -1E3 ", "factor", "double")));
 
-            var exception = Assert.Throws<ArgumentException>(() => CommandParser.ParseNumber<float>("0,5", "factor", "float"));
-            Assert.Equal("factor can't be '0,5': it's of type float.", exception.Message);
-            Assert.Throws<ArgumentException>(() => CommandParser.ParseNumber<int>("1,000", "count", "int"));
-            Assert.Equal(TimeSpan.FromSeconds(90), CommandParser.Parse<TimeSpan>("00:01:30", "time", "TimeSpan"));
+            var error = GetError(CommandParser.ParseNumber<float>("0,5", "factor", "float"));
+            Assert.Equal(ErrorCode.NotParsed, error.Code);
+            Assert.Equal("factor can't be '0,5': it's of type float.", error.Message);
+            Assert.Equal(ErrorCode.NotParsed, GetError(CommandParser.ParseNumber<int>("1,000", "count", "int")).Code);
+            Assert.Equal(TimeSpan.FromSeconds(90), GetValue(CommandParser.Parse<TimeSpan>("00:01:30", "time", "TimeSpan")));
             Assert.Equal("0.5", CommandParser.Format(0.5f));
             Assert.Equal("1000000", CommandParser.Format(1_000_000));
             Span<char> text = stackalloc char[8];
@@ -43,13 +44,14 @@ public sealed class CommandParserTests
         int number,
         double minimum,
         double maximum,
-        string error)
+        string message)
     {
         var text = number.ToString(CultureInfo.InvariantCulture);
 
-        var exception = Assert.Throws<ArgumentException>(() => CommandParser.ParseNumber<int>(text, "count", "int", minimum, maximum));
-        Assert.Equal(error, exception.Message);
-        Assert.Equal(4, CommandParser.ParseNumber<int>("4", "count", "int", minimum: 0, maximum: 4));
+        var error = GetError(CommandParser.ParseNumber<int>(text, "count", "int", minimum, maximum));
+        Assert.Equal(ErrorCode.OutOfRange, error.Code);
+        Assert.Equal(message, error.Message);
+        Assert.Equal(4, GetValue(CommandParser.ParseNumber<int>("4", "count", "int", minimum: 0, maximum: 4)));
     }
 
     [Theory]
@@ -63,7 +65,7 @@ public sealed class CommandParserTests
     [InlineData("0", false)]
     public void BooleansAreAlsoOnAndOffOrYesAndNo(string text, bool value)
     {
-        Assert.Equal(value, CommandParser.ParseBoolean(text, "is-on"));
+        Assert.Equal(value, GetValue(CommandParser.ParseBoolean(text, "is-on")));
     }
 
     [Theory]
@@ -71,7 +73,7 @@ public sealed class CommandParserTests
     [InlineData("friday", DayOfWeek.Friday)]
     public void EnumsAreTheirNamesInAnyCase(string text, DayOfWeek value)
     {
-        Assert.Equal(value, CommandParser.ParseEnum<DayOfWeek>(text, "day"));
+        Assert.Equal(value, GetValue(CommandParser.ParseEnum<DayOfWeek>(text, "day")));
     }
 
     [Theory]
@@ -80,8 +82,9 @@ public sealed class CommandParserTests
     [InlineData("Someday")]
     public void AnEnumsNumberIsntOneOfItsNames(string text)
     {
-        var exception = Assert.Throws<ArgumentException>(() => CommandParser.ParseEnum<DayOfWeek>(text, "day"));
-        Assert.Equal($"day can't be '{text}': it's one of Sunday, Monday, Tuesday, Wednesday, Thursday, Friday, Saturday.", exception.Message);
+        var error = GetError(CommandParser.ParseEnum<DayOfWeek>(text, "day"));
+        Assert.Equal(ErrorCode.NotParsed, error.Code);
+        Assert.Equal($"day can't be '{text}': it's one of Sunday, Monday, Tuesday, Wednesday, Thursday, Friday, Saturday.", error.Message);
     }
 
     [Fact]
@@ -105,5 +108,17 @@ public sealed class CommandParserTests
         Assert.False(CommandParser.TryFormat(false, text, out _));
         Assert.True(CommandParser.TryFormat(true, text, out length));
         Assert.Equal("true", text[..length].ToString());
+    }
+
+    private static T GetValue<T>(Result<T> result)
+    {
+        Assert.False(result.IsError, result.Error.Message);
+        return result.Value;
+    }
+
+    private static Error GetError<T>(Result<T> result)
+    {
+        Assert.True(result.IsError);
+        return result.Error;
     }
 }

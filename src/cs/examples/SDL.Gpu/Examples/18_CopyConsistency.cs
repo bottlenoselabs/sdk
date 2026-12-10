@@ -26,8 +26,8 @@ internal sealed class CopyConsistency(Game game) : GpuExample(game)
 
     public override bool TryStart()
     {
-        if (!Device.TryLoadGraphicsShader("Shaders/TexturedQuad", GpuGraphicsShaderStage.Vertex, out _vertexShader) ||
-            !Device.TryLoadGraphicsShader("Shaders/TexturedQuad", GpuGraphicsShaderStage.Fragment, out _fragmentShader))
+        if (!Device.LoadGraphicsShader("Shaders/TexturedQuad", GpuGraphicsShaderStage.Vertex).TryGetValue(out _vertexShader) ||
+            !Device.LoadGraphicsShader("Shaders/TexturedQuad", GpuGraphicsShaderStage.Fragment).TryGetValue(out _fragmentShader))
         {
             return false;
         }
@@ -50,7 +50,7 @@ internal sealed class CopyConsistency(Game game) : GpuExample(game)
         blendState.SourceAlphaBlendFactor = GpuBlendFactor.SourceAlpha;
         blendState.DestinationAlphaBlendFactor = GpuBlendFactor.OneMinusSourceAlpha;
         blendState.AlphaBlendOp = SDL_GPUBlendOp.SDL_GPU_BLENDOP_ADD;
-        if (!Device.TryCreateGraphicsPipeline(pipelineOptions, out _pipeline))
+        if (!Device.CreateGraphicsPipeline(pipelineOptions).TryGetValue(out _pipeline))
         {
             return false;
         }
@@ -81,13 +81,17 @@ internal sealed class CopyConsistency(Game game) : GpuExample(game)
                Device.TryCreateBuffer(indices, GpuDataBufferUsages.Index, out _indexBuffer) &&
                Game.TryLoadTexture("Images/ravioli.bmp", out _leftTexture) &&
                Game.TryLoadTexture("Images/ravioli_inverted.bmp", out _rightTexture) &&
-               Device.TryCreateSampler(samplerOptions, out _sampler) &&
+               Device.CreateSampler(samplerOptions).TryGetValue(out _sampler) &&
                TryCreateCopies(_leftTexture);
     }
 
     public override void OnDraw()
     {
-        var commandBuffer = Device.GetCommandBuffer();
+        if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return;
+        }
+
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
             commandBuffer.Submit();
@@ -129,8 +133,8 @@ internal sealed class CopyConsistency(Game game) : GpuExample(game)
             LayersCountOrDepth = 1,
             MipmapLevelsCount = 1
         };
-        return Device.TryCreateDataBuffer<VertexPositionTexture>(VertexCount, out _vertexBuffer) &&
-               Device.TryCreateTexture(textureOptions, out _texture);
+        return Device.CreateDataBuffer<VertexPositionTexture>(VertexCount).TryGetValue(out _vertexBuffer) &&
+               Device.CreateTexture(textureOptions).TryGetValue(out _texture);
     }
 
     private void Copy(

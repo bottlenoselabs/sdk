@@ -5,7 +5,7 @@ using System.Text;
 
 namespace bottlenoselabs.DnaEngine;
 
-public delegate string CommandHandler(ReadOnlySpan<string> arguments);
+public delegate CommandResult CommandHandler(ReadOnlySpan<string> arguments);
 
 [PublicAPI]
 public sealed class Command
@@ -72,24 +72,29 @@ public sealed class Command
 
     internal object? Owner { get; set; }
 
-    public bool TryRun(ReadOnlySpan<string> arguments, out string output)
+    public CommandResult Run(ReadOnlySpan<string> arguments)
     {
         if (arguments.Length < RequiredParameterCount || arguments.Length > _parameters.Length)
         {
-            output = $"{Name} takes {DescribeArgumentCount()}: {Usage}";
-            return false;
+            return new CommandProblem(CommandProblemKind.WrongArgumentCount, $"{Name} takes {DescribeArgumentCount()}: {Usage}")
+            {
+                Command = Name,
+                Usage = Usage
+            };
         }
 
-        try
+        var result = _handler(arguments);
+        if (!result.IsProblem)
         {
-            output = _handler(arguments) ?? string.Empty;
-            return true;
+            return result;
         }
-        catch (Exception e) when (e is InvalidOperationException or ArgumentException or FormatException)
+
+        var problem = result.Problem;
+        return problem with
         {
-            output = e.Message;
-            return false;
-        }
+            Command = problem.Command ?? Name,
+            Usage = problem.Usage ?? Usage
+        };
     }
 
     public override string ToString()

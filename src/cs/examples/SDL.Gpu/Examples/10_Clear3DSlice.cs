@@ -25,12 +25,16 @@ internal sealed class Clear3DSlice(Game game) : GpuExample(game)
             LayersCountOrDepth = SliceColors.Length,
             MipmapLevelsCount = 1
         };
-        return Device.TryCreateTexture(textureOptions, out _texture);
+        return Device.CreateTexture(textureOptions).TryGetValue(out _texture);
     }
 
     public override void OnDraw()
     {
-        var commandBuffer = Device.GetCommandBuffer();
+        if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return;
+        }
+
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
             commandBuffer.Submit();

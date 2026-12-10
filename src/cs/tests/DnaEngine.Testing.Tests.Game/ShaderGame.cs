@@ -19,12 +19,24 @@ internal abstract class ShaderGame(string shaderPath) : Application
     protected override void OnStart()
     {
         using var windowOptions = new WindowOptions { Title = Path.GetFileNameWithoutExtension(shaderPath), Width = 320, Height = 40 };
-        _window = CreateWindow(windowOptions);
-        Device = CreateGpuDevice();
+        var windowResult = CreateWindow(windowOptions);
+        if (!windowResult.TryGetValue(out var window))
+        {
+            throw new InvalidOperationException(windowResult.Error.Message);
+        }
+
+        _window = window;
+        var deviceResult = CreateGpuDevice();
+        if (!deviceResult.TryGetValue(out var device))
+        {
+            throw new InvalidOperationException(deviceResult.Error.Message);
+        }
+
+        Device = device;
         var shader = File.ReadAllBytes(shaderPath);
-        if (!Device.TryClaimWindow(_window) ||
-            !Device.TryCreateGraphicsShader(Path.GetFileNameWithoutExtension(shaderPath), shader, GpuGraphicsShaderStage.Vertex, out _vertexShader) ||
-            !Device.TryCreateGraphicsShader(Path.GetFileNameWithoutExtension(shaderPath), shader, GpuGraphicsShaderStage.Fragment, out _fragmentShader))
+        if (Device.ClaimWindow(_window).IsError ||
+            !Device.CreateGraphicsShader(Path.GetFileNameWithoutExtension(shaderPath), shader, GpuGraphicsShaderStage.Vertex).TryGetValue(out _vertexShader) ||
+            !Device.CreateGraphicsShader(Path.GetFileNameWithoutExtension(shaderPath), shader, GpuGraphicsShaderStage.Fragment).TryGetValue(out _fragmentShader))
         {
             throw new InvalidOperationException("The GPU device couldn't use the window or the shader.");
         }
@@ -37,7 +49,7 @@ internal abstract class ShaderGame(string shaderPath) : Application
         };
         pipelineOptions.SetRenderTargetColor(_window.Swapchain!);
         OnCreatePipeline(pipelineOptions);
-        if (!Device.TryCreateGraphicsPipeline(pipelineOptions, out _pipeline))
+        if (!Device.CreateGraphicsPipeline(pipelineOptions).TryGetValue(out _pipeline))
         {
             throw new InvalidOperationException("Creating the pipeline failed.");
         }
@@ -45,7 +57,11 @@ internal abstract class ShaderGame(string shaderPath) : Application
 
     protected override void OnDraw(TimeSpan deltaTime)
     {
-        var commandBuffer = Device.GetCommandBuffer();
+        if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return;
+        }
+
         if (commandBuffer.TryGetSwapchainTexture(_window, out var texture))
         {
             var renderPass = commandBuffer.BeginRenderPass(null, new GpuRenderTargetInfoColor
@@ -74,8 +90,8 @@ internal abstract class ShaderGame(string shaderPath) : Application
         where T : unmanaged
     {
         var bytes = MemoryMarshal.AsBytes<T>(items);
-        if (!Device.TryCreateDataBuffer<T>(items.Length, out var buffer, usages: usages) ||
-            !Device.TryCreateUploadTransferBuffer(bytes.Length, out var transferBuffer))
+        if (!Device.CreateDataBuffer<T>(items.Length, usages: usages).TryGetValue(out var buffer) ||
+            !Device.CreateUploadTransferBuffer(bytes.Length).TryGetValue(out var transferBuffer))
         {
             throw new InvalidOperationException("Creating a buffer failed.");
         }
@@ -84,7 +100,11 @@ internal abstract class ShaderGame(string shaderPath) : Application
         {
             bytes.CopyTo(transferBuffer.MapAsSpan());
             transferBuffer.Unmap();
-            var commandBuffer = Device.GetCommandBuffer();
+            if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+            {
+                throw new InvalidOperationException("Getting a command buffer failed.");
+            }
+
             using (var copyPass = commandBuffer.BeginCopyPass())
             {
                 copyPass.UploadToDataBuffer(transferBuffer, 0, buffer, 0, bytes.Length);

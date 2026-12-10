@@ -17,15 +17,18 @@ SDL_Init(SDL_INIT_VIDEO);
 [Assetyard](https://www.nuget.org/packages/bottlenoselabs.Assetyard) cooks an HLSL file with all the stages of a shader into one `.shader` file. Load its stages by its path in the cooked assets, without the extension:
 
 ```csharp
-device.TryLoadGraphicsShader("Shaders/Sprite", GpuGraphicsShaderStage.Vertex, out var vertexShader);
-device.TryLoadGraphicsShader("Shaders/Sprite", GpuGraphicsShaderStage.Fragment, out var fragmentShader);
+if (!device.LoadGraphicsShader("Shaders/Sprite", GpuGraphicsShaderStage.Vertex).TryGetValue(out var vertexShader) ||
+    !device.LoadGraphicsShader("Shaders/Sprite", GpuGraphicsShaderStage.Fragment).TryGetValue(out var fragmentShader))
+{
+    return;
+}
 ```
 
-The file has the code for Vulkan, Metal and Direct3D 12, and the resource counts SDL needs. `TryLoadComputeShader` does the same for compute shaders. Use Assetyard in the same version as the engine.
+Each gives a [result](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#results): the shader, or an error that says why, such as for a file that isn't cooked. The file has the code for Vulkan, Metal and Direct3D 12, and the resource counts SDL needs. `LoadComputeShader` does the same for compute shaders. Use Assetyard in the same version as the engine.
 
 When the uniform data that the game pushes doesn't have the size of the shader's `cbuffer`, an error says which one, at the first draw. It only compares sizes: two fields in the wrong order aren't found.
 
-A library that has its `.shader` files in its assembly can give their contents to `TryCreateGraphicsShader`.
+A library that has its `.shader` files in its assembly can give their contents to `CreateGraphicsShader`.
 
 The cooked assets are in `Application.Assets.Directory`: the `Assets` folder next to the game, or `ApplicationOptions.AssetsDirectory`. With hot reload on (`ApplicationOptions.IsEnabledAssetHotReload`, or by default when a Debug build of a game reads the project's `Assets/Cooked` folder), a shader cooked again while the game runs, for example by `assetyard watch`, is reloaded at the start of the next frame, all its stages together, and the pipelines created with it are created again. Code that holds a `GpuGraphicsPipeline` keeps the same object and draws with the new shader. A texture loaded with `LoadTexture` or `LoadTextureAsJob` is reloaded in the same `GpuTexture`. If the new shader, pipeline or texture fails, the old one stays in use and the error is logged. Override `Application.OnAssetChanged` to reload other kinds of assets, or handle `Assets.Changed` in a library that loads them.
 
@@ -36,12 +39,12 @@ For 3D models, use [DnaEngine.Models3D.Gltf](https://github.com/bottlenoselabs/s
 Assetyard cooks an image with settings into a `.texture` file, with its mipmaps, and usually [compressed](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/Assetyard/Assetyard.Tool/README.md#textures) for the GPU. Load it by its path in the cooked assets, without the extension:
 
 ```csharp
-var texture = device.LoadTexture("Textures/Rock", out var error);
+var textureResult = device.LoadTexture("Textures/Rock");
 ```
 
-It's null when the file is missing or damaged, and `error` says why. To load it without holding up frames, use `LoadTextureAsJob`, as [Loading as a job](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#loading-as-a-job) shows.
+It's an error when the file is missing or damaged, which says why. To load it without holding up frames, use `LoadTextureAsJob`, as [Loading as a job](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#loading-as-a-job) shows.
 
-A GPU that can't read its compressed format, such as many phones', gets it decompressed, which takes more of its memory; the log says so once for each format. A normal map's texture has only X and Y, in red and green, so a shader works out Z from them. A library that has its `.texture` files in its assembly can read their contents with `Assets.ReadCookedTexture`, create the texture with `TryCreateTexture`, and copy it to the GPU with an [upload job](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#uploading-as-a-job).
+A GPU that can't read its compressed format, such as many phones', gets it decompressed, which takes more of its memory; the log says so once for each format. A normal map's texture has only X and Y, in red and green, so a shader works out Z from them. A library that has its `.texture` files in its assembly can read their contents with `Assets.ReadCookedTexture`, create the texture with `CreateTexture`, and copy it to the GPU with an [upload job](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#uploading-as-a-job).
 
 ## Vertex types
 
@@ -76,7 +79,7 @@ internal sealed partial class Game : Application
 }
 ```
 
-`Application.Commands` has the application's own, and those that other objects add with `Commands.Add`. `TryRunCommand` runs a line, such as `speed 0.5`, and logs it. Builds for players leave out developer commands: see [commands and the developer menu](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#commands-and-the-developer-menu). A member that can't be a command, such as one in a class that isn't `partial`, is a compile error (`BLDNA0006` to `BLDNA0013`).
+`Application.Commands` has the application's own, and those that other objects add with `Commands.Add`. `RunCommand` runs a line, such as `speed 0.5`, logs it, and gives a `CommandResult`: what the command said, or a `CommandProblem` that says why it didn't run, with the command, parameter and argument that it's about. Builds for players leave out developer commands: see [commands and the developer menu](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#commands-and-the-developer-menu). A member that can't be a command, such as one in a class that isn't `partial`, is a compile error (`BLDNA0006` to `BLDNA0013`).
 
 ## Logging
 

@@ -68,9 +68,16 @@ internal sealed class Game(
             Height = Example.Height,
             IsEnabledCreateRenderer = true
         };
-        Window = CreateWindow(windowOptions);
+        var windowResult = CreateWindow(windowOptions);
+        if (!windowResult.TryGetValue(out var window))
+        {
+            ExitWithError(windowResult.Error.Message);
+            return;
+        }
 
-        _ = Window.Renderer!.TrySetVSyncMode(VSyncMode.EnabledEveryRefresh);
+        Window = window;
+
+        _ = Window.Renderer!.SetVSyncMode(VSyncMode.EnabledEveryRefresh);
         StartExample();
     }
 

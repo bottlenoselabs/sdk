@@ -28,8 +28,8 @@ internal sealed class CullMode(Game game) : GpuExample(game)
 
     public override bool TryStart()
     {
-        if (!Device.TryLoadGraphicsShader("Shaders/PositionColor", GpuGraphicsShaderStage.Vertex, out _vertexShader) ||
-            !Device.TryLoadGraphicsShader("Shaders/PositionColor", GpuGraphicsShaderStage.Fragment, out _fragmentShader))
+        if (!Device.LoadGraphicsShader("Shaders/PositionColor", GpuGraphicsShaderStage.Vertex).TryGetValue(out _vertexShader) ||
+            !Device.LoadGraphicsShader("Shaders/PositionColor", GpuGraphicsShaderStage.Fragment).TryGetValue(out _fragmentShader))
         {
             return false;
         }
@@ -47,7 +47,7 @@ internal sealed class CullMode(Game game) : GpuExample(game)
         {
             pipelineOptions.RasterizerState.FrontFace = Modes[i].FrontFace;
             pipelineOptions.RasterizerState.CullMode = Modes[i].CullMode;
-            if (!Device.TryCreateGraphicsPipeline(pipelineOptions, out _pipelines[i]))
+            if (!Device.CreateGraphicsPipeline(pipelineOptions).TryGetValue(out _pipelines[i]))
             {
                 return false;
             }
@@ -85,7 +85,11 @@ internal sealed class CullMode(Game game) : GpuExample(game)
             return;
         }
 
-        var commandBuffer = Device.GetCommandBuffer();
+        if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return;
+        }
+
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
             commandBuffer.Submit();

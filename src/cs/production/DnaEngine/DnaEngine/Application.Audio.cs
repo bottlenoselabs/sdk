@@ -1,61 +1,54 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Diagnostics.CodeAnalysis;
-
 namespace bottlenoselabs.DnaEngine;
 
 public abstract unsafe partial class Application
 {
     private bool _isAudioInitialized;
 
-    public bool TryOpenAudioDevice([NotNullWhen(true)] out AudioDevice? device)
+    public Result<AudioDevice> OpenAudioDevice()
     {
-        device = null;
-        if (!TryInitializeAudio())
+        var initializeResult = InitializeAudio();
+        if (initializeResult.IsError)
         {
-            return false;
+            return initializeResult.Error;
         }
 
         var id = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, null);
         if (id.Data == 0)
         {
-            Error.NativeFunctionFailed(nameof(SDL_OpenAudioDevice));
-            return false;
+            return Error.NativeFunctionFailed(nameof(SDL_OpenAudioDevice));
         }
 
-        device = new AudioDevice(id);
-        return true;
+        return new AudioDevice(id);
     }
 
-    public bool TryOpenAudioStream(
+    public Result<AudioStream> OpenAudioStream(
         AudioSpec spec,
-        [NotNullWhen(true)] out AudioStream? stream,
         AudioStreamCallback? callback = null)
     {
-        stream = null;
-        if (!TryInitializeAudio())
+        var initializeResult = InitializeAudio();
+        if (initializeResult.IsError)
         {
-            return false;
+            return initializeResult.Error;
         }
 
         var specNative = spec.ToNative();
         var handle = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &specNative, default, null);
         if (handle == null)
         {
-            Error.NativeFunctionFailed(nameof(SDL_OpenAudioDeviceStream));
-            return false;
+            return Error.NativeFunctionFailed(nameof(SDL_OpenAudioDeviceStream));
         }
 
-        stream = new AudioStream(handle, spec, callback);
-        return true;
+        return AudioStream.Create(handle, spec, callback);
     }
 
-    private bool TryInitializeAudio()
+    private Result InitializeAudio()
     {
         if (_isAudioInitialized)
         {
-            return true;
+            return Result.Success;
         }
 
         if (IsTesting && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SDL_AUDIO_DRIVER")))
@@ -65,11 +58,10 @@ public abstract unsafe partial class Application
 
         if (!SDL_InitSubSystem(SDL_INIT_AUDIO))
         {
-            Error.NativeFunctionFailed(nameof(SDL_InitSubSystem));
-            return false;
+            return Error.NativeFunctionFailed(nameof(SDL_InitSubSystem));
         }
 
         _isAudioInitialized = true;
-        return true;
+        return Result.Success;
     }
 }

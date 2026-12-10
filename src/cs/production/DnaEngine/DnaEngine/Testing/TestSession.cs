@@ -315,13 +315,14 @@ internal sealed class TestSession : IDisposable
             arguments[i] = _reader.ReadString();
         }
 
-        if (!_application.Commands.TryRun(name, arguments, out var output))
+        var result = _application.Commands.Run(name, arguments);
+        if (result.IsProblem)
         {
-            throw new InvalidOperationException(output);
+            throw new InvalidOperationException(result.Problem.Message);
         }
 
         _writer.Write(true);
-        _writer.Write(output);
+        _writer.Write(result.Output);
     }
 
     private Vector2 ReadVector2()

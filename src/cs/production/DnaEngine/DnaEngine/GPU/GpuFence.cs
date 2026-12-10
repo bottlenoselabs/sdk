@@ -13,16 +13,15 @@ public sealed unsafe class GpuFence : GpuResource<SDL_GPUFence>
     {
     }
 
-    public bool TryWait()
+    public Result Wait()
     {
         var handle = HandleTyped;
         if (!SDL_WaitForGPUFences(Device.HandleTyped, true, &handle, 1))
         {
-            Error.NativeFunctionFailed(nameof(SDL_WaitForGPUFences));
-            return false;
+            return Error.NativeFunctionFailed(nameof(SDL_WaitForGPUFences));
         }
 
-        return true;
+        return Result.Success;
     }
 
     protected override void Dispose(bool isDisposing)

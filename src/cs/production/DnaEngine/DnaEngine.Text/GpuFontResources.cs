@@ -1,17 +1,15 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using bottlenoselabs.Bindings.Runtime;
-using Microsoft.Extensions.Logging;
 using static bottlenoselabs.SDL.Interop;
 using static bottlenoselabs.SDL.Ttf.Interop;
 
 namespace bottlenoselabs.DnaEngine.Text;
 
-internal sealed unsafe partial class GpuFontResources : IDisposable
+internal sealed unsafe class GpuFontResources : IDisposable
 {
     private void* _fontMemory;
 
@@ -41,40 +39,32 @@ internal sealed unsafe partial class GpuFontResources : IDisposable
 
     public float Size { get; }
 
-    public static bool TryLoad(
+    public static Result<GpuFontResources> Load(
         GpuDevice device,
         Assets assets,
-        ILogger logger,
-        string path,
-        [NotNullWhen(true)] out GpuFontResources? resources)
+        string path)
     {
-        resources = null;
-        FontFile file;
-        try
+        var bytesResult = assets.ReadFile(path);
+        if (!bytesResult.TryGetValue(out var bytes))
         {
-            file = FontFile.Read(File.ReadAllBytes(assets.GetFullPath(path)));
+            return bytesResult.Error;
         }
-        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+
+        if (!FontFile.TryRead(bytes, out var file, out var damage))
         {
-            LogLoadFailed(logger, path, $"{exception.Message} Cook the assets with Assetyard: assetyard cook");
-            return false;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
-        {
-            LogLoadFailed(logger, path, exception.Message);
-            return false;
+            return new Error(ErrorCode.FileDamaged, $"{path}: {damage}");
         }
 
         if (!TryInitialize())
         {
-            LogLoadFailed(logger, path, "The native SDL_ttf library isn't next to the game. It's in the bottlenoselabs.SDL.Ttf package, which bottlenoselabs.DnaEngine depends on.");
-            return false;
+            return new Error(
+                ErrorCode.NativeLibraryMissing,
+                "The native SDL_ttf library isn't next to the game. It's in the bottlenoselabs.SDL.Ttf package, which bottlenoselabs.DnaEngine depends on.");
         }
 
         if (!TTF_Init())
         {
-            LogLoadFailed(logger, path, CString.ToString(SDL_GetError()));
-            return false;
+            return NativeFunctionFailed(nameof(TTF_Init));
         }
 
         var fontMemory = NativeMemory.Alloc((nuint)file.Font.Length);
@@ -82,26 +72,29 @@ internal sealed unsafe partial class GpuFontResources : IDisposable
         var font = TTF_OpenFontIO(SDL_IOFromMem(fontMemory, (ulong)file.Font.Length), true, TextLayout.Size);
         if (font == null)
         {
-            LogLoadFailed(logger, path, CString.ToString(SDL_GetError()));
+            var error = NativeFunctionFailed(nameof(TTF_OpenFontIO));
             NativeMemory.Free(fontMemory);
             TTF_Quit();
-            return false;
+            return error;
         }
 
         TextLayout.SetUp(font);
         var glyphs = ReadGlyphs(font, file);
-        var atlas = CreateAtlas(device, file);
-        if (atlas == null)
+        var atlasResult = CreateAtlas(device, file);
+        if (!atlasResult.TryGetValue(out var atlas))
         {
-            LogLoadFailed(logger, path, "Creating the atlas's texture failed.");
             TTF_CloseFont(font);
             NativeMemory.Free(fontMemory);
             TTF_Quit();
-            return false;
+            return atlasResult.Error;
         }
 
-        resources = new GpuFontResources(font, fontMemory, atlas, glyphs, file.DistanceRange, file.Size);
-        return true;
+        return new GpuFontResources(font, fontMemory, atlas, glyphs, file.DistanceRange, file.Size);
+    }
+
+    internal static Error NativeFunctionFailed(string functionName)
+    {
+        return new Error(ErrorCode.NativeFunctionFailed, $"{functionName} failed: {CString.ToString(SDL_GetError())}");
     }
 
     public void Dispose()
@@ -134,11 +127,12 @@ internal sealed unsafe partial class GpuFontResources : IDisposable
         return glyphs;
     }
 
-    private static GpuTexture? CreateAtlas(GpuDevice device, FontFile file)
+    private static Result<GpuTexture> CreateAtlas(GpuDevice device, FontFile file)
     {
-        if (!device.TryCreateUploadTransferBuffer(file.AtlasPixels.Length, out var transferBuffer))
+        var transferBufferResult = device.CreateUploadTransferBuffer(file.AtlasPixels.Length);
+        if (!transferBufferResult.TryGetValue(out var transferBuffer))
         {
-            return null;
+            return transferBufferResult.Error;
         }
 
         using var options = new GpuTextureOptions
@@ -154,14 +148,21 @@ internal sealed unsafe partial class GpuFontResources : IDisposable
         };
         using (transferBuffer)
         {
-            if (!device.TryCreateTexture(options, out var atlas))
+            var atlasResult = device.CreateTexture(options);
+            if (!atlasResult.TryGetValue(out var atlas))
             {
-                return null;
+                return atlasResult.Error;
+            }
+
+            var commandBufferResult = device.GetCommandBuffer();
+            if (!commandBufferResult.TryGetValue(out var commandBuffer))
+            {
+                atlas.Dispose();
+                return commandBufferResult.Error;
             }
 
             file.AtlasPixels.Span.CopyTo(transferBuffer.MapAsSpan());
             transferBuffer.Unmap();
-            var commandBuffer = device.GetCommandBuffer();
             using (var copyPass = commandBuffer.BeginCopyPass())
             {
                 copyPass.UploadToTexture(transferBuffer, 0, atlas, file.AtlasWidth, file.AtlasHeight);
@@ -172,10 +173,4 @@ internal sealed unsafe partial class GpuFontResources : IDisposable
             return atlas;
         }
     }
-
-    [LoggerMessage(LogEventId.FontLoadFailed, LogLevel.Error, "Loading the font {Path} failed: {Reason}")]
-    private static partial void LogLoadFailed(
-        ILogger logger,
-        string path,
-        string reason);
 }

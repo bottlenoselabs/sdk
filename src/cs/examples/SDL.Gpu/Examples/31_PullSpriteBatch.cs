@@ -18,8 +18,8 @@ internal sealed class PullSpriteBatch(Game game) : GpuExample(game)
 
     public override bool TryStart()
     {
-        if (!Device.TryLoadGraphicsShader("Shaders/PullSpriteBatch", GpuGraphicsShaderStage.Vertex, out _vertexShader) ||
-            !Device.TryLoadGraphicsShader("Shaders/PullSpriteBatch", GpuGraphicsShaderStage.Fragment, out _fragmentShader))
+        if (!Device.LoadGraphicsShader("Shaders/PullSpriteBatch", GpuGraphicsShaderStage.Vertex).TryGetValue(out _vertexShader) ||
+            !Device.LoadGraphicsShader("Shaders/PullSpriteBatch", GpuGraphicsShaderStage.Fragment).TryGetValue(out _fragmentShader))
         {
             return false;
         }
@@ -45,9 +45,9 @@ internal sealed class PullSpriteBatch(Game game) : GpuExample(game)
             AddressModeU = GpuSamplerAddressMode.ClampToEdge,
             AddressModeV = GpuSamplerAddressMode.ClampToEdge
         };
-        return Device.TryCreateGraphicsPipeline(pipelineOptions, out _pipeline) &&
+        return Device.CreateGraphicsPipeline(pipelineOptions).TryGetValue(out _pipeline) &&
                Game.TryLoadTexture("Images/ravioli_atlas.bmp", out _texture) &&
-               Device.TryCreateSampler(samplerOptions, out _sampler) &&
+               Device.CreateSampler(samplerOptions).TryGetValue(out _sampler) &&
                _sprites.TryCreate(Device, Window.Swapchain!, GpuDataBufferUsages.GraphicsStorageRead);
     }
 
@@ -58,7 +58,11 @@ internal sealed class PullSpriteBatch(Game game) : GpuExample(game)
             return;
         }
 
-        var commandBuffer = Device.GetCommandBuffer();
+        if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return;
+        }
+
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
             commandBuffer.Submit();

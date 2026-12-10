@@ -12,9 +12,13 @@ using bottlenoselabs.DnaEngine;
 using bottlenoselabs.DnaEngine.Text;
 
 // Once
-device.TryLoadFont("Fonts/Title.font", out var font);
-TextRenderer.TryCreate(device, window.Swapchain!.TextureFormat, out var textRenderer);
-var score = font.CreateText("Score: 0");
+if (!device.LoadFont("Fonts/Title.font").TryGetValue(out var font) ||
+    !TextRenderer.Create(device, window.Swapchain!.TextureFormat).TryGetValue(out var textRenderer) ||
+    !font.CreateText("Score: 0").TryGetValue(out var score))
+{
+    return;
+}
+
 score.Size = 32;                                          // Pixels per em, on the screen
 
 // When it changes: it's laid out again only then
@@ -22,13 +26,13 @@ score.SetString($"Score: {points}");
 
 // Each frame
 textRenderer.Add(score, Matrix4x4.CreateTranslation(20, 20, 0), Rgba32F.White);
-textRenderer.TryUpload(commandBuffer);                    // Before the render pass
+_ = textRenderer.Upload(commandBuffer);                   // Before the render pass
 // In the render pass
 textRenderer.Draw(renderPass, TextRenderer.CreateScreenProjection(width, height));
 ```
 
 - A text's coordinates start at the top left corner of its first line, with y down, in units of your choosing. `Size` is how many units an em is, and `Width` and `Height` are the text's size in those units. `WrapWidth` wraps lines at that width.
-- The transform places a text. On the screen, the units are pixels. In a 3D world, give `TextRenderer.TryCreate` the depth texture's format, and draw with the camera's view and projection. Where y is up, flip the text first:
+- The transform places a text. On the screen, the units are pixels. In a 3D world, give `TextRenderer.Create` the depth texture's format, and draw with the camera's view and projection. Where y is up, flip the text first:
 
   ```csharp
   var transform = Matrix4x4.CreateScale(1, -1, 1) * Matrix4x4.CreateTranslation(position);

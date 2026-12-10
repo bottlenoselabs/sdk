@@ -27,26 +27,24 @@ public sealed class GameEditor : Disposable
 
     public bool IsShown { get; set; } = true;
 
-    public static bool TryCreate(
+    public static Result<GameEditor> Create(
         GpuDevice device,
         Window window,
-        [NotNullWhen(true)] out GameEditor? editor,
         GameEditorOptions? options = null)
     {
         options ??= new GameEditorOptions();
-        if (!ImGuiOverlay.TryCreate(device, window, out var overlay, options.SettingsPath))
+        var overlayResult = ImGuiOverlay.Create(device, window, options.SettingsPath);
+        if (!overlayResult.TryGetValue(out var overlay))
         {
-            editor = null;
-            return false;
+            return overlayResult.Error;
         }
 
         var assets = Application.Current.Assets;
         var projectFolder = assets.IsHotReloadEnabled ? GetProjectFolder(assets.Directory) : null;
-        editor = new GameEditor(
+        return new GameEditor(
             overlay,
             new AssetsPanel(projectFolder, options.AssetyardCommand),
             new ModelsPanel(device, assets, options.IsModelViewerCollapsed));
-        return true;
     }
 
     public void HandleEvent(in Interop.SDL_Event e)

@@ -18,40 +18,47 @@ public sealed unsafe class NativeFileQueue : NativeHandleTyped<SDL_AsyncIOQueue>
         _fileSystem = fileSystem;
     }
 
-    public bool TryLoad(string filePath)
+    public Result Load(string filePath)
     {
-        if (Checks.IsEnabled && IsDisposed)
+        if (IsDisposed)
         {
-            Checks.Fail("NativeFileQueue.TryLoad is for a queue that isn't disposed, and this one was disposed.");
-            return false;
+            if (Checks.IsEnabled)
+            {
+                Checks.Fail("NativeFileQueue.Load is for a queue that isn't disposed, and this one was disposed.");
+            }
+
+            return new Error(ErrorCode.Disposed, "The file queue is disposed.");
         }
 
         var id = _lastId + 1;
-        if (!_fileSystem.TryLoadFileAsync(filePath, HandleTyped, id))
+        var loadResult = _fileSystem.LoadFileAsync(filePath, HandleTyped, id);
+        if (loadResult.IsError)
         {
-            return false;
+            return loadResult;
         }
 
         _lastId = id;
         _filePaths.Add(id, filePath);
-        return true;
+        return Result.Success;
     }
 
-    public bool TryTake(out string filePath, out NativeFile? file)
+    public bool TryTake(out string filePath, out Result<NativeFile> file)
     {
-        if (Checks.IsEnabled && IsDisposed)
+        filePath = string.Empty;
+        file = default;
+        if (IsDisposed)
         {
-            Checks.Fail("NativeFileQueue.TryTake is for a queue that isn't disposed, and this one was disposed.");
-            filePath = string.Empty;
-            file = null;
+            if (Checks.IsEnabled)
+            {
+                Checks.Fail("NativeFileQueue.TryTake is for a queue that isn't disposed, and this one was disposed.");
+            }
+
             return false;
         }
 
         SDL_AsyncIOOutcome outcome;
         if (!SDL_GetAsyncIOResult(HandleTyped, &outcome))
         {
-            filePath = string.Empty;
-            file = null;
             return false;
         }
 
@@ -59,11 +66,16 @@ public sealed unsafe class NativeFileQueue : NativeHandleTyped<SDL_AsyncIOQueue>
         if (outcome.result != SDL_AsyncIOResult.SDL_ASYNCIO_COMPLETE)
         {
             SDL_free(outcome.buffer);
-            file = null;
+            file = outcome.result == SDL_AsyncIOResult.SDL_ASYNCIO_CANCELED
+                ? new Error(ErrorCode.FileUnreadable, $"Loading {filePath} was cancelled.")
+                : new Error(ErrorCode.FileUnreadable, $"{filePath} isn't loaded: {Error.GetNativeMessage()}");
             return true;
         }
 
-        file = _fileSystem.CreateFile(filePath, (IntPtr)outcome.buffer, (int)outcome.bytes_transferred);
+        var loadedFile = _fileSystem.CreateFile(filePath, (IntPtr)outcome.buffer, (int)outcome.bytes_transferred);
+        file = loadedFile == null
+            ? new Error(ErrorCode.OutOfRange, $"{filePath} isn't loaded: every file in the pool is in use.")
+            : loadedFile;
         return true;
     }
 

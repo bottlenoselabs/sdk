@@ -19,17 +19,17 @@ public static unsafe class Clipboard
         return text;
     }
 
-    public static bool TrySetText(string text)
+    public static Result SetText(string text)
     {
         if (Application._current?.TestSession is { } testSession)
         {
             testSession.ClipboardText = text;
-            return true;
+            return Result.Success;
         }
 
         if (Application._current?.IsReplayingInput == true)
         {
-            return true;
+            return Result.Success;
         }
 
         var textPointer = Marshal.StringToCoTaskMemUTF8(text);
@@ -37,10 +37,10 @@ public static unsafe class Clipboard
         Marshal.FreeCoTaskMem(textPointer);
         if (!isSuccess)
         {
-            Error.NativeFunctionFailed(nameof(SDL_SetClipboardText));
+            return Error.NativeFunctionFailed(nameof(SDL_SetClipboardText));
         }
 
-        return isSuccess;
+        return Result.Success;
     }
 
     private static string GetTextNow(Application? application)

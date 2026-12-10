@@ -1,8 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Diagnostics.CodeAnalysis;
-
 namespace bottlenoselabs.DnaEngine;
 
 public abstract unsafe partial class Application
@@ -10,24 +8,24 @@ public abstract unsafe partial class Application
     private readonly List<Camera> _openCameras = [];
     private bool _isCameraInitialized;
 
-    public ImmutableArray<CameraInfo> GetCameras()
+    public Result<ImmutableArray<CameraInfo>> GetCameras()
     {
         if (TestSession != null)
         {
-            return [.. TestSession.Cameras.Select(static camera => camera.Info)];
+            return ImmutableArray.CreateRange(TestSession.Cameras.Select(static camera => camera.Info));
         }
 
-        if (!TryInitializeCamera())
+        var initializeResult = InitializeCamera();
+        if (initializeResult.IsError)
         {
-            return [];
+            return initializeResult.Error;
         }
 
         int count;
         var ids = SDL_GetCameras(&count);
         if (ids == null)
         {
-            Error.NativeFunctionFailed(nameof(SDL_GetCameras));
-            return [];
+            return Error.NativeFunctionFailed(nameof(SDL_GetCameras));
         }
 
         var cameras = ImmutableArray.CreateBuilder<CameraInfo>(count);
@@ -41,15 +39,15 @@ public abstract unsafe partial class Application
         return cameras.MoveToImmutable();
     }
 
-    public bool TryOpenCamera(CameraInfo info, [NotNullWhen(true)] out Camera? camera)
+    public Result<Camera> OpenCamera(CameraInfo info)
     {
-        camera = null;
+        Camera camera;
         if (TestSession != null)
         {
             var testCamera = TestSession.Cameras.FirstOrDefault(testCamera => testCamera.Info.Id == info.Id);
             if (testCamera == null)
             {
-                return false;
+                return new Error(ErrorCode.NotFound, $"There's no camera {info.Id} in the test.");
             }
 
             camera = new Camera(this, info, null, testCamera);
@@ -57,23 +55,23 @@ public abstract unsafe partial class Application
         }
         else
         {
-            if (!TryInitializeCamera())
+            var initializeResult = InitializeCamera();
+            if (initializeResult.IsError)
             {
-                return false;
+                return initializeResult.Error;
             }
 
             var handle = SDL_OpenCamera(new SDL_CameraID { Data = (uint)info.Id }, null);
             if (handle == null)
             {
-                Error.NativeFunctionFailed(nameof(SDL_OpenCamera));
-                return false;
+                return Error.NativeFunctionFailed(nameof(SDL_OpenCamera));
             }
 
             camera = new Camera(this, info, handle, null);
         }
 
         _openCameras.Add(camera);
-        return true;
+        return camera;
     }
 
     protected virtual void OnCameraApproved(Camera camera)
@@ -109,17 +107,19 @@ public abstract unsafe partial class Application
         }
     }
 
-    private bool TryInitializeCamera()
+    private Result InitializeCamera()
     {
-        if (!_isCameraInitialized)
+        if (_isCameraInitialized)
         {
-            _isCameraInitialized = SDL_InitSubSystem(SDL_INIT_CAMERA);
-            if (!_isCameraInitialized)
-            {
-                Error.NativeFunctionFailed(nameof(SDL_InitSubSystem));
-            }
+            return Result.Success;
         }
 
-        return _isCameraInitialized;
+        if (!SDL_InitSubSystem(SDL_INIT_CAMERA))
+        {
+            return Error.NativeFunctionFailed(nameof(SDL_InitSubSystem));
+        }
+
+        _isCameraInitialized = true;
+        return Result.Success;
     }
 }

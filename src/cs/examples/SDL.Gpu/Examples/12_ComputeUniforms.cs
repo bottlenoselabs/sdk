@@ -29,8 +29,8 @@ internal sealed class ComputeUniforms(Game game) : GpuExample(game)
             LayersCountOrDepth = 1,
             MipmapLevelsCount = 1
         };
-        return Device.TryLoadComputeShader("Shaders/ComputeUniforms", out _shader) &&
-               Device.TryCreateTexture(textureOptions, out _texture);
+        return Device.LoadComputeShader("Shaders/ComputeUniforms").TryGetValue(out _shader) &&
+               Device.CreateTexture(textureOptions).TryGetValue(out _texture);
     }
 
     public override void OnUpdate(TimeSpan deltaTime)
@@ -40,7 +40,11 @@ internal sealed class ComputeUniforms(Game game) : GpuExample(game)
 
     public override void OnDraw()
     {
-        var commandBuffer = Device.GetCommandBuffer();
+        if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return;
+        }
+
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
             commandBuffer.Submit();

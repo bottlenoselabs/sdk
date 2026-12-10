@@ -26,8 +26,7 @@ internal static class ExampleProgram
         using var loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
         using var options = new ApplicationOptions { LoggerFactory = loggerFactory };
         using var game = createGame(options, firstExample, [.. arguments.Skip(1)]);
-        game.Run();
-        return game.ExitCode;
+        return game.Run().IsError ? 1 : game.ExitCode;
     }
 
     private static int FindExample<TGame>(ImmutableArray<ExampleInfo<TGame>> examples, string nameOrNumber)

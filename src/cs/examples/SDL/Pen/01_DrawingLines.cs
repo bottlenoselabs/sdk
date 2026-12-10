@@ -16,7 +16,11 @@ internal sealed class DrawingLines(Game game) : RendererExample(game)
 
     public override bool TryStart()
     {
-        _drawing = Renderer.CreateTexture(Width, Height, TextureAccess.Target);
+        if (!Renderer.CreateTexture(Width, Height, TextureAccess.Target).TryGetValue(out _drawing))
+        {
+            return false;
+        }
+
         Renderer.RenderTarget = _drawing;
         Renderer.DrawColor = new Rgba8U(100, 100, 100, 255);
         Renderer.Clear();

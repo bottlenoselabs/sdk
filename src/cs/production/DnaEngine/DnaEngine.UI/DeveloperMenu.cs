@@ -1,7 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using bottlenoselabs.Bindings.Runtime;
 using bottlenoselabs.DnaEngine.Text;
@@ -70,7 +69,8 @@ public sealed partial class DeveloperMenu : Disposable
     private unsafe DeveloperMenu(
         Window window,
         GpuFont font,
-        GameUI ui)
+        GameUI ui,
+        GpuText[] texts)
     {
         _application = Application.Current;
         _window = window;
@@ -78,15 +78,19 @@ public sealed partial class DeveloperMenu : Disposable
         _font = font;
         _ui = ui;
         _line = new DeveloperConsoleLine(_application.Commands);
-        using var measure = font.CreateText("Ag");
-        measure.Size = TextSize;
-        _lineHeight = measure.Height;
-        measure.Size = SmallTextSize;
-        _smallLineHeight = measure.Height;
-        _descriptionText = CreateText(SmallTextSize);
-        _lastLineText = CreateText(SmallTextSize);
-        _lastOutputText = CreateText(SmallTextSize);
-        _keysText = CreateText(SmallTextSize);
+        using (var measure = texts[0])
+        {
+            measure.SetString("Ag");
+            measure.Size = TextSize;
+            _lineHeight = measure.Height;
+            measure.Size = SmallTextSize;
+            _smallLineHeight = measure.Height;
+        }
+
+        _descriptionText = texts[1];
+        _lastLineText = texts[2];
+        _lastOutputText = texts[3];
+        _keysText = texts[4];
         _keysText.SetString(MenuKeys);
     }
 
@@ -96,35 +100,37 @@ public sealed partial class DeveloperMenu : Disposable
 
     public string Page => _pages[^1].Path;
 
-    public static bool TryCreate(
+    public static Result<DeveloperMenu> Create(
         GpuDevice device,
         Window window,
-        GpuFont font,
-        [NotNullWhen(true)] out DeveloperMenu? menu)
+        GpuFont font)
     {
-        menu = null;
-
         if (!Commands.IsEnabledDeveloperCommands)
         {
-            return false;
+            return new Error(ErrorCode.NotSupported, "The developer menu runs developer commands, and they're turned off.");
         }
 
-        GameUI? ui = null;
-        try
+        var texts = new GpuText[5];
+        for (var i = 0; i < texts.Length; i++)
         {
-            if (!GameUI.TryCreate(device, window, font, out ui))
+            var textResult = CreateText(font, SmallTextSize);
+            if (!textResult.TryGetValue(out var text))
             {
-                return false;
+                DisposeTexts(texts);
+                return textResult.Error;
             }
 
-            menu = new DeveloperMenu(window, font, ui);
-            ui = null;
-            return true;
+            texts[i] = text;
         }
-        finally
+
+        var uiResult = GameUI.Create(device, window, font);
+        if (!uiResult.TryGetValue(out var ui))
         {
-            ui?.Dispose();
+            DisposeTexts(texts);
+            return uiResult.Error;
         }
+
+        return new DeveloperMenu(window, font, ui, texts);
     }
 
     public void Open()
@@ -231,7 +237,7 @@ public sealed partial class DeveloperMenu : Disposable
         var scale = GetScale(screenSize);
         _ui.BeginFrame(deltaTime);
         var area = IsConsoleOpen ? DescribeConsole(screenSize, scale, deltaTime) : DescribeMenu(screenSize, scale);
-        if (!_ui.TryUpload(commandBuffer))
+        if (_ui.Upload(commandBuffer).IsError)
         {
             return;
         }
@@ -437,7 +443,7 @@ public sealed partial class DeveloperMenu : Disposable
         if (isWanted)
         {
             _wasTextInputActive = _window.IsTextInputActive;
-            _isTextInputStarted = _window.TryStartTextInput();
+            _isTextInputStarted = !_window.StartTextInput().IsError;
             return;
         }
 
@@ -449,11 +455,23 @@ public sealed partial class DeveloperMenu : Disposable
         _isTextInputStarted = false;
     }
 
-    private GpuText CreateText(float size)
+    private static Result<GpuText> CreateText(GpuFont font, float size)
     {
-        var text = _font.CreateText();
-        text.Size = size;
-        return text;
+        var textResult = font.CreateText();
+        if (textResult.TryGetValue(out var text))
+        {
+            text.Size = size;
+        }
+
+        return textResult;
+    }
+
+    private static void DisposeTexts(GpuText?[] texts)
+    {
+        foreach (var text in texts)
+        {
+            text?.Dispose();
+        }
     }
 
     private sealed class OpenPage(string path, bool isConsole)

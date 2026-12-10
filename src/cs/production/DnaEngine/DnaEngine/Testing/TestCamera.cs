@@ -32,7 +32,7 @@ internal sealed unsafe class TestCamera(int id) : IDisposable
         var surface = SDL_CreateSurface(width, height, SDL_PixelFormat.SDL_PIXELFORMAT_ABGR8888);
         if (surface == null)
         {
-            throw new InvalidOperationException($"The camera can't have this image: {Error.GetMessage()}");
+            throw new InvalidOperationException($"The camera can't have this image: {Error.GetNativeMessage()}");
         }
 
         var rowSize = width * sizeof(Rgba8U);

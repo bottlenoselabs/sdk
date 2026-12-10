@@ -2,7 +2,6 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Collections.Immutable;
-using System.Diagnostics.CodeAnalysis;
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu.Examples;
@@ -35,7 +34,7 @@ internal sealed class TextureTypeTest(Game game) : GpuExample(game)
     {
         for (var i = 0; i < Types.Length; i++)
         {
-            if (!TryCreateTexture(i, out _sources[i]) || !TryCreateTexture(i, out _destinations[i]))
+            if (!CreateTexture(i).TryGetValue(out _sources[i]) || !CreateTexture(i).TryGetValue(out _destinations[i]))
             {
                 return false;
             }
@@ -68,7 +67,11 @@ internal sealed class TextureTypeTest(Game game) : GpuExample(game)
 
     public override void OnDraw()
     {
-        var commandBuffer = Device.GetCommandBuffer();
+        if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return;
+        }
+
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
             commandBuffer.Submit();
@@ -161,7 +164,7 @@ internal sealed class TextureTypeTest(Game game) : GpuExample(game)
         });
     }
 
-    private bool TryCreateTexture(int typeIndex, [NotNullWhen(true)] out GpuTexture? texture)
+    private Result<GpuTexture> CreateTexture(int typeIndex)
     {
         var (_, type, layerCount, _) = Types[typeIndex];
         using var textureOptions = new GpuTextureOptions
@@ -174,12 +177,12 @@ internal sealed class TextureTypeTest(Game game) : GpuExample(game)
             LayersCountOrDepth = layerCount,
             MipmapLevelsCount = LevelCount
         };
-        return Device.TryCreateTexture(textureOptions, out texture);
+        return Device.CreateTexture(textureOptions);
     }
 
     private bool TryUpload(byte[][] images)
     {
-        if (!Device.TryCreateUploadTransferBuffer(images.Sum(pixels => pixels.Length), out var transferBuffer))
+        if (!Device.CreateUploadTransferBuffer(images.Sum(pixels => pixels.Length)).TryGetValue(out var transferBuffer))
         {
             return false;
         }
@@ -187,7 +190,11 @@ internal sealed class TextureTypeTest(Game game) : GpuExample(game)
         using (transferBuffer)
         {
             var bytes = transferBuffer.MapAsSpan();
-            var commandBuffer = Device.GetCommandBuffer();
+            if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+            {
+                return false;
+            }
+
             var copyPass = commandBuffer.BeginCopyPass();
             var offset = 0;
             for (var i = 0; i < images.Length; i++)
@@ -213,14 +220,18 @@ internal sealed class TextureTypeTest(Game game) : GpuExample(game)
     private bool TryDownload(byte[][] images)
     {
         byte[] expected = [.. images[^2], .. images[^1]];
-        if (!Device.TryCreateDownloadTransferBuffer(expected.Length * Types.Length, out var transferBuffer))
+        if (!Device.CreateDownloadTransferBuffer(expected.Length * Types.Length).TryGetValue(out var transferBuffer))
         {
             return false;
         }
 
         using (transferBuffer)
         {
-            var commandBuffer = Device.GetCommandBuffer();
+            if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+            {
+                return false;
+            }
+
             var copyPass = commandBuffer.BeginCopyPass();
             for (var type = 0; type < Types.Length; type++)
             {
@@ -234,14 +245,14 @@ internal sealed class TextureTypeTest(Game game) : GpuExample(game)
             }
 
             copyPass.End();
-            if (!commandBuffer.TrySubmitWithFence(out var fence))
+            if (!commandBuffer.SubmitWithFence().TryGetValue(out var fence))
             {
                 return false;
             }
 
             using (fence)
             {
-                if (!fence.TryWait())
+                if (fence.Wait().IsError)
                 {
                     return false;
                 }

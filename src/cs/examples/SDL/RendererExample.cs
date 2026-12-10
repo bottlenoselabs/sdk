@@ -33,15 +33,14 @@ internal abstract class RendererExample(Game game) : Example
     protected bool TryLoadTexture(string path, [NotNullWhen(true)] out Texture? texture)
     {
         texture = null;
-        if (!Game.FileSystem.TryLoadImage(path, out var surface))
+        if (!Game.FileSystem.LoadImage(path).TryGetValue(out var surface))
         {
             return false;
         }
 
         using (surface)
         {
-            texture = Renderer.CreateTextureFrom(surface);
-            return true;
+            return Renderer.CreateTextureFrom(surface).TryGetValue(out texture);
         }
     }
 }

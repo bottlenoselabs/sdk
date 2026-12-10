@@ -58,38 +58,34 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
 
     public bool IsKeyboardCaptured => ImGui_GetIO()->WantCaptureKeyboard;
 
-    public static bool TryCreate(
+    public static Result<ImGuiOverlay> Create(
         GpuDevice device,
         Window window,
-        [NotNullWhen(true)] out ImGuiOverlay? overlay,
         string? settingsPath = null)
     {
-        overlay = null;
         if (window.Swapchain == null)
         {
             if (Checks.IsEnabled)
             {
-                Checks.Fail("ImGuiOverlay.TryCreate is for a window that a GPU device claimed: call GpuDevice.TryClaimWindow first.");
+                Checks.Fail("ImGuiOverlay.Create is for a window that a GPU device claimed: call GpuDevice.ClaimWindow first.");
             }
 
-            return false;
+            return new Error(ErrorCode.NotSupported, "The window isn't claimed by a GPU device.");
         }
 
         if (!bottlenoselabs.ImGui.Interop.TryInitialize())
         {
             LogNativeLibraryMissing(Application.Current.Logger);
-            return false;
+            return new Error(ErrorCode.NativeLibraryMissing, "The native ImGui library, dcimgui, isn't there or can't be loaded.");
         }
 
-#pragma warning disable CA2000
-        if (!ImGuiRenderer.TryCreate(device, window.Swapchain.TextureFormat, out var renderer))
-#pragma warning restore CA2000
+        var rendererResult = ImGuiRenderer.Create(device, window.Swapchain.TextureFormat);
+        if (!rendererResult.TryGetValue(out var renderer))
         {
-            return false;
+            return rendererResult.Error;
         }
 
-        overlay = new ImGuiOverlay(device, window, renderer, TryCreateSettingsFolder(settingsPath) ? settingsPath : null);
-        return true;
+        return new ImGuiOverlay(device, window, renderer, TryCreateSettingsFolder(settingsPath) ? settingsPath : null);
     }
 
     public ImTextureRef GetTexture(GpuTexture texture)

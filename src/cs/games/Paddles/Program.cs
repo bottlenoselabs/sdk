@@ -12,7 +12,7 @@ var screenshotFilePath = ArgumentValue("--screenshot");
 using var loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
 using var options = new bottlenoselabs.DnaEngine.ApplicationOptions { LoggerFactory = loggerFactory };
 using var game = new Game(options, frameCount, screenshotFilePath);
-game.Run();
+return game.Run().IsError ? 1 : 0;
 
 string? ArgumentValue(string name)
 {

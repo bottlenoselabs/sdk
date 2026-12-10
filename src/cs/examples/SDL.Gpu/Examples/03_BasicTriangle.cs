@@ -19,8 +19,8 @@ internal sealed class BasicTriangle(Game game) : GpuExample(game)
 
     public override bool TryStart()
     {
-        if (!Device.TryLoadGraphicsShader("Shaders/BasicTriangle", GpuGraphicsShaderStage.Vertex, out _vertexShader) ||
-            !Device.TryLoadGraphicsShader("Shaders/BasicTriangle", GpuGraphicsShaderStage.Fragment, out _fragmentShader))
+        if (!Device.LoadGraphicsShader("Shaders/BasicTriangle", GpuGraphicsShaderStage.Vertex).TryGetValue(out _vertexShader) ||
+            !Device.LoadGraphicsShader("Shaders/BasicTriangle", GpuGraphicsShaderStage.Fragment).TryGetValue(out _fragmentShader))
         {
             return false;
         }
@@ -32,13 +32,13 @@ internal sealed class BasicTriangle(Game game) : GpuExample(game)
             PrimitiveType = GpuGraphicsPipelineVertexPrimitiveType.TriangleList
         };
         pipelineOptions.SetRenderTargetColor(Window.Swapchain!);
-        if (!Device.TryCreateGraphicsPipeline(pipelineOptions, out _fillPipeline))
+        if (!Device.CreateGraphicsPipeline(pipelineOptions).TryGetValue(out _fillPipeline))
         {
             return false;
         }
 
         pipelineOptions.RasterizerState.FillMode = GpuGraphicsPipelineFillMode.Line;
-        return Device.TryCreateGraphicsPipeline(pipelineOptions, out _linePipeline);
+        return Device.CreateGraphicsPipeline(pipelineOptions).TryGetValue(out _linePipeline);
     }
 
     public override void OnKeyDown(in KeyboardEvent e)
@@ -64,7 +64,11 @@ internal sealed class BasicTriangle(Game game) : GpuExample(game)
             return;
         }
 
-        var commandBuffer = Device.GetCommandBuffer();
+        if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return;
+        }
+
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
             commandBuffer.Submit();

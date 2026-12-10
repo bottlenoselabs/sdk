@@ -3,7 +3,7 @@
 
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
-internal readonly struct ReadModelJob : IJob<GpuModelRead>
+internal readonly struct ReadModelJob : IJob<Result<GpuModelSource>>
 {
     private readonly Assets _assets;
     private readonly string _path;
@@ -19,12 +19,12 @@ internal readonly struct ReadModelJob : IJob<GpuModelRead>
         _formats = formats;
     }
 
-    public GpuModelRead Execute()
+    public Result<GpuModelSource> Execute()
     {
         return GpuModelLoader.Read(_assets, _path, _formats);
     }
 
-    void IJob<GpuModelRead>.ListJobData(ref JobDataList list)
+    void IJob<Result<GpuModelSource>>.ListJobData(ref JobDataList list)
     {
     }
 }
