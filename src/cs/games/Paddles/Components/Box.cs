@@ -6,12 +6,4 @@ using bottlenoselabs.DnaEngine;
 
 namespace Paddles;
 
-internal record struct Position(Vector2 Value);
-
-internal record struct Velocity(Vector2 Value);
-
 internal readonly record struct Box(Vector2 Size, Rgba8U Color);
-
-internal readonly record struct ComputerPlayer(Entity Ball);
-
-internal struct Hidden;

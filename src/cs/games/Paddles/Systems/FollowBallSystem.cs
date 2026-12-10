@@ -5,22 +5,6 @@ using bottlenoselabs.DnaEngine;
 
 namespace Paddles;
 
-[Without<ComputerPlayer>]
-internal partial struct MovePaddlesSystem : ISystem
-{
-    public void Execute(
-        ref Position position,
-        in Paddle paddle,
-        in Match match,
-        in FrameTime time)
-    {
-        if (!match.IsOver)
-        {
-            Paddle.MoveBy(ref position, paddle.Direction * Paddle.Speed * time.DeltaSeconds);
-        }
-    }
-}
-
 internal partial struct FollowBallSystem : ISystem
 {
     private static readonly float[] AimOffsets = [0.2f, -0.6f, 0.75f, -0.3f, 0.5f, -0.85f, 0f, 0.9f];
