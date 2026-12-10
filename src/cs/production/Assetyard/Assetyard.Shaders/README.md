@@ -213,7 +213,10 @@ public sealed class ParticlesShader(
 The GPU runs `ComputeMain` many times at once, each in a thread with its own `id`, from 0. The game starts groups of threads, so there can be a few more threads than particles: the `if` is for those. 64 threads per group is right for most shaders. `ThreadsPerGroup` is a constant in `ParticleUniforms.cs`, which the game has too:
 
 ```csharp
-device.TryLoadComputeShader("Shaders/Particles", out var shader);
+if (!device.LoadComputeShader("Shaders/Particles").TryGetValue(out var shader))
+{
+    return;
+}
 
 commandBuffer.PushComputeShaderUniformData(new ParticleUniforms(particleCount, deltaTime));
 var computePass = commandBuffer.BeginComputePass(new GpuComputePassParameters

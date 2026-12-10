@@ -24,20 +24,22 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
         _device = device;
     }
 
-    public static bool TryCreate(
-        GpuDevice device,
-        GpuTextureFormat targetFormat,
-        [NotNullWhen(true)] out ImGuiRenderer? renderer)
+    public static Result<ImGuiRenderer> Create(GpuDevice device, GpuTextureFormat targetFormat)
     {
-        renderer = new ImGuiRenderer(device);
-        if (renderer.TryCreatePipeline(targetFormat) && renderer.TryCreateSampler())
+        var renderer = new ImGuiRenderer(device);
+        var result = renderer.CreatePipeline(targetFormat);
+        if (!result.IsError)
         {
-            return true;
+            result = renderer.CreateSampler();
         }
 
-        renderer.Dispose();
-        renderer = null;
-        return false;
+        if (result.IsError)
+        {
+            renderer.Dispose();
+            return result.Error;
+        }
+
+        return renderer;
     }
 
     public ulong AddGameTexture(GpuTexture texture)
@@ -66,8 +68,8 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
         GpuTexture target,
         GpuRenderTargetLoadOperation loadOperation)
     {
-        if (!TryUpdateTextures(drawData, commandBuffer) ||
-            (drawData->TotalVtxCount > 0 && !TryUploadBuffers(drawData, commandBuffer)))
+        if (UpdateTextures(drawData, commandBuffer).IsError ||
+            (drawData->TotalVtxCount > 0 && UploadBuffers(drawData, commandBuffer).IsError))
         {
             return;
         }
@@ -188,11 +190,12 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
             (>= GpuTextureFormat.ASTC_4x4_UNORM_SRGB and <= GpuTextureFormat.ASTC_12x12_UNORM_SRGB);
     }
 
-    private bool TryUploadBuffers(ImDrawData* drawData, GpuCommandBuffer commandBuffer)
+    private Result UploadBuffers(ImDrawData* drawData, GpuCommandBuffer commandBuffer)
     {
-        if (!TryGrowBuffers(drawData->TotalVtxCount, drawData->TotalIdxCount))
+        var growResult = GrowBuffers(drawData->TotalVtxCount, drawData->TotalIdxCount);
+        if (growResult.IsError)
         {
-            return false;
+            return growResult;
         }
 
         var vertexSize = drawData->TotalVtxCount * sizeof(ImGuiVertex);
@@ -212,17 +215,17 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
         _transferBuffer.Unmap();
 
         using var copyPass = commandBuffer.BeginCopyPass();
-        copyPass.UploadToDataBuffer(_transferBuffer, 0, _vertexBuffer, 0, vertexSize, true);
-        copyPass.UploadToDataBuffer(_transferBuffer, vertexSize, _indexBuffer, 0, indexSize, true);
+        copyPass.UploadToDataBuffer(_transferBuffer, 0, _vertexBuffer!, 0, vertexSize, true);
+        copyPass.UploadToDataBuffer(_transferBuffer, vertexSize, _indexBuffer!, 0, indexSize, true);
         copyPass.End();
-        return true;
+        return Result.Success;
     }
 
-    private bool TryGrowBuffers(int vertexCount, int indexCount)
+    private Result GrowBuffers(int vertexCount, int indexCount)
     {
         if (_transferBuffer != null && vertexCount <= _vertexCapacity && indexCount <= _indexCapacity)
         {
-            return true;
+            return Result.Success;
         }
 
         _transferBuffer?.Dispose();
@@ -234,17 +237,27 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
 
         _vertexCapacity = Math.Max(vertexCount + (vertexCount / 2), 4096);
         _indexCapacity = Math.Max(indexCount + (indexCount / 2), 8192);
-        return _device.TryCreateDataBuffer<ImGuiVertex>(_vertexCapacity, out _vertexBuffer, "ImGui vertices") &&
-               _device.TryCreateDataBuffer<ushort>(_indexCapacity, out _indexBuffer, "ImGui indices", GpuDataBufferUsages.Index) &&
-               _device.TryCreateUploadTransferBuffer(
-                   (_vertexCapacity * sizeof(ImGuiVertex)) + (_indexCapacity * sizeof(ushort)), out _transferBuffer);
+        var vertexBufferResult = _device.CreateDataBuffer<ImGuiVertex>(_vertexCapacity, "ImGui vertices");
+        if (!vertexBufferResult.TryGetValue(out _vertexBuffer))
+        {
+            return vertexBufferResult.Error;
+        }
+
+        var indexBufferResult = _device.CreateDataBuffer<ushort>(_indexCapacity, "ImGui indices", GpuDataBufferUsages.Index);
+        if (!indexBufferResult.TryGetValue(out _indexBuffer))
+        {
+            return indexBufferResult.Error;
+        }
+
+        var transferBufferResult = _device.CreateUploadTransferBuffer((_vertexCapacity * sizeof(ImGuiVertex)) + (_indexCapacity * sizeof(ushort)));
+        return transferBufferResult.TryGetValue(out _transferBuffer) ? Result.Success : transferBufferResult.Error;
     }
 
-    private bool TryUpdateTextures(ImDrawData* drawData, GpuCommandBuffer commandBuffer)
+    private Result UpdateTextures(ImDrawData* drawData, GpuCommandBuffer commandBuffer)
     {
         if (drawData->Textures == null)
         {
-            return true;
+            return Result.Success;
         }
 
         for (var i = 0; i < drawData->Textures->Size; i++)
@@ -254,9 +267,10 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
             {
                 case ImTextureStatus.ImTextureStatus_WantCreate:
                 case ImTextureStatus.ImTextureStatus_WantUpdates:
-                    if (!TryUploadTexture(texture, commandBuffer))
+                    var uploadResult = UploadTexture(texture, commandBuffer);
+                    if (uploadResult.IsError)
                     {
-                        return false;
+                        return uploadResult;
                     }
 
                     break;
@@ -270,10 +284,10 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
             }
         }
 
-        return true;
+        return Result.Success;
     }
 
-    private bool TryUploadTexture(ImTextureData* data, GpuCommandBuffer commandBuffer)
+    private Result UploadTexture(ImTextureData* data, GpuCommandBuffer commandBuffer)
     {
         if (!_textures.TryGetValue(data->TexID, out var texture))
         {
@@ -288,9 +302,10 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
                 LayersCountOrDepth = 1,
                 MipmapLevelsCount = 1
             };
-            if (!_device.TryCreateTexture(options, out texture))
+            var textureResult = _device.CreateTexture(options);
+            if (!textureResult.TryGetValue(out texture))
             {
-                return false;
+                return textureResult.Error;
             }
 
             _lastTextureId++;
@@ -299,9 +314,10 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
         }
 
         var size = ImTextureData_GetSizeInBytes(data);
-        if (!_device.TryCreateUploadTransferBuffer(size, out var transferBuffer))
+        var transferBufferResult = _device.CreateUploadTransferBuffer(size);
+        if (!transferBufferResult.TryGetValue(out var transferBuffer))
         {
-            return false;
+            return transferBufferResult.Error;
         }
 
         using (transferBuffer)
@@ -314,18 +330,37 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
         }
 
         ImTextureData_SetStatus(data, ImTextureStatus.ImTextureStatus_OK);
-        return true;
+        return Result.Success;
     }
 
-    private bool TryCreatePipeline(GpuTextureFormat targetFormat)
+    private Result CreatePipeline(GpuTextureFormat targetFormat)
     {
-        using var vertexShader = LoadShader(GpuGraphicsShaderStage.Vertex);
-        using var fragmentShader = LoadShader(GpuGraphicsShaderStage.Fragment);
-        if (vertexShader == null || fragmentShader == null)
+        var vertexShaderResult = LoadShader(GpuGraphicsShaderStage.Vertex);
+        if (!vertexShaderResult.TryGetValue(out var vertexShader))
         {
-            return false;
+            return vertexShaderResult.Error;
         }
 
+        using (vertexShader)
+        {
+            var fragmentShaderResult = LoadShader(GpuGraphicsShaderStage.Fragment);
+            if (!fragmentShaderResult.TryGetValue(out var fragmentShader))
+            {
+                return fragmentShaderResult.Error;
+            }
+
+            using (fragmentShader)
+            {
+                return CreatePipeline(vertexShader, fragmentShader, targetFormat);
+            }
+        }
+    }
+
+    private Result CreatePipeline(
+        GpuGraphicsShader vertexShader,
+        GpuGraphicsShader fragmentShader,
+        GpuTextureFormat targetFormat)
+    {
         using var options = new GpuGraphicsPipelineOptions
         {
             VertexShader = vertexShader,
@@ -344,18 +379,19 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
         blendState.SourceAlphaBlendFactor = GpuBlendFactor.One;
         blendState.DestinationAlphaBlendFactor = GpuBlendFactor.OneMinusSourceAlpha;
         blendState.AlphaBlendOp = SDL_GPUBlendOp.SDL_GPU_BLENDOP_ADD;
-        return _device.TryCreateGraphicsPipeline(options, out _pipeline);
+        var pipelineResult = _device.CreateGraphicsPipeline(options);
+        return pipelineResult.TryGetValue(out _pipeline) ? Result.Success : pipelineResult.Error;
     }
 
-    private GpuGraphicsShader? LoadShader(GpuGraphicsShaderStage stage)
+    private Result<GpuGraphicsShader> LoadShader(GpuGraphicsShaderStage stage)
     {
         using var stream = typeof(ImGuiRenderer).Assembly.GetManifestResourceStream("ImGui.shader")!;
         var cookedShader = new byte[stream.Length];
         stream.ReadExactly(cookedShader);
-        return _device.TryCreateGraphicsShader("ImGui", cookedShader, stage, out var shader) ? shader : null;
+        return _device.CreateGraphicsShader("ImGui", cookedShader, stage);
     }
 
-    private bool TryCreateSampler()
+    private Result CreateSampler()
     {
         using var options = new GpuSamplerOptions
         {
@@ -366,6 +402,7 @@ internal sealed unsafe class ImGuiRenderer : IDisposable
             AddressModeV = GpuSamplerAddressMode.ClampToEdge,
             AddressModeW = GpuSamplerAddressMode.ClampToEdge
         };
-        return _device.TryCreateSampler(options, out _sampler);
+        var samplerResult = _device.CreateSampler(options);
+        return samplerResult.TryGetValue(out _sampler) ? Result.Success : samplerResult.Error;
     }
 }

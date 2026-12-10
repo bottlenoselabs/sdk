@@ -32,8 +32,8 @@ internal sealed class ComputeSampler(Game game) : GpuExample(game)
             LayersCountOrDepth = 1,
             MipmapLevelsCount = 1
         };
-        return Device.TryLoadComputeShader("Shaders/ComputeSampler", out _shader) &&
-               Device.TryCreateTexture(textureOptions, out _result) &&
+        return Device.LoadComputeShader("Shaders/ComputeSampler").TryGetValue(out _shader) &&
+               Device.CreateTexture(textureOptions).TryGetValue(out _result) &&
                Game.TryLoadTexture("Images/ravioli.bmp", out _image) &&
                _samplers.TryCreate(Device);
     }
@@ -45,7 +45,11 @@ internal sealed class ComputeSampler(Game game) : GpuExample(game)
 
     public override void OnDraw()
     {
-        var commandBuffer = Device.GetCommandBuffer();
+        if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return;
+        }
+
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
             commandBuffer.Submit();

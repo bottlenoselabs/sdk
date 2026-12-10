@@ -135,7 +135,7 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
             HandleTyped, colorTargetInfosPointer, (uint)colorTargetInfos.Length, depthStencilInfoPointer);
         if (handle == null)
         {
-            Error.NativeFunctionFailed(nameof(SDL_BeginGPURenderPass), isExceptionThrown: true);
+            _ = Error.NativeFunctionFailed(nameof(SDL_BeginGPURenderPass));
         }
 
         var renderPass = Device.PoolRenderPass.GetOrCreate()!;
@@ -189,7 +189,7 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
             (uint)dataBufferWriteBindingsCount);
         if (handle == null)
         {
-            Error.NativeFunctionFailed(nameof(SDL_BeginGPUComputePass), isExceptionThrown: true);
+            _ = Error.NativeFunctionFailed(nameof(SDL_BeginGPUComputePass));
         }
 
         var computePass = Device.PoolComputePass.GetOrCreate()!;
@@ -253,11 +253,20 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
 
     public void Cancel()
     {
-        var result = SDL_CancelGPUCommandBuffer(HandleTyped);
-        if (!result)
+        if (!CheckNotSubmitted("GpuCommandBuffer.Cancel"))
         {
-            var errorMessage = Error.GetMessage();
-            throw new InvalidOperationException(errorMessage);
+            return;
+        }
+
+        if (!SDL_CancelGPUCommandBuffer(HandleTyped))
+        {
+            var error = Error.NativeFunctionFailed(nameof(SDL_CancelGPUCommandBuffer));
+            if (Checks.IsEnabled)
+            {
+                Checks.Fail($"GpuCommandBuffer.Cancel cancels a command buffer that has no swapchain texture yet, and this one can't be cancelled: {error.Message}");
+            }
+
+            return;
         }
 
         HandleTyped = null;
@@ -270,12 +279,11 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
         _ = TryToReturnToPool();
     }
 
-    public bool TrySubmitWithFence([NotNullWhen(true)] out GpuFence? fence)
+    public Result<GpuFence> SubmitWithFence()
     {
-        if (!CheckNotSubmitted("GpuCommandBuffer.TrySubmitWithFence"))
+        if (!CheckNotSubmitted("GpuCommandBuffer.SubmitWithFence"))
         {
-            fence = null;
-            return false;
+            return new Error(ErrorCode.NotSupported, "The command buffer is submitted already.");
         }
 
         var handle = SDL_SubmitGPUCommandBufferAndAcquireFence(HandleTyped);
@@ -284,13 +292,10 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
         _ = TryToReturnToPool();
         if (handle == null)
         {
-            Error.NativeFunctionFailed(nameof(SDL_SubmitGPUCommandBufferAndAcquireFence));
-            fence = null;
-            return false;
+            return Error.NativeFunctionFailed(nameof(SDL_SubmitGPUCommandBufferAndAcquireFence));
         }
 
-        fence = new GpuFence(Device, handle);
-        return true;
+        return new GpuFence(Device, handle);
     }
 
     public void BlitTexture(GpuBlitInfo info)

@@ -37,25 +37,15 @@ public partial struct Rgba8U : IEquatable<Rgba8U>
         A = (byte)(value & 0xFF);
     }
 
-    public Rgba8U(string value)
+    public static Result<Rgba8U> Parse(ReadOnlySpan<char> text)
     {
-        var span = value.AsSpan();
-        if (span[0] == '#')
+        var hex = text.StartsWith('#') ? text[1..] : text;
+        if (!uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var value))
         {
-            span = span[1..];
+            return new Error(ErrorCode.NotParsed, $"'{text}' isn't a color in hexadecimal, such as #FF8000FF.");
         }
 
-        if (!uint.TryParse(span, NumberStyles.HexNumber, null, out var u))
-        {
-            throw new ArgumentException($"Failed to parse the hex rgba '{value}' as an unsigned 32-bit integer.");
-        }
-
-        u = uint.Parse(span, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
-
-        R = (byte)((u >> 24) & 0xFF);
-        G = (byte)((u >> 16) & 0xFF);
-        B = (byte)((u >> 8) & 0xFF);
-        A = (byte)(u & 0xFF);
+        return new Rgba8U(value);
     }
 
     public static bool operator ==(Rgba8U a, Rgba8U b)
@@ -110,11 +100,6 @@ public partial struct Rgba8U : IEquatable<Rgba8U>
     }
 
     public static Rgba8U ToRgba8U(uint value)
-    {
-        return new Rgba8U(value);
-    }
-
-    public static implicit operator Rgba8U(string value)
     {
         return new Rgba8U(value);
     }

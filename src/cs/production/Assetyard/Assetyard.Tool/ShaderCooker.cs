@@ -148,14 +148,20 @@ internal static partial class ShaderCooker
             return ExtractHlsl(Path.GetFullPath(cookedPath), folder);
         }
 
-        ShaderFile file;
+        byte[] bytes;
         try
         {
-            file = ShaderFile.Read(File.ReadAllBytes(cookedPath));
+            bytes = File.ReadAllBytes(cookedPath);
         }
-        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             Log.Error($"{cookedPath}: {exception.Message}");
+            return false;
+        }
+
+        if (!ShaderFile.TryRead(bytes, out var file, out var error))
+        {
+            Log.Error($"{cookedPath}: {error}");
             return false;
         }
 

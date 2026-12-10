@@ -1,6 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 
 namespace bottlenoselabs.DnaEngine;
@@ -15,38 +16,54 @@ internal sealed record ShaderFile(IReadOnlyList<ShaderFile.Stage> Stages)
     private const int MaximumCodeCount = 32;
     private const int MaximumUniformBufferCount = 16;
 
+    private const string Damaged = "The cooked shader is damaged.";
+
     private static ReadOnlySpan<byte> Magic => "SHDR"u8;
 
-    public static ShaderFile Read(byte[] data)
+    public static bool TryRead(
+        ReadOnlyMemory<byte> data,
+        [NotNullWhen(true)] out ShaderFile? file,
+        [NotNullWhen(false)] out string? error)
     {
-        if (!data.AsSpan().StartsWith(Magic))
+        file = null;
+        if (!data.Span.StartsWith(Magic))
         {
-            throw new InvalidDataException("It isn't a cooked shader.");
+            error = "It isn't a cooked shader.";
+            return false;
         }
 
-        try
+        error = Damaged;
+        var reader = new CookedFileReader(data, Magic.Length);
+        if (!reader.TryReadInt32(out var version))
         {
-            using var reader = new BinaryReader(new MemoryStream(data, writable: false), Encoding.UTF8);
-            reader.BaseStream.Position = Magic.Length;
-            var version = reader.ReadInt32();
-            if (version != Version)
+            return false;
+        }
+
+        if (version != Version)
+        {
+            error = $"It's a cooked shader of version {version}, and this game reads version {Version}. Use Assetyard and the game engine in the same version, and cook it again.";
+            return false;
+        }
+
+        if (!reader.TryReadCount(MaximumStageCount, out var stageCount))
+        {
+            return false;
+        }
+
+        var stages = new Stage[stageCount];
+        for (var i = 0; i < stages.Length; i++)
+        {
+            if (!TryReadStage(ref reader, out var stage))
             {
-                throw new InvalidDataException(
-                    $"It's a cooked shader of version {version}, and this game reads version {Version}. Use Assetyard and the game engine in the same version, and cook it again.");
+                return false;
             }
 
-            var stages = new Stage[ReadCount(reader, MaximumStageCount)];
-            for (var i = 0; i < stages.Length; i++)
-            {
-                stages[i] = ReadStage(reader, data);
-            }
+            stages[i] = stage;
+        }
 
-            return new ShaderFile(stages);
-        }
-        catch (Exception exception) when (exception is EndOfStreamException or FormatException)
-        {
-            throw new InvalidDataException("The cooked shader is damaged.", exception);
-        }
+        file = new ShaderFile(stages);
+        error = null;
+        return true;
     }
 
     public void Write(Stream stream)
@@ -85,50 +102,64 @@ internal sealed record ShaderFile(IReadOnlyList<ShaderFile.Stage> Stages)
         }
     }
 
-    private static Stage ReadStage(BinaryReader reader, byte[] data)
+    private static bool TryReadStage(ref CookedFileReader reader, [NotNullWhen(true)] out Stage? stage)
     {
-        var kind = (ShaderFileStage)reader.ReadInt32();
-        var entryPoint = reader.ReadString();
+        stage = null;
+        if (!reader.TryReadInt32(out var kind) ||
+            !reader.TryReadString(out var entryPoint) ||
+            !reader.TryReadUInt32(out var samplers) ||
+            !reader.TryReadUInt32(out var storageTextures) ||
+            !reader.TryReadUInt32(out var storageBuffers) ||
+            !reader.TryReadUInt32(out var writableStorageTextures) ||
+            !reader.TryReadUInt32(out var writableStorageBuffers) ||
+            !reader.TryReadUInt32(out var uniformBuffers) ||
+            !reader.TryReadUInt32(out var threadsX) ||
+            !reader.TryReadUInt32(out var threadsY) ||
+            !reader.TryReadUInt32(out var threadsZ) ||
+            !reader.TryReadCount(MaximumUniformBufferCount, out var uniformSizeCount))
+        {
+            return false;
+        }
+
         var counts = new ShaderFileCounts
         {
-            Samplers = reader.ReadUInt32(),
-            StorageTextures = reader.ReadUInt32(),
-            StorageBuffers = reader.ReadUInt32(),
-            WritableStorageTextures = reader.ReadUInt32(),
-            WritableStorageBuffers = reader.ReadUInt32(),
-            UniformBuffers = reader.ReadUInt32(),
-            ThreadsX = reader.ReadUInt32(),
-            ThreadsY = reader.ReadUInt32(),
-            ThreadsZ = reader.ReadUInt32()
+            Samplers = samplers,
+            StorageTextures = storageTextures,
+            StorageBuffers = storageBuffers,
+            WritableStorageTextures = writableStorageTextures,
+            WritableStorageBuffers = writableStorageBuffers,
+            UniformBuffers = uniformBuffers,
+            ThreadsX = threadsX,
+            ThreadsY = threadsY,
+            ThreadsZ = threadsZ
         };
-        var uniformSizes = new int[ReadCount(reader, MaximumUniformBufferCount)];
+        var uniformSizes = new int[uniformSizeCount];
         for (var i = 0; i < uniformSizes.Length; i++)
         {
-            uniformSizes[i] = reader.ReadInt32();
+            if (!reader.TryReadInt32(out uniformSizes[i]))
+            {
+                return false;
+            }
         }
 
-        var codes = new Code[ReadCount(reader, MaximumCodeCount)];
+        if (!reader.TryReadCount(MaximumCodeCount, out var codeCount))
+        {
+            return false;
+        }
+
+        var codes = new Code[codeCount];
         for (var i = 0; i < codes.Length; i++)
         {
-            var format = (ShaderFileFormat)reader.ReadInt32();
-            var length = ReadCount(reader, data.Length);
-            var start = (int)reader.BaseStream.Position;
-            if (length > data.Length - start)
+            if (!reader.TryReadInt32(out var format) || !reader.TryReadBytes(out var data))
             {
-                throw new EndOfStreamException();
+                return false;
             }
 
-            codes[i] = new Code(format, data.AsMemory(start, length));
-            reader.BaseStream.Position = start + length;
+            codes[i] = new Code((ShaderFileFormat)format, data);
         }
 
-        return new Stage(kind, entryPoint, counts, uniformSizes, codes);
-    }
-
-    private static int ReadCount(BinaryReader reader, int maximum)
-    {
-        var count = reader.ReadInt32();
-        return count >= 0 && count <= maximum ? count : throw new FormatException();
+        stage = new Stage((ShaderFileStage)kind, entryPoint, counts, uniformSizes, codes);
+        return true;
     }
 
     internal sealed record Stage(

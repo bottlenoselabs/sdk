@@ -16,7 +16,7 @@ internal sealed class UploadJobCheck(GpuDevice device)
 
     public void UploadAsJob()
     {
-        if (!device.TryCreateDataBuffer<byte>(Size, out _buffer, "Upload check"))
+        if (!device.CreateDataBuffer<byte>(Size, "Upload check").TryGetValue(out _buffer))
         {
             Result = "failed: the buffer wasn't created";
             return;
@@ -40,11 +40,11 @@ internal sealed class UploadJobCheck(GpuDevice device)
             return;
         }
 
-        var error = _uploadJob.Error;
+        var uploadResult = _uploadJob.Result;
         _uploadJob = default;
         using (_buffer)
         {
-            Result = error != null ? $"failed: {error}" :
+            Result = uploadResult.IsError ? $"failed: {uploadResult.Error.Message}" :
                 Download(_buffer).AsSpan().SequenceEqual(_data) ? $"uploaded in {_frameCount} frames" :
                 "the buffer on the GPU isn't what was uploaded";
         }
@@ -61,28 +61,32 @@ internal sealed class UploadJobCheck(GpuDevice device)
 
     private byte[] Download(GpuDataBuffer buffer)
     {
-        if (!device.TryCreateDownloadTransferBuffer(Size, out var transferBuffer))
+        if (!device.CreateDownloadTransferBuffer(Size).TryGetValue(out var transferBuffer))
         {
             throw new InvalidOperationException("Creating what the buffer is downloaded with failed.");
         }
 
         using (transferBuffer)
         {
-            var commandBuffer = device.GetCommandBuffer();
+            if (!device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+            {
+                throw new InvalidOperationException("Getting a command buffer failed.");
+            }
+
             using (var copyPass = commandBuffer.BeginCopyPass())
             {
                 copyPass.DownloadFromDataBuffer(buffer, 0, transferBuffer, 0, Size);
                 copyPass.End();
             }
 
-            if (!commandBuffer.TrySubmitWithFence(out var fence))
+            if (!commandBuffer.SubmitWithFence().TryGetValue(out var fence))
             {
                 throw new InvalidOperationException("Submitting the download failed.");
             }
 
             using (fence)
             {
-                if (!fence.TryWait())
+                if (fence.Wait().IsError)
                 {
                     throw new InvalidOperationException("Waiting for the download failed.");
                 }

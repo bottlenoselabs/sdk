@@ -38,7 +38,7 @@ internal sealed unsafe class InputRecorder : IDisposable
         _stopped = stopped;
     }
 
-    public static InputRecorder Create(
+    public static Result<InputRecorder> Create(
         string filePath,
         long randomSeed,
         string description,
@@ -46,11 +46,18 @@ internal sealed unsafe class InputRecorder : IDisposable
         long maximumSize = InputRecordingFormat.MaximumSize,
         TimeSpan? maximumTime = null)
     {
-        var handle = File.OpenHandle(filePath, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
-        return Create(handle, filePath, randomSeed, description, stopped, maximumSize, maximumTime);
+        try
+        {
+            var handle = File.OpenHandle(filePath, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
+            return Create(handle, filePath, randomSeed, description, stopped, maximumSize, maximumTime);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return new Error(ErrorCode.FileUnwritable, e.Message);
+        }
     }
 
-    public static InputRecorder Create(
+    public static Result<InputRecorder> Create(
         SafeFileHandle handle,
         string filePath,
         long randomSeed,
@@ -65,10 +72,10 @@ internal sealed unsafe class InputRecorder : IDisposable
             recorder.WriteHeader(randomSeed, description);
             return recorder;
         }
-        catch
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
         {
             recorder.Dispose();
-            throw;
+            return new Error(ErrorCode.FileUnwritable, e.Message);
         }
     }
 

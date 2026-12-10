@@ -1,7 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Diagnostics.CodeAnalysis;
 using bottlenoselabs.DnaEngine;
 
 namespace Examples.SDL.Gpu.Examples;
@@ -43,23 +42,23 @@ internal sealed class ToneMapping(Game game) : GpuExample(game)
     {
         for (var i = 0; i < ToneMapNames.Length; i++)
         {
-            if (!Device.TryLoadComputeShader($"Shaders/ToneMap{ToneMapNames[i]}", out _toneMapShaders[i]))
+            if (!Device.LoadComputeShader($"Shaders/ToneMap{ToneMapNames[i]}").TryGetValue(out _toneMapShaders[i]))
             {
                 return false;
             }
         }
 
-        if (!Device.TryLoadComputeShader("Shaders/LinearToSRGB", out _linearToSRGBShader) ||
-            !Device.TryLoadComputeShader("Shaders/LinearToST2084", out _linearToST2084Shader) ||
+        if (!Device.LoadComputeShader("Shaders/LinearToSRGB").TryGetValue(out _linearToSRGBShader) ||
+            !Device.LoadComputeShader("Shaders/LinearToST2084").TryGetValue(out _linearToST2084Shader) ||
             !Game.TryLoadHdrTexture("Images/memorial.hdr", out _photo, GpuTextureUsages.ComputeStorageRead))
         {
             return false;
         }
 
-        _ = Window.TrySetSize(_photo.Width, _photo.Height);
+        _ = Window.SetSize(_photo.Width, _photo.Height);
 
-        return TryCreateTexture(GpuTextureFormat.R16G16B16A16_FLOAT, out _toneMapped) &&
-               TryCreateTexture(GpuTextureFormat.R8G8B8A8_UNORM, out _converted);
+        return CreateTexture(GpuTextureFormat.R16G16B16A16_FLOAT).TryGetValue(out _toneMapped) &&
+               CreateTexture(GpuTextureFormat.R8G8B8A8_UNORM).TryGetValue(out _converted);
     }
 
     public override void OnKeyDown(in KeyboardEvent e)
@@ -73,7 +72,7 @@ internal sealed class ToneMapping(Game game) : GpuExample(game)
             var composition = Compositions[_compositionIndex];
             if (swapchain.IsCompositionSupported(composition))
             {
-                _ = swapchain.TrySetParameters(composition, GpuPresentMode.VSync);
+                _ = swapchain.SetParameters(composition, GpuPresentMode.VSync);
             }
         }
         else if (e.Key is KeyboardKey.Up or KeyboardKey.Down)
@@ -85,7 +84,11 @@ internal sealed class ToneMapping(Game game) : GpuExample(game)
 
     public override void OnDraw()
     {
-        var commandBuffer = Device.GetCommandBuffer();
+        if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return;
+        }
+
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
             commandBuffer.Submit();
@@ -127,8 +130,8 @@ internal sealed class ToneMapping(Game game) : GpuExample(game)
 
     public override void OnStop()
     {
-        _ = Window.Swapchain!.TrySetParameters(GpuSwapchainComposition.SDR, GpuPresentMode.VSync);
-        _ = Window.TrySetSize(640, 480);
+        _ = Window.Swapchain!.SetParameters(GpuSwapchainComposition.SDR, GpuPresentMode.VSync);
+        _ = Window.SetSize(640, 480);
         foreach (var shader in _toneMapShaders)
         {
             shader?.Dispose();
@@ -157,7 +160,7 @@ internal sealed class ToneMapping(Game game) : GpuExample(game)
         computePass.End();
     }
 
-    private bool TryCreateTexture(GpuTextureFormat format, [NotNullWhen(true)] out GpuTexture? texture)
+    private Result<GpuTexture> CreateTexture(GpuTextureFormat format)
     {
         using var textureOptions = new GpuTextureOptions
         {
@@ -169,6 +172,6 @@ internal sealed class ToneMapping(Game game) : GpuExample(game)
             LayersCountOrDepth = 1,
             MipmapLevelsCount = 1
         };
-        return Device.TryCreateTexture(textureOptions, out texture);
+        return Device.CreateTexture(textureOptions);
     }
 }

@@ -49,7 +49,7 @@ internal sealed class CopyAndPaste(Game game) : RendererExample(game)
         var position = Renderer.GetPositionFromWindow(e.Position);
         if (_isCopyPressed && CopyButton.Contains(position))
         {
-            _ = Clipboard.TrySetText(CurrentTime);
+            _ = Clipboard.SetText(CurrentTime);
         }
         else if (_isPastePressed && PasteButton.Contains(position))
         {

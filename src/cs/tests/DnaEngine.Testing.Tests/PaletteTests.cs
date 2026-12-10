@@ -16,7 +16,7 @@ public sealed class PaletteTests
             "FF0000FFFFFFFFFF",
             "check failed",
             "check failed",
-            "ArgumentException",
+            "check failed",
             "FF0000FFFFFFFFFF"
         ];
         Assert.Equal(string.Join('\n', expected), game.SendCommand("palette"));

@@ -99,7 +99,7 @@ public sealed unsafe class InputRecordingTests : IDisposable
             recorder.RecordFrame(TimeSpan.FromMilliseconds(17));
         }
 
-        var recording = InputRecordingReader.Read(path);
+        var recording = Read(path);
         Assert.Equal(-5, recording.RandomSeed);
         Assert.Equal(Description, recording.Description);
         Assert.InRange(recording.StartTime, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow);
@@ -159,7 +159,7 @@ public sealed unsafe class InputRecordingTests : IDisposable
             File.ReadAllLines(logPath),
             line => line.EndsWith($" info DnaEngine: Input is recorded to \"{Path.GetFileName(path)}\", for at most 15 minutes.", StringComparison.Ordinal));
 
-        var recording = InputRecordingReader.Read(path);
+        var recording = Read(path);
         Assert.Equal(3, recording.RandomSeed);
         Assert.StartsWith("Application: DnaEngine.Tests ", recording.Description, StringComparison.Ordinal);
         Assert.Equal(InputRecordingEnd.Exited, recording.EndReason);
@@ -222,8 +222,9 @@ public sealed unsafe class InputRecordingTests : IDisposable
         using var options = new ApplicationOptions { IsEnabledLogFile = false, LogDirectory = _directory, ReplayInputPath = path, IsRecordingInput = true };
         using var game = new Game(options);
 
-        var exception = Assert.Throws<InvalidOperationException>(game.Run);
-        Assert.Equal($"The recording of input '{path}' can't be replayed. It isn't a recording of input.", exception.Message);
+        var result = game.Run();
+        Assert.True(result.IsError);
+        Assert.Equal($"The recording of input '{path}' can't be replayed. It isn't a recording of input.", result.Error.Message);
         Assert.False(game.IsReplayingInput);
         Assert.Null(game.InputRecordingPath);
     }
@@ -244,7 +245,7 @@ public sealed unsafe class InputRecordingTests : IDisposable
             Assert.False(recorder.IsRecording);
         }
 
-        var recording = InputRecordingReader.Read(path);
+        var recording = Read(path);
         Assert.Equal(4, recording.FrameCount);
         Assert.Equal(InputRecordingEnd.TimeLimit, recording.EndReason);
         Assert.Equal([InputRecordingEnd.TimeLimit], stops);
@@ -266,7 +267,7 @@ public sealed unsafe class InputRecordingTests : IDisposable
             Assert.False(recorder.IsRecording);
         }
 
-        var recording = InputRecordingReader.Read(path);
+        var recording = Read(path);
         Assert.InRange(recording.FrameCount, 2, 99);
         Assert.Equal(InputRecordingEnd.SizeLimit, recording.EndReason);
         Assert.Equal([InputRecordingEnd.SizeLimit], stops);
@@ -293,17 +294,17 @@ public sealed unsafe class InputRecordingTests : IDisposable
         }
 
         var bytes = File.ReadAllBytes(path);
-        var firstRecord = InputRecordingReader.Read(bytes).FirstRecord;
+        var firstRecord = Read(bytes).FirstRecord;
         var frameCount = 0;
         for (var length = 0; length < bytes.Length; length++)
         {
             if (length < firstRecord)
             {
-                Assert.Throws<InvalidDataException>(() => InputRecordingReader.Read(bytes.AsSpan(0, length)));
+                _ = ReadError(bytes.AsSpan(0, length));
                 continue;
             }
 
-            var recording = InputRecordingReader.Read(bytes.AsSpan(0, length));
+            var recording = Read(bytes.AsSpan(0, length));
             Assert.Null(recording.EndReason);
             Assert.InRange(recording.FrameCount, frameCount, frameCount + 1);
             frameCount = recording.FrameCount;
@@ -323,22 +324,22 @@ public sealed unsafe class InputRecordingTests : IDisposable
         var path = GetPath();
         Create(path).Dispose();
         var bytes = File.ReadAllBytes(path);
-        var exception = Assert.Throws<InvalidDataException>(() => InputRecordingReader.Read("NOTINPUT"u8.ToArray().Concat(bytes[8..]).ToArray()));
-        Assert.Equal("It isn't a recording of input.", exception.Message);
+        var error = ReadError("NOTINPUT"u8.ToArray().Concat(bytes[8..]).ToArray());
+        Assert.Equal("It isn't a recording of input.", error.Message);
 
         var otherVersion = bytes.ToArray();
         otherVersion[8] = 99;
-        exception = Assert.Throws<InvalidDataException>(() => InputRecordingReader.Read(otherVersion));
-        Assert.Equal("It's a recording of version 99, and this version of DNA Engine replays versions 1 to 2.", exception.Message);
+        error = ReadError(otherVersion);
+        Assert.Equal("It's a recording of version 99, and this version of DNA Engine replays versions 1 to 2.", error.Message);
         otherVersion[8] = 0;
-        exception = Assert.Throws<InvalidDataException>(() => InputRecordingReader.Read(otherVersion));
-        Assert.Equal("It's a recording of version 0, and this version of DNA Engine replays versions 1 to 2.", exception.Message);
+        error = ReadError(otherVersion);
+        Assert.Equal("It's a recording of version 0, and this version of DNA Engine replays versions 1 to 2.", error.Message);
 
-        var firstRecord = InputRecordingReader.Read(bytes).FirstRecord;
+        var firstRecord = Read(bytes).FirstRecord;
         var unknown = bytes.ToArray();
         unknown[firstRecord] = 99;
-        exception = Assert.Throws<InvalidDataException>(() => InputRecordingReader.Read(unknown));
-        Assert.Equal($"The recording has something unknown at byte {firstRecord}: 99.", exception.Message);
+        error = ReadError(unknown);
+        Assert.Equal($"The recording has something unknown at byte {firstRecord}: 99.", error.Message);
     }
 
     [Fact]
@@ -388,7 +389,7 @@ public sealed unsafe class InputRecordingTests : IDisposable
                 : $"The committed recording isn't of version {InputRecordingFormat.Version}. Copy {newPath} to src/cs/tests/DnaEngine.Tests/Recordings/{CommittedRecordingName}.");
         }
 
-        var recording = InputRecordingReader.Read(committed);
+        var recording = Read(committed);
         var records = AssertEachKindOfRecord(recording);
         Assert.Equal(
             [
@@ -406,7 +407,7 @@ public sealed unsafe class InputRecordingTests : IDisposable
     [Fact]
     public void ARecordingOfTheVersionBeforeIsReadAsItWasRecorded()
     {
-        var recording = InputRecordingReader.Read(Path.Combine(AppContext.BaseDirectory, "Recordings", Version1RecordingName));
+        var recording = Read(Path.Combine(AppContext.BaseDirectory, "Recordings", Version1RecordingName));
 
         Assert.Equal(1, GetVersion(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Recordings", Version1RecordingName))));
         Assert.Equal(
@@ -432,7 +433,7 @@ public sealed unsafe class InputRecordingTests : IDisposable
             recorder.RecordMousePosition(Vector2.One);
         }
 
-        using var replay = new InputReplay(InputRecordingReader.Read(path));
+        using var replay = new InputReplay(Read(path));
         replay.OnWindowCreated(1);
         var jobNumbers = new List<long> { 99 };
 
@@ -458,8 +459,8 @@ public sealed unsafe class InputRecordingTests : IDisposable
             recorder.RecordJobsFinished(scheduledCount, [jobNumber]);
         }
 
-        var exception = Assert.Throws<InvalidDataException>(() => InputRecordingReader.Read(path));
-        Assert.StartsWith("The recording has jobs that can't have finished at byte ", exception.Message, StringComparison.Ordinal);
+        var error = ReadError(path);
+        Assert.StartsWith("The recording has jobs that can't have finished at byte ", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -477,7 +478,7 @@ public sealed unsafe class InputRecordingTests : IDisposable
             recorder.RecordFrame(TimeSpan.FromMilliseconds(17));
         }
 
-        using var replay = new InputReplay(InputRecordingReader.Read(path));
+        using var replay = new InputReplay(Read(path));
         replay.OnWindowCreated(10);
         replay.OnWindowCreated(11);
         Assert.True(replay.TryBeginFrame(out var deltaTime));
@@ -517,7 +518,7 @@ public sealed unsafe class InputRecordingTests : IDisposable
             recorder.RecordFrame(FrameTime);
             recorder.RecordEvent(KeyDown(1, 'b'));
             recorder.Flush();
-            recording = InputRecordingReader.Read(path);
+            recording = Read(path);
         }
 
         Assert.Null(recording.EndReason);
@@ -556,7 +557,7 @@ public sealed unsafe class InputRecordingTests : IDisposable
             recorder.RecordClipboardText("Copied again");
         }
 
-        using var replay = new InputReplay(InputRecordingReader.Read(path));
+        using var replay = new InputReplay(Read(path));
         Assert.True(replay.TryBeginFrame(out _));
         Assert.True(replay.TryTakeEvent(out _, out _));
         Assert.Equal(new Vector2(1, 1), replay.TakeMousePosition());
@@ -612,7 +613,7 @@ public sealed unsafe class InputRecordingTests : IDisposable
             RecordFrames(recorder, CreateFrameEvents(), MostFrameCount + 1);
         }
 
-        using var replay = new InputReplay(InputRecordingReader.Read(path));
+        using var replay = new InputReplay(Read(path));
         replay.OnWindowCreated(2);
         var jobNumbers = new List<long>();
 
@@ -629,7 +630,37 @@ public sealed unsafe class InputRecordingTests : IDisposable
         TimeSpan? maximumTime = null,
         long randomSeed = 1)
     {
-        return InputRecorder.Create(path, randomSeed, Description, stopped, maximumSize, maximumTime);
+        var result = InputRecorder.Create(path, randomSeed, Description, stopped, maximumSize, maximumTime);
+        Assert.False(result.IsError, result.Error.Message);
+        return result.Value;
+    }
+
+    private static InputRecordingReader Read(string path)
+    {
+        var result = InputRecordingReader.Read(path);
+        Assert.False(result.IsError, result.Error.Message);
+        return result.Value;
+    }
+
+    private static InputRecordingReader Read(ReadOnlySpan<byte> bytes)
+    {
+        var result = InputRecordingReader.Read(bytes);
+        Assert.False(result.IsError, result.Error.Message);
+        return result.Value;
+    }
+
+    private static Error ReadError(string path)
+    {
+        var result = InputRecordingReader.Read(path);
+        Assert.True(result.IsError);
+        return result.Error;
+    }
+
+    private static Error ReadError(ReadOnlySpan<byte> bytes)
+    {
+        var result = InputRecordingReader.Read(bytes);
+        Assert.True(result.IsError);
+        return result.Error;
     }
 
     private static List<InputRecord> ReadAll(InputRecordingReader recording)

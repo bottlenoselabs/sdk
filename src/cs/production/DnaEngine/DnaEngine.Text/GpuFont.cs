@@ -1,7 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Diagnostics.CodeAnalysis;
 using bottlenoselabs.Bindings.Runtime;
 using JetBrains.Annotations;
 using Microsoft.Extensions.Logging;
@@ -37,36 +36,36 @@ public sealed partial class GpuFont : Disposable
 
     internal GpuFontResources Resources { get; private set; }
 
-    internal static bool TryLoad(
-        GpuDevice device,
-        string path,
-        [NotNullWhen(true)] out GpuFont? font)
+    internal static Result<GpuFont> Load(GpuDevice device, string path)
     {
         var application = Application.Current;
-        GpuFontResources? resources = null;
-        try
+        var resourcesResult = GpuFontResources.Load(device, application.Assets, path);
+        if (!resourcesResult.TryGetValue(out var resources))
         {
-            if (!GpuFontResources.TryLoad(device, application.Assets, application.Logger, path, out resources))
-            {
-                font = null;
-                return false;
-            }
+            return resourcesResult.Error;
+        }
 
-            font = new GpuFont(device, application.Assets, application.Logger, path, resources);
-            resources = null;
-            return true;
-        }
-        finally
-        {
-            resources?.Dispose();
-        }
+        return new GpuFont(device, application.Assets, application.Logger, path, resources);
     }
 
-    public GpuText CreateText(ReadOnlySpan<char> value = default)
+    public Result<GpuText> CreateText(ReadOnlySpan<char> value = default)
     {
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        if (IsDisposed)
+        {
+            if (Checks.IsEnabled)
+            {
+                Checks.Fail("GpuFont.CreateText creates a text with a font that isn't disposed, and this one is.");
+            }
 
-        var text = new GpuText(this, value);
+            return new Error(ErrorCode.Disposed, $"The font {AssetPath} is disposed.");
+        }
+
+        var textResult = GpuText.Create(this, value);
+        if (!textResult.TryGetValue(out var text))
+        {
+            return textResult.Error;
+        }
+
         _texts.Add(text);
         return text;
     }
@@ -107,38 +106,33 @@ public sealed partial class GpuFont : Disposable
             return;
         }
 
-        GpuFontResources? resources = null;
-        try
+        var resourcesResult = GpuFontResources.Load(Device, _assets, AssetPath);
+        if (!resourcesResult.TryGetValue(out var resources))
         {
-            if (!GpuFontResources.TryLoad(Device, _assets, _logger, AssetPath, out resources))
-            {
-                LogReloadFailed(_logger, AssetPath);
-                return;
-            }
-
-            foreach (var text in _texts)
-            {
-                text.SetFont(resources);
-            }
-
-            var previous = Resources;
-            Resources = resources;
-            resources = null;
-            previous.Dispose();
-            _missingGlyphs.Clear();
-            LogReloaded(_logger, AssetPath);
+            LogReloadFailed(_logger, AssetPath, resourcesResult.Error.Message);
+            return;
         }
-        finally
+
+        foreach (var text in _texts)
         {
-            resources?.Dispose();
+            text.SetFont(resources);
         }
+
+        var previous = Resources;
+        Resources = resources;
+        previous.Dispose();
+        _missingGlyphs.Clear();
+        LogReloaded(_logger, AssetPath);
     }
 
     [LoggerMessage(LogEventId.FontReloaded, LogLevel.Information, "Hot reload: reloaded the font {Path}")]
     private static partial void LogReloaded(ILogger logger, string path);
 
-    [LoggerMessage(LogEventId.FontReloadFailed, LogLevel.Error, "Hot reload: reloading the font {Path} failed; the previous one stays in use")]
-    private static partial void LogReloadFailed(ILogger logger, string path);
+    [LoggerMessage(LogEventId.FontReloadFailed, LogLevel.Error, "Hot reload: reloading the font {Path} failed; the previous one stays in use: {Reason}")]
+    private static partial void LogReloadFailed(
+        ILogger logger,
+        string path,
+        string reason);
 
     [LoggerMessage(
         LogEventId.GlyphNotCooked,

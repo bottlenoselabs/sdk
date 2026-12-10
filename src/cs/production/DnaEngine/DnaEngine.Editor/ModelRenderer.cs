@@ -23,33 +23,38 @@ internal sealed unsafe class ModelRenderer : IDisposable
 
     public GpuTexture? Texture => _texture;
 
-    public static bool TryCreate(GpuDevice device, [NotNullWhen(true)] out ModelRenderer? renderer)
+    public static Result<ModelRenderer> Create(GpuDevice device)
     {
-        renderer = new ModelRenderer(device);
-        if (renderer.TryCreatePipelines())
+        var renderer = new ModelRenderer(device);
+        var result = renderer.CreatePipelines();
+        if (result.IsError)
         {
-            return true;
+            renderer.Dispose();
+            return result.Error;
         }
 
-        renderer.Dispose();
-        renderer = null;
-        return false;
+        return renderer;
     }
 
-    public bool TryResize(int width, int height)
+    public Result Resize(int width, int height)
     {
         if (Texture != null && _depthTexture != null && Texture.Width == width && Texture.Height == height)
         {
-            return true;
+            return Result.Success;
         }
 
         _texture?.Dispose();
         _depthTexture?.Dispose();
         _texture = null;
         _depthTexture = null;
-        return TryCreateTexture(ColorFormat, GpuTextureUsages.ColorRenderTarget | GpuTextureUsages.Sampler, width, height, out _texture) &&
-               TryCreateTexture(
-                   _device.SupportedDepthStencilTargetFormat, GpuTextureUsages.DepthStencilRenderTarget, width, height, out _depthTexture);
+        var textureResult = CreateTexture(ColorFormat, GpuTextureUsages.ColorRenderTarget | GpuTextureUsages.Sampler, width, height);
+        if (!textureResult.TryGetValue(out _texture))
+        {
+            return textureResult.Error;
+        }
+
+        var depthTextureResult = CreateTexture(_device.SupportedDepthStencilTargetFormat, GpuTextureUsages.DepthStencilRenderTarget, width, height);
+        return depthTextureResult.TryGetValue(out _depthTexture) ? Result.Success : depthTextureResult.Error;
     }
 
     public void Draw(
@@ -58,7 +63,7 @@ internal sealed unsafe class ModelRenderer : IDisposable
         GpuModelPose pose,
         OrbitCamera camera)
     {
-        if (Texture == null || _depthTexture == null || !pose.TryUpload(commandBuffer))
+        if (Texture == null || _depthTexture == null || pose.Upload(commandBuffer).IsError)
         {
             return;
         }
@@ -154,12 +159,11 @@ internal sealed unsafe class ModelRenderer : IDisposable
         renderPass.DrawModelPart(part);
     }
 
-    private bool TryCreateTexture(
+    private Result<GpuTexture> CreateTexture(
         GpuTextureFormat format,
         GpuTextureUsages usages,
         int width,
-        int height,
-        [NotNullWhen(true)] out GpuTexture? texture)
+        int height)
     {
         using var options = new GpuTextureOptions
         {
@@ -172,33 +176,45 @@ internal sealed unsafe class ModelRenderer : IDisposable
             LayersCountOrDepth = 1,
             MipmapLevelsCount = 1
         };
-        return _device.TryCreateTexture(options, out texture);
+        return _device.CreateTexture(options);
     }
 
-    private bool TryCreatePipelines()
+    private Result CreatePipelines()
     {
-        using var vertexShader = LoadShader(GpuGraphicsShaderStage.Vertex);
-        using var fragmentShader = LoadShader(GpuGraphicsShaderStage.Fragment);
-        if (vertexShader == null || fragmentShader == null)
+        var vertexShaderResult = LoadShader(GpuGraphicsShaderStage.Vertex);
+        if (!vertexShaderResult.TryGetValue(out var vertexShader))
         {
-            return false;
+            return vertexShaderResult.Error;
         }
 
-        foreach (var isBlended in (bool[])[false, true])
+        using (vertexShader)
         {
-            foreach (var isDoubleSided in (bool[])[false, true])
+            var fragmentShaderResult = LoadShader(GpuGraphicsShaderStage.Fragment);
+            if (!fragmentShaderResult.TryGetValue(out var fragmentShader))
             {
-                if (!TryCreatePipeline(vertexShader, fragmentShader, isBlended, isDoubleSided))
+                return fragmentShaderResult.Error;
+            }
+
+            using (fragmentShader)
+            {
+                foreach (var isBlended in (bool[])[false, true])
                 {
-                    return false;
+                    foreach (var isDoubleSided in (bool[])[false, true])
+                    {
+                        var result = CreatePipeline(vertexShader, fragmentShader, isBlended, isDoubleSided);
+                        if (result.IsError)
+                        {
+                            return result;
+                        }
+                    }
                 }
             }
         }
 
-        return true;
+        return Result.Success;
     }
 
-    private bool TryCreatePipeline(
+    private Result CreatePipeline(
         GpuGraphicsShader vertexShader,
         GpuGraphicsShader fragmentShader,
         bool isBlended,
@@ -232,20 +248,21 @@ internal sealed unsafe class ModelRenderer : IDisposable
             blendState.AlphaBlendOp = SDL_GPUBlendOp.SDL_GPU_BLENDOP_ADD;
         }
 
-        if (!_device.TryCreateGraphicsPipeline(options, out var pipeline))
+        var pipelineResult = _device.CreateGraphicsPipeline(options);
+        if (!pipelineResult.TryGetValue(out var pipeline))
         {
-            return false;
+            return pipelineResult.Error;
         }
 
         _pipelines.Add((isBlended, isDoubleSided), pipeline);
-        return true;
+        return Result.Success;
     }
 
-    private GpuGraphicsShader? LoadShader(GpuGraphicsShaderStage stage)
+    private Result<GpuGraphicsShader> LoadShader(GpuGraphicsShaderStage stage)
     {
         using var stream = typeof(ModelRenderer).Assembly.GetManifestResourceStream("Model.shader")!;
         var cookedShader = new byte[stream.Length];
         stream.ReadExactly(cookedShader);
-        return _device.TryCreateGraphicsShader("Model", cookedShader, stage, out var shader) ? shader : null;
+        return _device.CreateGraphicsShader("Model", cookedShader, stage);
     }
 }

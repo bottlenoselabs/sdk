@@ -8,7 +8,7 @@ namespace bottlenoselabs.DnaEngine;
 [PublicAPI]
 public static class CommandParser
 {
-    public static T Parse<T>(
+    public static Result<T> Parse<T>(
         string text,
         string name,
         string type)
@@ -16,13 +16,13 @@ public static class CommandParser
     {
         if (!T.TryParse(text, CultureInfo.InvariantCulture, out var value))
         {
-            throw new ArgumentException($"{name} can't be '{text}': it's of type {type}.");
+            return new Error(ErrorCode.NotParsed, $"{name} can't be '{text}': it's of type {type}.");
         }
 
         return value;
     }
 
-    public static T ParseNumber<T>(
+    public static Result<T> ParseNumber<T>(
         string text,
         string name,
         string type,
@@ -32,14 +32,14 @@ public static class CommandParser
     {
         if (!T.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
         {
-            throw new ArgumentException($"{name} can't be '{text}': it's of type {type}.");
+            return new Error(ErrorCode.NotParsed, $"{name} can't be '{text}': it's of type {type}.");
         }
 
-        CheckRange(double.CreateSaturating(value), name, minimum, maximum);
-        return value;
+        var rangeResult = CheckRange(double.CreateSaturating(value), name, minimum, maximum);
+        return rangeResult.IsError ? rangeResult.Error : value;
     }
 
-    public static void CheckRange(
+    public static Result CheckRange(
         double value,
         string name,
         double minimum,
@@ -49,7 +49,7 @@ public static class CommandParser
         var hasMaximum = !double.IsNaN(maximum);
         if ((!hasMinimum || value >= minimum) && (!hasMaximum || value <= maximum))
         {
-            return;
+            return Result.Success;
         }
 
         var range = (hasMinimum, hasMaximum) switch
@@ -58,10 +58,10 @@ public static class CommandParser
             (true, false) => string.Create(CultureInfo.InvariantCulture, $"at least {minimum}"),
             _ => string.Create(CultureInfo.InvariantCulture, $"at most {maximum}")
         };
-        throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"{name} can't be {value}: it's {range}."));
+        return new Error(ErrorCode.OutOfRange, string.Create(CultureInfo.InvariantCulture, $"{name} can't be {value}: it's {range}."));
     }
 
-    public static bool ParseBoolean(string text, string name)
+    public static Result<bool> ParseBoolean(string text, string name)
     {
         if (IsAny(text, "true", "on", "yes", "1"))
         {
@@ -73,10 +73,10 @@ public static class CommandParser
             return false;
         }
 
-        throw new ArgumentException($"{name} can't be '{text}': it's true or false.");
+        return new Error(ErrorCode.NotParsed, $"{name} can't be '{text}': it's true or false.");
     }
 
-    public static TEnum ParseEnum<TEnum>(string text, string name)
+    public static Result<TEnum> ParseEnum<TEnum>(string text, string name)
         where TEnum : struct, Enum
     {
         var trimmed = text.AsSpan().Trim();
@@ -86,7 +86,7 @@ public static class CommandParser
             return value;
         }
 
-        throw new ArgumentException($"{name} can't be '{text}': it's one of {string.Join(", ", Enum.GetNames<TEnum>())}.");
+        return new Error(ErrorCode.NotParsed, $"{name} can't be '{text}': it's one of {string.Join(", ", Enum.GetNames<TEnum>())}.");
     }
 
     public static string Format(string? value)

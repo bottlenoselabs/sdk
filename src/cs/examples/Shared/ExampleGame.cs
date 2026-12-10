@@ -243,7 +243,7 @@ internal abstract partial class ExampleGame<TGame>(
     protected override void OnExit()
     {
         StopExample();
-        Window.Dispose();
+        Window?.Dispose();
     }
 
     private void ChangeExample(int step)
@@ -265,8 +265,8 @@ internal abstract partial class ExampleGame<TGame>(
         if (size != _exampleWindowSize)
         {
             _exampleWindowSize = size;
-            _ = Window.TrySetSize(size.Width, size.Height);
-            _ = Window.TryCenter();
+            _ = Window.SetSize(size.Width, size.Height);
+            _ = Window.Center();
         }
     }
 

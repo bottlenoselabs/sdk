@@ -24,8 +24,11 @@ using bottlenoselabs.DnaEngine.Text;
 using bottlenoselabs.DnaEngine.UI;
 
 // Once, with the depth texture's format if the render pass has one
-device.TryLoadFont("Fonts/Title.font", out var font);
-GameUI.TryCreate(device, window, font, out var ui, device.SupportedDepthStencilTargetFormat);
+if (!device.LoadFont("Fonts/Title.font").TryGetValue(out var font) ||
+    !GameUI.Create(device, window, font, device.SupportedDepthStencilTargetFormat).TryGetValue(out var ui))
+{
+    return;
+}
 
 // For every event, in Application.OnEvent
 ui.HandleEvent(e);
@@ -42,7 +45,7 @@ if (ui.Button("Quit"))
 }
 
 ui.EndPanel();
-ui.TryUpload(commandBuffer);                              // Before the render pass
+_ = ui.Upload(commandBuffer);                             // Before the render pass
 // In the render pass, after the world
 ui.Draw(renderPass);
 ```

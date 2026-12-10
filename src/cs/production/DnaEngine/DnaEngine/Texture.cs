@@ -108,13 +108,13 @@ public sealed unsafe class Texture : NativeHandleTyped<SDL_Texture>
         }
     }
 
-    public TextureLock Lock(Rectangle? area = null)
+    public Result<TextureLock> Lock(Rectangle? area = null)
     {
         var rectangle = area.GetValueOrDefault();
         SDL_Surface* surface;
         if (!SDL_LockTextureToSurface(HandleTyped, area == null ? null : (SDL_Rect*)&rectangle, &surface))
         {
-            Error.NativeFunctionFailed(nameof(SDL_LockTextureToSurface), isExceptionThrown: true);
+            return Error.NativeFunctionFailed(nameof(SDL_LockTextureToSurface));
         }
 
         return new TextureLock(this, new Surface(surface, isOwned: false));

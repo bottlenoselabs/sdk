@@ -12,12 +12,17 @@ public partial class Application
 
     internal static Dictionary<int, Window> WindowsById = new();
 
-    internal static void Initialize(Application application)
+    internal static Result Initialize(Application application)
     {
         var app = Interlocked.CompareExchange(ref _current, application, null);
         if (app != null)
         {
-            throw new InvalidOperationException("Only one SDL application can be instantiated.");
+            if (Checks.IsEnabled)
+            {
+                Checks.Fail("Application.Run runs one application at a time, and another one is running.");
+            }
+
+            return new Error(ErrorCode.NotSupported, "Another application is running.");
         }
 
         _current = application;
@@ -26,6 +31,7 @@ public partial class Application
 
         application.Platform = GetNativePlatform();
         NativeLog.Initialize(application._loggerFactory, application._sdlLogLevel);
+        return Result.Success;
     }
 
     private static Platform GetNativePlatform()
@@ -33,7 +39,8 @@ public partial class Application
         var platformCString = SDL_GetPlatform();
         if (platformCString.IsNull)
         {
-            throw new NativeFunctionFailedException(nameof(SDL_GetPlatform), "Platform is a null C string.");
+            _ = Error.NativeFunctionFailed(nameof(SDL_GetPlatform));
+            return Platform.Unknown;
         }
 
         var platformString = CString.ToString(platformCString);
@@ -67,7 +74,6 @@ public partial class Application
             return Platform.Android;
         }
 
-        throw new NotImplementedException(
-            $"The SDL platform '{platformString}' is not yet implemented for C#! Please submit a ticket on GitHub: https://github.com/bottlenoselabs/SDL3-cs.");
+        return Platform.Unknown;
     }
 }

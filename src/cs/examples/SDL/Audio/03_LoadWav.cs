@@ -12,8 +12,8 @@ internal sealed class LoadWav(Game game) : RendererExample(game)
 
     public override bool TryStart()
     {
-        if (!Game.FileSystem.TryLoadAudio("Sounds/sample.wav", out _sound) ||
-            !Game.TryOpenAudioStream(_sound.Spec, out _stream))
+        if (!Game.FileSystem.LoadAudio("Sounds/sample.wav").TryGetValue(out _sound) ||
+            !Game.OpenAudioStream(_sound.Spec).TryGetValue(out _stream))
         {
             return false;
         }

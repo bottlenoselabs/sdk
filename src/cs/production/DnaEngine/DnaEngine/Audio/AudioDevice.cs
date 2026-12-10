@@ -37,22 +37,35 @@ public sealed unsafe class AudioDevice : Disposable
         _id = id;
     }
 
-    public AudioStream CreateStream(AudioSpec spec, AudioStreamCallback? callback = null)
+    public Result<AudioStream> CreateStream(AudioSpec spec, AudioStreamCallback? callback = null)
     {
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        if (IsDisposed)
+        {
+            if (Checks.IsEnabled)
+            {
+                Checks.Fail("AudioDevice.CreateStream creates a stream on a device that isn't disposed, and this one is.");
+            }
+
+            return new Error(ErrorCode.Disposed, "The audio device is disposed.");
+        }
 
         var specNative = spec.ToNative();
         var handle = SDL_CreateAudioStream(&specNative, null);
         if (handle == null)
         {
-            Error.NativeFunctionFailed(nameof(SDL_CreateAudioStream), isExceptionThrown: true);
+            return Error.NativeFunctionFailed(nameof(SDL_CreateAudioStream));
         }
 
-        var stream = new AudioStream(handle, spec, callback);
+        var streamResult = AudioStream.Create(handle, spec, callback);
+        if (!streamResult.TryGetValue(out var stream))
+        {
+            return streamResult.Error;
+        }
+
         if (!SDL_BindAudioStream(_id, handle))
         {
             stream.Dispose();
-            Error.NativeFunctionFailed(nameof(SDL_BindAudioStream), isExceptionThrown: true);
+            return Error.NativeFunctionFailed(nameof(SDL_BindAudioStream));
         }
 
         return stream;

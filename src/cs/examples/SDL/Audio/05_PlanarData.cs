@@ -20,7 +20,7 @@ internal sealed class PlanarData(Game game) : RendererExample(game)
         var spec = new AudioSpec(AudioFormat.Unsigned8, 2, 4000);
         if (!TryLoadSamples("Sounds/left.raw", out _left) ||
             !TryLoadSamples("Sounds/right.raw", out _right) ||
-            !Game.TryOpenAudioStream(spec, out _stream))
+            !Game.OpenAudioStream(spec).TryGetValue(out _stream))
         {
             return false;
         }
@@ -84,7 +84,7 @@ internal sealed class PlanarData(Game game) : RendererExample(game)
     private bool TryLoadSamples(string path, out ReadOnlyMemory<byte> samples)
     {
         samples = default;
-        if (!Game.FileSystem.TryLoadFile(path, out var file))
+        if (!Game.FileSystem.LoadFile(path).TryGetValue(out var file))
         {
             return false;
         }

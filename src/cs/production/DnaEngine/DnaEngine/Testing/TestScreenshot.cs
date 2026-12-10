@@ -22,7 +22,7 @@ internal static unsafe class TestScreenshot
             var frame = Read(window.Renderer.HandleTyped, null);
             if (frame == null)
             {
-                throw new InvalidOperationException($"The renderer's frame can't be read: {Error.GetMessage()}");
+                throw new InvalidOperationException($"The renderer's frame can't be read: {Error.GetNativeMessage()}");
             }
 
             try
@@ -86,7 +86,7 @@ internal static unsafe class TestScreenshot
         var buffer = SDL_CreateGPUTransferBuffer(device, &info);
         if (buffer == null)
         {
-            throw new InvalidOperationException($"There's no buffer for the screenshot: {Error.GetMessage()}");
+            throw new InvalidOperationException($"There's no buffer for the screenshot: {Error.GetNativeMessage()}");
         }
 
         try
@@ -94,7 +94,7 @@ internal static unsafe class TestScreenshot
             var commandBuffer = SDL_AcquireGPUCommandBuffer(device);
             if (commandBuffer == null)
             {
-                throw new InvalidOperationException($"There's no command buffer for the screenshot: {Error.GetMessage()}");
+                throw new InvalidOperationException($"There's no command buffer for the screenshot: {Error.GetNativeMessage()}");
             }
 
             var source = default(SDL_GPUTextureRegion);
@@ -110,13 +110,13 @@ internal static unsafe class TestScreenshot
 
             if (!SDL_SubmitGPUCommandBuffer(commandBuffer) || !SDL_WaitForGPUIdle(device))
             {
-                throw new InvalidOperationException($"The GPU didn't copy the screenshot: {Error.GetMessage()}");
+                throw new InvalidOperationException($"The GPU didn't copy the screenshot: {Error.GetNativeMessage()}");
             }
 
             var pixels = SDL_MapGPUTransferBuffer(device, buffer, false);
             if (pixels == null)
             {
-                throw new InvalidOperationException($"The screenshot can't be read: {Error.GetMessage()}");
+                throw new InvalidOperationException($"The screenshot can't be read: {Error.GetNativeMessage()}");
             }
 
             try
@@ -164,7 +164,7 @@ internal static unsafe class TestScreenshot
                     destination,
                     width * BytesPerPixel))
             {
-                throw new InvalidOperationException($"The screenshot's format can't be converted: {Error.GetMessage()}");
+                throw new InvalidOperationException($"The screenshot's format can't be converted: {Error.GetNativeMessage()}");
             }
         }
 

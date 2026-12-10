@@ -19,3 +19,4 @@ BLDNA0011 | bottlenoselabs.DnaEngine | Error | CommandGenerator: invalid command
 BLDNA0012 | bottlenoselabs.DnaEngine | Error | CommandGenerator: two commands with the same name in one type
 BLDNA0013 | bottlenoselabs.DnaEngine | Error | CommandGenerator: a member with both [DeveloperCommand] and [GameCommand]
 BLDNA0014 | bottlenoselabs.DnaEngine | Error | JobGenerator: a job type, and any type it's nested in, must be partial
+BLDNA0015 | bottlenoselabs.DnaEngine | Warning | ResultAnalyzer: a returned Result, Result<T> or CommandResult that isn't read

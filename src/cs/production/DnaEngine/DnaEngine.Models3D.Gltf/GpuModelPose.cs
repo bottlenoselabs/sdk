@@ -61,12 +61,16 @@ public sealed class GpuModelPose : Disposable
         return _pose.TrySetMorphTarget(name, weight);
     }
 
-    public bool TryUpload(GpuCommandBuffer commandBuffer)
+    public Result Upload(GpuCommandBuffer commandBuffer)
     {
-        if (Checks.IsEnabled && IsDisposed)
+        if (IsDisposed)
         {
-            Checks.Fail("GpuModelPose.TryUpload is for a pose that isn't disposed, and this one was disposed.");
-            return false;
+            if (Checks.IsEnabled)
+            {
+                Checks.Fail("GpuModelPose.Upload is for a pose that isn't disposed, and this one was disposed.");
+            }
+
+            return new Error(ErrorCode.Disposed, "The model pose is disposed.");
         }
 
         Update();
@@ -76,20 +80,30 @@ public sealed class GpuModelPose : Disposable
         if (_jointBuffer == null || _morphBuffer == null || _transferBuffer == null)
         {
             DisposeBuffers();
-            if (!Model.Device.TryCreateDataBuffer<GpuModelJoint>(
-                    _source.Joints.Length, out _jointBuffer, Path.GetFileName(Model.AssetPath), GpuDataBufferUsages.GraphicsStorageRead) ||
-                !Model.Device.TryCreateDataBuffer<GpuModelMorphOffset>(
-                    _source.MorphOffsetCount, out _morphBuffer, Path.GetFileName(Model.AssetPath), GpuDataBufferUsages.GraphicsStorageRead) ||
-                !Model.Device.TryCreateUploadTransferBuffer(checked(jointSize + morphSize), out _transferBuffer))
+            var name = Path.GetFileName(Model.AssetPath);
+            var jointBufferResult = Model.Device.CreateDataBuffer<GpuModelJoint>(_source.Joints.Length, name, GpuDataBufferUsages.GraphicsStorageRead);
+            if (!jointBufferResult.TryGetValue(out _jointBuffer))
             {
-                return false;
+                return jointBufferResult.Error;
+            }
+
+            var morphBufferResult = Model.Device.CreateDataBuffer<GpuModelMorphOffset>(_source.MorphOffsetCount, name, GpuDataBufferUsages.GraphicsStorageRead);
+            if (!morphBufferResult.TryGetValue(out _morphBuffer))
+            {
+                return morphBufferResult.Error;
+            }
+
+            var transferBufferResult = Model.Device.CreateUploadTransferBuffer(checked(jointSize + morphSize));
+            if (!transferBufferResult.TryGetValue(out _transferBuffer))
+            {
+                return transferBufferResult.Error;
             }
         }
 
         var destination = _transferBuffer.MapAsSpan(true);
         if (destination.IsEmpty)
         {
-            return false;
+            return new Error(ErrorCode.NativeFunctionFailed, "The pose's transfer buffer can't be mapped.");
         }
 
         _pose.GetJoints(MemoryMarshal.Cast<byte, GpuModelJoint>(destination[..jointSize]));
@@ -103,7 +117,7 @@ public sealed class GpuModelPose : Disposable
         }
 
         _uploadedSource = _source;
-        return true;
+        return Result.Success;
     }
 
     internal bool TryGetJointBuffer(string function, [NotNullWhen(true)] out GpuDataBuffer? buffer)

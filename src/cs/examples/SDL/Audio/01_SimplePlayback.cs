@@ -16,7 +16,7 @@ internal sealed class SimplePlayback(Game game) : RendererExample(game)
 
     public override bool TryStart()
     {
-        if (!Game.TryOpenAudioStream(new AudioSpec(AudioFormat.Float32, 1, Frequency), out _stream))
+        if (!Game.OpenAudioStream(new AudioSpec(AudioFormat.Float32, 1, Frequency)).TryGetValue(out _stream))
         {
             return false;
         }

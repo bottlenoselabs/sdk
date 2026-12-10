@@ -17,8 +17,8 @@ internal sealed class BasicStencil(Game game) : GpuExample(game)
 
     public override bool TryStart()
     {
-        if (!Device.TryLoadGraphicsShader("Shaders/PositionColor", GpuGraphicsShaderStage.Vertex, out _vertexShader) ||
-            !Device.TryLoadGraphicsShader("Shaders/PositionColor", GpuGraphicsShaderStage.Fragment, out _fragmentShader))
+        if (!Device.LoadGraphicsShader("Shaders/PositionColor", GpuGraphicsShaderStage.Vertex).TryGetValue(out _vertexShader) ||
+            !Device.LoadGraphicsShader("Shaders/PositionColor", GpuGraphicsShaderStage.Fragment).TryGetValue(out _fragmentShader))
         {
             return false;
         }
@@ -34,7 +34,7 @@ internal sealed class BasicStencil(Game game) : GpuExample(game)
             LayersCountOrDepth = 1,
             MipmapLevelsCount = 1
         };
-        if (!Device.TryCreateTexture(textureOptions, out _depthStencilTexture))
+        if (!Device.CreateTexture(textureOptions).TryGetValue(out _depthStencilTexture))
         {
             return false;
         }
@@ -56,7 +56,7 @@ internal sealed class BasicStencil(Game game) : GpuExample(game)
         depthStencilState.WriteMask = 0xFF;
         SetStencilOperations(depthStencilState.FrontStencilState, GpuCompareOp.Never, GpuStencilOp.Replace);
         SetStencilOperations(depthStencilState.BackStencilState, GpuCompareOp.Never, GpuStencilOp.Replace);
-        if (!Device.TryCreateGraphicsPipeline(pipelineOptions, out _maskPipeline))
+        if (!Device.CreateGraphicsPipeline(pipelineOptions).TryGetValue(out _maskPipeline))
         {
             return false;
         }
@@ -65,7 +65,7 @@ internal sealed class BasicStencil(Game game) : GpuExample(game)
         depthStencilState.WriteMask = 0;
         SetStencilOperations(depthStencilState.FrontStencilState, GpuCompareOp.Equal, GpuStencilOp.Keep);
         SetStencilOperations(depthStencilState.BackStencilState, GpuCompareOp.Never, GpuStencilOp.Keep);
-        if (!Device.TryCreateGraphicsPipeline(pipelineOptions, out _maskedPipeline))
+        if (!Device.CreateGraphicsPipeline(pipelineOptions).TryGetValue(out _maskedPipeline))
         {
             return false;
         }
@@ -90,7 +90,11 @@ internal sealed class BasicStencil(Game game) : GpuExample(game)
             return;
         }
 
-        var commandBuffer = Device.GetCommandBuffer();
+        if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return;
+        }
+
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
             commandBuffer.Submit();

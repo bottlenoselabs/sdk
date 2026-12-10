@@ -189,7 +189,10 @@ internal sealed unsafe class ImGuiWindows : IDisposable
             IsAlwaysOnTop = (viewport->Flags & ImGuiViewportFlags.ImGuiViewportFlags_TopMost) != 0,
             IsEnabledHighPixelDensity = ((ulong)SDL_GetWindowFlags(_mainWindow.HandleTyped) & SDL_WINDOW_HIGH_PIXEL_DENSITY) != 0
         };
-        var window = Application.Current.CreateWindow(options);
+        if (!Application.Current.CreateWindow(options).TryGetValue(out var window))
+        {
+            return;
+        }
         _outsideWindows.Add(SDL_GetWindowID(window.HandleTyped).Data, window);
         viewport->PlatformHandle = window.HandleTyped;
 
@@ -198,8 +201,8 @@ internal sealed unsafe class ImGuiWindows : IDisposable
             _ = SDL_SetWindowParent(window.HandleTyped, _mainWindow.HandleTyped);
         }
 
-        _ = window.TrySetPosition((int)viewport->Pos.X, (int)viewport->Pos.Y);
-        _ = _device.TryClaimWindow(window);
+        _ = window.SetPosition((int)viewport->Pos.X, (int)viewport->Pos.Y);
+        _ = _device.ClaimWindow(window);
     }
 
     private void Close(Window window)
@@ -227,13 +230,7 @@ internal sealed unsafe class ImGuiWindows : IDisposable
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void CreateWindow(ImGuiViewport* viewport)
     {
-        try
-        {
-            Current.Open(viewport);
-        }
-        catch (NativeFunctionFailedException)
-        {
-        }
+        Current.Open(viewport);
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]

@@ -14,12 +14,12 @@ They need a game that draws with the engine's GPU API, not with a window's `Rend
 ```csharp
 using bottlenoselabs.DnaEngine.Editor;
 
-GameEditor.TryCreate(device, window, out var editor);  // Once, after the device claims the window
+_ = GameEditor.Create(device, window).TryGetValue(out var editor);  // Once, after the device claims the window
 
-editor?.HandleEvent(e);                                // In OnEvent
+editor?.HandleEvent(e);                                             // In OnEvent
 
-editor?.BeginFrame(deltaTime);                         // Each frame. Your own tools can come after it
-editor?.Draw(commandBuffer, swapchainTexture);         // After the game's render pass; null if there's no swapchain texture
+editor?.BeginFrame(deltaTime);                                      // Each frame. Your own tools can come after it
+editor?.Draw(commandBuffer, swapchainTexture);                      // After the game's render pass; null if there's no swapchain texture
 ```
 
 In Debug, it runs `assetyard watch` for the game's project, so you don't have to: [install Assetyard](../src/cs/production/Assetyard/Assetyard.Tool/README.md) in the repository or on your computer. `src/cs/games/Diorama` in this repository uses the editor; F1 shows and hides it.
@@ -33,7 +33,7 @@ using bottlenoselabs.ImGui;
 using bottlenoselabs.DnaEngine.ImGui;
 
 // Once, after the device claims the window. The path is optional: where to save the positions of the tools' windows
-ImGuiOverlay.TryCreate(device, window, out var overlay, settingsPath);
+_ = ImGuiOverlay.Create(device, window, settingsPath).TryGetValue(out var overlay);
 
 overlay?.HandleEvent(e);                        // In OnEvent
 
@@ -58,7 +58,7 @@ Windows can be dragged out of the game's on Windows, macOS and X11. Wayland does
 
 ## Release builds
 
-Release builds don't have ImGui's native library, so players don't download it. `TryCreate` returns `false` there and logs a warning, and the game goes on without its tools. C# that a game doesn't use isn't part of it either: NativeAOT leaves it out.
+Release builds don't have ImGui's native library, so players don't download it. `Create` gives an error there, with `ErrorCode.NativeLibraryMissing`, and logs a warning, and the game goes on without its tools. C# that a game doesn't use isn't part of it either: NativeAOT leaves it out.
 
 To have the tools in Release too, set `IsEnabledImGui`:
 

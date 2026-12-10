@@ -66,17 +66,17 @@ internal sealed partial class GpuUploads : IDisposable
         return _uploadedSequence >= sequence;
     }
 
-    public string? GetError(long first, long last)
+    public Result GetResult(long first, long last)
     {
         foreach (var (failedFirst, failedLast) in _failed)
         {
             if (failedFirst <= last && first <= failedLast)
             {
-                return "the GPU couldn't take its data";
+                return new Error(ErrorCode.NativeFunctionFailed, "The GPU couldn't take its data.");
             }
         }
 
-        return null;
+        return Result.Success;
     }
 
     public void UploadFrame()
@@ -122,21 +122,20 @@ internal sealed partial class GpuUploads : IDisposable
         {
             var isStaged = transferLength <= BytesPerFrame;
             if (transferLength > 0 &&
-                ((isStaged && _staging == null && !_device.TryCreateUploadTransferBuffer(BytesPerFrame, out _staging)) ||
-                 (!isStaged && !_device.TryCreateUploadTransferBuffer(transferLength, out temporaryBuffer))))
+                ((isStaged && _staging == null && !_device.CreateUploadTransferBuffer(BytesPerFrame).TryGetValue(out _staging)) ||
+                 (!isStaged && !_device.CreateUploadTransferBuffer(transferLength).TryGetValue(out temporaryBuffer))))
             {
                 FailAll();
                 return;
             }
 
             var transferBuffer = transferLength == 0 ? null : isStaged ? _staging : temporaryBuffer;
-            if (transferBuffer != null && !TryCopyToTransferBuffer(transferBuffer, isStaged))
+            if ((transferBuffer != null && !TryCopyToTransferBuffer(transferBuffer, isStaged)) || !TryRecord(transferBuffer))
             {
                 FailAll();
                 return;
             }
 
-            Record(transferBuffer);
             FinishSteps();
         }
         finally
@@ -145,9 +144,13 @@ internal sealed partial class GpuUploads : IDisposable
         }
     }
 
-    private void Record(GpuTransferBuffer? transferBuffer)
+    private bool TryRecord(GpuTransferBuffer? transferBuffer)
     {
-        var commandBuffer = _device.GetCommandBuffer();
+        if (!_device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return false;
+        }
+
         if (transferBuffer != null)
         {
             using var copyPass = commandBuffer.BeginCopyPass();
@@ -177,6 +180,7 @@ internal sealed partial class GpuUploads : IDisposable
         }
 
         commandBuffer.Submit();
+        return true;
     }
 
     private int PlanSteps()

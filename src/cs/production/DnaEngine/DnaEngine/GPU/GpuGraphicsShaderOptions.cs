@@ -21,23 +21,24 @@ public class GpuGraphicsShaderOptions : GpuBaseShaderOptions
     {
     }
 
-    public override bool TrySetFromFile(NativeFile file)
+    public override Result SetFromFile(NativeFile file)
     {
-        if (!base.TrySetFromFile(file))
+        var result = base.SetFromFile(file);
+        if (result.IsError)
         {
-            return false;
+            return result;
         }
 
         var fileName = Path.GetFileName(file.FilePath!);
         var stage = TryGetShaderStageFromFileName(fileName);
         if (stage == null)
         {
-            return false;
+            return new Error(ErrorCode.NotSupported, $"{fileName} isn't a vertex or fragment shader: its name has .vert. or .frag. in it.");
         }
 
         Stage = stage.Value;
 
-        return true;
+        return Result.Success;
     }
 
     protected override void OnReset()

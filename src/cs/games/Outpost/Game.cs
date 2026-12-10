@@ -84,16 +84,29 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         Commands.Add(_settings);
 
         using var windowOptions = new WindowOptions { Title = "Outpost", Width = (int)Hud.DesignWidth, Height = (int)Hud.DesignHeight };
-        _window = CreateWindow(windowOptions);
-        _device = CreateGpuDevice();
-        if (!_device.TryClaimWindow(_window))
+        var windowResult = CreateWindow(windowOptions);
+        if (!windowResult.TryGetValue(out var window))
+        {
+            ExitWithError(windowResult.Error.Message);
+            return;
+        }
+
+        _window = window;
+        var deviceResult = CreateGpuDevice();
+        if (!deviceResult.TryGetValue(out _device))
+        {
+            ExitWithError(deviceResult.Error.Message);
+            return;
+        }
+
+        if (_device.ClaimWindow(_window).IsError)
         {
             ExitWithError("The GPU device couldn't use the window.");
             return;
         }
 
         var windowFormat = _window.Swapchain!.TextureFormat;
-        if (!_device.TryLoadFont("Fonts/KenVectorFuture.font", out _font) ||
+        if (!_device.LoadFont("Fonts/KenVectorFuture.font").TryGetValue(out _font) ||
             !Icons.TryLoad(this, _device, windowFormat, out _icons) ||
             !Scene.TryCreate(_device, _window, out _scene) ||
             !TryLoadCursor(out _cursor))
@@ -102,13 +115,13 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
             return;
         }
 
-        if (!GameUI.TryCreate(_device, _window, _font, out _ui, _device.SupportedDepthStencilTargetFormat))
+        if (!GameUI.Create(_device, _window, _font, _device.SupportedDepthStencilTargetFormat).TryGetValue(out _ui))
         {
             ExitWithError("Creating the user interface failed.");
             return;
         }
 
-        DeveloperMenu.TryCreate(_device, _window, _font, out _developerMenu);
+        _ = DeveloperMenu.Create(_device, _window, _font).TryGetValue(out _developerMenu);
         Cursor = _cursor;
     }
 
@@ -204,7 +217,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         var isMouseLooking = !_pauseMenu.IsOpen && !_isPointing && !isDeveloperMenuOpen;
         if (_window.IsRelativeMouseMode != isMouseLooking)
         {
-            _window.TrySetRelativeMouseMode(isMouseLooking);
+            _ = _window.SetRelativeMouseMode(isMouseLooking);
         }
 
         if (_pauseMenu.IsOpen)
@@ -241,10 +254,14 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         var viewProjection = view * Camera.CreateProjection(screenSize.X / screenSize.Y);
         DescribeUserInterface(deltaTime, view, viewProjection, screenSize);
 
-        var commandBuffer = _device.GetCommandBuffer();
+        if (!_device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return;
+        }
+
         if (commandBuffer.TryGetSwapchainTexture(_window, out var texture) &&
             TryUpdateDepthTexture(texture.Width, texture.Height) &&
-            _ui.TryUpload(commandBuffer))
+            !_ui.Upload(commandBuffer).IsError)
         {
             Draw(commandBuffer, texture, viewProjection);
             _developerMenu?.Draw(commandBuffer, texture, deltaTime);
@@ -265,7 +282,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         _font?.Dispose();
         _device?.ReleaseWindow(_window);
         _device?.Dispose();
-        _window.Dispose();
+        _window?.Dispose();
     }
 
     private void DescribeUserInterface(
@@ -343,7 +360,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
             LayersCountOrDepth = 1,
             MipmapLevelsCount = 1
         };
-        return _device.TryCreateTexture(textureOptions, out _depthTexture);
+        return _device.CreateTexture(textureOptions).TryGetValue(out _depthTexture);
     }
 
     private void GoBack()
@@ -365,21 +382,21 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
     private bool TryLoadCursor([NotNullWhen(true)] out Cursor? cursor)
     {
         cursor = null;
-        if (!FileSystem.TryLoadImage(Assets.GetFullPath("Cursors/Pointer.png"), out var image))
+        if (!FileSystem.LoadImage(Assets.GetFullPath("Cursors/Pointer.png")).TryGetValue(out var image))
         {
             return false;
         }
 
         using (image)
         {
-            if (!FileSystem.TryLoadImage(Assets.GetFullPath("Cursors/Pointer@2x.png"), out var largerImage))
+            if (!FileSystem.LoadImage(Assets.GetFullPath("Cursors/Pointer@2x.png")).TryGetValue(out var largerImage))
             {
                 return false;
             }
 
             using (largerImage)
             {
-                return Cursor.TryCreate(image, 2, 2, out cursor, largerImage);
+                return Cursor.Create(image, 2, 2, largerImage).TryGetValue(out cursor);
             }
         }
     }

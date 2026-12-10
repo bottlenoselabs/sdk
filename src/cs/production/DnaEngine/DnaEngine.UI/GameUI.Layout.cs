@@ -162,7 +162,11 @@ public sealed partial class GameUI
         float? size = null,
         Rgba32F? color = null)
     {
-        var text = NextText(size);
+        if (!NextText(size).TryGetValue(out var text))
+        {
+            return;
+        }
+
         text.SetString(value);
         AddText(text, color);
     }
@@ -172,7 +176,11 @@ public sealed partial class GameUI
         float? size = null,
         Rgba32F? color = null)
     {
-        var text = NextText(size);
+        if (!NextText(size).TryGetValue(out var text))
+        {
+            return;
+        }
+
         text.SetString(ref value);
         AddText(text, color);
     }
@@ -494,12 +502,18 @@ public sealed partial class GameUI
         _boxes.Add(new UIBox(position + halfSize, halfSize, Vector2.UnitX, style, texture));
     }
 
-    private GpuText NextText(float? size)
+    private Result<GpuText> NextText(float? size)
     {
         _ = Current;
         if (_usedTextCount == _texts.Count)
         {
-            _texts.Add(_font.CreateText());
+            var createdResult = _font.CreateText();
+            if (!createdResult.TryGetValue(out var created))
+            {
+                return createdResult.Error;
+            }
+
+            _texts.Add(created);
         }
 
         var text = _texts[_usedTextCount++];

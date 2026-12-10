@@ -11,7 +11,7 @@ internal sealed class ComputeTextureGame(string computeShaderPath) : TextureGame
 
     protected override void AddSlots()
     {
-        if (!Device.TryCreateComputeShader("ComputeTextures", File.ReadAllBytes(computeShaderPath), out var shader))
+        if (!Device.CreateComputeShader("ComputeTextures", File.ReadAllBytes(computeShaderPath)).TryGetValue(out var shader))
         {
             throw new InvalidOperationException("Creating the compute shader failed.");
         }
@@ -27,7 +27,11 @@ internal sealed class ComputeTextureGame(string computeShaderPath) : TextureGame
             var newSecond = CreateWritableTexture(GpuTextureFormat.R16G16B16A16_FLOAT);
             var newTints = AddBuffer(new Vector4[ComputeTextureUniforms.Height]);
 
-            var commandBuffer = Device.GetCommandBuffer();
+            if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+            {
+                throw new InvalidOperationException("Getting a command buffer failed.");
+            }
+
             commandBuffer.PushComputeShaderUniformData(ComputeTextureUniforms.Create());
             var computePass = commandBuffer.BeginComputePass(new GpuComputePassParameters
             {

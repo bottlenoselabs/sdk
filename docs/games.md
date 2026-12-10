@@ -31,7 +31,7 @@ Derive from `Application` and override `OnStart`, `OnUpdate`, `OnDraw` and the i
 using bottlenoselabs.DnaEngine;
 
 using var game = new Game();
-game.Run();
+return game.Run().IsError ? 1 : 0;
 
 sealed class Game : Application
 {
@@ -40,7 +40,13 @@ sealed class Game : Application
     protected override void OnStart()
     {
         using var options = new WindowOptions { Title = "My game", IsEnabledCreateRenderer = true };
-        _window = CreateWindow(options);
+        if (!CreateWindow(options).TryGetValue(out var window))
+        {
+            Exit();
+            return;
+        }
+
+        _window = window;
     }
 
     protected override void OnDraw(TimeSpan deltaTime)
@@ -57,13 +63,13 @@ What the game and the engine log goes to a [log file](#log-files). To see it whi
 
 SDL's own messages go to the same loggers, named after SDL's log categories: `SDL.Video`, `SDL.Render`, `SDL.Input`, and so on. By default only its warnings and errors are logged. To see more, such as which video and render backends SDL chose, set `SdlLogLevel` on `ApplicationOptions` (for example to `LogLevel.Debug`) and let your logger show that level too. SDL's `SDL_LOGGING` environment variable, for example `SDL_LOGGING='*=info'`, wins over `SdlLogLevel` when set.
 
-Sound is played through an `AudioStream`: `TryOpenAudioStream` opens one, and `TryOpenAudioDevice` is for several at once. Put in samples that the game makes, or those of a WAV file from `FileSystem.TryLoadAudio`:
+Sound is played through an `AudioStream`: `OpenAudioStream` opens one, and `OpenAudioDevice` is for several at once. Put in samples that the game makes, or those of a WAV file from `FileSystem.LoadAudio`:
 
 ```csharp
 // Once, such as in OnStart
-if (TryOpenAudioDevice(out _speakers) && FileSystem.TryLoadAudio("Assets/Jump.wav", out _jump))
+if (OpenAudioDevice().TryGetValue(out _speakers) && FileSystem.LoadAudio("Assets/Jump.wav").TryGetValue(out _jump))
 {
-    _jumpStream = _speakers.CreateStream(_jump.Spec);
+    _ = _speakers.CreateStream(_jump.Spec).TryGetValue(out _jumpStream);
 }
 
 // When the player jumps
@@ -74,28 +80,54 @@ The [SDL examples](https://github.com/bottlenoselabs/sdk/tree/main/src/cs/exampl
 
 Input arrives in methods such as `OnKeyDown` and `OnMouseDown`, for what happens once. To do something for as long as a key is held, such as walking, ask for it in `OnUpdate` with `Keyboard.IsButtonDown(KeyboardButton.W)`. `OnMouseWheel` is for scrolling.
 
-To let someone enter text, such as a name, call `TryStartTextInput` on the window, add what `OnTextInput` gets to the text, and call `StopTextInput` at the end. Keys aren't enough for this: what they write depends on the keyboard's language. Backspace and return still come to `OnKeyDown`.
+To let someone enter text, such as a name, call `StartTextInput` on the window, add what `OnTextInput` gets to the text, and call `StopTextInput` at the end. Keys aren't enough for this: what they write depends on the keyboard's language. Backspace and return still come to `OnKeyDown`.
 
 `OnTouchDown`, `OnTouchMove` and `OnTouchUp` are for the fingers on a touch screen. The first finger is a mouse too, so a game with only a mouse works there. In a game with both, leave out mouse events whose `MouseId` is -1.
 
-`Gamepad.TryRumble` lets a gamepad rumble: `gamepad.TryRumble(0.8f, 0.4f, TimeSpan.FromSeconds(0.3))`. Not all gamepads can.
+`Gamepad.Rumble` lets a gamepad rumble: `_ = gamepad.Rumble(0.8f, 0.4f, TimeSpan.FromSeconds(0.3))`. Not all gamepads can: `CanRumble` says whether one can, and `Rumble` gives an error with `ErrorCode.NotSupported` for one that can't.
 
-A game that looks around with the mouse calls `TrySetRelativeMouseMode` on its window: the mouse is hidden then, and `OnMouseMove` says how far it moves, without an end. `OnFileDropped` is for files that someone drops on the window.
+A game that looks around with the mouse calls `SetRelativeMouseMode` on its window: the mouse is hidden then, and `OnMouseMove` says how far it moves, without an end. `OnFileDropped` is for files that someone drops on the window.
 
-A game can have its own mouse cursor, which the operating system draws, so it moves as soon as the mouse does even when frames are slow. `Cursor.TryCreate` makes one from an image, such as one from `FileSystem.TryLoadImage`, with the pixel that points, and larger images for displays at 150% or 200%, so it's sharp on them. `Cursor.TryCreateSystem` makes one of the operating system's, such as a hand or an I-beam. Set it with the application's `Cursor`, and dispose of it after it's not the cursor anymore:
+A game can have its own mouse cursor, which the operating system draws, so it moves as soon as the mouse does even when frames are slow. `Cursor.Create` makes one from an image, such as one from `FileSystem.LoadImage`, with the pixel that points, and larger images for displays at 150% or 200%, so it's sharp on them. `Cursor.CreateSystem` makes one of the operating system's, such as a hand or an I-beam. Set it with the application's `Cursor`, and dispose of it after it's not the cursor anymore:
 
 ```csharp
-FileSystem.TryLoadImage(Assets.GetFullPath("Cursors/Pointer.png"), out var image);             // 32 by 32 pixels
-FileSystem.TryLoadImage(Assets.GetFullPath("Cursors/Pointer@2x.png"), out var largerImage);    // 64 by 64
-Cursor.TryCreate(image, 2, 2, out var cursor, largerImage);
-image.Dispose();
-largerImage.Dispose();
-Cursor = cursor;
+if (FileSystem.LoadImage(Assets.GetFullPath("Cursors/Pointer.png")).TryGetValue(out var image) &&              // 32 by 32 pixels
+    FileSystem.LoadImage(Assets.GetFullPath("Cursors/Pointer@2x.png")).TryGetValue(out var largerImage))       // 64 by 64
+{
+    if (Cursor.Create(image, 2, 2, largerImage).TryGetValue(out var cursor))
+    {
+        Cursor = cursor;
+    }
+
+    image.Dispose();
+    largerImage.Dispose();
+}
 ```
 
 To run a game without a display, for example in CI, set the environment variable `SDL_VIDEODRIVER` to `dummy`: windows and rendering work, but draw to memory.
 
 On macOS, a game run from a terminal (`dotnet run`) is brought to the front when it starts, so its window has the keyboard instead of the terminal. Published `.app` bundles don't need this: macOS brings them to the front itself. To turn it off, set the environment variable `SDL_MAC_BACKGROUND_APP` to `1`.
+
+## Results
+
+What can go wrong as a game runs, such as a file that's missing or a GPU that can't do something, gives a `Result<T>`: what was made, or an `Error` that says why. A method that makes nothing gives a `Result`. The engine never throws an exception for it, and never gives null. `TryGetValue` gives what was made, and `IsError` and `Error` say whether it failed and why, with an `ErrorCode` and a message:
+
+```csharp
+var modelResult = device.LoadModel("Models/Crate.glb");
+if (!modelResult.TryGetValue(out var model))
+{
+    _status = $"The crate isn't there: {modelResult.Error.Message}";
+    return;
+}
+```
+
+- **`Value` is what was made,** once `IsError` says it isn't an error. Reading it from an error fails a [check](#checks).
+- **A method of the game that gives a result returns what it made or an `Error`,** as both become one. To pass on an error that it got, it returns `result.Error`.
+- **A result that isn't read is a warning (`BLDNA0015`),** so that no error goes unnoticed. To ignore one on purpose, such as when the game goes on without a sound, write `_ =` before the call.
+- **What looks something up still starts with `Try` and gives a `bool`,** such as `Commands.TryGet` and `TryGetSwapchainTexture`: that it isn't there isn't an error.
+- **A mistake in the game's code fails a [check](#checks).** A method that gives a result gives an error then too.
+
+`Run` gives a result too, an error when the game couldn't start, so that the program can exit with a code that says so.
 
 ## SDL
 
@@ -217,8 +249,12 @@ When you build or publish, `Assets/Cooked`'s contents are copied next to the exe
 Load assets by their path in the cooked assets. Shaders have [one HLSL file](../src/cs/production/Assetyard/Assetyard.Tool/README.md#shaders) with all their stages, or [a C# file](../src/cs/production/Assetyard/Assetyard.Shaders/README.md), which is an experiment:
 
 ```csharp
-device.TryLoadGraphicsShader("Shaders/Sprite", GpuGraphicsShaderStage.Vertex, out var vertexShader);
-device.TryLoadGraphicsShader("Shaders/Sprite", GpuGraphicsShaderStage.Fragment, out var fragmentShader);
+if (!device.LoadGraphicsShader("Shaders/Sprite", GpuGraphicsShaderStage.Vertex).TryGetValue(out var vertexShader) ||
+    !device.LoadGraphicsShader("Shaders/Sprite", GpuGraphicsShaderStage.Fragment).TryGetValue(out var fragmentShader))
+{
+    return;
+}
+
 var path = Assets.GetFullPath("Textures/player.png");
 ```
 
@@ -227,7 +263,7 @@ var path = Assets.GetFullPath("Textures/player.png");
 Use [`bottlenoselabs.DnaEngine.Models3D.Gltf`](../src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/README.md) to load and draw `.glb` files:
 
 ```csharp
-var model = device.LoadModel("Models/Crate.glb", out var error);
+var modelResult = device.LoadModel("Models/Crate.glb");
 ```
 
 It loads meshes and their [levels of detail](../src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/README.md#levels-of-detail), objects, materials, textures, skeletons, morph targets (Blender's shape keys) and animations.
@@ -243,12 +279,16 @@ _loadModelJob = device.LoadModelAsJob("Models/Castle.glb");
 // In OnUpdate
 if (_loadModelJob.IsDone)
 {
-    _model = _loadModelJob.TakeResult(out var error);
+    if (_loadModelJob.TakeResult().TryGetValue(out var model))
+    {
+        _model = model;
+    }
+
     _loadModelJob = default;
 }
 ```
 
-`TakeResult` gives the model, or null and why in `error`, which the log has too. It waits if the load isn't done, so `LoadModel` is `LoadModelAsJob` and `TakeResult` at once. As with a job's result, take it once, and take each one that you start, as what it made stays in the GPU's memory until then. A file that's missing or damaged gives an error, never an exception. The budget counts the bytes of the cooked file, also for a texture that's decompressed for the GPU, so that a [replay](#recording-what-the-player-does) takes the model in the same frame on any GPU. Shaders don't load as jobs: `TryLoadGraphicsShader` and `TryLoadComputeShader` load them right away.
+`TakeResult` gives a [result](#results): the model, or an error that says why, which the log has too. It waits if the load isn't done, so `LoadModel` is `LoadModelAsJob` and `TakeResult` at once. As with a job's result, take it once, and take each one that you start, as what it made stays in the GPU's memory until then. A file that's missing or damaged gives an error, never an exception. The budget counts the bytes of the cooked file, also for a texture that's decompressed for the GPU, so that a [replay](#recording-what-the-player-does) takes the model in the same frame on any GPU. Shaders don't load as jobs: `LoadGraphicsShader` and `LoadComputeShader` load them right away.
 
 ### Uploading as a job
 
@@ -265,19 +305,19 @@ _uploadTerrainJob = device.UploadJob()
 // In OnUpdate
 if (_uploadTerrainJob.IsDone)
 {
-    _isTerrainReady = _uploadTerrainJob.Error == null;
+    _isTerrainReady = !_uploadTerrainJob.Result.IsError;
     _uploadTerrainJob = default;
 }
 ```
 
-The engine copies the data at the start of the next frames, before `OnUpdate`, in the order that it was scheduled in, and within the same `UploadBytesPerFrame` as loads. Don't change the data, or draw with the buffers and textures, until `IsDone` is true. `Wait()` copies the rest right away, and `Error` says why when the GPU couldn't take the data. `AddTexture` takes the pixels of one level, in the texture's format; `isGeneratingMipmaps` makes its other levels from them, for a texture made with `GpuTextureUsages.ColorRenderTarget` too.
+The engine copies the data at the start of the next frames, before `OnUpdate`, in the order that it was scheduled in, and within the same `UploadBytesPerFrame` as loads. Don't change the data, or draw with the buffers and textures, until `IsDone` is true. `Wait()` copies the rest right away. It and `Result` give an error when the GPU couldn't take the data. `AddTexture` takes the pixels of one level, in the texture's format; `isGeneratingMipmaps` makes its other levels from them, for a texture made with `GpuTextureUsages.ColorRenderTarget` too.
 
 `AddTexture` also takes a `CookedTexture`, with all its levels. `Assets.ReadFile` reads a file of the cooked assets, and `Assets.ReadCookedTexture` reads a `.texture` file's contents, decompressed when `device.SupportedTextureFormats` says that the GPU can't read their format:
 
 ```csharp
-var bytes = Assets.ReadFile("Textures/Grass.texture", out var error);
-var cooked = bytes == null ? null : Assets.ReadCookedTexture(bytes, device.SupportedTextureFormats, out error);
-if (cooked != null && device.TryCreateTexture("Grass", cooked, out var texture))
+if (Assets.ReadFile("Textures/Grass.texture").TryGetValue(out var bytes) &&
+    Assets.ReadCookedTexture(bytes, device.SupportedTextureFormats).TryGetValue(out var cooked) &&
+    device.CreateTexture("Grass", cooked).TryGetValue(out var texture))
 {
     _uploadGrassJob = device.UploadJob().AddTexture(texture, cooked).Schedule();
 }
@@ -339,7 +379,7 @@ dotnet run --project ./src/cs/MyGame
 
 ### Checks
 
-In Debug builds, the engine checks how the game uses it, as SDL checks the parameters of its functions. A check that fails, such as of a texture that was disposed and is drawn, or of a number out of its range, logs an error, and stops in the debugger if there's one. The engine then does nothing, or gives an empty value or `false`, and the game goes on. Release builds leave the checks out, for speed, and a game that uses the engine wrong there can crash. To choose, set `IsEnabledChecks`:
+In Debug builds, the engine checks how the game uses it, as SDL checks the parameters of its functions. A check that fails, such as of a texture that was disposed and is drawn, or of a number out of its range, logs an error, and stops in the debugger if there's one. The engine then does nothing, or gives an empty value, `false` or an error, and the game goes on. Release builds leave the checks out, for speed, and a game that uses the engine wrong there can crash. To choose, set `IsEnabledChecks`:
 
 ```xml
 <PropertyGroup>
@@ -347,7 +387,7 @@ In Debug builds, the engine checks how the game uses it, as SDL checks the param
 </PropertyGroup>
 ```
 
-A check is for a mistake in the game's code, not for what can go wrong as it runs, such as a missing file: that gives an error. The engine doesn't check for null, as the compiler does, with nullable reference types.
+A check is for a mistake in the game's code, not for what can go wrong as it runs, such as a missing file: that gives an [error](#results). The engine doesn't check for null, as the compiler does, with nullable reference types.
 
 The game and its libraries can check too, and Release builds leave their checks out as well:
 
@@ -377,7 +417,7 @@ partial class Game : Application
 }
 ```
 
-- **A method is an action.** Its parameters are the command's arguments, and what it returns is what the command says. They can be strings, booleans, numbers, enums, and other types that can parse themselves (`ISpanParsable<T>`), and the last ones can be optional. To say that it can't be done, throw an `InvalidOperationException`, or an `ArgumentException` for an argument that's wrong: the command fails with its message.
+- **A method is an action.** Its parameters are the command's arguments, and what it returns is what the command says. They can be strings, booleans, numbers, enums, and other types that can parse themselves (`ISpanParsable<T>`), and the last ones can be optional. To say that it can't be done, return a `CommandResult`: a string or a `CommandProblem`, such as `CommandProblem.NotPossible("There's no level 9.")`. A method that returns a [`Result` or a `Result<T>`](#results) fails with its error.
 - **A property is a variable.** Its name alone says its value, and its name and a value set it, such as `speed 0.5`, if it has a setter.
 - **The name is the member's in lowercase,** with a dash between words, so `ScreenShake` is `screen-shake`. Set `Name` for another one. `Minimum` and `Maximum` are the smallest and the largest numbers it takes, and `Step` how much the developer menu changes one at a time.
 - **`[DeveloperCommand]` is for whoever makes and tests the game,** such as a cheat: builds for players leave it out. `[GameCommand]` is in every build, such as for a setting that a player can also give on the command line.
@@ -391,7 +431,7 @@ To run commands when the game starts, put each after `--command`. They run after
 dotnet run --project ./src/cs/MyGame -- --command "level 3" --command "speed 0.5"
 ```
 
-A [test](testing-games.md) runs them with `SendCommand`, and the game itself with `TryRunCommand`, which logs them too.
+A [test](testing-games.md) runs them with `SendCommand`, and the game itself with `RunCommand`, which logs them too. It gives a `CommandResult`: what the command said, in `Output`, or its `Problem`. A problem has its `Kind`, such as `UnknownCommand` or `ArgumentNotParsed`, its `Message`, the `Command` and how to use it (`Usage`), the `Parameter` and the `Argument` that it's about, and the `Error` of a method that gave one.
 
 ### Builds with developer commands
 
@@ -413,7 +453,7 @@ The developer menu is over the game while it runs. Its pages have the game's com
 using bottlenoselabs.DnaEngine.UI;
 
 // Once, after the device claims the window
-DeveloperMenu.TryCreate(device, window, font, out _developerMenu);
+_ = DeveloperMenu.Create(device, window, font).TryGetValue(out _developerMenu);
 
 // Before the engine and the game get each event
 protected override bool OnPreviewEvent(in SDL_Event e)
@@ -432,7 +472,7 @@ _developerMenu?.Draw(commandBuffer, swapchainTexture, deltaTime);
 - **It changes the game with commands,** as if they were typed, so the log file has each change, and a [replay](#recording-what-the-player-does) does it again.
 - **It makes no garbage in a frame.**
 
-Its font needs ASCII's glyphs. In a build without developer commands, `TryCreate` returns `false`, and the game goes on without it. `src/cs/games/Outpost` in this repository has one.
+Its font needs ASCII's glyphs. In a build without developer commands, `Create` gives an error, and the game goes on without it. `src/cs/games/Outpost` in this repository has one.
 
 ## Log files
 

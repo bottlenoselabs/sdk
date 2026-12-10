@@ -48,12 +48,24 @@ internal sealed unsafe partial class TestGame(
             IsEnabledCreateRenderer = drawing == "renderer",
             IsEnabledCreateSurface = drawing == "surface"
         };
-        _window = CreateWindow(options);
+        var windowResult = CreateWindow(options);
+        if (!windowResult.TryGetValue(out var window))
+        {
+            throw new InvalidOperationException(windowResult.Error.Message);
+        }
+
+        _window = window;
+
         if (drawing == "gpu")
         {
             using var deviceOptions = new GpuDeviceOptions { IsDebugMode = true, UploadBytesPerFrame = TextureLoadingCheck.UploadBytesPerFrame };
-            _device = CreateGpuDevice(deviceOptions);
-            if (!_device.TryClaimWindow(_window))
+            var deviceResult = CreateGpuDevice(deviceOptions);
+            if (!deviceResult.TryGetValue(out _device))
+            {
+                throw new InvalidOperationException(deviceResult.Error.Message);
+            }
+
+            if (_device.ClaimWindow(_window).IsError)
             {
                 throw new InvalidOperationException("The GPU device couldn't use the window.");
             }
@@ -348,7 +360,7 @@ internal sealed unsafe partial class TestGame(
     [DeveloperCommand("Starts text input, and says whether it was on, whether it started, and whether it's on")]
     private string StartText()
     {
-        return $"{_window.IsTextInputActive} {_window.TryStartTextInput(new Rectangle(10, 20, 1, 16))} {_window.IsTextInputActive}";
+        return $"{_window.IsTextInputActive} {!_window.StartTextInput(new Rectangle(10, 20, 1, 16)).IsError} {_window.IsTextInputActive}";
     }
 
     [DeveloperCommand("Stops text input, and says whether it's on")]
@@ -368,8 +380,8 @@ internal sealed unsafe partial class TestGame(
         var duration = TimeSpan.FromMilliseconds(milliseconds);
         var gamepad = _gamepad!;
         var isRumbling = motors == RumbleMotors.Triggers
-            ? gamepad.TryRumbleTriggers(low, high, duration)
-            : gamepad.TryRumble(low, high, duration);
+            ? !gamepad.RumbleTriggers(low, high, duration).IsError
+            : !gamepad.Rumble(low, high, duration).IsError;
         return $"{isRumbling} {gamepad.CanRumble} {gamepad.CanRumbleTriggers}";
     }
 
@@ -388,21 +400,27 @@ internal sealed unsafe partial class TestGame(
     [DeveloperCommand("Turns the window's relative mouse mode on or off, and says whether it changed and whether it's on")]
     private string RelativeMouse(bool isOn)
     {
-        var isChanged = _window.TrySetRelativeMouseMode(isOn);
+        var isChanged = !_window.SetRelativeMouseMode(isOn).IsError;
         return $"{isChanged} {_window.IsRelativeMouseMode}";
     }
 
     [DeveloperCommand("The size of what the window's display has for windows")]
     private string Display()
     {
-        return _window.TryGetUsableDisplayBounds(out var bounds) ? $"{bounds.Width} {bounds.Height}" : "unknown";
+        return _window.GetUsableDisplayBounds().TryGetValue(out var bounds) ? $"{bounds.Width} {bounds.Height}" : "unknown";
     }
 
     [DeveloperCommand("Opens the first camera, and says what it is")]
     private string OpenCamera()
     {
         _camera?.Dispose();
-        return TryOpenCamera(GetCameras().FirstOrDefault(), out _camera) ? _camera.Info.ToString() : "no camera";
+        _camera = null;
+        if (!GetCameras().TryGetValue(out var cameras) || cameras.IsEmpty)
+        {
+            return "no camera";
+        }
+
+        return OpenCamera(cameras[0]).TryGetValue(out _camera) ? _camera.Info.ToString() : "no camera";
     }
 
     [DeveloperCommand("Opens another window, draws in it, and closes it", Name = "open-and-close-window")]
@@ -563,36 +581,58 @@ internal sealed unsafe partial class TestGame(
     private string TestPalette()
     {
         var renderer = _window.Renderer!;
-        using var palette = new Palette([Rgba8U.Red, Rgba8U.Blue]);
-        using var texture = renderer.CreateTexture(2, 1, TextureAccess.Static, PixelFormat.Index8);
-        var lines = new List<string> { $"{palette.Count} {texture.Palette == null} {texture.ScaleMode}" };
-        texture.Palette = palette;
-        texture.ScaleMode = ScaleMode.Nearest;
-        texture.Update([0, 1], 2);
-        lines.Add($"{texture.Palette == palette} {texture.ScaleMode} {ReadPixels(renderer, texture)}");
-        palette.SetColors([Rgba8U.White], 1);
-        lines.Add(ReadPixels(renderer, texture));
-        lines.Add(GetError(() => palette.SetColors([Rgba8U.White], 2)));
-        lines.Add(GetError(() => palette.SetColors([Rgba8U.White], -1)));
-        lines.Add(GetError(() => _ = new Palette([])));
+        if (!Palette.Create([Rgba8U.Red, Rgba8U.Blue]).TryGetValue(out var palette) ||
+            !renderer.CreateTexture(2, 1, TextureAccess.Static, PixelFormat.Index8).TryGetValue(out var texture))
+        {
+            return "not created";
+        }
 
-        palette.Dispose();
-        lines.Add(ReadPixels(renderer, texture));
-        return string.Join('\n', lines);
+        using (palette)
+        using (texture)
+        {
+            var lines = new List<string> { $"{palette.Count} {texture.Palette == null} {texture.ScaleMode}" };
+            texture.Palette = palette;
+            texture.ScaleMode = ScaleMode.Nearest;
+            texture.Update([0, 1], 2);
+            lines.Add($"{texture.Palette == palette} {texture.ScaleMode} {ReadPixels(renderer, texture)}");
+            palette.SetColors([Rgba8U.White], 1);
+            lines.Add(ReadPixels(renderer, texture));
+            lines.Add(GetError(() => palette.SetColors([Rgba8U.White], 2)));
+            lines.Add(GetError(() => palette.SetColors([Rgba8U.White], -1)));
+            lines.Add(GetError(() => _ = Palette.Create([])));
+
+            palette.Dispose();
+            lines.Add(ReadPixels(renderer, texture));
+            return string.Join('\n', lines);
+        }
     }
 
     private static string ReadPixels(Renderer2D renderer, Texture texture)
     {
         renderer.RenderTexture(texture);
-        using var surface = renderer.ReadPixels(new Rectangle(159, 100, 2, 1)).ConvertTo(PixelFormat.Abgr8888);
-        return Convert.ToHexString(surface.Pixels[..8]);
+        if (!renderer.ReadPixels(new Rectangle(159, 100, 2, 1)).TryGetValue(out var drawn))
+        {
+            return "not read";
+        }
+
+        var surfaceResult = drawn.ConvertTo(PixelFormat.Abgr8888);
+        drawn.Dispose();
+        if (!surfaceResult.TryGetValue(out var surface))
+        {
+            return "not converted";
+        }
+
+        using (surface)
+        {
+            return Convert.ToHexString(surface.Pixels[..8]);
+        }
     }
 
     [DeveloperCommand("Puts sound in a stream that's paused, and says what it has", Name = "sound")]
     private string TestSound()
     {
         var spec = new AudioSpec(AudioFormat.Signed16, 2, 48000);
-        if (!TryOpenAudioStream(spec, out var stream))
+        if (!OpenAudioStream(spec).TryGetValue(out var stream))
         {
             return "no sound";
         }
@@ -621,52 +661,67 @@ internal sealed unsafe partial class TestGame(
     private string TestCursor()
     {
         var renderer = _window.Renderer!;
-        using var image = renderer.ReadPixels(new Rectangle(0, 0, 16, 16));
-        using var largerImage = renderer.ReadPixels(new Rectangle(0, 0, 32, 32));
-        var lines = new List<string> { $"hot spot outside {Cursor.TryCreate(image, 16, 0, out _)}" };
-        if (!Cursor.TryCreate(image, 15, 15, out var cursor, largerImage))
+        if (!renderer.ReadPixels(new Rectangle(0, 0, 16, 16)).TryGetValue(out var image) ||
+            !renderer.ReadPixels(new Rectangle(0, 0, 32, 32)).TryGetValue(out var largerImage))
         {
-            return "not created";
+            return "not read";
         }
 
-        using (cursor)
+        using (image)
+        using (largerImage)
         {
-            Cursor = cursor;
-            lines.Add($"set {Cursor == cursor}");
-        }
+            var lines = new List<string> { $"hot spot outside {Cursor.Create(image, 16, 0).TryGetValue(out _)}" };
+            if (!Cursor.Create(image, 15, 15, largerImage).TryGetValue(out var cursor))
+            {
+                return "not created";
+            }
 
-        lines.Add($"disposed {Cursor == null}");
-        Cursor = null;
-        lines.Add($"usual {Cursor == null}");
-        return string.Join('\n', lines);
+            using (cursor)
+            {
+                Cursor = cursor;
+                lines.Add($"set {Cursor == cursor}");
+            }
+
+            lines.Add($"disposed {Cursor == null}");
+            Cursor = null;
+            lines.Add($"usual {Cursor == null}");
+            return string.Join('\n', lines);
+        }
     }
 
     [DeveloperCommand("Loads files, and says what it loaded", Name = "files")]
     private string TestFiles()
     {
-        using var queue = FileSystem.CreateQueue();
-        var lines = new List<string> { $"missing {queue.TryLoad("Missing.txt")} {queue.Count}" };
-        const string name = "DnaEngine.Testing.Tests.Game.dll";
-        lines.Add($"loading {queue.TryLoad(name)} {queue.TryLoad(name)} {queue.Count}");
-        for (var i = 0; i < 2; i++)
+        if (!FileSystem.CreateQueue().TryGetValue(out var queue))
         {
-            var path = string.Empty;
-            NativeFile? file = null;
-            SpinWait.SpinUntil(() => queue.TryTake(out path, out file), TimeSpan.FromSeconds(20));
-            if (file == null)
-            {
-                return "not loaded";
-            }
-
-            using (file)
-            {
-                var isSame = file.Bytes.SequenceEqual(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, name)));
-                lines.Add($"loaded {path == name} {isSame} {queue.Count} {FileSystem.TryLoadImage(file, out _)}");
-            }
+            return "no queue";
         }
 
-        queue.TryLoad(name);
-        return string.Join('\n', lines);
+        using (queue)
+        {
+            var lines = new List<string> { $"missing {!queue.Load("Missing.txt").IsError} {queue.Count}" };
+            const string name = "DnaEngine.Testing.Tests.Game.dll";
+            lines.Add($"loading {!queue.Load(name).IsError} {!queue.Load(name).IsError} {queue.Count}");
+            for (var i = 0; i < 2; i++)
+            {
+                var path = string.Empty;
+                var fileResult = default(Result<NativeFile>);
+                SpinWait.SpinUntil(() => queue.TryTake(out path, out fileResult), TimeSpan.FromSeconds(20));
+                if (!fileResult.TryGetValue(out var file))
+                {
+                    return "not loaded";
+                }
+
+                using (file)
+                {
+                    var isSame = file.Bytes.SequenceEqual(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, name)));
+                    lines.Add($"loaded {path == name} {isSame} {queue.Count} {FileSystem.LoadImage(file).TryGetValue(out _)}");
+                }
+            }
+
+            _ = queue.Load(name);
+            return string.Join('\n', lines);
+        }
     }
 
     private static string GetError(Action action)
@@ -679,10 +734,6 @@ internal sealed unsafe partial class TestGame(
             action();
             return checks.FailedCount > 0 ? "check failed" : "no error";
         }
-        catch (Exception e) when (e is ArgumentException or NativeFunctionFailedException)
-        {
-            return e.GetType().Name;
-        }
         finally
         {
             Checks.Logger = logger;
@@ -693,19 +744,30 @@ internal sealed unsafe partial class TestGame(
     private void OpenAndCloseWindow()
     {
         using var options = new WindowOptions { Title = "Other window", Width = 160, Height = 100, IsStartingHidden = true };
-        using var window = CreateWindow(options);
-        if (!_device!.TryClaimWindow(window))
+        if (!CreateWindow(options).TryGetValue(out var window))
         {
-            throw new InvalidOperationException("The GPU device couldn't use the other window.");
+            throw new InvalidOperationException("Creating the other window failed.");
         }
 
-        DrawWithGpu(window, Rgba8U.Blue);
-        _device.ReleaseWindow(window);
+        using (window)
+        {
+            if (_device!.ClaimWindow(window).IsError)
+            {
+                throw new InvalidOperationException("The GPU device couldn't use the other window.");
+            }
+
+            DrawWithGpu(window, Rgba8U.Blue);
+            _device.ReleaseWindow(window);
+        }
     }
 
     private void DrawWithGpu(Window window, Rgba8U color)
     {
-        var commandBuffer = _device!.GetCommandBuffer();
+        if (!_device!.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return;
+        }
+
         if (commandBuffer.TryGetSwapchainTexture(window, out var texture))
         {
             commandBuffer.BeginRenderPass(

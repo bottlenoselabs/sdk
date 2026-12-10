@@ -42,12 +42,12 @@ public sealed unsafe class Surface : NativeHandleTyped<SDL_Surface>
         _isOwned = isOwned;
     }
 
-    public Surface ConvertTo(PixelFormat pixelFormat)
+    public Result<Surface> ConvertTo(PixelFormat pixelFormat)
     {
         var surface = SDL_ConvertSurface(HandleTyped, (SDL_PixelFormat)pixelFormat);
         if (surface == null)
         {
-            Error.NativeFunctionFailed(nameof(SDL_ConvertSurface), isExceptionThrown: true);
+            return Error.NativeFunctionFailed(nameof(SDL_ConvertSurface));
         }
 
         return new Surface(surface);

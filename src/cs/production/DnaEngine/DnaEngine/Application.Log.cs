@@ -18,32 +18,28 @@ public unsafe partial class Application
 
     public string? LogFilePath => _logFile?.FilePath;
 
-    private static LogFile? TryCreateLogFile(
+    private static Result<LogFile> CreateLogFile(
         ApplicationOptions options,
         string product,
         string? company,
-        string? version,
-        out string? error)
+        string? version)
     {
         var name = ToFileName(product);
         var directory = GetLogDirectory(options, company, name);
         if (directory == null)
         {
-            error = "There's no folder for the user's files.";
-            return null;
+            return new Error(ErrorCode.FileUnwritable, "There's no folder for the user's files.");
         }
 
         try
         {
             var file = LogFile.Create(directory, name);
             file.WriteHeader(GetLogHeader(product, version));
-            error = null;
             return file;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            error = $"'{directory}': {e.Message}";
-            return null;
+            return new Error(ErrorCode.FileUnwritable, $"'{directory}': {e.Message}");
         }
     }
 

@@ -72,7 +72,8 @@ public sealed partial class GpuModel : Disposable
             return;
         }
 
-        if (!GpuModelLoader.TryLoad(Device, _assets, _logger, AssetPath, out var resources))
+        var resourcesResult = GpuModelLoader.Load(Device, _assets, _logger, AssetPath);
+        if (!resourcesResult.TryGetValue(out var resources))
         {
             LogReloadFailed(_logger, AssetPath);
             return;

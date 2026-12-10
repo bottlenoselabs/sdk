@@ -22,8 +22,8 @@ internal sealed class BasicCompute(Game game) : GpuExample(game)
 
     public override bool TryStart()
     {
-        if (!Device.TryLoadGraphicsShader("Shaders/TexturedQuad", GpuGraphicsShaderStage.Vertex, out _vertexShader) ||
-            !Device.TryLoadGraphicsShader("Shaders/TexturedQuad", GpuGraphicsShaderStage.Fragment, out _fragmentShader))
+        if (!Device.LoadGraphicsShader("Shaders/TexturedQuad", GpuGraphicsShaderStage.Vertex).TryGetValue(out _vertexShader) ||
+            !Device.LoadGraphicsShader("Shaders/TexturedQuad", GpuGraphicsShaderStage.Fragment).TryGetValue(out _fragmentShader))
         {
             return false;
         }
@@ -37,7 +37,7 @@ internal sealed class BasicCompute(Game game) : GpuExample(game)
         pipelineOptions.SetRenderTargetColor(Window.Swapchain!);
         pipelineOptions.SetVertexAttributes<VertexPositionTexture>();
         pipelineOptions.SetVertexBufferDescription<VertexPositionTexture>();
-        if (!Device.TryCreateGraphicsPipeline(pipelineOptions, out _pipeline))
+        if (!Device.CreateGraphicsPipeline(pipelineOptions).TryGetValue(out _pipeline))
         {
             return false;
         }
@@ -64,8 +64,8 @@ internal sealed class BasicCompute(Game game) : GpuExample(game)
         };
         using var samplerOptions = new GpuSamplerOptions();
         return Device.TryCreateBuffer(vertices, GpuDataBufferUsages.Vertex, out _vertexBuffer) &&
-               Device.TryCreateTexture(textureOptions, out _texture) &&
-               Device.TryCreateSampler(samplerOptions, out _sampler) &&
+               Device.CreateTexture(textureOptions).TryGetValue(out _texture) &&
+               Device.CreateSampler(samplerOptions).TryGetValue(out _sampler) &&
                TryFillTexture(_texture);
     }
 
@@ -76,7 +76,11 @@ internal sealed class BasicCompute(Game game) : GpuExample(game)
             return;
         }
 
-        var commandBuffer = Device.GetCommandBuffer();
+        if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return;
+        }
+
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
             commandBuffer.Submit();
@@ -110,12 +114,16 @@ internal sealed class BasicCompute(Game game) : GpuExample(game)
 
     private bool TryFillTexture(GpuTexture texture)
     {
-        if (!Device.TryLoadComputeShader("Shaders/BasicCompute", out var computeShader))
+        if (!Device.LoadComputeShader("Shaders/BasicCompute").TryGetValue(out var computeShader))
         {
             return false;
         }
 
-        var commandBuffer = Device.GetCommandBuffer();
+        if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return false;
+        }
+
         var computePass = commandBuffer.BeginComputePass(new GpuComputePassParameters
         {
             TextureWriteBindings = [new() { Texture = texture }]

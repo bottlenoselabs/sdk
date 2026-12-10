@@ -40,7 +40,7 @@ public sealed unsafe class AudioStream : NativeHandleTyped<SDL_AudioStream>
         }
     }
 
-    internal AudioStream(
+    private AudioStream(
         SDL_AudioStream* handle,
         AudioSpec spec,
         AudioStreamCallback? callback)
@@ -48,18 +48,30 @@ public sealed unsafe class AudioStream : NativeHandleTyped<SDL_AudioStream>
     {
         Spec = spec;
         _callback = callback;
+    }
+
+    internal static Result<AudioStream> Create(
+        SDL_AudioStream* handle,
+        AudioSpec spec,
+        AudioStreamCallback? callback)
+    {
+        var stream = new AudioStream(handle, spec, callback);
         if (callback == null)
         {
-            return;
+            return stream;
         }
 
-        _callbackHandle = GCHandle.Alloc(this);
+        stream._callbackHandle = GCHandle.Alloc(stream);
         var isSuccess = SDL_SetAudioStreamGetCallback(
-            handle, new SDL_AudioStreamCallback(&OnNeeded), (void*)GCHandle.ToIntPtr(_callbackHandle));
+            handle, new SDL_AudioStreamCallback(&OnNeeded), (void*)GCHandle.ToIntPtr(stream._callbackHandle));
         if (!isSuccess)
         {
-            Error.NativeFunctionFailed(nameof(SDL_SetAudioStreamGetCallback), isExceptionThrown: true);
+            var error = Error.NativeFunctionFailed(nameof(SDL_SetAudioStreamGetCallback));
+            stream.Dispose();
+            return error;
         }
+
+        return stream;
     }
 
     public void Resume()

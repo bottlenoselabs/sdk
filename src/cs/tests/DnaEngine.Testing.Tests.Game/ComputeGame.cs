@@ -18,7 +18,7 @@ internal sealed class ComputeGame(string computeShaderPath) : ShaderGame(Path.Co
     protected override void OnStart()
     {
         base.OnStart();
-        if (!Device.TryCreateComputeShader("Compute", File.ReadAllBytes(computeShaderPath), out var shader))
+        if (!Device.CreateComputeShader("Compute", File.ReadAllBytes(computeShaderPath)).TryGetValue(out var shader))
         {
             throw new InvalidOperationException("Creating the compute shader failed.");
         }
@@ -30,7 +30,11 @@ internal sealed class ComputeGame(string computeShaderPath) : ShaderGame(Path.Co
         _newColors = AddBuffer(new Vector3[ColorCount], usages);
         var unused = AddBuffer(new Vector3[ColorCount], usages);
 
-        var commandBuffer = Device.GetCommandBuffer();
+        if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            throw new InvalidOperationException("Getting a command buffer failed.");
+        }
+
         commandBuffer.PushComputeShaderUniformData(ComputeUniforms.Create());
         var computePass = commandBuffer.BeginComputePass(new GpuComputePassParameters
         {

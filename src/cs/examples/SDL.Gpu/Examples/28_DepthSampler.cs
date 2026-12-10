@@ -1,7 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using bottlenoselabs.DnaEngine;
 using static bottlenoselabs.SDL.Interop;
@@ -29,10 +28,10 @@ internal sealed class DepthSampler(Game game) : GpuExample(game)
 
     public override bool TryStart()
     {
-        if (!Device.TryLoadGraphicsShader("Shaders/LinearDepth", GpuGraphicsShaderStage.Vertex, out _sceneVertexShader) ||
-            !Device.TryLoadGraphicsShader("Shaders/LinearDepth", GpuGraphicsShaderStage.Fragment, out _sceneFragmentShader) ||
-            !Device.TryLoadGraphicsShader("Shaders/DepthOutline", GpuGraphicsShaderStage.Vertex, out _outlineVertexShader) ||
-            !Device.TryLoadGraphicsShader("Shaders/DepthOutline", GpuGraphicsShaderStage.Fragment, out _outlineFragmentShader))
+        if (!Device.LoadGraphicsShader("Shaders/LinearDepth", GpuGraphicsShaderStage.Vertex).TryGetValue(out _sceneVertexShader) ||
+            !Device.LoadGraphicsShader("Shaders/LinearDepth", GpuGraphicsShaderStage.Fragment).TryGetValue(out _sceneFragmentShader) ||
+            !Device.LoadGraphicsShader("Shaders/DepthOutline", GpuGraphicsShaderStage.Vertex).TryGetValue(out _outlineVertexShader) ||
+            !Device.LoadGraphicsShader("Shaders/DepthOutline", GpuGraphicsShaderStage.Fragment).TryGetValue(out _outlineFragmentShader))
         {
             return false;
         }
@@ -40,9 +39,9 @@ internal sealed class DepthSampler(Game game) : GpuExample(game)
         using var samplerOptions = new GpuSamplerOptions();
         return TryCreateScenePipeline() &&
                TryCreateOutlinePipeline() &&
-               TryCreateTexture(GpuTextureFormat.R8G8B8A8_UNORM, GpuTextureUsages.ColorRenderTarget, out _colorTexture) &&
-               TryCreateTexture(DepthFormat, GpuTextureUsages.DepthStencilRenderTarget, out _depthTexture) &&
-               Device.TryCreateSampler(samplerOptions, out _sampler) &&
+               CreateTexture(GpuTextureFormat.R8G8B8A8_UNORM, GpuTextureUsages.ColorRenderTarget).TryGetValue(out _colorTexture) &&
+               CreateTexture(DepthFormat, GpuTextureUsages.DepthStencilRenderTarget).TryGetValue(out _depthTexture) &&
+               Device.CreateSampler(samplerOptions).TryGetValue(out _sampler) &&
                _cube.TryCreate(Device);
     }
 
@@ -53,7 +52,11 @@ internal sealed class DepthSampler(Game game) : GpuExample(game)
 
     public override void OnDraw()
     {
-        var commandBuffer = Device.GetCommandBuffer();
+        if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return;
+        }
+
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
             commandBuffer.Submit();
@@ -156,7 +159,7 @@ internal sealed class DepthSampler(Game game) : GpuExample(game)
         pipelineOptions.DepthStencilState.IsEnabledDepthTest = true;
         pipelineOptions.DepthStencilState.IsEnabledDepthWrite = true;
         pipelineOptions.DepthStencilState.CompareOp = GpuCompareOp.Less;
-        return Device.TryCreateGraphicsPipeline(pipelineOptions, out _scenePipeline);
+        return Device.CreateGraphicsPipeline(pipelineOptions).TryGetValue(out _scenePipeline);
     }
 
     private bool TryCreateOutlinePipeline()
@@ -177,13 +180,12 @@ internal sealed class DepthSampler(Game game) : GpuExample(game)
         blendState.SourceAlphaBlendFactor = GpuBlendFactor.One;
         blendState.DestinationAlphaBlendFactor = GpuBlendFactor.OneMinusSourceAlpha;
         blendState.AlphaBlendOp = SDL_GPUBlendOp.SDL_GPU_BLENDOP_ADD;
-        return Device.TryCreateGraphicsPipeline(pipelineOptions, out _outlinePipeline);
+        return Device.CreateGraphicsPipeline(pipelineOptions).TryGetValue(out _outlinePipeline);
     }
 
-    private bool TryCreateTexture(
+    private Result<GpuTexture> CreateTexture(
         GpuTextureFormat format,
-        GpuTextureUsages usage,
-        [NotNullWhen(true)] out GpuTexture? texture)
+        GpuTextureUsages usage)
     {
         using var textureOptions = new GpuTextureOptions
         {
@@ -195,6 +197,6 @@ internal sealed class DepthSampler(Game game) : GpuExample(game)
             LayersCountOrDepth = 1,
             MipmapLevelsCount = 1
         };
-        return Device.TryCreateTexture(textureOptions, out texture);
+        return Device.CreateTexture(textureOptions);
     }
 }

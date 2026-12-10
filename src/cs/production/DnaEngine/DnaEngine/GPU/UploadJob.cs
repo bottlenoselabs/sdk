@@ -24,10 +24,11 @@ public readonly record struct UploadJob
 
     public bool IsDone => _uploads != null && _uploads.IsUploaded(_last);
 
-    public string? Error => _uploads?.GetError(_first, _last);
+    public Result Result => _uploads?.GetResult(_first, _last) ?? Result.Success;
 
-    public void Wait()
+    public Result Wait()
     {
         _uploads?.UploadUntil(_last);
+        return Result;
     }
 }

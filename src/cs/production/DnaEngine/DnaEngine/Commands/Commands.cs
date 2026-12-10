@@ -108,42 +108,40 @@ public sealed class Commands
         return _commandsBySpan.TryGetValue(name, out command);
     }
 
-    public bool TryRun(ReadOnlySpan<char> line, out string output)
+    public CommandResult Run(ReadOnlySpan<char> line)
     {
         var words = new List<string>();
-        if (!TrySplit(line, words, out var error))
+        if (!TrySplit(line, words))
         {
-            output = error;
-            return false;
+            return new CommandProblem(CommandProblemKind.QuoteNotClosed, "A quote isn't closed.");
         }
 
         if (words.Count == 0)
         {
-            output = string.Empty;
-            return false;
+            return new CommandProblem(CommandProblemKind.NoCommand, "There's no command to run.");
         }
 
-        return TryRun(words[0], CollectionsMarshal.AsSpan(words)[1..], out output);
+        return Run(words[0], CollectionsMarshal.AsSpan(words)[1..]);
     }
 
-    public bool TryRun(
+    public CommandResult Run(
         string name,
-        ReadOnlySpan<string> arguments,
-        out string output)
+        ReadOnlySpan<string> arguments)
     {
         if (!TryGet(name, out var command))
         {
-            output = $"There's no command named '{name}'. Type help to see them.";
-            return false;
+            return new CommandProblem(CommandProblemKind.UnknownCommand, $"There's no command named '{name}'. Type help to see them.")
+            {
+                Command = name
+            };
         }
 
-        return command.TryRun(arguments, out output);
+        return command.Run(arguments);
     }
 
     internal static bool TrySplit(
         ReadOnlySpan<char> line,
-        List<string> words,
-        out string error)
+        List<string> words)
     {
         var word = new StringBuilder();
         var isInWord = false;
@@ -191,7 +189,6 @@ public sealed class Commands
 
         if (isQuoted)
         {
-            error = "A quote isn't closed.";
             return false;
         }
 
@@ -200,7 +197,6 @@ public sealed class Commands
             words.Add(word.ToString());
         }
 
-        error = string.Empty;
         return true;
     }
 
@@ -215,7 +211,7 @@ public sealed class Commands
         return isPlain ? argument : $"\"{argument.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal)}\"";
     }
 
-    private string Help(ReadOnlySpan<string> arguments)
+    private CommandResult Help(ReadOnlySpan<string> arguments)
     {
         if (arguments.Length == 0)
         {
@@ -230,7 +226,11 @@ public sealed class Commands
 
         if (!TryGet(arguments[0], out var described))
         {
-            throw new ArgumentException($"There's no command named '{arguments[0]}'.");
+            return new CommandProblem(CommandProblemKind.UnknownCommand, $"There's no command named '{arguments[0]}'.")
+            {
+                Parameter = "command",
+                Argument = arguments[0]
+            };
         }
 
         var help = new StringBuilder(described.Usage).Append(" - ").Append(described.Description);

@@ -65,20 +65,19 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
     {
     }
 
-    public Texture CreateTextureFrom(Surface surface)
+    public Result<Texture> CreateTextureFrom(Surface surface)
     {
         var textureHandle = SDL_CreateTextureFromSurface(
             (SDL_Renderer*)Handle, (SDL_Surface*)surface.Handle);
         if (textureHandle == null)
         {
-            Error.NativeFunctionFailed(nameof(SDL_CreateTextureFromSurface), true);
+            return Error.NativeFunctionFailed(nameof(SDL_CreateTextureFromSurface));
         }
 
-        var texture = new Texture(this, textureHandle);
-        return texture;
+        return new Texture(this, textureHandle);
     }
 
-    public Texture CreateTexture(
+    public Result<Texture> CreateTexture(
         int width,
         int height,
         TextureAccess access = TextureAccess.Static,
@@ -87,7 +86,7 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
         var texture = SDL_CreateTexture(HandleTyped, (SDL_PixelFormat)pixelFormat, (SDL_TextureAccess)access, width, height);
         if (texture == null)
         {
-            Error.NativeFunctionFailed(nameof(SDL_CreateTexture), isExceptionThrown: true);
+            return Error.NativeFunctionFailed(nameof(SDL_CreateTexture));
         }
 
         return new Texture(this, texture);
@@ -123,13 +122,13 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
         }
     }
 
-    public Surface ReadPixels(Rectangle? area = null)
+    public Result<Surface> ReadPixels(Rectangle? area = null)
     {
         var rectangle = area.GetValueOrDefault();
         var surface = SDL_RenderReadPixels(HandleTyped, area == null ? null : (SDL_Rect*)&rectangle);
         if (surface == null)
         {
-            Error.NativeFunctionFailed(nameof(SDL_RenderReadPixels), isExceptionThrown: true);
+            return Error.NativeFunctionFailed(nameof(SDL_RenderReadPixels));
         }
 
         return new Surface(surface);
@@ -415,11 +414,6 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
         }
     }
 
-    public bool TrySetVSyncMode(VSyncMode value)
-    {
-        return SetVSyncMode(value);
-    }
-
     internal void OnTestWindowResized()
     {
         _ = SDL_RenderPresent(HandleTyped);
@@ -596,11 +590,16 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
         };
     }
 
-    private bool SetVSyncMode(VSyncMode value)
+    public Result SetVSyncMode(VSyncMode value)
     {
         if (value == VSyncMode.Unknown)
         {
-            return false;
+            if (Checks.IsEnabled)
+            {
+                Checks.Fail("Renderer2D.SetVSyncMode sets a mode that's known, and VSyncMode.Unknown isn't one.");
+            }
+
+            return new Error(ErrorCode.NotSupported, "VSyncMode.Unknown can't be set.");
         }
 
         var vsync = value switch
@@ -612,12 +611,11 @@ public sealed unsafe class Renderer2D : NativeHandleTyped<SDL_Renderer>
             _ => 0
         };
 
-        var isSuccess = SDL_SetRenderVSync(HandleTyped, vsync);
-        if (!isSuccess)
+        if (!SDL_SetRenderVSync(HandleTyped, vsync))
         {
-            Error.NativeFunctionFailed(nameof(SDL_SetRenderVSync));
+            return Error.NativeFunctionFailed(nameof(SDL_SetRenderVSync));
         }
 
-        return isSuccess;
+        return Result.Success;
     }
 }

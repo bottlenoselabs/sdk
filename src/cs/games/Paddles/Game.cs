@@ -49,7 +49,14 @@ internal sealed partial class Game(
             IsResizable = false,
             IsEnabledCreateRenderer = true
         };
-        _window = CreateWindow(windowOptions);
+        if (!CreateWindow(windowOptions).TryGetValue(out var window))
+        {
+            Exit();
+            return;
+        }
+
+        _window = window;
+
         _ball.Reset();
     }
 
@@ -188,7 +195,7 @@ internal sealed partial class Game(
 
     protected override void OnExit()
     {
-        _window.Dispose();
+        _window?.Dispose();
     }
 
     private void FinishAutoPlay(Renderer2D renderer)

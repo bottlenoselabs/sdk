@@ -70,7 +70,7 @@ internal static unsafe class GltfImageDecoder
                     SDL_PixelFormat.SDL_PIXELFORMAT_ABGR8888,
                     destination,
                     width * 4);
-            error = isDecoded ? null : $"The image {image.Name} can't be read: {Error.GetMessage()}";
+            error = isDecoded ? null : $"The image {image.Name} can't be read: {CString.ToString(SDL_GetError())}";
             return isDecoded;
         }
     }

@@ -122,6 +122,14 @@ internal static class Diagnostics
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
+    public static readonly DiagnosticDescriptor ResultIgnored = new(
+        "BLDNA0015",
+        "Result ignored",
+        "'{0}' returns a result that isn't read: check IsError, or write _ = to ignore it",
+        Category,
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
+
     public static readonly ImmutableArray<DiagnosticDescriptor> All =
     [
         VertexTypeNotPartial,
@@ -137,6 +145,7 @@ internal static class Diagnostics
         InvalidCommandName,
         DuplicateCommandName,
         BothCommandAttributes,
-        JobTypeNotPartial
+        JobTypeNotPartial,
+        ResultIgnored
     ];
 }

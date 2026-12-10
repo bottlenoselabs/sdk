@@ -27,16 +27,10 @@ public sealed unsafe class GpuText : Disposable
     private Vector2 _layoutSize;
     private bool _isLaidOut;
 
-    internal GpuText(GpuFont font, ReadOnlySpan<char> value)
+    private GpuText(GpuFont font, TTF_Text* text)
     {
         Font = font;
-        _text = TTF_CreateText(null, font.Resources.Font, default, 0);
-        if (_text == null)
-        {
-            throw new NativeFunctionFailedException(nameof(TTF_CreateText), CString.ToString(SDL.Interop.SDL_GetError()));
-        }
-
-        SetString(value);
+        _text = text;
     }
 
     public GpuFont Font { get; }
@@ -91,6 +85,19 @@ public sealed unsafe class GpuText : Disposable
     public float Width => LayOut().X * _size;
 
     public float Height => LayOut().Y * _size;
+
+    internal static Result<GpuText> Create(GpuFont font, ReadOnlySpan<char> value)
+    {
+        var handle = TTF_CreateText(null, font.Resources.Font, default, 0);
+        if (handle == null)
+        {
+            return GpuFontResources.NativeFunctionFailed(nameof(TTF_CreateText));
+        }
+
+        var text = new GpuText(font, handle);
+        text.SetString(value);
+        return text;
+    }
 
     public void SetString(ReadOnlySpan<char> value)
     {

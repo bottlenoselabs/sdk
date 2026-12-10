@@ -63,7 +63,7 @@ internal class TextureGame(string shaderPath) : ShaderGame(shaderPath)
             AddressModeU = address,
             AddressModeV = address
         };
-        if (!Device.TryCreateSampler(options, out var sampler))
+        if (!Device.CreateSampler(options).TryGetValue(out var sampler))
         {
             throw new InvalidOperationException("Creating a sampler failed.");
         }
@@ -88,7 +88,7 @@ internal class TextureGame(string shaderPath) : ShaderGame(shaderPath)
             LayersCountOrDepth = 1,
             MipmapLevelsCount = 1
         };
-        if (!Device.TryCreateTexture(options, out var texture))
+        if (!Device.CreateTexture(options).TryGetValue(out var texture))
         {
             throw new InvalidOperationException("Creating a texture failed.");
         }
@@ -101,7 +101,7 @@ internal class TextureGame(string shaderPath) : ShaderGame(shaderPath)
     {
         var texture = CreateTexture(TexturePixels.Width, TexturePixels.Height, GpuTextureFormat.R8G8B8A8_UNORM, usages);
         var pixels = TexturePixels.GetBytes(slot);
-        if (!Device.TryCreateUploadTransferBuffer(pixels.Length, out var transferBuffer))
+        if (!Device.CreateUploadTransferBuffer(pixels.Length).TryGetValue(out var transferBuffer))
         {
             throw new InvalidOperationException("Creating a transfer buffer failed.");
         }
@@ -110,7 +110,11 @@ internal class TextureGame(string shaderPath) : ShaderGame(shaderPath)
         {
             pixels.CopyTo(transferBuffer.MapAsSpan());
             transferBuffer.Unmap();
-            var commandBuffer = Device.GetCommandBuffer();
+            if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+            {
+                throw new InvalidOperationException("Getting a command buffer failed.");
+            }
+
             using (var copyPass = commandBuffer.BeginCopyPass())
             {
                 copyPass.UploadToTexture(transferBuffer, 0, texture, TexturePixels.Width, TexturePixels.Height);

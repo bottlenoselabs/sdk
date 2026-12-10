@@ -46,7 +46,7 @@ internal sealed class Samplers
                 IsEnabledAnisotropy = isAnisotropic,
                 MaximumAnisotropy = isAnisotropic ? 4 : 1
             };
-            if (!device.TryCreateSampler(samplerOptions, out _samplers[i]))
+            if (!device.CreateSampler(samplerOptions).TryGetValue(out _samplers[i]))
             {
                 return false;
             }

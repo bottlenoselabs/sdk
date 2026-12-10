@@ -28,10 +28,10 @@ internal sealed class DepthArray(Game game) : GpuExample(game)
 
     public override bool TryStart()
     {
-        if (!Device.TryLoadGraphicsShader("Shaders/DepthOnly", GpuGraphicsShaderStage.Vertex, out _depthVertexShader) ||
-            !Device.TryLoadGraphicsShader("Shaders/DepthOnly", GpuGraphicsShaderStage.Fragment, out _depthFragmentShader) ||
-            !Device.TryLoadGraphicsShader("Shaders/DepthArray", GpuGraphicsShaderStage.Vertex, out _showVertexShader) ||
-            !Device.TryLoadGraphicsShader("Shaders/DepthArray", GpuGraphicsShaderStage.Fragment, out _showFragmentShader))
+        if (!Device.LoadGraphicsShader("Shaders/DepthOnly", GpuGraphicsShaderStage.Vertex).TryGetValue(out _depthVertexShader) ||
+            !Device.LoadGraphicsShader("Shaders/DepthOnly", GpuGraphicsShaderStage.Fragment).TryGetValue(out _depthFragmentShader) ||
+            !Device.LoadGraphicsShader("Shaders/DepthArray", GpuGraphicsShaderStage.Vertex).TryGetValue(out _showVertexShader) ||
+            !Device.LoadGraphicsShader("Shaders/DepthArray", GpuGraphicsShaderStage.Fragment).TryGetValue(out _showFragmentShader))
         {
             return false;
         }
@@ -48,8 +48,8 @@ internal sealed class DepthArray(Game game) : GpuExample(game)
         };
         using var samplerOptions = new GpuSamplerOptions();
         return TryCreatePipelines() &&
-               Device.TryCreateTexture(textureOptions, out _depthTexture) &&
-               Device.TryCreateSampler(samplerOptions, out _sampler) &&
+               Device.CreateTexture(textureOptions).TryGetValue(out _depthTexture) &&
+               Device.CreateSampler(samplerOptions).TryGetValue(out _sampler) &&
                _cube.TryCreate(Device);
     }
 
@@ -65,7 +65,11 @@ internal sealed class DepthArray(Game game) : GpuExample(game)
             return;
         }
 
-        var commandBuffer = Device.GetCommandBuffer();
+        if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return;
+        }
+
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
             commandBuffer.Submit();
@@ -169,7 +173,7 @@ internal sealed class DepthArray(Game game) : GpuExample(game)
             PrimitiveType = GpuGraphicsPipelineVertexPrimitiveType.TriangleList
         };
         showPipelineOptions.SetRenderTargetColor(Window.Swapchain!);
-        return Device.TryCreateGraphicsPipeline(pipelineOptions, out _depthPipeline) &&
-               Device.TryCreateGraphicsPipeline(showPipelineOptions, out _showPipeline);
+        return Device.CreateGraphicsPipeline(pipelineOptions).TryGetValue(out _depthPipeline) &&
+               Device.CreateGraphicsPipeline(showPipelineOptions).TryGetValue(out _showPipeline);
     }
 }

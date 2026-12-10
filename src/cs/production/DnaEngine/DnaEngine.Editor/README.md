@@ -8,12 +8,12 @@ An editor for games made with [DNA Engine](https://www.nuget.org/packages/bottle
 ```csharp
 using bottlenoselabs.DnaEngine.Editor;
 
-GameEditor.TryCreate(device, window, out var editor);  // Once, after the device claims the window
+_ = GameEditor.Create(device, window).TryGetValue(out var editor);  // Once, after the device claims the window
 
-editor?.HandleEvent(e);                                // In OnEvent
+editor?.HandleEvent(e);                                             // In OnEvent
 
-editor?.BeginFrame(deltaTime);                         // Each frame. Your own tools can come after it
-editor?.Draw(commandBuffer, swapchainTexture);         // After the game's render pass; null if there's no swapchain texture
+editor?.BeginFrame(deltaTime);                                      // Each frame. Your own tools can come after it
+editor?.Draw(commandBuffer, swapchainTexture);                      // After the game's render pass; null if there's no swapchain texture
 ```
 
 See [Game tools](https://github.com/bottlenoselabs/sdk/blob/main/docs/game-tools.md#the-editor). It's for development: a game published with NativeAOT only has what it uses.

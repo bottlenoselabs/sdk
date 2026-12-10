@@ -9,41 +9,93 @@ namespace bottlenoselabs.DnaEngine;
 internal sealed unsafe class InputRecordingReader
 {
     private readonly byte[] _bytes;
-    private readonly int _end;
-    private readonly int _firstRecord;
+    private int _end;
+    private int _firstRecord;
 
-    public long RandomSeed { get; }
+    public long RandomSeed { get; private set; }
 
-    public DateTime StartTime { get; }
+    public DateTime StartTime { get; private set; }
 
-    public string Description { get; }
+    public string Description { get; private set; } = string.Empty;
 
-    public ImmutableArray<uint> WindowIds { get; }
+    public ImmutableArray<uint> WindowIds { get; private set; } = [];
 
-    public ImmutableArray<string> StartCommands { get; }
+    public ImmutableArray<string> StartCommands { get; private set; } = [];
 
-    public int FrameCount { get; }
+    public int FrameCount { get; private set; }
 
-    public TimeSpan Time { get; }
+    public TimeSpan Time { get; private set; }
 
-    public InputRecordingEnd? EndReason { get; }
+    public InputRecordingEnd? EndReason { get; private set; }
 
     public int FirstRecord => _firstRecord;
 
     private InputRecordingReader(byte[] bytes)
     {
         _bytes = bytes;
+        _end = bytes.Length;
+    }
+
+    public static Result<InputRecordingReader> Read(string path)
+    {
+        byte[] bytes;
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            if (stream.Length > InputRecordingFormat.MaximumSize * 2)
+            {
+                return new Error(ErrorCode.FileDamaged, $"It's larger than a recording can be: {stream.Length} bytes.");
+            }
+
+            bytes = GC.AllocateUninitializedArray<byte>((int)stream.Length, pinned: true);
+            stream.ReadExactly(bytes);
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return new Error(ErrorCode.FileMissing, e.Message);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return new Error(ErrorCode.FileUnreadable, e.Message);
+        }
+
+        return Create(bytes);
+    }
+
+    public static Result<InputRecordingReader> Read(ReadOnlySpan<byte> bytes)
+    {
+        var pinnedBytes = GC.AllocateUninitializedArray<byte>(bytes.Length, pinned: true);
+        bytes.CopyTo(pinnedBytes);
+        return Create(pinnedBytes);
+    }
+
+    public bool TryRead(ref int position, out InputRecord record)
+    {
+        return ReadRecord(ref position, out record).TryGetValue(out var isRead) && isRead;
+    }
+
+    private static Result<InputRecordingReader> Create(byte[] bytes)
+    {
+        var reader = new InputRecordingReader(bytes);
+        var result = reader.ReadHeaderAndRecords();
+        return result.IsError ? result.Error : reader;
+    }
+
+    private Result ReadHeaderAndRecords()
+    {
+        var bytes = _bytes;
         var magic = InputRecordingFormat.Magic;
         var headerSize = magic.Length + sizeof(int) + (2 * sizeof(long)) + sizeof(int);
         if (bytes.Length < headerSize || !bytes.AsSpan(0, magic.Length).SequenceEqual(magic))
         {
-            throw new InvalidDataException("It isn't a recording of input.");
+            return new Error(ErrorCode.FileDamaged, "It isn't a recording of input.");
         }
 
         var version = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(magic.Length));
         if (version is < InputRecordingFormat.OldestReplayableVersion or > InputRecordingFormat.Version)
         {
-            throw new InvalidDataException(
+            return new Error(
+                ErrorCode.WrongVersion,
                 $"It's a recording of version {version}, and this version of DNA Engine replays versions {InputRecordingFormat.OldestReplayableVersion} to {InputRecordingFormat.Version}.");
         }
 
@@ -52,18 +104,28 @@ internal sealed unsafe class InputRecordingReader
         var descriptionLength = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(headerSize - sizeof(int)));
         if (descriptionLength < 0 || headerSize + descriptionLength > bytes.Length)
         {
-            throw new InvalidDataException("Its header is cut off.");
+            return new Error(ErrorCode.FileDamaged, "Its header is cut off.");
         }
 
         Description = Encoding.UTF8.GetString(bytes, headerSize, descriptionLength);
         _firstRecord = headerSize + descriptionLength;
 
-        _end = bytes.Length;
         var windowIds = ImmutableArray.CreateBuilder<uint>();
         var startCommands = ImmutableArray.CreateBuilder<string>();
         var position = _firstRecord;
-        while (TryRead(ref position, out var record))
+        while (true)
         {
+            var recordResult = ReadRecord(ref position, out var record);
+            if (recordResult.IsError)
+            {
+                return recordResult.Error;
+            }
+
+            if (!recordResult.Value)
+            {
+                break;
+            }
+
             switch (record.Kind)
             {
                 case InputRecordKind.Window:
@@ -85,29 +147,10 @@ internal sealed unsafe class InputRecordingReader
         _end = position;
         WindowIds = windowIds.ToImmutable();
         StartCommands = startCommands.ToImmutable();
+        return Result.Success;
     }
 
-    public static InputRecordingReader Read(string path)
-    {
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        if (stream.Length > InputRecordingFormat.MaximumSize * 2)
-        {
-            throw new InvalidDataException($"It's larger than a recording can be: {stream.Length} bytes.");
-        }
-
-        var bytes = GC.AllocateUninitializedArray<byte>((int)stream.Length, pinned: true);
-        stream.ReadExactly(bytes);
-        return new InputRecordingReader(bytes);
-    }
-
-    public static InputRecordingReader Read(ReadOnlySpan<byte> bytes)
-    {
-        var pinnedBytes = GC.AllocateUninitializedArray<byte>(bytes.Length, pinned: true);
-        bytes.CopyTo(pinnedBytes);
-        return new InputRecordingReader(pinnedBytes);
-    }
-
-    public bool TryRead(ref int position, out InputRecord record)
+    private Result<bool> ReadRecord(ref int position, out InputRecord record)
     {
         record = default;
         if (position >= _end)
@@ -130,7 +173,7 @@ internal sealed unsafe class InputRecordingReader
                 var size = InputRecordingFormat.GetEventSize(type);
                 if (size == 0)
                 {
-                    throw new InvalidDataException($"The recording has an event that isn't recorded, {type}, at byte {start}.");
+                    return new Error(ErrorCode.FileDamaged, $"The recording has an event that isn't recorded, {type}, at byte {start}.");
                 }
 
                 reader = new Reader(_bytes, position + 1, _end);
@@ -215,15 +258,16 @@ internal sealed unsafe class InputRecordingReader
                 break;
             case InputRecordKind.JobsFinished:
                 var jobsStart = reader.Position;
-                if (!reader.TryReadJobsFinished(out var scheduledCount, start))
+                var jobsResult = reader.ReadJobsFinished(out var scheduledCount, start);
+                if (jobsResult.IsError || !jobsResult.Value)
                 {
-                    return false;
+                    return jobsResult;
                 }
 
                 record = new InputRecord(kind, Offset: jobsStart, Size: reader.Position - jobsStart) { JobsScheduledCount = scheduledCount };
                 break;
             default:
-                throw new InvalidDataException($"The recording has something unknown at byte {start}: {(byte)kind}.");
+                return new Error(ErrorCode.FileDamaged, $"The recording has something unknown at byte {start}: {(byte)kind}.");
         }
 
         position = reader.Position;
@@ -368,7 +412,7 @@ internal sealed unsafe class InputRecordingReader
             return false;
         }
 
-        public bool TryReadJobsFinished(out long scheduledCount, int recordStart)
+        public Result<bool> ReadJobsFinished(out long scheduledCount, int recordStart)
         {
             if (!TryReadVariableLength(out scheduledCount) || !TryReadVariableLength(out var rangeCount))
             {
@@ -391,7 +435,7 @@ internal sealed unsafe class InputRecordingReader
                     length > scheduledCount - start + 1 ||
                     length > InputRecordingFormat.MaximumJobsFinished - jobCount)
                 {
-                    throw new InvalidDataException($"The recording has jobs that can't have finished at byte {recordStart}.");
+                    return new Error(ErrorCode.FileDamaged, $"The recording has jobs that can't have finished at byte {recordStart}.");
                 }
 
                 previousEnd = start + length;

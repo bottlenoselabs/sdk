@@ -22,6 +22,9 @@ public sealed class CommandGenerator : IIncrementalGenerator
     private const string Destination = "__destination";
     private const string CharsWritten = "__charsWritten";
     private const string Value = "__value";
+    private const string Parsed = "__parsed";
+    private const string ParseResult = "__parseResult";
+    private const string Result = "__result";
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
@@ -209,6 +212,7 @@ public sealed class CommandGenerator : IIncrementalGenerator
         }
 
         var arguments = new List<string>();
+        var argumentNames = new List<string>();
         var parameters = new List<string>();
         foreach (var parameter in method.Parameters)
         {
@@ -240,6 +244,7 @@ public sealed class CommandGenerator : IIncrementalGenerator
 
             var isOptional = parameter.Ordinal >= optionalStart;
             arguments.Add(parse);
+            argumentNames.Add(name);
             parameters.Add(ParameterExpression(
                 name,
                 displayType,
@@ -254,6 +259,7 @@ public sealed class CommandGenerator : IIncrementalGenerator
         }
 
         var target = MemberAccess(method, type);
+        var returnKind = GetReturnKind(method);
         return WriteCommand(command, WriteHandler, parameters, writeVariable: null);
 
         void WriteHandler(CodeWriter writer)
@@ -270,9 +276,11 @@ public sealed class CommandGenerator : IIncrementalGenerator
             for (var count = optionalStart; count <= arguments.Count; count++)
             {
                 writer.Line(count < arguments.Count ? $"case {count}:" : "default:");
+                writer.Line("{");
                 writer.Indent();
                 WriteCall(writer, count);
                 writer.Unindent();
+                writer.Line("}");
             }
 
             writer.Unindent();
@@ -281,15 +289,33 @@ public sealed class CommandGenerator : IIncrementalGenerator
 
         void WriteCall(CodeWriter writer, int count)
         {
-            var call = $"{target}({string.Join(", ", arguments.Take(count))})";
-            if (method.ReturnsVoid)
+            var values = new List<string>();
+            for (var i = 0; i < count; i++)
             {
-                writer.Line(call + ";");
-                writer.Line("return string.Empty;");
+                values.Add(WriteParse(writer, arguments[i], $"{Arguments}[{i}]", argumentNames[i], i));
             }
-            else
+
+            var call = $"{target}({string.Join(", ", values)})";
+            switch (returnKind)
             {
-                writer.Line($"return {Parser}.Format({call});");
+                case ReturnKind.Void:
+                    writer.Line(call + ";");
+                    writer.Line("return string.Empty;");
+                    break;
+                case ReturnKind.CommandResult:
+                    writer.Line($"return {call};");
+                    break;
+                case ReturnKind.Result:
+                    writer.Line($"var {Result} = {call};");
+                    writer.Line($"return {Result}.IsError ? {Engine}.CommandResult.FromError({Result}.Error) : {Engine}.CommandResult.FromString(string.Empty);");
+                    break;
+                case ReturnKind.ResultWithValue:
+                    writer.Line($"var {Result} = {call};");
+                    writer.Line($"return {Result}.IsError ? {Engine}.CommandResult.FromError({Result}.Error) : {Engine}.CommandResult.FromString({Parser}.Format({Result}.Value));");
+                    break;
+                default:
+                    writer.Line($"return {Parser}.Format({call});");
+                    break;
             }
         }
     }
@@ -365,7 +391,8 @@ public sealed class CommandGenerator : IIncrementalGenerator
                 writer.Line($"if ({Arguments}.Length > 0)");
                 writer.Line("{");
                 writer.Indent();
-                writer.Line($"{target} = {parse};");
+                var value = WriteParse(writer, parse, $"{Arguments}[0]", "value", 0);
+                writer.Line($"{target} = {value};");
                 writer.Unindent();
                 writer.Line("}");
                 writer.Line();
@@ -662,6 +689,53 @@ public sealed class CommandGenerator : IIncrementalGenerator
             writer.Unindent();
             writer.Line("}");
         }
+    }
+
+    private static string WriteParse(
+        CodeWriter writer,
+        string parse,
+        string argument,
+        string name,
+        int index)
+    {
+        if (parse == argument)
+        {
+            return argument;
+        }
+
+        var parsed = $"{Parsed}{index}";
+        var parseResult = $"{ParseResult}{index}";
+        writer.Line($"var {parseResult} = {parse};");
+        writer.Line($"if (!{parseResult}.TryGetValue(out var {parsed}))");
+        writer.Line("{");
+        writer.Indent();
+        writer.Line($"return {Engine}.CommandProblem.FromArgument({parseResult}.Error, {Literal(name)}, {argument});");
+        writer.Unindent();
+        writer.Line("}");
+        writer.Line();
+        return parsed;
+    }
+
+    private static ReturnKind GetReturnKind(IMethodSymbol method)
+    {
+        if (method.ReturnsVoid)
+        {
+            return ReturnKind.Void;
+        }
+
+        if (method.ReturnType is not INamedTypeSymbol { ContainingNamespace: { } containingNamespace } returnType ||
+            containingNamespace.ToDisplayString() != "bottlenoselabs.DnaEngine")
+        {
+            return ReturnKind.Value;
+        }
+
+        return (returnType.Name, returnType.Arity) switch
+        {
+            ("CommandResult", 0) => ReturnKind.CommandResult,
+            ("Result", 0) => ReturnKind.Result,
+            ("Result", 1) => ReturnKind.ResultWithValue,
+            _ => ReturnKind.Value
+        };
     }
 
     private static string? ParseExpression(
@@ -1002,5 +1076,14 @@ public sealed class CommandGenerator : IIncrementalGenerator
         {
             return _text.ToString();
         }
+    }
+
+    private enum ReturnKind
+    {
+        Void,
+        Value,
+        CommandResult,
+        Result,
+        ResultWithValue
     }
 }

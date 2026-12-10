@@ -3,28 +3,28 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-internal readonly struct CreateTextureJob : IJob<Loaded<GpuTexture>>
+internal readonly struct CreateTextureJob : IJob<Result<Loaded<GpuTexture>>>
 {
     private readonly GpuDevice _device;
     private readonly string _name;
-    private readonly JobHandle<GpuTextureRead> _readJob;
+    private readonly JobHandle<Result<CookedTexture>> _readJob;
 
     public CreateTextureJob(
         GpuDevice device,
         string name,
-        JobHandle<GpuTextureRead> readJob)
+        JobHandle<Result<CookedTexture>> readJob)
     {
         _device = device;
         _name = name;
         _readJob = readJob;
     }
 
-    public Loaded<GpuTexture> Execute()
+    public Result<Loaded<GpuTexture>> Execute()
     {
         return _device.CreateLoadedTexture(_name, _readJob);
     }
 
-    void IJob<Loaded<GpuTexture>>.ListJobData(ref JobDataList list)
+    void IJob<Result<Loaded<GpuTexture>>>.ListJobData(ref JobDataList list)
     {
     }
 }

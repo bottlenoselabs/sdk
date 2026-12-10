@@ -14,14 +14,18 @@ internal sealed partial class ReadAndDraw(Game game) : RendererExample(game)
 
     public override bool TryStart()
     {
-        var cameras = Game.GetCameras();
+        if (!Game.GetCameras().TryGetValue(out var cameras))
+        {
+            return false;
+        }
+
         if (cameras.IsEmpty)
         {
             LogNoCamera(Game.Logger);
             return false;
         }
 
-        return Game.TryOpenCamera(cameras[0], out _camera);
+        return Game.OpenCamera(cameras[0]).TryGetValue(out _camera);
     }
 
     public override void OnStop()
@@ -30,7 +34,7 @@ internal sealed partial class ReadAndDraw(Game game) : RendererExample(game)
         if (_texture != null)
         {
             _texture.Dispose();
-            _ = Game.Window.TrySetSize(_windowSize.Width, _windowSize.Height);
+            _ = Game.Window.SetSize(_windowSize.Width, _windowSize.Height);
         }
     }
 
@@ -52,9 +56,12 @@ internal sealed partial class ReadAndDraw(Game game) : RendererExample(game)
             using (frame)
             {
                 var image = frame.Surface;
+                if (_texture == null)
+                {
+                    CreateTexture(image);
+                }
 
-                _texture ??= CreateTexture(image);
-                _texture.Update(image);
+                _texture?.Update(image);
             }
         }
 
@@ -68,11 +75,11 @@ internal sealed partial class ReadAndDraw(Game game) : RendererExample(game)
         Renderer.Present();
     }
 
-    private Texture CreateTexture(Surface image)
+    private void CreateTexture(Surface image)
     {
-        _ = Game.Window.TrySetSize(image.Width, image.Height);
+        _ = Game.Window.SetSize(image.Width, image.Height);
         Renderer.SetLogicalSize(image.Width, image.Height);
-        return Renderer.CreateTexture(image.Width, image.Height, TextureAccess.Streaming, image.PixelFormat);
+        _ = Renderer.CreateTexture(image.Width, image.Height, TextureAccess.Streaming, image.PixelFormat).TryGetValue(out _texture);
     }
 
     [LoggerMessage(LogLevel.Error, "Couldn't find any camera devices! Please connect a camera and try again.")]

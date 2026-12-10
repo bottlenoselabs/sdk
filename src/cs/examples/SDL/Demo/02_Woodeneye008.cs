@@ -73,16 +73,16 @@ internal sealed class Woodeneye008(Game game) : RendererExample(game)
     public override bool TryStart()
     {
         Renderer.SetLogicalSize(0, 0, LogicalPresentation.Disabled);
-        _ = Renderer.TrySetVSyncMode(VSyncMode.Disabled);
-        _ = Game.Window.TrySetRelativeMouseMode(true);
+        _ = Renderer.SetVSyncMode(VSyncMode.Disabled);
+        _ = Game.Window.SetRelativeMouseMode(true);
         Keyboard.IsToldApartOnWindows = true;
         return true;
     }
 
     public override void OnStop()
     {
-        _ = Renderer.TrySetVSyncMode(VSyncMode.EnabledEveryRefresh);
-        _ = Game.Window.TrySetRelativeMouseMode(false);
+        _ = Renderer.SetVSyncMode(VSyncMode.EnabledEveryRefresh);
+        _ = Game.Window.SetRelativeMouseMode(false);
         Keyboard.IsToldApartOnWindows = false;
     }
 

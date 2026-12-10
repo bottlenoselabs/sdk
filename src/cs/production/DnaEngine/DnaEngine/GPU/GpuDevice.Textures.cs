@@ -1,8 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Diagnostics.CodeAnalysis;
-
 namespace bottlenoselabs.DnaEngine;
 
 public sealed partial class GpuDevice
@@ -49,22 +47,21 @@ public sealed partial class GpuDevice
     public LoadJob<GpuTexture> LoadTextureAsJob(string name)
     {
         var application = Application.Current;
-        var readJob = application.Jobs.Background.Schedule<ReadTextureJob, GpuTextureRead>(
+        var readJob = application.Jobs.Background.Schedule<ReadTextureJob, Result<CookedTexture>>(
             new ReadTextureJob(application.Assets, name, SupportedTextureFormats));
-        var createJob = application.Jobs.MainThread.Schedule<CreateTextureJob, Loaded<GpuTexture>>(
+        var createJob = application.Jobs.MainThread.Schedule<CreateTextureJob, Result<Loaded<GpuTexture>>>(
             new CreateTextureJob(this, name, readJob), readJob);
         return new LoadJob<GpuTexture>(createJob);
     }
 
-    public GpuTexture? LoadTexture(string name, out string? error)
+    public Result<GpuTexture> LoadTexture(string name)
     {
-        return LoadTextureAsJob(name).TakeResult(out error);
+        return LoadTextureAsJob(name).TakeResult();
     }
 
-    public bool TryCreateTexture(
+    public Result<GpuTexture> CreateTexture(
         string name,
         CookedTexture cooked,
-        [NotNullWhen(true)] out GpuTexture? texture,
         bool? isSrgb = null)
     {
         var file = cooked.File;
@@ -84,55 +81,45 @@ public sealed partial class GpuDevice
             LayersCountOrDepth = 1,
             MipmapLevelsCount = file.LevelCount
         };
-        if (TryCreateTexture(options, out texture))
+        var texture = CreateTexture(options);
+        if (texture.IsError)
         {
-            return true;
+            LogTextureLoadFailed(name, texture.Error.Message);
         }
 
-        LogTextureLoadFailed(name, "the GPU couldn't create it");
-        return false;
+        return texture;
     }
 
-    internal static GpuTextureRead ReadTexture(
+    internal static Result<CookedTexture> ReadTexture(
         Assets assets,
         string name,
         GpuTextureFormatSupport formats)
     {
-        var bytes = assets.ReadFile(name + TextureFile.Extension, out var error);
-        var texture = bytes == null ? null : Assets.ReadCookedTexture(bytes, formats, out error);
-        return new GpuTextureRead(texture, error);
+        var bytes = assets.ReadFile(name + TextureFile.Extension);
+        return bytes.IsError ? bytes.Error : Assets.ReadCookedTexture(bytes.Value, formats);
     }
 
-    internal Loaded<GpuTexture> CreateLoadedTexture(string name, JobHandle<GpuTextureRead> readJob)
+    internal Result<Loaded<GpuTexture>> CreateLoadedTexture(string name, JobHandle<Result<CookedTexture>> readJob)
     {
         var read = readJob.TakeResult();
-        if (read.Texture == null)
+        if (read.IsError)
         {
-            return FailLoad(name, read.Error ?? "it couldn't be read");
+            return FailLoad(name, read.Error);
         }
 
         if (IsDisposed)
         {
-            return FailLoad(name, "its GPU device was disposed");
+            return FailLoad(name, new Error(ErrorCode.NotSupported, "Its GPU device was disposed."));
         }
 
-        GpuTexture? texture = null;
-        try
+        var texture = CreateTexture(name, read.Value);
+        if (texture.IsError)
         {
-            if (!TryCreateTexture(name, read.Texture, out texture))
-            {
-                return new Loaded<GpuTexture>("the GPU couldn't create it");
-            }
+            return texture.Error;
+        }
 
-            TrackAsset(texture, name);
-            var loaded = new Loaded<GpuTexture>(texture, UploadJob().AddTexture(texture, read.Texture).Schedule());
-            texture = null;
-            return loaded;
-        }
-        finally
-        {
-            ((IDisposable?)texture)?.Dispose();
-        }
+        TrackAsset(texture.Value, name);
+        return new Loaded<GpuTexture>(texture.Value, UploadJob().AddTexture(texture.Value, read.Value).Schedule());
     }
 
     internal void TrackAsset(GpuTexture texture, string name)
@@ -163,10 +150,10 @@ public sealed partial class GpuDevice
         return IsTextureFormatSupported((GpuTextureFormat)format, GpuTextureType.TwoDimensional, GpuTextureUsages.Sampler);
     }
 
-    private Loaded<GpuTexture> FailLoad(string name, string error)
+    private Error FailLoad(string name, Error error)
     {
-        LogTextureLoadFailed(name, error);
-        return new Loaded<GpuTexture>(error);
+        LogTextureLoadFailed(name, error.Message);
+        return error;
     }
 
     private void ReloadTextures(string name)
@@ -178,53 +165,46 @@ public sealed partial class GpuDevice
         }
 
         var read = ReadTexture(Application.Current.Assets, name, SupportedTextureFormats);
-        if (read.Texture == null)
+        if (read.IsError)
         {
-            LogTextureLoadFailed(name, read.Error ?? "it couldn't be read");
+            LogTextureLoadFailed(name, read.Error.Message);
             LogTextureReloadFailed(name);
             return;
         }
 
         foreach (var texture in textures)
         {
-            using var reloaded = ReloadTexture(name, read.Texture);
-            if (reloaded == null)
+            if (!ReloadTexture(name, read.Value).TryGetValue(out var reloaded))
             {
                 LogTextureReloadFailed(name);
                 return;
             }
 
-            texture.Exchange(reloaded);
+            using (reloaded)
+            {
+                texture.Exchange(reloaded);
+            }
         }
 
         LogTextureReloaded(name);
     }
 
-    private GpuTexture? ReloadTexture(string name, CookedTexture cooked)
+    private Result<GpuTexture> ReloadTexture(string name, CookedTexture cooked)
     {
-        GpuTexture? texture = null;
-        try
+        var texture = CreateTexture(name, cooked);
+        if (texture.IsError)
         {
-            if (!TryCreateTexture(name, cooked, out texture))
-            {
-                return null;
-            }
-
-            var uploadJob = UploadJob().AddTexture(texture, cooked).Schedule();
-            uploadJob.Wait();
-            if (uploadJob.Error != null)
-            {
-                return null;
-            }
-
-            var reloaded = texture;
-            texture = null;
-            return reloaded;
+            return texture;
         }
-        finally
+
+        var uploaded = UploadJob().AddTexture(texture.Value, cooked).Schedule().Wait();
+        if (!uploaded.IsError)
         {
-            ((IDisposable?)texture)?.Dispose();
+            return texture;
         }
+
+        texture.Value.Dispose();
+        return uploaded.Error;
     }
 
     [LoggerMessage(LogEventId.TextureLoadFailed, LogLevel.Error, "Loading the texture {Name} failed: {Reason}")]

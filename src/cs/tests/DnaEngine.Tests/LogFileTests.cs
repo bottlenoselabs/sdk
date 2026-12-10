@@ -288,17 +288,18 @@ public sealed partial class LogFileTests : IDisposable
         var game = new Game(options);
         Log(game.Logger, LogLevel.Warning, "The door is stuck.");
         Log(game.Logger, LogLevel.Debug, "Not this.");
-        Assert.False(game.TryRunCommand("open door", out var output));
+        var result = game.RunCommand("open door");
         var path = game.LogFilePath!;
         var history = game.LogHistory;
         game.Dispose();
 
-        Assert.Equal("There's no command named 'open'. Type help to see them.", output);
+        Assert.True(result.IsProblem);
+        Assert.Equal("There's no command named 'open'. Type help to see them.", result.Problem.Message);
         Assert.Equal(
             [
                 (LogLevel.Warning, "bottlenoselabs.DnaEngine.Application", "The door is stuck."),
                 (LogLevel.Information, "Command", "> open door"),
-                (LogLevel.Warning, "Command", output)
+                (LogLevel.Warning, "Command", result.Problem.Message)
             ],
             Enumerable.Range(0, history.Count).Select(i => (history[i].Level, history[i].Category, history[i].Message)));
 

@@ -24,8 +24,7 @@ internal sealed class TextureLoadingCheck(GpuDevice device)
 
     public string Load(string folder, TextureLoadingFile kind)
     {
-        var texture = device.LoadTexture(WriteFile(folder, kind), out var error);
-        return Describe(texture, error, "loaded");
+        return Describe(device.LoadTexture(WriteFile(folder, kind)), "loaded");
     }
 
     public void Update()
@@ -36,9 +35,9 @@ internal sealed class TextureLoadingCheck(GpuDevice device)
             return;
         }
 
-        var texture = _loadTextureJob.TakeResult(out var error);
+        var textureResult = _loadTextureJob.TakeResult();
         _loadTextureJob = default;
-        Result = Describe(texture, error, $"loaded in {_frameCount} frames");
+        Result = Describe(textureResult, $"loaded in {_frameCount} frames");
     }
 
     private static TextureFile CreateFile()
@@ -65,14 +64,11 @@ internal sealed class TextureLoadingCheck(GpuDevice device)
         return name;
     }
 
-    private string Describe(
-        GpuTexture? texture,
-        string? error,
-        string loaded)
+    private string Describe(Result<GpuTexture> textureResult, string loaded)
     {
-        if (texture == null)
+        if (!textureResult.TryGetValue(out var texture))
         {
-            return $"failed: {error}";
+            return $"failed: {textureResult.Error.Message}";
         }
 
         using (texture)

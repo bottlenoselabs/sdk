@@ -37,8 +37,35 @@ public sealed unsafe class Window : NativeHandleTyped<SDL_Window>
     internal bool IsOccluded => Application.Current.TestSession == null &&
                                 ((ulong)SDL_GetWindowFlags(HandleTyped) & (SDL_WINDOW_OCCLUDED | SDL_WINDOW_MINIMIZED)) != 0;
 
-    internal Window(WindowOptions options)
+    private Window(SDL_Window* handle, string title)
     {
+        HandleTyped = handle;
+        Handle = (IntPtr)handle;
+        _title = title;
+    }
+
+    public Result SetPosition(int x, int y)
+    {
+        return SDL_SetWindowPosition(HandleTyped, x, y) ? Result.Success : Error.NativeFunctionFailed(nameof(SDL_SetWindowPosition));
+    }
+
+    public Result Center()
+    {
+        return SetPosition(unchecked((int)SDL_WINDOWPOS_CENTERED), unchecked((int)SDL_WINDOWPOS_CENTERED));
+    }
+
+    internal static Result<Window> Create(WindowOptions options)
+    {
+        if (options is { IsEnabledCreateSurface: true, IsEnabledCreateRenderer: true })
+        {
+            if (Checks.IsEnabled)
+            {
+                Checks.Fail("Application.CreateWindow creates a window with a surface or with a 2D renderer, not with both.");
+            }
+
+            return new Error(ErrorCode.NotSupported, "A window can't have both a surface and a 2D renderer.");
+        }
+
         var flags = default(SDL_WindowFlags);
 
         if (options.IsResizable)
@@ -76,104 +103,85 @@ public sealed unsafe class Window : NativeHandleTyped<SDL_Window>
             flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
         }
 
-        HandleTyped = SDL_CreateWindow(
+        var handle = SDL_CreateWindow(
             options.TitleCString,
             options.Width,
             options.Height,
             flags);
-        Handle = (IntPtr)HandleTyped;
-
-        if (Handle == IntPtr.Zero)
+        if (handle == null)
         {
-            Error.NativeFunctionFailed(nameof(SDL_CreateWindow), isExceptionThrown: true);
+            return Error.NativeFunctionFailed(nameof(SDL_CreateWindow));
         }
 
-        var windowId = (int)SDL_GetWindowID(HandleTyped).Data;
+        var windowId = (int)SDL_GetWindowID(handle).Data;
         if (windowId == 0)
         {
-            Error.NativeFunctionFailed(nameof(SDL_GetWindowID), isExceptionThrown: true);
+            var error = Error.NativeFunctionFailed(nameof(SDL_GetWindowID));
+            SDL_DestroyWindow(handle);
+            return error;
         }
 
-        _title = options.Title;
-        Application.WindowsById[windowId] = this;
+        var window = new Window(handle, options.Title);
+        Application.WindowsById[windowId] = window;
         Application.Current.OnWindowCreated((uint)windowId);
-
-        if (options is { IsEnabledCreateSurface: true, IsEnabledCreateRenderer: true })
-        {
-            throw new InvalidOperationException(
-                "Can not have window create surface and create renderer at the same time.");
-        }
-
         if (options.IsEnabledCreateSurface)
         {
-            var surfaceHandle = SDL_GetWindowSurface(HandleTyped);
+            var surfaceHandle = SDL_GetWindowSurface(handle);
             if (surfaceHandle == null)
             {
-                Error.NativeFunctionFailed(nameof(SDL_GetWindowSurface), isExceptionThrown: true);
+                var error = Error.NativeFunctionFailed(nameof(SDL_GetWindowSurface));
+                window.Dispose();
+                return error;
             }
-            else
-            {
-                Surface = new Surface(surfaceHandle, isOwned: false);
-            }
+
+            window.Surface = new Surface(surfaceHandle, isOwned: false);
         }
 
         if (options.IsEnabledCreateRenderer)
         {
-            var rendererHandle = SDL_CreateRenderer(HandleTyped, null);
+            var rendererHandle = SDL_CreateRenderer(handle, null);
             if (rendererHandle == null)
             {
-                Error.NativeFunctionFailed(nameof(SDL_CreateRenderer), isExceptionThrown: true);
+                var error = Error.NativeFunctionFailed(nameof(SDL_CreateRenderer));
+                window.Dispose();
+                return error;
             }
-            else
-            {
-                Renderer = new Renderer2D(rendererHandle);
-            }
+
+            window.Renderer = new Renderer2D(rendererHandle);
         }
 
-        OnResize();
+        window.OnResize();
+        return window;
     }
 
-    public bool TrySetPosition(int x, int y)
-    {
-        var isSuccess = SDL_SetWindowPosition(HandleTyped, x, y);
-        return isSuccess;
-    }
-
-    public bool TryCenter()
-    {
-        return TrySetPosition(unchecked((int)SDL_WINDOWPOS_CENTERED), unchecked((int)SDL_WINDOWPOS_CENTERED));
-    }
-
-    public bool TrySetSize(int width, int height)
+    public Result SetSize(int width, int height)
     {
         if (Checks.IsEnabled && (width <= 0 || height <= 0))
         {
-            Checks.Fail($"Window.TrySetSize sets a size of at least 1 by 1, not {width} by {height}.");
-            return false;
+            Checks.Fail($"Window.SetSize sets a size of at least 1 by 1, not {width} by {height}.");
+            return new Error(ErrorCode.OutOfRange, $"A window is at least 1 by 1, not {width} by {height}.");
         }
 
         if (!SDL_SetWindowSize(HandleTyped, width, height))
         {
-            Error.NativeFunctionFailed(nameof(SDL_SetWindowSize));
-            return false;
+            return Error.NativeFunctionFailed(nameof(SDL_SetWindowSize));
         }
 
         _ = SDL_SyncWindow(HandleTyped);
         OnResize();
-        return true;
+        return Result.Success;
     }
 
-    public bool TrySetFullscreen(bool isFullscreen)
+    public Result SetFullscreen(bool isFullscreen)
     {
         if (!SDL_SetWindowFullscreen(HandleTyped, isFullscreen))
         {
-            Error.NativeFunctionFailed(nameof(SDL_SetWindowFullscreen));
-            return false;
+            return Error.NativeFunctionFailed(nameof(SDL_SetWindowFullscreen));
         }
 
         _ = SDL_SyncWindow(HandleTyped);
         OnResize();
-        return true;
+        return Result.Success;
     }
 
     public Vector2 GetMousePosition()
@@ -201,19 +209,18 @@ public sealed unsafe class Window : NativeHandleTyped<SDL_Window>
         }
     }
 
-    public bool TrySetRelativeMouseMode(bool isRelative)
+    public Result SetRelativeMouseMode(bool isRelative)
     {
         if (Application.Current is { IsHidden: false, IsReplayingInput: false } && !SDL_SetWindowRelativeMouseMode(HandleTyped, isRelative))
         {
-            Error.NativeFunctionFailed(nameof(SDL_SetWindowRelativeMouseMode));
-            return false;
+            return Error.NativeFunctionFailed(nameof(SDL_SetWindowRelativeMouseMode));
         }
 
         IsRelativeMouseMode = isRelative;
-        return true;
+        return Result.Success;
     }
 
-    public bool TryStartTextInput(Rectangle? cursorArea = null)
+    public Result StartTextInput(Rectangle? cursorArea = null)
     {
         var area = cursorArea.GetValueOrDefault();
         if (!SDL_SetTextInputArea(HandleTyped, cursorArea == null ? null : (SDL_Rect*)&area, 0))
@@ -221,13 +228,7 @@ public sealed unsafe class Window : NativeHandleTyped<SDL_Window>
             Error.NativeFunctionFailed(nameof(SDL_SetTextInputArea));
         }
 
-        if (!SDL_StartTextInput(HandleTyped))
-        {
-            Error.NativeFunctionFailed(nameof(SDL_StartTextInput));
-            return false;
-        }
-
-        return true;
+        return SDL_StartTextInput(HandleTyped) ? Result.Success : Error.NativeFunctionFailed(nameof(SDL_StartTextInput));
     }
 
     public void StopTextInput()
@@ -238,19 +239,12 @@ public sealed unsafe class Window : NativeHandleTyped<SDL_Window>
         }
     }
 
-    public bool TryGetUsableDisplayBounds(out Rectangle bounds)
+    public Result<Rectangle> GetUsableDisplayBounds()
     {
-        bounds = default;
-        fixed (Rectangle* pointer = &bounds)
-        {
-            if (SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(HandleTyped), (SDL_Rect*)pointer))
-            {
-                return true;
-            }
-        }
-
-        Error.NativeFunctionFailed(nameof(SDL_GetDisplayUsableBounds));
-        return false;
+        Rectangle bounds;
+        return SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(HandleTyped), (SDL_Rect*)&bounds)
+            ? bounds
+            : Error.NativeFunctionFailed(nameof(SDL_GetDisplayUsableBounds));
     }
 
     public void Present()

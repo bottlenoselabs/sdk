@@ -175,8 +175,8 @@ internal sealed class Scene : IDisposable
         GpuGraphicsShader? fragmentShader = null;
         try
         {
-            if (!device.TryLoadGraphicsShader("Shaders/Scene", GpuGraphicsShaderStage.Vertex, out vertexShader) ||
-                !device.TryLoadGraphicsShader("Shaders/Scene", GpuGraphicsShaderStage.Fragment, out fragmentShader))
+            if (!device.LoadGraphicsShader("Shaders/Scene", GpuGraphicsShaderStage.Vertex).TryGetValue(out vertexShader) ||
+                !device.LoadGraphicsShader("Shaders/Scene", GpuGraphicsShaderStage.Fragment).TryGetValue(out fragmentShader))
             {
                 return false;
             }
@@ -196,7 +196,7 @@ internal sealed class Scene : IDisposable
             options.DepthStencilState.IsEnabledDepthTest = true;
             options.DepthStencilState.IsEnabledDepthWrite = true;
             options.DepthStencilState.CompareOp = GpuCompareOp.LessOrEqual;
-            return device.TryCreateGraphicsPipeline(options, out pipeline);
+            return device.CreateGraphicsPipeline(options).TryGetValue(out pipeline);
         }
         finally
         {
@@ -211,12 +211,12 @@ internal sealed class Scene : IDisposable
         [NotNullWhen(true)] out GpuDataBuffer? vertexBuffer)
     {
         var bytes = MemoryMarshal.AsBytes(vertices.AsSpan());
-        if (!device.TryCreateDataBuffer<SceneVertex>(vertices.Length, out vertexBuffer, "Scene vertices"))
+        if (!device.CreateDataBuffer<SceneVertex>(vertices.Length, "Scene vertices").TryGetValue(out vertexBuffer))
         {
             return false;
         }
 
-        if (!device.TryCreateUploadTransferBuffer(bytes.Length, out var transferBuffer))
+        if (!device.CreateUploadTransferBuffer(bytes.Length).TryGetValue(out var transferBuffer))
         {
             vertexBuffer.Dispose();
             vertexBuffer = null;
@@ -227,7 +227,13 @@ internal sealed class Scene : IDisposable
         {
             bytes.CopyTo(transferBuffer.MapAsSpan());
             transferBuffer.Unmap();
-            var commandBuffer = device.GetCommandBuffer();
+            if (!device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+            {
+                vertexBuffer.Dispose();
+                vertexBuffer = null;
+                return false;
+            }
+
             using (var copyPass = commandBuffer.BeginCopyPass())
             {
                 copyPass.UploadToDataBuffer(transferBuffer, 0, vertexBuffer, 0, bytes.Length);

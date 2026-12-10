@@ -34,10 +34,10 @@ internal sealed class Bloom(Game game) : GpuExample(game)
 
     public override bool TryStart()
     {
-        if (!Device.TryLoadGraphicsShader("Shaders/BloomDownsample", GpuGraphicsShaderStage.Vertex, out _vertexShader) ||
-            !Device.TryLoadGraphicsShader("Shaders/BloomDownsample", GpuGraphicsShaderStage.Fragment, out _downsampleShader) ||
-            !Device.TryLoadGraphicsShader("Shaders/BloomUpsample", GpuGraphicsShaderStage.Fragment, out _upsampleShader) ||
-            !Device.TryLoadGraphicsShader("Shaders/BloomMix", GpuGraphicsShaderStage.Fragment, out _mixShader))
+        if (!Device.LoadGraphicsShader("Shaders/BloomDownsample", GpuGraphicsShaderStage.Vertex).TryGetValue(out _vertexShader) ||
+            !Device.LoadGraphicsShader("Shaders/BloomDownsample", GpuGraphicsShaderStage.Fragment).TryGetValue(out _downsampleShader) ||
+            !Device.LoadGraphicsShader("Shaders/BloomUpsample", GpuGraphicsShaderStage.Fragment).TryGetValue(out _upsampleShader) ||
+            !Device.LoadGraphicsShader("Shaders/BloomMix", GpuGraphicsShaderStage.Fragment).TryGetValue(out _mixShader))
         {
             return false;
         }
@@ -55,10 +55,10 @@ internal sealed class Bloom(Game game) : GpuExample(game)
         }
 
         var (width, height) = (_picture.Width, _picture.Height);
-        _ = Window.TrySetSize(width, height);
+        _ = Window.SetSize(width, height);
         for (var i = 0; i < _smallerTextures.Length; i++)
         {
-            if (!TryCreateTexture(width >> (i + 1), height >> (i + 1), out _smallerTextures[i]))
+            if (!CreateTexture(width >> (i + 1), height >> (i + 1)).TryGetValue(out _smallerTextures[i]))
             {
                 return false;
             }
@@ -71,8 +71,8 @@ internal sealed class Bloom(Game game) : GpuExample(game)
             AddressModeU = GpuSamplerAddressMode.ClampToEdge,
             AddressModeV = GpuSamplerAddressMode.ClampToEdge
         };
-        return Device.TryCreateSampler(samplerOptions, out _sampler) &&
-               TryCreateTexture(width, height, out _result);
+        return Device.CreateSampler(samplerOptions).TryGetValue(out _sampler) &&
+               CreateTexture(width, height).TryGetValue(out _result);
     }
 
     public override void OnKeyDown(in KeyboardEvent e)
@@ -97,7 +97,11 @@ internal sealed class Bloom(Game game) : GpuExample(game)
 
     public override void OnDraw()
     {
-        var commandBuffer = Device.GetCommandBuffer();
+        if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return;
+        }
+
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
             commandBuffer.Submit();
@@ -141,7 +145,7 @@ internal sealed class Bloom(Game game) : GpuExample(game)
 
     public override void OnStop()
     {
-        _ = Window.TrySetSize(640, 480);
+        _ = Window.SetSize(640, 480);
         foreach (var smallerTexture in _smallerTextures)
         {
             smallerTexture?.Dispose();
@@ -208,13 +212,12 @@ internal sealed class Bloom(Game game) : GpuExample(game)
         blendState.SourceAlphaBlendFactor = GpuBlendFactor.One;
         blendState.DestinationAlphaBlendFactor = GpuBlendFactor.One;
         blendState.AlphaBlendOp = SDL_GPUBlendOp.SDL_GPU_BLENDOP_ADD;
-        return Device.TryCreateGraphicsPipeline(pipelineOptions, out pipeline);
+        return Device.CreateGraphicsPipeline(pipelineOptions).TryGetValue(out pipeline);
     }
 
-    private bool TryCreateTexture(
+    private Result<GpuTexture> CreateTexture(
         int width,
-        int height,
-        [NotNullWhen(true)] out GpuTexture? texture)
+        int height)
     {
         using var textureOptions = new GpuTextureOptions
         {
@@ -226,6 +229,6 @@ internal sealed class Bloom(Game game) : GpuExample(game)
             LayersCountOrDepth = 1,
             MipmapLevelsCount = 1
         };
-        return Device.TryCreateTexture(textureOptions, out texture);
+        return Device.CreateTexture(textureOptions);
     }
 }

@@ -17,7 +17,7 @@ internal sealed class UploadStride(Game game) : GpuExample(game)
 
     public override bool TryStart()
     {
-        if (!Game.FileSystem.TryLoadImage(Game.Assets.GetFullPath("Images/cube0.bmp"), out var image, PixelFormat.Abgr8888))
+        if (!Game.FileSystem.LoadImage(Game.Assets.GetFullPath("Images/cube0.bmp"), PixelFormat.Abgr8888).TryGetValue(out var image))
         {
             return false;
         }
@@ -30,7 +30,11 @@ internal sealed class UploadStride(Game game) : GpuExample(game)
 
     public override void OnDraw()
     {
-        var commandBuffer = Device.GetCommandBuffer();
+        if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return;
+        }
+
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
             commandBuffer.Submit();
@@ -82,8 +86,8 @@ internal sealed class UploadStride(Game game) : GpuExample(game)
             LayersCountOrDepth = SliceCount,
             MipmapLevelsCount = 1
         };
-        if (!Device.TryCreateTexture(textureOptions, out _texture) ||
-            !Device.TryCreateUploadTransferBuffer(pixelsPerRow * rowsPerSlice * SliceCount * 4, out var transferBuffer))
+        if (!Device.CreateTexture(textureOptions).TryGetValue(out _texture) ||
+            !Device.CreateUploadTransferBuffer(pixelsPerRow * rowsPerSlice * SliceCount * 4).TryGetValue(out var transferBuffer))
         {
             return false;
         }
@@ -103,7 +107,11 @@ internal sealed class UploadStride(Game game) : GpuExample(game)
 
         transferBuffer.Unmap();
 
-        var commandBuffer = Device.GetCommandBuffer();
+        if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return false;
+        }
+
         var copyPass = commandBuffer.BeginCopyPass();
         copyPass.UploadToTexture(
             transferBuffer,

@@ -21,7 +21,7 @@ public sealed class ShaderFileTests
     [Fact]
     public void ReadsWhatWasWritten()
     {
-        var file = ShaderFile.Read(Write());
+        Assert.True(ShaderFile.TryRead(Write(), out var file, out var error), error);
 
         Assert.Equal([ShaderFileStage.Vertex, ShaderFileStage.Compute], file.Stages.Select(stage => stage.Kind));
         Assert.Equal(["VertexMain", "ComputeMain"], file.Stages.Select(stage => stage.EntryPoint));
@@ -40,7 +40,8 @@ public sealed class ShaderFileTests
         var data = Write();
         for (var length = 0; length < data.Length; length++)
         {
-            Assert.Throws<InvalidDataException>(() => ShaderFile.Read(data[..length]));
+            Assert.False(ShaderFile.TryRead(data.AsMemory(0, length), out _, out var error));
+            Assert.NotEmpty(error);
         }
     }
 
@@ -50,7 +51,8 @@ public sealed class ShaderFileTests
         var data = Write();
         data.AsSpan(8, 4).Fill(0xFF);
 
-        Assert.Throws<InvalidDataException>(() => ShaderFile.Read(data));
+        Assert.False(ShaderFile.TryRead(data, out _, out var error));
+        Assert.Equal("The cooked shader is damaged.", error);
     }
 
     [Fact]
@@ -59,8 +61,8 @@ public sealed class ShaderFileTests
         var data = Write();
         data[4]++;
 
-        var exception = Assert.Throws<InvalidDataException>(() => ShaderFile.Read(data));
-        Assert.Contains("cook it again", exception.Message, StringComparison.Ordinal);
+        Assert.False(ShaderFile.TryRead(data, out _, out var error));
+        Assert.Contains("cook it again", error, StringComparison.Ordinal);
     }
 
     [Fact]

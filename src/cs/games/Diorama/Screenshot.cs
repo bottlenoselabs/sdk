@@ -27,7 +27,7 @@ internal static unsafe class Screenshot
             LayersCountOrDepth = 1,
             MipmapLevelsCount = 1
         };
-        if (!device.TryCreateTexture(options, out var texture))
+        if (!device.CreateTexture(options).TryGetValue(out var texture))
         {
             return false;
         }
@@ -43,7 +43,11 @@ internal static unsafe class Screenshot
                 return false;
             }
 
-            var commandBuffer = device.GetCommandBuffer();
+            if (!device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+            {
+                return false;
+            }
+
             draw(commandBuffer, texture);
 
             var source = default(SDL_GPUTextureRegion);

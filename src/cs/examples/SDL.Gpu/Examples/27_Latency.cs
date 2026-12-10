@@ -37,17 +37,21 @@ internal sealed class Latency(Game game) : GpuExample(game)
         }
         else if (e.Key == KeyboardKey.Down)
         {
-            _ = Device.TrySetAllowedFramesInFlight((Device.AllowedFramesInFlight % 3) + 1);
+            _ = Device.SetAllowedFramesInFlight((Device.AllowedFramesInFlight % 3) + 1);
         }
         else if (e.Key == KeyboardKey.Up)
         {
-            _ = Window.TrySetFullscreen(!Window.IsFullscreen);
+            _ = Window.SetFullscreen(!Window.IsFullscreen);
         }
     }
 
     public override void OnDraw()
     {
-        var commandBuffer = Device.GetCommandBuffer();
+        if (!Device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return;
+        }
+
         if (!commandBuffer.TryGetSwapchainTexture(Window, out var swapchainTexture))
         {
             commandBuffer.Submit();
@@ -96,10 +100,10 @@ internal sealed class Latency(Game game) : GpuExample(game)
 
     public override void OnStop()
     {
-        _ = Device.TrySetAllowedFramesInFlight(2);
+        _ = Device.SetAllowedFramesInFlight(2);
         if (Window.IsFullscreen)
         {
-            _ = Window.TrySetFullscreen(false);
+            _ = Window.SetFullscreen(false);
         }
 
         _image?.Dispose();

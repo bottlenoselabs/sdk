@@ -25,13 +25,18 @@ public sealed partial class GameUI
     private int _vertexCapacity;
     private bool _isUploaded;
 
-    public bool TryUpload(GpuCommandBuffer commandBuffer)
+    public Result Upload(GpuCommandBuffer commandBuffer)
     {
-        if (Checks.IsEnabled && IsDisposed)
+        if (IsDisposed)
         {
-            Checks.Fail("GameUI.TryUpload is for a UI that isn't disposed, and this one was disposed.");
-            return false;
+            if (Checks.IsEnabled)
+            {
+                Checks.Fail("GameUI.Upload is for a UI that isn't disposed, and this one was disposed.");
+            }
+
+            return new Error(ErrorCode.Disposed, "The UI is disposed.");
         }
+
         if (_isFrameBegun)
         {
             EndFrame();
@@ -47,20 +52,22 @@ public sealed partial class GameUI
         _isUploaded = true;
         if (vertexCount > 0)
         {
-            if (!TryGrowBuffers(vertexCount))
+            var growResult = GrowBuffers(vertexCount);
+            if (growResult.IsError)
             {
-                return false;
+                return growResult;
             }
 
             var destination = MemoryMarshal.Cast<byte, UIVertex>(_transferBuffer!.MapAsSpan(true));
             _vertices.AsSpan(0, vertexCount).CopyTo(destination);
             _transferBuffer.Unmap();
             using var copyPass = commandBuffer.BeginCopyPass();
-            copyPass.UploadToDataBuffer(_transferBuffer, 0, _vertexBuffer, 0, vertexCount * Unsafe.SizeOf<UIVertex>(), true);
+            copyPass.UploadToDataBuffer(_transferBuffer, 0, _vertexBuffer!, 0, vertexCount * Unsafe.SizeOf<UIVertex>(), true);
             copyPass.End();
         }
 
-        return _depthTestedTextRenderer!.TryUpload(commandBuffer) && _overlayTextRenderer!.TryUpload(commandBuffer);
+        var textResult = _depthTestedTextRenderer!.Upload(commandBuffer);
+        return textResult.IsError ? textResult : _overlayTextRenderer!.Upload(commandBuffer);
     }
 
     public void Draw(GpuRenderPass renderPass)
@@ -198,11 +205,11 @@ public sealed partial class GameUI
         destination[5] = bottomLeft;
     }
 
-    private bool TryGrowBuffers(int vertexCount)
+    private Result GrowBuffers(int vertexCount)
     {
         if (_transferBuffer != null && vertexCount <= _vertexCapacity)
         {
-            return true;
+            return Result.Success;
         }
 
         _transferBuffer?.Dispose();
@@ -211,18 +218,50 @@ public sealed partial class GameUI
         _vertexBuffer = null;
 
         _vertexCapacity = Math.Max(vertexCount + (vertexCount / 2), 6 * 256);
-        return _device.TryCreateDataBuffer<UIVertex>(_vertexCapacity, out _vertexBuffer, "UI vertices") &&
-               _device.TryCreateUploadTransferBuffer(_vertexCapacity * Unsafe.SizeOf<UIVertex>(), out _transferBuffer);
+        var vertexBufferResult = _device.CreateDataBuffer<UIVertex>(_vertexCapacity, "UI vertices");
+        if (!vertexBufferResult.TryGetValue(out _vertexBuffer))
+        {
+            return vertexBufferResult.Error;
+        }
+
+        var transferBufferResult = _device.CreateUploadTransferBuffer(_vertexCapacity * Unsafe.SizeOf<UIVertex>());
+        return transferBufferResult.TryGetValue(out _transferBuffer) ? Result.Success : transferBufferResult.Error;
     }
 
-    private bool TryCreateResources(GpuTextureFormat colorFormat, GpuTextureFormat depthFormat)
+    private Result CreateResources(GpuTextureFormat colorFormat, GpuTextureFormat depthFormat)
     {
-        return TryCreatePipeline(colorFormat, depthFormat, true, out _depthTestedPipeline) &&
-               TryCreatePipeline(colorFormat, depthFormat, false, out _overlayPipeline) &&
-               TextRenderer.TryCreate(_device, colorFormat, out _depthTestedTextRenderer, depthFormat) &&
-               TextRenderer.TryCreate(_device, colorFormat, out _overlayTextRenderer, depthFormat, false) &&
-               TryCreateSampler() &&
-               TryCreateWhiteTexture();
+        var depthTestedPipelineResult = CreatePipeline(colorFormat, depthFormat, true);
+        if (!depthTestedPipelineResult.TryGetValue(out _depthTestedPipeline))
+        {
+            return depthTestedPipelineResult.Error;
+        }
+
+        var overlayPipelineResult = CreatePipeline(colorFormat, depthFormat, false);
+        if (!overlayPipelineResult.TryGetValue(out _overlayPipeline))
+        {
+            return overlayPipelineResult.Error;
+        }
+
+        var depthTestedTextRendererResult = TextRenderer.Create(_device, colorFormat, depthFormat);
+        if (!depthTestedTextRendererResult.TryGetValue(out _depthTestedTextRenderer))
+        {
+            return depthTestedTextRendererResult.Error;
+        }
+
+        var overlayTextRendererResult = TextRenderer.Create(_device, colorFormat, depthFormat, false);
+        if (!overlayTextRendererResult.TryGetValue(out _overlayTextRenderer))
+        {
+            return overlayTextRendererResult.Error;
+        }
+
+        var samplerResult = CreateSampler();
+        if (!samplerResult.TryGetValue(out _sampler))
+        {
+            return samplerResult.Error;
+        }
+
+        var whiteTextureResult = CreateWhiteTexture();
+        return whiteTextureResult.TryGetValue(out _whiteTexture) ? Result.Success : whiteTextureResult.Error;
     }
 
     private void DisposeDrawing()
@@ -237,20 +276,39 @@ public sealed partial class GameUI
         _depthTestedPipeline?.Dispose();
     }
 
-    private bool TryCreatePipeline(
+    private Result<GpuGraphicsPipeline> CreatePipeline(
         GpuTextureFormat colorFormat,
         GpuTextureFormat depthFormat,
-        bool isDepthTested,
-        out GpuGraphicsPipeline? pipeline)
+        bool isDepthTested)
     {
-        pipeline = null;
-        using var vertexShader = LoadShader(GpuGraphicsShaderStage.Vertex);
-        using var fragmentShader = LoadShader(GpuGraphicsShaderStage.Fragment);
-        if (vertexShader == null || fragmentShader == null)
+        var vertexShaderResult = LoadShader(GpuGraphicsShaderStage.Vertex);
+        if (!vertexShaderResult.TryGetValue(out var vertexShader))
         {
-            return false;
+            return vertexShaderResult.Error;
         }
 
+        using (vertexShader)
+        {
+            var fragmentShaderResult = LoadShader(GpuGraphicsShaderStage.Fragment);
+            if (!fragmentShaderResult.TryGetValue(out var fragmentShader))
+            {
+                return fragmentShaderResult.Error;
+            }
+
+            using (fragmentShader)
+            {
+                return CreatePipeline(vertexShader, fragmentShader, colorFormat, depthFormat, isDepthTested);
+            }
+        }
+    }
+
+    private Result<GpuGraphicsPipeline> CreatePipeline(
+        GpuGraphicsShader vertexShader,
+        GpuGraphicsShader fragmentShader,
+        GpuTextureFormat colorFormat,
+        GpuTextureFormat depthFormat,
+        bool isDepthTested)
+    {
         using var options = new GpuGraphicsPipelineOptions
         {
             VertexShader = vertexShader,
@@ -277,18 +335,18 @@ public sealed partial class GameUI
         blendState.SourceAlphaBlendFactor = GpuBlendFactor.One;
         blendState.DestinationAlphaBlendFactor = GpuBlendFactor.OneMinusSourceAlpha;
         blendState.AlphaBlendOp = SDL_GPUBlendOp.SDL_GPU_BLENDOP_ADD;
-        return _device.TryCreateGraphicsPipeline(options, out pipeline);
+        return _device.CreateGraphicsPipeline(options);
     }
 
-    private GpuGraphicsShader? LoadShader(GpuGraphicsShaderStage stage)
+    private Result<GpuGraphicsShader> LoadShader(GpuGraphicsShaderStage stage)
     {
         using var stream = typeof(GameUI).Assembly.GetManifestResourceStream("UI.shader")!;
         var cookedShader = new byte[stream.Length];
         stream.ReadExactly(cookedShader);
-        return _device.TryCreateGraphicsShader("UI", cookedShader, stage, out var shader) ? shader : null;
+        return _device.CreateGraphicsShader("UI", cookedShader, stage);
     }
 
-    private bool TryCreateSampler()
+    private Result<GpuSampler> CreateSampler()
     {
         using var options = new GpuSamplerOptions
         {
@@ -298,10 +356,10 @@ public sealed partial class GameUI
             AddressModeV = GpuSamplerAddressMode.ClampToEdge,
             AddressModeW = GpuSamplerAddressMode.ClampToEdge
         };
-        return _device.TryCreateSampler(options, out _sampler);
+        return _device.CreateSampler(options);
     }
 
-    private bool TryCreateWhiteTexture()
+    private Result<GpuTexture> CreateWhiteTexture()
     {
         using var options = new GpuTextureOptions
         {
@@ -314,29 +372,37 @@ public sealed partial class GameUI
             LayersCountOrDepth = 1,
             MipmapLevelsCount = 1
         };
-        if (!_device.TryCreateUploadTransferBuffer(4, out var transferBuffer))
+        var transferBufferResult = _device.CreateUploadTransferBuffer(4);
+        if (!transferBufferResult.TryGetValue(out var transferBuffer))
         {
-            return false;
+            return transferBufferResult.Error;
         }
 
         using (transferBuffer)
         {
-            if (!_device.TryCreateTexture(options, out _whiteTexture))
+            var commandBufferResult = _device.GetCommandBuffer();
+            if (!commandBufferResult.TryGetValue(out var commandBuffer))
             {
-                return false;
+                return commandBufferResult.Error;
+            }
+
+            var textureResult = _device.CreateTexture(options);
+            if (!textureResult.TryGetValue(out var texture))
+            {
+                commandBuffer.Cancel();
+                return textureResult.Error;
             }
 
             transferBuffer.MapAsSpan().Fill(byte.MaxValue);
             transferBuffer.Unmap();
-            var commandBuffer = _device.GetCommandBuffer();
             using (var copyPass = commandBuffer.BeginCopyPass())
             {
-                copyPass.UploadToTexture(transferBuffer, 0, _whiteTexture, 1, 1);
+                copyPass.UploadToTexture(transferBuffer, 0, texture, 1, 1);
                 copyPass.End();
             }
 
             commandBuffer.Submit();
-            return true;
+            return texture;
         }
     }
 

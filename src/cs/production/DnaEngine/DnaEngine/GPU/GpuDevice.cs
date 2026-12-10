@@ -1,8 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Diagnostics.CodeAnalysis;
-
 namespace bottlenoselabs.DnaEngine;
 
 [PublicAPI]
@@ -23,120 +21,19 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
 
     public int AllowedFramesInFlight { get; private set; } = 2;
 
-    internal GpuDevice(
+    private GpuDevice(
         ILogger<GpuDevice> logger,
-        GpuDeviceOptions? options,
+        SDL_GPUDevice* handle,
+        GpuDriver driver,
+        ArenaNativeAllocator allocator,
+        GpuDeviceOptions options,
         bool isEnabledPoolLeakTracking)
     {
         _logger = logger;
-
-        options ??= new GpuDeviceOptions
-        {
-            ShaderFormats = GpuShaderFormats.None,
-            Driver = null,
-            IsDebugMode = true,
-            IsLowPowerMode = false
-        };
-
-        var driverName = options.Driver switch
-        {
-            GpuDriver.Vulkan => "vulkan",
-            GpuDriver.DirectX12 => "direct3d12",
-            GpuDriver.Metal => "metal",
-            _ => string.Empty
-        };
-
-        Allocator = new ArenaNativeAllocator(1024);
-        var properties = SDL_CreateProperties();
-        SDL_SetBooleanProperty(
-            properties, SDL_PROP_GPU_DEVICE_CREATE_DEBUGMODE_BOOLEAN, options.IsDebugMode);
-        SDL_SetBooleanProperty(
-            properties, SDL_PROP_GPU_DEVICE_CREATE_PREFERLOWPOWER_BOOLEAN, options.IsLowPowerMode);
-
-        if (!string.IsNullOrEmpty(driverName))
-        {
-            var driverNameC = Allocator.AllocateCString(driverName);
-            SDL_SetStringProperty(properties, SDL_PROP_GPU_DEVICE_CREATE_NAME_STRING, driverNameC);
-        }
-
-        var shaderFormats = options.ShaderFormats;
-        if (shaderFormats == GpuShaderFormats.None)
-        {
-            var platform = Application.Current.Platform;
-            switch (platform)
-            {
-                case Platform.Windows:
-                    shaderFormats |= GpuShaderFormats.DXIL;
-                    break;
-                case Platform.macOS:
-                case Platform.iOS:
-                    shaderFormats |= GpuShaderFormats.MSL | GpuShaderFormats.MetalLib;
-                    break;
-                case Platform.Linux:
-                case Platform.Android:
-                    shaderFormats |= GpuShaderFormats.SPIRV;
-                    break;
-                case Platform.Unknown:
-                default:
-                    throw new NotImplementedException($"SDL platform '{platform}'.");
-            }
-        }
-
-        if ((shaderFormats & GpuShaderFormats.Private) != 0)
-        {
-            SDL_SetBooleanProperty(properties, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_PRIVATE_BOOLEAN, true);
-        }
-
-        if ((shaderFormats & GpuShaderFormats.SPIRV) != 0)
-        {
-            SDL_SetBooleanProperty(properties, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN, true);
-        }
-
-        if ((shaderFormats & GpuShaderFormats.DXBC) != 0)
-        {
-            SDL_SetBooleanProperty(properties, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_DXBC_BOOLEAN, true);
-        }
-
-        if ((shaderFormats & GpuShaderFormats.DXIL) != 0)
-        {
-            SDL_SetBooleanProperty(properties, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_DXIL_BOOLEAN, true);
-        }
-
-        if ((shaderFormats & GpuShaderFormats.MSL) != 0)
-        {
-            SDL_SetBooleanProperty(properties, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_MSL_BOOLEAN, true);
-        }
-
-        if ((shaderFormats & GpuShaderFormats.MetalLib) != 0)
-        {
-            SDL_SetBooleanProperty(properties, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_METALLIB_BOOLEAN, true);
-        }
-
-        HandleTyped = SDL_CreateGPUDeviceWithProperties(properties);
-        Handle = (IntPtr)HandleTyped;
-        SDL_DestroyProperties(properties);
-        Allocator.Reset();
-
-        if (Handle == IntPtr.Zero)
-        {
-            Error.NativeFunctionFailed(nameof(SDL_CreateGPUDeviceWithProperties), isExceptionThrown: true);
-        }
-
-        var driverNameCActual = SDL_GetGPUDeviceDriver(HandleTyped);
-        if (driverNameCActual.IsNull)
-        {
-            Error.NativeFunctionFailed(nameof(SDL_GetGPUDeviceDriver), true);
-        }
-
-        var driverNameActual = CString.ToString(driverNameCActual);
-        Driver = driverNameActual switch
-        {
-            "vulkan" => GpuDriver.Vulkan,
-            "direct3d12" => GpuDriver.DirectX12,
-            "metal" => GpuDriver.Metal,
-            _ => throw new NotImplementedException($"GPU driver '{driverNameActual}'.")
-        };
-
+        HandleTyped = handle;
+        Handle = (IntPtr)handle;
+        Driver = driver;
+        Allocator = allocator;
         _poolCommandBuffer = new Pool<GpuCommandBuffer>(
             _logger, () => new GpuCommandBuffer(this), "GpuCommandBuffers", isEnabledTrackLeaks: isEnabledPoolLeakTracking);
         PoolRenderPass = new Pool<GpuRenderPass>(
@@ -169,23 +66,133 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         }
     }
 
-    public bool TryClaimWindow(Window window)
+    internal static Result<GpuDevice> Create(
+        ILogger<GpuDevice> logger,
+        GpuDeviceOptions? options,
+        bool isEnabledPoolLeakTracking)
+    {
+        using var defaultOptions = new GpuDeviceOptions
+        {
+            ShaderFormats = GpuShaderFormats.None,
+            Driver = null,
+            IsDebugMode = true,
+            IsLowPowerMode = false
+        };
+        options ??= defaultOptions;
+
+        var driverName = options.Driver switch
+        {
+            GpuDriver.Vulkan => "vulkan",
+            GpuDriver.DirectX12 => "direct3d12",
+            GpuDriver.Metal => "metal",
+            _ => string.Empty
+        };
+
+        var shaderFormats = options.ShaderFormats;
+        if (shaderFormats == GpuShaderFormats.None)
+        {
+            var platform = Application.Current.Platform;
+            switch (platform)
+            {
+                case Platform.Windows:
+                    shaderFormats |= GpuShaderFormats.DXIL;
+                    break;
+                case Platform.macOS:
+                case Platform.iOS:
+                    shaderFormats |= GpuShaderFormats.MSL | GpuShaderFormats.MetalLib;
+                    break;
+                case Platform.Linux:
+                case Platform.Android:
+                    shaderFormats |= GpuShaderFormats.SPIRV;
+                    break;
+                case Platform.Unknown:
+                default:
+                    return new Error(ErrorCode.NotSupported, $"DNA Engine has no shader formats for the platform {platform}: set GpuDeviceOptions.ShaderFormats.");
+            }
+        }
+
+        var allocator = new ArenaNativeAllocator(1024);
+        var properties = SDL_CreateProperties();
+        SDL_SetBooleanProperty(
+            properties, SDL_PROP_GPU_DEVICE_CREATE_DEBUGMODE_BOOLEAN, options.IsDebugMode);
+        SDL_SetBooleanProperty(
+            properties, SDL_PROP_GPU_DEVICE_CREATE_PREFERLOWPOWER_BOOLEAN, options.IsLowPowerMode);
+
+        if (!string.IsNullOrEmpty(driverName))
+        {
+            var driverNameC = allocator.AllocateCString(driverName);
+            SDL_SetStringProperty(properties, SDL_PROP_GPU_DEVICE_CREATE_NAME_STRING, driverNameC);
+        }
+
+        if ((shaderFormats & GpuShaderFormats.Private) != 0)
+        {
+            SDL_SetBooleanProperty(properties, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_PRIVATE_BOOLEAN, true);
+        }
+
+        if ((shaderFormats & GpuShaderFormats.SPIRV) != 0)
+        {
+            SDL_SetBooleanProperty(properties, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN, true);
+        }
+
+        if ((shaderFormats & GpuShaderFormats.DXBC) != 0)
+        {
+            SDL_SetBooleanProperty(properties, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_DXBC_BOOLEAN, true);
+        }
+
+        if ((shaderFormats & GpuShaderFormats.DXIL) != 0)
+        {
+            SDL_SetBooleanProperty(properties, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_DXIL_BOOLEAN, true);
+        }
+
+        if ((shaderFormats & GpuShaderFormats.MSL) != 0)
+        {
+            SDL_SetBooleanProperty(properties, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_MSL_BOOLEAN, true);
+        }
+
+        if ((shaderFormats & GpuShaderFormats.MetalLib) != 0)
+        {
+            SDL_SetBooleanProperty(properties, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_METALLIB_BOOLEAN, true);
+        }
+
+        var handle = SDL_CreateGPUDeviceWithProperties(properties);
+        SDL_DestroyProperties(properties);
+        allocator.Reset();
+        if (handle == null)
+        {
+            allocator.Dispose();
+            return Error.NativeFunctionFailed(nameof(SDL_CreateGPUDeviceWithProperties));
+        }
+
+        var driver = GetDriver(handle);
+        if (driver.IsError)
+        {
+            SDL_DestroyGPUDevice(handle);
+            allocator.Dispose();
+            return driver.Error;
+        }
+
+        return new GpuDevice(logger, handle, driver.Value, allocator, options, isEnabledPoolLeakTracking);
+    }
+
+    public Result ClaimWindow(Window window)
     {
         if (window.IsClaimed)
         {
-            return false;
+            if (Checks.IsEnabled)
+            {
+                Checks.Fail("GpuDevice.ClaimWindow claims a window that isn't claimed, and this one is.");
+            }
+
+            return new Error(ErrorCode.NotSupported, "The window is claimed already.");
         }
 
-        var isSuccess = SDL_ClaimWindowForGPUDevice(HandleTyped, (SDL_Window*)window.Handle);
-        if (!isSuccess)
+        if (!SDL_ClaimWindowForGPUDevice(HandleTyped, (SDL_Window*)window.Handle))
         {
-            Error.NativeFunctionFailed(nameof(SDL_ClaimWindowForGPUDevice));
-            return false;
+            return Error.NativeFunctionFailed(nameof(SDL_ClaimWindowForGPUDevice));
         }
 
-        var swapchain = new GpuSwapchain(this, window);
-        window.Swapchain = swapchain;
-        return true;
+        window.Swapchain = new GpuSwapchain(this, window);
+        return Result.Success;
     }
 
     public void ReleaseWindow(Window window)
@@ -199,30 +206,33 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         window.Swapchain = null;
     }
 
-    public bool TrySetAllowedFramesInFlight(int count)
+    public Result SetAllowedFramesInFlight(int count)
     {
-        if (Checks.IsEnabled && count is < 1 or > 3)
+        if (count is < 1 or > 3)
         {
-            Checks.Fail($"GpuDevice.TrySetAllowedFramesInFlight allows from 1 to 3 frames in flight, not {count}.");
-            return false;
+            if (Checks.IsEnabled)
+            {
+                Checks.Fail($"GpuDevice.SetAllowedFramesInFlight allows from 1 to 3 frames in flight, not {count}.");
+            }
+
+            return new Error(ErrorCode.OutOfRange, $"A GPU allows from 1 to 3 frames in flight, not {count}.");
         }
 
         if (!SDL_SetGPUAllowedFramesInFlight(HandleTyped, (uint)count))
         {
-            Error.NativeFunctionFailed(nameof(SDL_SetGPUAllowedFramesInFlight));
-            return false;
+            return Error.NativeFunctionFailed(nameof(SDL_SetGPUAllowedFramesInFlight));
         }
 
         AllowedFramesInFlight = count;
-        return true;
+        return Result.Success;
     }
 
-    public GpuCommandBuffer GetCommandBuffer()
+    public Result<GpuCommandBuffer> GetCommandBuffer()
     {
         var handle = SDL_AcquireGPUCommandBuffer(HandleTyped);
         if (handle == null)
         {
-            Error.NativeFunctionFailed(nameof(SDL_AcquireGPUCommandBuffer), isExceptionThrown: true);
+            return Error.NativeFunctionFailed(nameof(SDL_AcquireGPUCommandBuffer));
         }
 
         var commandBuffer = _poolCommandBuffer.GetOrCreate()!;
@@ -230,9 +240,7 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         return commandBuffer;
     }
 
-    public bool TryCreateGraphicsShader(
-        GpuGraphicsShaderOptions options,
-        [NotNullWhen(true)] out GpuGraphicsShader? graphicsShader)
+    public Result<GpuGraphicsShader> CreateGraphicsShader(GpuGraphicsShaderOptions options)
     {
         SDL_GPUShaderCreateInfo info = default;
         info.code = (byte*)options.DataPointer;
@@ -249,19 +257,13 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         var handle = SDL_CreateGPUShader(HandleTyped, &info);
         if (handle == null)
         {
-            Error.NativeFunctionFailed(nameof(SDL_CreateGPUShader));
-            graphicsShader = null;
-            return false;
+            return Error.NativeFunctionFailed(nameof(SDL_CreateGPUShader));
         }
 
-        graphicsShader = new GpuGraphicsShader(
-            this, handle, options.Format, options.Stage);
-        return true;
+        return new GpuGraphicsShader(this, handle, options.Format, options.Stage);
     }
 
-    public bool TryCreateComputeShader(
-        GpuComputeShaderOptions options,
-        [NotNullWhen(true)] out GpuComputeShader? computeShader)
+    public Result<GpuComputeShader> CreateComputeShader(GpuComputeShaderOptions options)
     {
         var createInfo = default(SDL_GPUComputePipelineCreateInfo);
         createInfo.code = (byte*)options.DataPointer;
@@ -281,28 +283,22 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         var handle = SDL_CreateGPUComputePipeline(HandleTyped, &createInfo);
         if (handle == null)
         {
-            Error.NativeFunctionFailed(nameof(SDL_CreateGPUComputePipeline));
-            computeShader = null;
-            return false;
+            return Error.NativeFunctionFailed(nameof(SDL_CreateGPUComputePipeline));
         }
 
-        computeShader = new GpuComputeShader(this, handle);
-        return true;
+        return new GpuComputeShader(this, handle);
     }
 
-    public bool TryCreateGraphicsPipeline(
-        GpuGraphicsPipelineOptions options,
-        [NotNullWhen(true)] out GpuGraphicsPipeline? pipeline)
+    public Result<GpuGraphicsPipeline> CreateGraphicsPipeline(GpuGraphicsPipelineOptions options)
     {
-        pipeline = null;
         if (options.VertexShader == null || options.FragmentShader == null)
         {
             if (Checks.IsEnabled)
             {
-                Checks.Fail("GpuDevice.TryCreateGraphicsPipeline takes options with a vertex shader and a fragment shader.");
+                Checks.Fail("GpuDevice.CreateGraphicsPipeline takes options with a vertex shader and a fragment shader.");
             }
 
-            return false;
+            return new Error(ErrorCode.NotSupported, "A graphics pipeline has a vertex shader and a fragment shader.");
         }
 
         var info = default(SDL_GPUGraphicsPipelineCreateInfo);
@@ -389,19 +385,16 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         if (handle == null)
         {
             description.Dispose();
-            Error.NativeFunctionFailed(nameof(SDL_CreateGPUGraphicsPipeline));
-            pipeline = null;
-            return false;
+            return Error.NativeFunctionFailed(nameof(SDL_CreateGPUGraphicsPipeline));
         }
 
-        pipeline = new GpuGraphicsPipeline(this, handle, description, options.VertexShader, options.FragmentShader);
+        var pipeline = new GpuGraphicsPipeline(this, handle, description, options.VertexShader, options.FragmentShader);
         _pipelines.Add(pipeline);
-        return true;
+        return pipeline;
     }
 
-    public bool TryCreateDataBuffer<TElement>(
+    public Result<GpuDataBuffer> CreateDataBuffer<TElement>(
         int elementCount,
-        [NotNullWhen(true)] out GpuDataBuffer? buffer,
         string? name = null,
         GpuDataBufferUsages usages = GpuDataBufferUsages.Vertex)
         where TElement : unmanaged
@@ -441,12 +434,10 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         var handle = SDL_CreateGPUBuffer(HandleTyped, &bufferCreateInfo);
         if (handle == null)
         {
-            Error.NativeFunctionFailed(nameof(SDL_CreateGPUBuffer));
-            buffer = null;
-            return false;
+            return Error.NativeFunctionFailed(nameof(SDL_CreateGPUBuffer));
         }
 
-        buffer = new GpuDataBuffer(this, handle);
+        var buffer = new GpuDataBuffer(this, handle);
 
         if (name != null)
         {
@@ -457,21 +448,17 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
             allocator.Reset();
         }
 
-        return true;
+        return buffer;
     }
 
-    public bool TryCreateUploadTransferBuffer(
-        int size,
-        [NotNullWhen(true)] out GpuTransferBuffer? transferBuffer)
+    public Result<GpuTransferBuffer> CreateUploadTransferBuffer(int size)
     {
-        return TryCreateTransferBuffer(SDL_GPUTransferBufferUsage.SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, size, out transferBuffer);
+        return CreateTransferBuffer(SDL_GPUTransferBufferUsage.SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, size);
     }
 
-    public bool TryCreateDownloadTransferBuffer(
-        int size,
-        [NotNullWhen(true)] out GpuTransferBuffer? transferBuffer)
+    public Result<GpuTransferBuffer> CreateDownloadTransferBuffer(int size)
     {
-        return TryCreateTransferBuffer(SDL_GPUTransferBufferUsage.SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD, size, out transferBuffer);
+        return CreateTransferBuffer(SDL_GPUTransferBufferUsage.SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD, size);
     }
 
     public bool IsTextureFormatSupported(
@@ -491,9 +478,7 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         return SDL_GPUTextureSupportsSampleCount(HandleTyped, (SDL_GPUTextureFormat)format, GetSampleCount(samplesCount));
     }
 
-    public bool TryCreateTexture(
-        GpuTextureOptions options,
-        [NotNullWhen(true)] out GpuTexture? texture)
+    public Result<GpuTexture> CreateTexture(GpuTextureOptions options)
     {
         var textureCreateInfo = default(SDL_GPUTextureCreateInfo);
         textureCreateInfo.type = (SDL_GPUTextureType)options.Type;
@@ -509,12 +494,10 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         var handle = SDL_CreateGPUTexture(HandleTyped, &textureCreateInfo);
         if (handle == null)
         {
-            Error.NativeFunctionFailed(nameof(SDL_CreateGPUTexture));
-            texture = null;
-            return false;
+            return Error.NativeFunctionFailed(nameof(SDL_CreateGPUTexture));
         }
 
-        texture = new GpuTexture(
+        var texture = new GpuTexture(
             this,
             handle,
             options.Type,
@@ -532,12 +515,10 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
             SDL_SetGPUTextureName(HandleTyped, handle, nameCString);
         }
 
-        return true;
+        return texture;
     }
 
-    public bool TryCreateSampler(
-        GpuSamplerOptions options,
-        [NotNullWhen(true)] out GpuSampler? sampler)
+    public Result<GpuSampler> CreateSampler(GpuSamplerOptions options)
     {
         var samplerCreateInfo = default(SDL_GPUSamplerCreateInfo);
         samplerCreateInfo.min_filter = (SDL_GPUFilter)options.MinificationFilterMode;
@@ -557,14 +538,10 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         var handle = SDL_CreateGPUSampler(HandleTyped, &samplerCreateInfo);
         if (handle == null)
         {
-            Error.NativeFunctionFailed(nameof(SDL_CreateGPUSampler));
-            sampler = null;
-            return false;
+            return Error.NativeFunctionFailed(nameof(SDL_CreateGPUSampler));
         }
 
-        sampler = new GpuSampler(this, handle);
-
-        return true;
+        return new GpuSampler(this, handle);
     }
 
     internal void EndRenderPassTryInternal(GpuRenderPass renderPass)
@@ -611,6 +588,24 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         Allocator.Dispose();
     }
 
+    private static Result<GpuDriver> GetDriver(SDL_GPUDevice* handle)
+    {
+        var driverNameC = SDL_GetGPUDeviceDriver(handle);
+        if (driverNameC.IsNull)
+        {
+            return Error.NativeFunctionFailed(nameof(SDL_GetGPUDeviceDriver));
+        }
+
+        var driverName = CString.ToString(driverNameC);
+        return driverName switch
+        {
+            "vulkan" => GpuDriver.Vulkan,
+            "direct3d12" => GpuDriver.DirectX12,
+            "metal" => GpuDriver.Metal,
+            _ => new Error(ErrorCode.NotSupported, $"DNA Engine doesn't support the GPU driver '{driverName}'.")
+        };
+    }
+
     private static SDL_GPUSampleCount FailSampleCount(int samplesCount)
     {
         if (Checks.IsEnabled)
@@ -633,10 +628,7 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         };
     }
 
-    private bool TryCreateTransferBuffer(
-        SDL_GPUTransferBufferUsage usage,
-        int size,
-        [NotNullWhen(true)] out GpuTransferBuffer? transferBuffer)
+    private Result<GpuTransferBuffer> CreateTransferBuffer(SDL_GPUTransferBufferUsage usage, int size)
     {
         var transferBufferCreateInfo = default(SDL_GPUTransferBufferCreateInfo);
         transferBufferCreateInfo.usage = usage;
@@ -644,12 +636,9 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         var handle = SDL_CreateGPUTransferBuffer(HandleTyped, &transferBufferCreateInfo);
         if (handle == null)
         {
-            Error.NativeFunctionFailed(nameof(SDL_CreateGPUTransferBuffer));
-            transferBuffer = null;
-            return false;
+            return Error.NativeFunctionFailed(nameof(SDL_CreateGPUTransferBuffer));
         }
 
-        transferBuffer = new GpuTransferBuffer(this, handle, size);
-        return true;
+        return new GpuTransferBuffer(this, handle, size);
     }
 }

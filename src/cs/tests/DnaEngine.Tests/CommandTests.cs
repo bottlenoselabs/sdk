@@ -11,12 +11,20 @@ public sealed class CommandTests
         var commands = new Commands();
         commands.Add(new Command("jump", "Jumps", static _ => "Jumped."));
 
-        Assert.True(commands.TryRun("help", out var output));
-        Assert.Equal("Commands:\n  help [command] - Lists the commands, or tells what one does\n  jump - Jumps", output);
-        Assert.True(commands.TryRun("help jump", out output));
-        Assert.Equal("jump - Jumps", output);
-        Assert.False(commands.TryRun("help fly", out output));
-        Assert.Equal("There's no command named 'fly'.", output);
+        var result = commands.Run("help");
+        Assert.False(result.IsProblem);
+        Assert.Equal("Commands:\n  help [command] - Lists the commands, or tells what one does\n  jump - Jumps", result.Output);
+        result = commands.Run("help jump");
+        Assert.False(result.IsProblem);
+        Assert.Equal("jump - Jumps", result.Output);
+
+        var problem = commands.Run("help fly").Problem;
+        Assert.NotNull(problem);
+        Assert.Equal(CommandProblemKind.UnknownCommand, problem.Kind);
+        Assert.Equal("There's no command named 'fly'.", problem.Message);
+        Assert.Equal("help", problem.Command);
+        Assert.Equal("command", problem.Parameter);
+        Assert.Equal("fly", problem.Argument);
     }
 
     [Fact]
@@ -29,15 +37,16 @@ public sealed class CommandTests
             Parameters = [new CommandParameter("text", "string"), new CommandParameter("times", "int") { IsOptional = true }]
         });
 
-        Assert.True(commands.TryRun("""  SAY  "Hello, \"you\"" 2 """, out var output));
-        Assert.Equal("Said.", output);
+        var result = commands.Run("""  SAY  "Hello, \"you\"" 2 """);
+        Assert.False(result.IsProblem);
+        Assert.Equal("Said.", result.Output);
         Assert.Equal(["Hello, \"you\"", "2"], arguments);
-        Assert.True(commands.TryRun("say hello", out _));
+        Assert.False(commands.Run("say hello").IsProblem);
         Assert.Equal(["hello"], arguments);
-        Assert.True(commands.TryRun("say", ["hi", "3"], out _));
+        Assert.False(commands.Run("say", ["hi", "3"]).IsProblem);
         Assert.Equal(["hi", "3"], arguments);
 
-        string Say(ReadOnlySpan<string> given)
+        CommandResult Say(ReadOnlySpan<string> given)
         {
             arguments = given.ToArray();
             return "Said.";
@@ -45,11 +54,15 @@ public sealed class CommandTests
     }
 
     [Theory]
-    [InlineData("say", "say takes 1 to 2 arguments: say <text> [times]")]
-    [InlineData("say a b c", "say takes 1 to 2 arguments: say <text> [times]")]
-    [InlineData("say \"a", "A quote isn't closed.")]
-    [InlineData("shout a", "There's no command named 'shout'. Type help to see them.")]
-    public void AWrongLineSaysWhy(string line, string error)
+    [InlineData("say", CommandProblemKind.WrongArgumentCount, "say takes 1 to 2 arguments: say <text> [times]")]
+    [InlineData("say a b c", CommandProblemKind.WrongArgumentCount, "say takes 1 to 2 arguments: say <text> [times]")]
+    [InlineData("say \"a", CommandProblemKind.QuoteNotClosed, "A quote isn't closed.")]
+    [InlineData("shout a", CommandProblemKind.UnknownCommand, "There's no command named 'shout'. Type help to see them.")]
+    [InlineData("   ", CommandProblemKind.NoCommand, "There's no command to run.")]
+    public void AWrongLineSaysWhy(
+        string line,
+        CommandProblemKind kind,
+        string message)
     {
         var commands = new Commands();
         commands.Add(new Command("say", "Says something", static _ => "Said.")
@@ -57,27 +70,57 @@ public sealed class CommandTests
             Parameters = [new CommandParameter("text", "string"), new CommandParameter("times", "int") { IsOptional = true }]
         });
 
-        Assert.False(commands.TryRun(line, out var output));
-        Assert.Equal(error, output);
+        var problem = commands.Run(line).Problem;
+        Assert.NotNull(problem);
+        Assert.Equal(kind, problem.Kind);
+        Assert.Equal(message, problem.Message);
     }
 
     [Fact]
-    public void AnEmptyLineRunsNothing()
+    public void AWrongArgumentCountSaysTheCommandAndItsUsage()
     {
         var commands = new Commands();
+        commands.Add(new Command("say", "Says something", static _ => "Said.")
+        {
+            Parameters = [new CommandParameter("text", "string")]
+        });
 
-        Assert.False(commands.TryRun("   ", out var output));
-        Assert.Equal(string.Empty, output);
+        var problem = commands.Run("say a b").Problem;
+        Assert.NotNull(problem);
+        Assert.Equal("say", problem.Command);
+        Assert.Equal("say <text>", problem.Usage);
     }
 
     [Fact]
     public void ACommandThatCantRunNowSaysWhy()
     {
         var commands = new Commands();
-        commands.Add(new Command("refuse", "Refuses", static _ => throw new InvalidOperationException("Not now.")));
+        commands.Add(new Command("refuse", "Refuses", static _ => CommandProblem.NotPossible("Not now."))
+        {
+            Parameters = [new CommandParameter("reason", "string") { IsOptional = true }]
+        });
 
-        Assert.False(commands.TryRun("refuse", out var output));
-        Assert.Equal("Not now.", output);
+        var problem = commands.Run("refuse").Problem;
+        Assert.NotNull(problem);
+        Assert.Equal(CommandProblemKind.NotPossible, problem.Kind);
+        Assert.Equal("Not now.", problem.Message);
+        Assert.Equal("refuse", problem.Command);
+        Assert.Equal("refuse [reason]", problem.Usage);
+    }
+
+    [Fact]
+    public void ACommandThatFailsGivesTheError()
+    {
+        var commands = new Commands();
+        var error = new Error(ErrorCode.FileMissing, "The save is missing.");
+        commands.Add(new Command("load", "Loads", _ => error));
+
+        var problem = commands.Run("load").Problem;
+        Assert.NotNull(problem);
+        Assert.Equal(CommandProblemKind.Failed, problem.Kind);
+        Assert.Equal("The save is missing.", problem.Message);
+        Assert.Equal(error, problem.Error);
+        Assert.Equal("load", problem.Command);
     }
 
     [Theory]
@@ -91,7 +134,7 @@ public sealed class CommandTests
     {
         var split = new List<string>();
 
-        Assert.True(Commands.TrySplit(line, split, out _));
+        Assert.True(Commands.TrySplit(line, split));
         Assert.Equal(words, split);
     }
 
@@ -105,7 +148,7 @@ public sealed class CommandTests
     {
         var split = new List<string>();
 
-        Assert.True(Commands.TrySplit("load " + Commands.Quote(argument), split, out _));
+        Assert.True(Commands.TrySplit("load " + Commands.Quote(argument), split));
         Assert.Equal(["load", argument], split);
     }
 

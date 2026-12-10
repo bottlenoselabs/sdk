@@ -40,19 +40,26 @@ bottlenoselabs.SDL.Ttf.Interop.TTF_Quit();
 
 using var game = new TestGame();
 
-if (!game.Commands.TryRun("greet", out var greeting))
+var greeting = game.Commands.Run("greet");
+if (greeting.IsProblem)
 {
-    Console.Error.WriteLine($"The game command didn't run: {greeting}");
+    Console.Error.WriteLine($"The game command didn't run: {greeting.Problem.Message}");
     return 1;
 }
 
-Console.WriteLine($"Game command: {greeting}");
+Console.WriteLine($"Game command: {greeting.Output}");
 Console.WriteLine($"Developer commands: {Commands.IsEnabledDeveloperCommands}, hello: {game.Commands.TryGet("hello", out _)}");
 
 Console.WriteLine($"Assets: {game.Assets.Directory}, hot reload: {game.Assets.IsHotReloadEnabled}");
 Console.WriteLine(File.ReadAllText(game.Assets.GetFullPath("Text/cooked.txt")).Trim());
 
-game.Run();
+var runResult = game.Run();
+if (runResult.IsError)
+{
+    Console.Error.WriteLine($"The game didn't run: {runResult.Error.Message}");
+    return 1;
+}
+
 if (game.FramesDrawn != TestGame.FramesToDraw)
 {
     Console.Error.WriteLine($"Drew {game.FramesDrawn} frames instead of {TestGame.FramesToDraw}.");
@@ -118,7 +125,15 @@ internal sealed partial class TestGame : Application
     protected override void OnStart()
     {
         using var options = new WindowOptions { Title = "GameApp", IsEnabledCreateRenderer = true };
-        _window = CreateWindow(options);
+        var windowResult = CreateWindow(options);
+        if (!windowResult.TryGetValue(out var window))
+        {
+            Console.Error.WriteLine($"The window wasn't created: {windowResult.Error.Message}");
+            Exit();
+            return;
+        }
+
+        _window = window;
 
         var version = SDL_GetVersion();
         var videoDriver = CString.ToString(SDL_GetCurrentVideoDriver());
@@ -142,7 +157,7 @@ internal sealed partial class TestGame : Application
 
     protected override void OnExit()
     {
-        _window.Dispose();
+        _window?.Dispose();
         Console.WriteLine($"Drew {FramesDrawn} frames.");
     }
 

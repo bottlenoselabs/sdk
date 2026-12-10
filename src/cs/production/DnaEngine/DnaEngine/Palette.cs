@@ -8,11 +8,33 @@ public sealed unsafe class Palette : NativeHandleTyped<SDL_Palette>
 {
     public int Count { get; }
 
-    public Palette(ReadOnlySpan<Rgba8U> colors)
-        : base(Create(colors.Length))
+    private Palette(SDL_Palette* handle, int count)
+        : base(handle)
     {
-        Count = colors.Length;
-        SetColors(colors);
+        Count = count;
+    }
+
+    public static Result<Palette> Create(ReadOnlySpan<Rgba8U> colors)
+    {
+        if (colors.IsEmpty)
+        {
+            if (Checks.IsEnabled)
+            {
+                Checks.Fail("Palette.Create takes at least one color, and there are none.");
+            }
+
+            return new Error(ErrorCode.OutOfRange, "A palette has at least one color.");
+        }
+
+        var handle = SDL_CreatePalette(colors.Length);
+        if (handle == null)
+        {
+            return Error.NativeFunctionFailed(nameof(SDL_CreatePalette));
+        }
+
+        var palette = new Palette(handle, colors.Length);
+        palette.SetColors(colors);
+        return palette;
     }
 
     public void SetColors(ReadOnlySpan<Rgba8U> colors, int firstIndex = 0)
@@ -40,21 +62,5 @@ public sealed unsafe class Palette : NativeHandleTyped<SDL_Palette>
         }
 
         base.Dispose(isDisposing);
-    }
-
-    private static SDL_Palette* Create(int count)
-    {
-        if (count == 0)
-        {
-            throw new ArgumentException("There are no colors.", nameof(count));
-        }
-
-        var palette = SDL_CreatePalette(count);
-        if (palette == null)
-        {
-            Error.NativeFunctionFailed(nameof(SDL_CreatePalette), isExceptionThrown: true);
-        }
-
-        return palette;
     }
 }

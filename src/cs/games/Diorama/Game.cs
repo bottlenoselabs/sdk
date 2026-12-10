@@ -78,16 +78,29 @@ internal sealed partial class Game(
     protected override void OnStart()
     {
         using var windowOptions = new WindowOptions { Title = "Diorama", Width = Width, Height = Height };
-        _window = CreateWindow(windowOptions);
-        _device = CreateGpuDevice();
-        if (!_device.TryClaimWindow(_window))
+        var windowResult = CreateWindow(windowOptions);
+        if (!windowResult.TryGetValue(out var window))
+        {
+            ExitWithError(windowResult.Error.Message);
+            return;
+        }
+
+        _window = window;
+        var deviceResult = CreateGpuDevice();
+        if (!deviceResult.TryGetValue(out _device))
+        {
+            ExitWithError(deviceResult.Error.Message);
+            return;
+        }
+
+        if (_device.ClaimWindow(_window).IsError)
         {
             ExitWithError("The GPU device couldn't use the window.");
             return;
         }
 
-        if (!_device.TryLoadGraphicsShader("Shaders/Model", GpuGraphicsShaderStage.Vertex, out _vertexShader) ||
-            !_device.TryLoadGraphicsShader("Shaders/Model", GpuGraphicsShaderStage.Fragment, out _fragmentShader))
+        if (!_device.LoadGraphicsShader("Shaders/Model", GpuGraphicsShaderStage.Vertex).TryGetValue(out _vertexShader) ||
+            !_device.LoadGraphicsShader("Shaders/Model", GpuGraphicsShaderStage.Fragment).TryGetValue(out _fragmentShader))
         {
             ExitWithError("The assets aren't cooked. Cook them with: dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/games/Diorama");
             return;
@@ -115,7 +128,7 @@ internal sealed partial class Game(
         pipelineOptions.DepthStencilState.IsEnabledDepthTest = true;
         pipelineOptions.DepthStencilState.IsEnabledDepthWrite = true;
         pipelineOptions.DepthStencilState.CompareOp = GpuCompareOp.Less;
-        if (!_device.TryCreateGraphicsPipeline(pipelineOptions, out _pipeline))
+        if (!_device.CreateGraphicsPipeline(pipelineOptions).TryGetValue(out _pipeline))
         {
             ExitWithError("Creating the pipeline failed.");
             return;
@@ -130,7 +143,7 @@ internal sealed partial class Game(
         blendState.SourceAlphaBlendFactor = GpuBlendFactor.One;
         blendState.DestinationAlphaBlendFactor = GpuBlendFactor.OneMinusSourceAlpha;
         blendState.AlphaBlendOp = Interop.SDL_GPUBlendOp.SDL_GPU_BLENDOP_ADD;
-        if (!_device.TryCreateGraphicsPipeline(pipelineOptions, out _blendPipeline))
+        if (!_device.CreateGraphicsPipeline(pipelineOptions).TryGetValue(out _blendPipeline))
         {
             ExitWithError("Creating the pipeline for see-through materials failed.");
             return;
@@ -147,7 +160,7 @@ internal sealed partial class Game(
             AssetyardCommand = GetAssetyardCommand(),
             IsModelViewerCollapsed = true
         };
-        if (GameEditor.TryCreate(_device, _window, out _editor, editorOptions))
+        if (GameEditor.Create(_device, _window, editorOptions).TryGetValue(out _editor))
         {
             _editor.IsShown = isShowingTools;
         }
@@ -264,7 +277,11 @@ internal sealed partial class Game(
             return;
         }
 
-        var commandBuffer = _device.GetCommandBuffer();
+        if (!_device.GetCommandBuffer().TryGetValue(out var commandBuffer))
+        {
+            return;
+        }
+
         _frameTimes.BeginWait();
         var hasTexture = commandBuffer.TryGetSwapchainTexture(_window, out var swapchainTexture);
         _frameTimes.EndWait();
@@ -291,7 +308,7 @@ internal sealed partial class Game(
         _fragmentShader?.Dispose();
         _device?.ReleaseWindow(_window);
         _device?.Dispose();
-        _window.Dispose();
+        _window?.Dispose();
     }
 
     private bool IsMouseOnTools => _editor is { Overlay.IsMouseCaptured: true };
@@ -333,8 +350,7 @@ internal sealed partial class Game(
     {
         path = GetModelPath(path);
         var start = Stopwatch.GetTimestamp();
-        var model = _device!.LoadModel(path, out _);
-        if (model == null)
+        if (!_device!.LoadModel(path).TryGetValue(out var model))
         {
             return false;
         }
@@ -353,11 +369,11 @@ internal sealed partial class Game(
 
     private void TakeLoadedModel()
     {
-        var model = _loadModelJob.TakeResult(out _);
+        var modelResult = _loadModelJob.TakeResult();
         _loadModelJob = default;
         _tools.IsLoadingModel = false;
-        _tools.HasLoadFailed = model == null;
-        if (model != null)
+        _tools.HasLoadFailed = modelResult.IsError;
+        if (modelResult.TryGetValue(out var model))
         {
             ShowModel(model, _loadModelPath!, Stopwatch.GetElapsedTime(_loadModelStart));
         }
@@ -479,7 +495,7 @@ internal sealed partial class Game(
         }
 
         _tools.ApplyMorphTargets(_pose!);
-        if (!TryUpdateDepthTexture(target.Width, target.Height) || !_pose!.TryUpload(commandBuffer))
+        if (!TryUpdateDepthTexture(target.Width, target.Height) || _pose!.Upload(commandBuffer).IsError)
         {
             return;
         }
@@ -602,7 +618,7 @@ internal sealed partial class Game(
             LayersCountOrDepth = 1,
             MipmapLevelsCount = 1
         };
-        return _device.TryCreateTexture(textureOptions, out _depthTexture);
+        return _device.CreateTexture(textureOptions).TryGetValue(out _depthTexture);
     }
 
     private void ExitWithError(string message)

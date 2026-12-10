@@ -399,9 +399,10 @@ public sealed partial class DeveloperMenu
 
     private void Run(string line)
     {
-        _isLastRun = _application.TryRunCommand(line, out var output);
+        var result = _application.RunCommand(line);
+        _isLastRun = !result.IsProblem;
         _lastLineText.SetString($"> {line}");
-        _lastOutputText.SetString(output);
+        _lastOutputText.SetString(result.ToString());
         _hasLast = true;
     }
 

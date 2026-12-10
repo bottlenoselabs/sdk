@@ -6,15 +6,15 @@ namespace bottlenoselabs.DnaEngine;
 internal sealed class LoadJobState<T>
     where T : class, IDisposable
 {
-    private Loaded<T>? _loaded;
+    private Result<Loaded<T>>? _loaded;
     private bool _isTaken;
 
-    public LoadJobState(JobHandle<Loaded<T>> createJob)
+    public LoadJobState(JobHandle<Result<Loaded<T>>> createJob)
     {
         CreateJob = createJob;
     }
 
-    public JobHandle<Loaded<T>> CreateJob { get; }
+    public JobHandle<Result<Loaded<T>>> CreateJob { get; }
 
     public bool IsDone
     {
@@ -31,39 +31,36 @@ internal sealed class LoadJobState<T>
             }
 
             var loaded = _loaded.Value;
-            return loaded.Result == null || loaded.UploadJob.IsDone;
+            return !loaded.TryGetValue(out var value) || value.UploadJob.IsDone;
         }
     }
 
-    public T? TakeResult(out string? error)
+    public Result<T> TakeResult()
     {
         if (_isTaken)
         {
-            error = "Its result was taken already.";
             if (Checks.IsEnabled)
             {
                 Checks.Fail(Checks.Logger, "LoadJob.TakeResult takes the result of a load once, and this one was taken already. Set the LoadJob to default after taking its result.");
             }
 
-            return null;
+            return new Error(ErrorCode.NotSupported, "Its result was taken already.");
         }
 
         _isTaken = true;
         var loaded = _loaded ??= CreateJob.TakeResult();
-        if (loaded.Result == null)
+        if (!loaded.TryGetValue(out var value))
         {
-            error = loaded.Error ?? "it made nothing";
-            return null;
+            return loaded.Error;
         }
 
-        loaded.UploadJob.Wait();
-        error = loaded.UploadJob.Error;
-        if (error == null)
+        var uploaded = value.UploadJob.Wait();
+        if (!uploaded.IsError)
         {
-            return loaded.Result;
+            return value.Value;
         }
 
-        loaded.Result.Dispose();
-        return null;
+        value.Value.Dispose();
+        return uploaded.Error;
     }
 }

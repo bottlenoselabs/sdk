@@ -42,7 +42,7 @@ internal sealed class BytePusher(Game game) : RendererExample(game)
         get
         {
             var zoom = 2;
-            if (Game.Window.TryGetUsableDisplayBounds(out var bounds))
+            if (Game.Window.GetUsableDisplayBounds().TryGetValue(out var bounds))
             {
                 zoom = Math.Max(Math.Min(bounds.Width, bounds.Height) * 2 / 3 / ScreenSize, 1);
             }
@@ -56,13 +56,21 @@ internal sealed class BytePusher(Game game) : RendererExample(game)
     public override bool TryStart()
     {
         Renderer.SetLogicalSize(ScreenSize, ScreenSize, LogicalPresentation.IntegerScale);
-        _palette = CreatePalette();
-        _screen = Renderer.CreateTexture(ScreenSize, ScreenSize, TextureAccess.Streaming, PixelFormat.Index8);
+        if (!CreatePalette().TryGetValue(out _palette))
+        {
+            return false;
+        }
+
+        if (!Renderer.CreateTexture(ScreenSize, ScreenSize, TextureAccess.Streaming, PixelFormat.Index8).TryGetValue(out _screen))
+        {
+            return false;
+        }
+
         _screen.Palette = _palette;
         _screen.ScaleMode = ScaleMode.Nearest;
 
         var spec = new AudioSpec(AudioFormat.Signed8, 1, SamplesPerFrame * FramesPerSecond);
-        if (!Game.TryOpenAudioStream(spec, out _sound))
+        if (!Game.OpenAudioStream(spec).TryGetValue(out _sound))
         {
             return false;
         }
@@ -163,7 +171,7 @@ internal sealed class BytePusher(Game game) : RendererExample(game)
         Renderer.Present();
     }
 
-    private static Palette CreatePalette()
+    private static Result<Palette> CreatePalette()
     {
         const int StepsCount = 6;
         const int StepSize = 0x33;
@@ -177,14 +185,14 @@ internal sealed class BytePusher(Game game) : RendererExample(game)
             colors[i] = new Rgba8U((byte)(red * StepSize), (byte)(green * StepSize), (byte)(blue * StepSize), 255);
         }
 
-        return new Palette(colors);
+        return Palette.Create(colors);
     }
 
     private void Load(string path)
     {
         Array.Clear(_memory);
         var name = Path.GetFileName(path);
-        if (!Game.FileSystem.TryLoadFile(path, out var file))
+        if (!Game.FileSystem.LoadFile(path).TryGetValue(out var file))
         {
             _isHelpShown = true;
             SetStatus($"load failed: {name}");

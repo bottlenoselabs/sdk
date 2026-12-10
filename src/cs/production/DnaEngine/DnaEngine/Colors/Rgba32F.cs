@@ -38,25 +38,15 @@ public partial struct Rgba32F : IEquatable<Rgba32F>
         A = (value & 0xFF) / 255f;
     }
 
-    public Rgba32F(string value)
+    public static Result<Rgba32F> Parse(ReadOnlySpan<char> text)
     {
-        var span = value.AsSpan();
-        if (span[0] == '#')
+        var hex = text.StartsWith('#') ? text[1..] : text;
+        if (!uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var value))
         {
-            span = span[1..];
+            return new Error(ErrorCode.NotParsed, $"'{text}' isn't a color in hexadecimal, such as #FF8000FF.");
         }
 
-        if (!uint.TryParse(span, NumberStyles.HexNumber, null, out var u))
-        {
-            throw new ArgumentException($"Failed to parse the hex rgba '{value}' as an unsigned 32-bit integer.");
-        }
-
-        u = uint.Parse(span, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
-
-        R = ((u >> 24) & 0xFF) / 255f;
-        G = ((u >> 16) & 0xFF) / 255f;
-        B = ((u >> 8) & 0xFF) / 255f;
-        A = (u & 0xFF) / 255f;
+        return new Rgba32F(value);
     }
 
     public Rgba32F(Vector4 vector4)
@@ -119,11 +109,6 @@ public partial struct Rgba32F : IEquatable<Rgba32F>
     }
 
     public static Rgba32F ToRgba32F(uint value)
-    {
-        return new Rgba32F(value);
-    }
-
-    public static implicit operator Rgba32F(string value)
     {
         return new Rgba32F(value);
     }
