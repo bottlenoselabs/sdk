@@ -189,7 +189,7 @@ public sealed class GltfReaderTests
         Assert.Equal(1, model.BoundsMax.Z);
         Assert.Empty(model.Ignored);
 
-        var pose = new GltfPose(model);
+        var pose = model.CreatePose();
         var offsets = new GpuModelMorphOffset[model.MorphOffsetCount];
         pose.GetMorphOffsets(offsets);
         Assert.Equal([0, 0, 0, 0.5f, 0, 0, 1], offsets.Select(offset => offset.Position.Z));
@@ -306,7 +306,7 @@ public sealed class GltfReaderTests
                 Assert.All(model.Indices, index => Assert.True(index < model.Vertices.Length));
                 Assert.All(model.Vertices, vertex => Assert.True(vertex.Joints.X < model.Joints.Length && vertex.Joints.W < model.Joints.Length));
 
-                var pose = new GltfPose(model);
+                var pose = model.CreatePose();
                 foreach (var animation in model.Animations)
                 {
                     Assert.True(pose.TryBlend(animation.Name, TimeSpan.FromSeconds(0.3), 0.5f, true));

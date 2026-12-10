@@ -95,7 +95,7 @@ internal sealed unsafe class ModelRenderer : IDisposable
         for (var pass = 0; pass < 2; pass++)
         {
             var isBlended = pass == 1;
-            foreach (var part in model.Parts)
+            foreach (ref readonly var part in model.Parts)
             {
                 if (part.Material.AlphaMode == GpuModelAlphaMode.Blend != isBlended)
                 {
@@ -136,7 +136,7 @@ internal sealed unsafe class ModelRenderer : IDisposable
     private static void DrawPart(
         GpuCommandBuffer commandBuffer,
         GpuRenderPass renderPass,
-        GpuModelPart part,
+        in GpuModelPart part,
         Vector3 cameraPosition)
     {
         var material = part.Material;

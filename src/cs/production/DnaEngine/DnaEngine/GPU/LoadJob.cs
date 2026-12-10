@@ -5,7 +5,7 @@ namespace bottlenoselabs.DnaEngine;
 
 [PublicAPI]
 public readonly record struct LoadJob<T>
-    where T : class, IDisposable
+    where T : IDisposable
 {
     private readonly LoadJobState<T>? _state;
 

@@ -22,7 +22,7 @@ pipelineOptions.RasterizerState.FrontFace = GpuGraphicsPipelineFrontFace.Counter
 // Each frame
 renderPass.BindPipeline(pipeline);
 renderPass.BindModel(model);
-foreach (var part in model.Parts)
+foreach (ref readonly var part in model.Parts)
 {
     // Your own uniforms, for example from part.Transform and part.Material.BaseColor
     commandBuffer.PushVertexShaderUniformData(new VertexUniforms(part.Transform * viewProjection));
@@ -32,7 +32,9 @@ foreach (var part in model.Parts)
 
 A part is one material of one object in the model. The shaders and the lighting are yours. Y is up, as in glTF.
 
-The model is null when the file is missing or damaged, and `error` says why. To load it without holding up frames, use `LoadModelAsJob`, as [Loading as a job](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#loading-as-a-job) shows.
+`LoadModel` gives a [result](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#results): the model, or an error that says why when the file is missing or damaged. To load it without holding up frames, use `LoadModelAsJob`, as [Loading as a job](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#loading-as-a-job) shows.
+
+A `GpuModel` is a handle, an index and a version like an [entity](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#entities), so a component can hold one. Its parts, materials and animations are structs. `model.Unload()` frees it, with its poses. After that, the handle doesn't work: `IsLoaded` is false, its parts and animations are empty, and using it fails a check.
 
 ## Materials and textures
 
@@ -63,15 +65,17 @@ A pose is how one character or object stands at a moment. Create one for each ch
 
 ```csharp
 var pose = model.CreatePose();
+model.TryGetAnimation("Walk", out var walk);              // Find them by name once, and keep what you found
+model.TryGetAnimation("Run", out var run);
 
 // Each frame, before the render pass
-pose.TrySetAnimation("Walk", time);                       // The time since it started; it loops, unless isLooping is false
-pose.TryBlendAnimation("Run", time, 0.3f);                // Optional: 30% of the way from walking to running
+pose.SetAnimation(walk, time);                            // The time since it started; it loops, unless isLooping is false
+pose.BlendAnimation(run, time, 0.3f);                     // Optional: 30% of the way from walking to running
 _ = pose.Upload(commandBuffer);
 
 // In the render pass, after BindModel
 renderPass.BindModelPose(pose);
-foreach (var part in model.Parts)
+foreach (ref readonly var part in model.Parts)
 {
     // The pose already has part.Transform, so leave it out. The shader needs part.FirstJoint
     commandBuffer.PushVertexShaderUniformData(new VertexUniforms(worldViewProjection, part.FirstJoint));
@@ -100,12 +104,33 @@ float3 position = mul(joint, float4(input.Position, 1.0f));
 
 Objects without a skeleton have one joint, themselves, so the same shader draws characters and everything else, animated or not. [Diorama's shader](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/games/Diorama/Assets/Raw/Shaders/Model.shader.cs) does this, and moves the normals too.
 
-## Morph targets
-
-Morph targets, which Blender calls shape keys, are other shapes that an object can change into, such as a smile. A pose has those too. Animations that have them play with `TrySetAnimation`, and the game can also set them itself, by the names in `model.MorphTargets`:
+A [system](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#entities) can set poses on all cores, when a component holds the pose and its animation:
 
 ```csharp
-pose.TrySetMorphTarget("Smile", 0.5f);                    // After TrySetAnimation, which sets all of them
+record struct Animator(
+    GpuModelPose Pose,
+    GpuModelAnimation Animation,
+    TimeSpan Time);
+
+partial struct AnimateSystem : ISystem
+{
+    public void Execute(ref Animator animator, in FrameTime time)
+    {
+        animator.Time += time.DeltaTime;
+        animator.Pose.SetAnimation(animator.Animation, animator.Time);
+    }
+}
+```
+
+Give each entity its own pose: two jobs that set the same pose at once mix up their work. The systems are done by `OnDraw`, where `Upload` copies the poses to the GPU. Setting a pose makes no garbage.
+
+## Morph targets
+
+Morph targets, which Blender calls shape keys, are other shapes that an object can change into, such as a smile. A pose has those too. Animations that have them play with `SetAnimation`, and the game can also set them itself. `model.MorphTargets` has their names:
+
+```csharp
+model.TryGetMorphTarget("Smile", out var smile);          // Once, like an animation
+pose.SetMorphTarget(smile, 0.5f);                         // After SetAnimation, which sets all of them
 
 // In the render pass, after BindModelPose. The shader also needs part.FirstMorphVertex
 renderPass.BindModelMorphTargets(pose);
@@ -138,7 +163,7 @@ It looks the same, with fewer triangles. The uniforms, the pose and the morph ta
 
 ## Hot reload
 
-With [hot reload](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#hot-reload) on, a model cooked again while the game runs is replaced in the same `GpuModel`, so read `model.Parts` each frame instead of keeping the parts. Poses follow the new model, even when it has other bones. If the new file can't be loaded, the previous model stays in use and the error is logged.
+With [hot reload](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#hot-reload) on, a model cooked again while the game runs is replaced in the same `GpuModel`, so read `model.Parts` each frame instead of keeping the parts. Poses follow the new model, even when it has other bones. An animation or a morph target that you found keeps its place in the list, so find them again if the file's have changed. If the new file can't be loaded, the previous model stays in use and the error is logged.
 
 ## What isn't loaded
 

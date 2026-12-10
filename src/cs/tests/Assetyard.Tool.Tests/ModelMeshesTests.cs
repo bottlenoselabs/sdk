@@ -313,7 +313,7 @@ public sealed class ModelMeshesTests
         var verticesBefore = before.VertexArrays.SelectMany(array => array).ToArray();
         var verticesAfter = after.VertexArrays.SelectMany(array => array).ToArray();
         var size = Vector3.Distance(before.BoundsMin, before.BoundsMax);
-        var poses = (Before: new GltfPose(before), After: new GltfPose(after));
+        var poses = (Before: new GltfPose(GltfRig.Create(before)), After: new GltfPose(GltfRig.Create(after)));
         var joints = (Before: new GpuModelJoint[before.Joints.Length], After: new GpuModelJoint[after.Joints.Length]);
         var offsets = (Before: new GpuModelMorphOffset[before.MorphOffsetCount], After: new GpuModelMorphOffset[after.MorphOffsetCount]);
         foreach (var animation in before.Animations.Prepend(null))
@@ -324,8 +324,8 @@ public sealed class ModelMeshesTests
                 var time = animation == null ? TimeSpan.Zero : animation.Duration * step / steps;
                 if (animation != null)
                 {
-                    Assert.True(poses.Before.TryBlend(animation.Name, time, 1, false));
-                    Assert.True(poses.After.TryBlend(animation.Name, time, 1, false));
+                    poses.Before.Blend(poses.Before.Rig.FindAnimation(animation.Name), time, 1, false);
+                    poses.After.Blend(poses.After.Rig.FindAnimation(animation.Name), time, 1, false);
                 }
 
                 poses.Before.GetJoints(joints.Before);
@@ -352,7 +352,7 @@ public sealed class ModelMeshesTests
         }
     }
 
-    private static void CheckLevelsOfDetail(GltfModel model, GpuModelPart part)
+    private static void CheckLevelsOfDetail(GltfModel model, GltfPart part)
     {
         var levels = part.LevelsOfDetail;
         Assert.Equal(new GpuModelLevelOfDetail(part.FirstIndex, part.IndexCount, 0), levels[0]);

@@ -4,7 +4,7 @@
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
 [PublicAPI]
-public sealed record GpuModelPart(
+public readonly record struct GpuModelPart(
     string Name,
     GpuModelMaterial Material,
     Matrix4x4 Transform,

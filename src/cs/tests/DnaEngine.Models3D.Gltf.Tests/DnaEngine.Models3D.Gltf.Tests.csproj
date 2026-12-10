@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../production/DnaEngine/DnaEngine.Models3D.Gltf/DnaEngine.Models3D.Gltf.csproj" />
+    <ProjectReference Include="../../production/DnaEngine/DnaEngine.SourceGenerators/DnaEngine.SourceGenerators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
 </Project>

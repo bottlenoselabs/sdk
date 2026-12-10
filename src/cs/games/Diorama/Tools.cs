@@ -1,7 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Collections.Immutable;
 using System.Numerics;
 using bottlenoselabs.DnaEngine;
 using bottlenoselabs.DnaEngine.ImGui;
@@ -18,7 +17,7 @@ internal sealed class Tools
     private readonly PerformanceWindow _performance = new();
     private string[]? _namedModelPaths;
     private string[] _modelNames = [];
-    private ImmutableArray<GpuModelPart> _materialParts;
+    private GpuModelMaterial[] _modelMaterials = [];
     private GpuModelMaterial[] _materials = [];
     private string[] _materialNames = [];
     private bool _isPaused;
@@ -50,7 +49,7 @@ internal sealed class Tools
         _materialIndex = 0;
     }
 
-    public void ApplyMorphTargets(GpuModelPose pose)
+    public void ApplyMorphTargets(GpuModel model, GpuModelPose pose)
     {
         if (!_isMorphing)
         {
@@ -59,7 +58,10 @@ internal sealed class Tools
 
         foreach (var (name, weight) in _morphWeights)
         {
-            pose.TrySetMorphTarget(name, weight);
+            if (model.TryGetMorphTarget(name, out var morphTarget))
+            {
+                pose.SetMorphTarget(morphTarget, weight);
+            }
         }
     }
 
@@ -168,12 +170,10 @@ internal sealed class Tools
         Gui.SetNextWindowSize(new Vector2(300, 156));
         if (Gui.Begin("Textures"))
         {
-            if (_materialParts != model.Parts)
+            if (!model.Materials.SequenceEqual(_modelMaterials))
             {
-                _materialParts = model.Parts;
-                _materials = model.Parts
-                    .Select(part => part.Material)
-                    .Distinct()
+                _modelMaterials = model.Materials.ToArray();
+                _materials = _modelMaterials
                     .OrderByDescending(material => material.BaseColorTexture.Texture.Width)
                     .ToArray();
                 _materialNames = _materials.Select(material => material.Name).ToArray();

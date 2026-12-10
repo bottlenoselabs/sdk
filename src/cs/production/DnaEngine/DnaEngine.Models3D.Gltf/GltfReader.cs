@@ -35,11 +35,11 @@ internal sealed class GltfReader
     private readonly ReadOnlyMemory<byte> _binary;
     private readonly List<GpuModelVertex[]> _vertices = [];
     private readonly List<uint[]> _indices = [];
-    private readonly List<GpuModelPart> _parts = [];
-    private readonly List<GpuModelMaterial> _materials = [];
+    private readonly List<GltfPart> _parts = [];
+    private readonly List<GltfMaterial> _materials = [];
     private readonly List<GltfImage> _images = [];
     private readonly Dictionary<int, int> _imageIndices = [];
-    private GpuModelMaterial? _defaultMaterial;
+    private GltfMaterial? _defaultMaterial;
     private readonly Dictionary<(int Mesh, int Primitive, bool IsMirrored, int JointCount), MeshRange> _ranges = [];
     private readonly Dictionary<(int Skin, int Node), int> _firstJoints = [];
     private readonly Dictionary<int, ReadOnlyMemory<byte>> _decompressedViews = [];
@@ -338,7 +338,13 @@ internal sealed class GltfReader
         _nodes = [.. nodes.Select((node, i) => ReadNode(node, parents[i]))];
         _nodeOrder = [.. order];
         _matrices = new Matrix4x4[nodes.Length];
-        GltfPose.GetMatrices(_nodes, _nodeOrder, [.. _nodes.Select(node => node.Rest)], _matrices);
+        foreach (var i in _nodeOrder)
+        {
+            var node = _nodes[i];
+            var matrix = node.Matrix ?? node.Rest.ToMatrix();
+            _matrices[i] = node.Parent >= 0 ? matrix * _matrices[node.Parent] : matrix;
+        }
+
         return !HasFailed;
     }
 
@@ -368,13 +374,13 @@ internal sealed class GltfReader
         return _nodeOrder.Where(i => isInScene[i]);
     }
 
-    private GpuModelMaterial ReadMaterial(JsonElement material)
+    private GltfMaterial ReadMaterial(JsonElement material)
     {
         var surface = material.TryGetProperty("pbrMetallicRoughness", out var value) ? value : default;
         var hasSurface = surface.ValueKind == JsonValueKind.Object;
         var color = hasSurface ? GetFloats(surface, "baseColorFactor", 4) : null;
         var alphaMode = material.TryGetProperty("alphaMode", out var mode) ? mode.GetString() : "OPAQUE";
-        return new GpuModelMaterial
+        return new GltfMaterial
         {
             Name = GetName(material),
             BaseColor = color == null ? new Rgba32F(1, 1, 1, 1) : new Rgba32F(color[0], color[1], color[2], color[3]),
@@ -551,9 +557,9 @@ internal sealed class GltfReader
 
             var scale = GpuModelPart.GetLargestScale(transform);
             var material = GetInt(primitive, "material", -1);
-            _parts.Add(new GpuModelPart(
+            _parts.Add(new GltfPart(
                 name,
-                material >= 0 ? _materials[material] : _defaultMaterial ??= new GpuModelMaterial(),
+                material >= 0 ? _materials[material] : _defaultMaterial ??= new GltfMaterial(),
                 transform,
                 range.FirstIndex,
                 range.Indices.Length,
@@ -640,7 +646,7 @@ internal sealed class GltfReader
         return first;
     }
 
-    private GpuModelAnimation ReadAnimation(JsonElement animation)
+    private GltfAnimation ReadAnimation(JsonElement animation)
     {
         var channels = ImmutableArray.CreateBuilder<GltfChannel>();
         var samplers = animation.GetProperty("samplers");
@@ -662,7 +668,7 @@ internal sealed class GltfReader
         }
 
         var duration = channels.Count == 0 ? 0 : channels.Max(channel => channel.Times[^1]);
-        return new GpuModelAnimation(GetName(animation), TimeSpan.FromSeconds(duration), channels.ToImmutable());
+        return new GltfAnimation(GetName(animation), TimeSpan.FromSeconds(duration), channels.ToImmutable());
     }
 
     private List<GltfChannel> ReadChannels(

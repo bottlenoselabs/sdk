@@ -21,8 +21,7 @@ internal sealed record ModelInfo(
         string filePath,
         TimeSpan? loadTime)
     {
-        var textures = model.Parts
-            .Select(part => part.Material)
+        var textures = model.Materials.ToArray()
             .SelectMany(material => (GpuModelTexture[])
             [
                 material.BaseColorTexture, material.EmissiveTexture, material.NormalTexture, material.MetallicRoughnessTexture, material.OcclusionTexture
@@ -34,7 +33,7 @@ internal sealed record ModelInfo(
         return new ModelInfo(
             loadTime,
             new FileInfo(filePath).Length,
-            model.Parts.Sum(part => part.IndexCount) / 3,
+            model.Parts.ToArray().Sum(part => part.IndexCount) / 3,
             model.VertexCount,
             ((long)model.VertexCount * Unsafe.SizeOf<GpuModelVertex>()) + ((long)model.IndexCount * sizeof(uint)),
             textures.Length,

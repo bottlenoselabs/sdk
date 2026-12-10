@@ -4,7 +4,7 @@
 namespace bottlenoselabs.DnaEngine;
 
 internal sealed class LoadJobState<T>
-    where T : class, IDisposable
+    where T : IDisposable
 {
     private Result<Loaded<T>>? _loaded;
     private bool _isTaken;

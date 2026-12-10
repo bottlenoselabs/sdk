@@ -14,7 +14,7 @@ public sealed class GltfPoseTests
     public void ACharacterAtRestIsAsItWasMade()
     {
         var model = ReadWorm();
-        var positions = GetPositions(model, new GltfPose(model));
+        var positions = GetPositions(model, model.CreatePose());
         for (var i = 0; i < positions.Length; i++)
         {
             AssertClose(model.Vertices[i].Position, positions[i]);
@@ -25,7 +25,7 @@ public sealed class GltfPoseTests
     public void StretchScalesTheWholeCharacter()
     {
         var model = ReadWorm();
-        var pose = new GltfPose(model);
+        var pose = model.CreatePose();
         Assert.True(pose.TryBlend("Stretch", TimeSpan.FromSeconds(0.5), 1, true));
         var positions = GetPositions(model, pose);
         for (var i = 0; i < positions.Length; i++)
@@ -38,7 +38,7 @@ public sealed class GltfPoseTests
     public void WiggleBendsTheCharacterAndLoops()
     {
         var model = ReadWorm();
-        var pose = new GltfPose(model);
+        var pose = model.CreatePose();
         Assert.True(pose.TryBlend("Wiggle", TimeSpan.FromSeconds(0.25), 1, true));
         var positions = GetPositions(model, pose);
         Assert.True(positions.Zip(model.Vertices, (position, vertex) => Vector3.Distance(position, vertex.Position)).Max() > 0.3f);
@@ -53,7 +53,7 @@ public sealed class GltfPoseTests
     public void AnAnimationLeavesNothingOfThePreviousOne()
     {
         var model = ReadWorm();
-        var (pose, expected) = (new GltfPose(model), new GltfPose(model));
+        var (pose, expected) = (model.CreatePose(), model.CreatePose());
         Assert.True(pose.TryBlend("Stretch", TimeSpan.FromSeconds(0.5), 1, true));
         Assert.True(pose.TryBlend("Wiggle", TimeSpan.FromSeconds(0.1), 1, true));
         Assert.True(expected.TryBlend("Wiggle", TimeSpan.FromSeconds(0.1), 1, true));
@@ -61,7 +61,7 @@ public sealed class GltfPoseTests
         Assert.False(pose.TryBlend("Jump", TimeSpan.Zero, 1, true));
 
         pose.Reset();
-        Assert.Equal(GetPositions(model, new GltfPose(model)), GetPositions(model, pose));
+        Assert.Equal(GetPositions(model, model.CreatePose()), GetPositions(model, pose));
     }
 
     [Theory]
@@ -128,7 +128,7 @@ public sealed class GltfPoseTests
             [new GltfNode(-1, Rest, null), new GltfNode(0, Rest with { Translation = Vector3.UnitX }, null)],
             new GltfJoint(1, Matrix4x4.Identity),
             turn);
-        var pose = new GltfPose(model);
+        var pose = model.CreatePose();
         Assert.True(pose.TryBlend("Test", TimeSpan.Zero, 1, false));
         var joints = new GpuModelJoint[1];
         pose.GetJoints(joints);
@@ -140,7 +140,7 @@ public sealed class GltfPoseTests
     {
         var model = TestModels.Read("Jelly.glb");
         Assert.Empty(model.Ignored);
-        var pose = new GltfPose(model);
+        var pose = model.CreatePose();
         AssertJelly(0, 0.25f);
         Assert.True(pose.TryBlend("Wobble", TimeSpan.FromSeconds(0.5), 1, true));
         AssertJelly(1, 0.25f);
@@ -182,7 +182,7 @@ public sealed class GltfPoseTests
         {
             Morphs = [new GltfMorph(0, 1, [[new(Vector3.UnitX, default)], [new(Vector3.UnitY, default)]])]
         };
-        var pose = new GltfPose(model);
+        var pose = model.CreatePose();
         Assert.True(pose.TryBlend("Test", TimeSpan.FromSeconds(1), 1, false));
         var offsets = new GpuModelMorphOffset[model.MorphOffsetCount];
         pose.GetMorphOffsets(offsets);
@@ -210,7 +210,7 @@ public sealed class GltfPoseTests
         params GltfChannel[] channels)
     {
         var duration = TimeSpan.FromSeconds(channels.Max(channel => channel.Times[^1]));
-        var animation = new GpuModelAnimation("Test", duration, [.. channels]);
+        var animation = new GltfAnimation("Test", duration, [.. channels]);
         return new GltfModel([], [], [], Vector3.Zero, Vector3.Zero, [], [], nodes, [.. Enumerable.Range(0, nodes.Length)], [joint], [], [animation], []);
     }
 
@@ -221,7 +221,7 @@ public sealed class GltfPoseTests
         bool isLooping,
         params GltfChannel[] channels)
     {
-        var pose = new GltfPose(CreateModel([new GltfNode(-1, Rest, null)], new GltfJoint(0, Matrix4x4.Identity), channels));
+        var pose = CreateModel([new GltfNode(-1, Rest, null)], new GltfJoint(0, Matrix4x4.Identity), channels).CreatePose();
         Assert.True(pose.TryBlend("Test", TimeSpan.FromSeconds(time), weight, isLooping));
         var joints = new GpuModelJoint[1];
         pose.GetJoints(joints);

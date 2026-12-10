@@ -5,4 +5,4 @@ namespace bottlenoselabs.DnaEngine;
 
 [PublicAPI]
 public readonly record struct Loaded<T>(T Value, UploadJob UploadJob)
-    where T : class, IDisposable;
+    where T : IDisposable;
