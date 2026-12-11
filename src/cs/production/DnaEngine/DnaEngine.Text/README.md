@@ -104,8 +104,79 @@ var canDrawEuro = font.CanDraw(new Rune('€'));
 
 It checks characters, not the glyphs that a font puts in their place, such as ligatures.
 
+## Texts in the player's language
+
+Put the game's texts in `Assets/Raw/Texts/`, in a JSON file for each language, named after it: `en.json`, `fr.json`, `pt-BR.json` or `zh-Hans.json`. Name the language that you write them in first, which the others translate, in `Texts/settings.json`, unless the game has only one:
+
+```json
+{ "firstLanguage": "en" }
+```
+
+```json
+{
+  "hud.health": "HEALTH",
+  "markers.items": "{count, plural, one {# ITEM} other {# ITEMS}}",
+  "markers.reactor": "REACTOR {distance, number} M"
+}
+```
+
+The build reads the first language's file and writes a `Texts` class, in the project's root namespace, with a property for each text, or a method for one with values. An ID's dots make classes, and its words are joined, so `markers.supply-crate` is `Texts.Markers.SupplyCrate`:
+
+```csharp
+ui.Text(Texts.Hud.Health);
+ui.Text(Texts.Markers.Items(count: 2));                  // "2 ITEMS", or "2 OBJETS" in French
+label.SetString(Texts.Markers.Reactor(distance: 9));
+```
+
+- A text is a `ReadOnlySpan<char>` in the language that the game shows, so the compiler checks its ID and values, and it makes no garbage. One with values is written into a buffer that's reused each frame: use it in the frame that you get it in, as `SetString` and `CreateText` do by copying it.
+- A text that isn't in the first language doesn't compile, and neither does a file that can't be read, a text with a mistake in it or two IDs with the same name (`BLDNA0019` to `BLDNA0023`).
+- Assetyard cooks the texts into `Assets/Cooked/Texts/`, and with hot reload, the game shows a text that you change while it runs. It also adds the texts' characters to fonts, and says what's missing: see [Assetyard's readme](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/Assetyard/Assetyard.Tool/README.md#texts).
+
+### What a text can say
+
+Texts are written in [ICU's message format](https://unicode-org.github.io/icu/userguide/format_parse/messages/), as many translators' tools know it:
+
+| Write | Such as | What it shows |
+| --- | --- | --- |
+| `{name}` | `Hello, {player}!` | A text that the game gives |
+| `{name, number}` | `REACTOR {distance, number} M` | A whole number, in digits |
+| `{name, plural, ...}` | `{count, plural, one {# ITEM} other {# ITEMS}}` | The case for the number in the language: `zero`, `one`, `two`, `few`, `many`, `other`, or an exact one such as `=0`. `#` is the number |
+| `{name, selectordinal, ...}` | `{place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}` | The same, for a place in an order |
+| `{name, select, ...}` | `{state, select, on {ON} other {OFF}}` | The case for a text that the game gives |
+
+- Each `plural`, `selectordinal` and `select` has an `other` case, for what the others don't cover. Cases can have values in them, 8 deep at most.
+- `offset:1` after `plural,` takes 1 from the number for `#` and the categories, but not for exact cases, as in `{count, plural, offset:1 =0 {...} =1 {...} other {YOU AND # OTHERS}}`.
+- Which numbers are `one`, `few` or `many` depends on the language: French has `one` for 0 and 1, and Polish `few` for 2 to 4, 22 to 24 and so on. The cooked texts have the rules of [CLDR](https://cldr.unicode.org), Unicode's data about languages, for each language. A language that CLDR doesn't have only uses `other`.
+- Numbers are whole numbers (`long`), in digits without separators. Texts (`ReadOnlySpan<char>`) are given as they are.
+- A method's parameters are the text's values, in the order that they first come in the first language.
+- To write a brace, quote it with apostrophes: `'{'` is `{`, and `''` is an apostrophe. An apostrophe anywhere else, as in `L'ARMURE`, is an apostrophe.
+
+### The language the game shows
+
+`Application.Translations` has the languages that were cooked, and which one the game shows:
+
+```csharp
+var translations = Application.Current.Translations;
+if (translations.SetLanguage(settings.Language).IsError)  // The language that the player chose in the game
+{
+    _ = translations.UsePlayersLanguage();                // A language that the game no longer has
+}
+
+translations.Changed += (_, _) => title.SetString(Texts.Menu.Title);
+```
+
+- It starts in the player's language: the first one, of those the computer lists, that the game has. A language with a region, such as `pt-BR`, falls back to `pt`, and `pt` to any `pt-` file. Chinese in Taiwan, Hong Kong and Macao is `zh-Hant`, and elsewhere `zh-Hans`. When the game has none of them, it's in its first language. While it's in the player's language, it follows when the player changes their computer's languages.
+- `SetLanguage` is for the game's own setting. Save it with the player's settings and set it again when the game starts: until then, and after `UsePlayersLanguage`, it's the player's language again, and `IsPlayersLanguage` is `true`.
+- `Changed` says when the language changes, or its texts do with hot reload. Texts that you keep, such as a `GpuText` that you set once, need setting again then.
+- `Language`, `Languages` and `FirstLanguage` are the language that the game shows, those that were cooked, and the first language.
+- A text that a language doesn't have, or that has a mistake in it, shows in the first language. An ID that the cooked texts don't have, such as before Assetyard has cooked a new one, shows as the ID, and the log says so once.
+- The developer command `language` shows the language, and `language fr` changes it.
+- In tests, a game is in its first language, whatever the computer's languages, so tests and screenshots are the same on every computer. Replays don't record the language that the game was in.
+
 ## Licenses
 
 SDL_ttf, and FreeType and HarfBuzz in it, come from the [bottlenoselabs.SDL.Ttf](https://www.nuget.org/packages/bottlenoselabs.SDL.Ttf) package, with their licenses. FreeType asks to be named in your game's documentation: `bottlenoselabs.Sdk.GameApp` puts the texts in the published game. Fonts have licenses of their own.
+
+Cooked texts have plural rules from CLDR, under the Unicode License. The `bottlenoselabs.DnaEngine` package has its text, in `Unicode-LICENSE.txt`, and `bottlenoselabs.Sdk.GameApp` puts it in the published game too.
 
 Part of [bottlenoselabs/sdk](https://github.com/bottlenoselabs/sdk).

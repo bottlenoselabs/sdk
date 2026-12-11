@@ -12,6 +12,7 @@ internal static class Markers
     public const int RingPanel = 21;
     public const int LabelPanel = 22;
 
+    private const int CrateItems = 2;
     private const float FadedDistance = 3;
     private const float FadeDistance = 2;
 
@@ -58,8 +59,8 @@ internal static class Markers
         var center = cratePosition + new Vector3(0, 1.5f, 0);
         ui.BeginPanel(LabelPanel, UIPlacement.FacingCamera(center, view, 400, LabelSize, viewProjection) with { IsMouseTransparent = true }, LabelSize);
         ui.BeginBox(LabelSize, Styles.Label);
-        ui.Text("SUPPLY CRATE", 24);
-        ui.Text("2 ITEMS", 16, Colors.WithAlpha(Colors.Amber, 0.7f));
+        ui.Text(Texts.Markers.SupplyCrate, 24);
+        ui.Text(Texts.Markers.Items(CrateItems), 16, Colors.WithAlpha(Colors.Amber, 0.7f));
         ui.EndBox();
         ui.EndPanel();
     }
@@ -89,7 +90,7 @@ internal static class Markers
         ui.BeginPanel(WaypointPanel, placement with { IsMouseTransparent = true }, WaypointSize, opacity: opacity);
         ui.BeginBox(new Vector2(WaypointSize.X, 0), Styles.Marker.Panel, 0);
         ui.Box(new Vector2(32), Styles.Diamond);
-        ui.Text($"REACTOR {distance:0} M");
+        ui.Text(Texts.Markers.Reactor((long)MathF.Round(distance, MidpointRounding.AwayFromZero)));
         ui.EndBox();
         ui.EndPanel();
     }

@@ -275,17 +275,41 @@ public sealed class OutpostTests
         game.Press(KeyboardKey.Escape);
         game.Step(2);
 
-        game.Press(KeyboardKey.Down);
-        game.Step();
-        game.Press(KeyboardKey.Down);
-        game.Step();
-        game.Press(KeyboardKey.Down);
-        game.Step();
+        for (var i = 0; i < 4; i++)
+        {
+            game.Press(KeyboardKey.Down);
+            game.Step();
+        }
+
         var focused = game.SendCommand("focused");
         game.KeyDown(KeyboardKey.Return);
         game.WaitUntil(() => game.HasExited, TimeSpan.FromSeconds(10));
 
         Assert.Equal("QUIT", focused);
+    }
+
+    [Fact]
+    public void TheLanguageButtonShowsTheGameInTheNextLanguage()
+    {
+        using var game = Start();
+        game.Press(KeyboardKey.Escape);
+        game.Step(2);
+        var english = game.TakeScreenshot();
+
+        for (var i = 0; i < 3; i++)
+        {
+            game.Press(KeyboardKey.Down);
+            game.Step();
+        }
+
+        var focused = game.SendCommand("focused");
+        game.Press(KeyboardKey.Return);
+        game.Step(2);
+        var french = game.TakeScreenshot();
+
+        Assert.Equal("LANGUAGE", focused);
+        Assert.StartsWith("fr (chosen by the game)", game.SendCommand("language"), StringComparison.Ordinal);
+        Assert.True(english.CountDifferentPixels(french) > 0);
     }
 
     [Fact]

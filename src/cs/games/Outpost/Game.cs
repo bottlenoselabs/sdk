@@ -329,7 +329,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         var isMouseLooking = _window.IsRelativeMouseMode || _pauseMenu.IsOpen;
         var yaw = World.Get<Player>(_player).Yaw;
         _hologram.Describe(ui, _character, ref health, _icons!, eyePosition, yaw, viewProjection, isMouseLooking, deltaTime, ref _focused);
-        if (_pauseMenu.Describe(ui, _settings, screenSize, ref _focused))
+        if (_pauseMenu.Describe(ui, _settings, Translations, screenSize, ref _focused))
         {
             Exit();
         }

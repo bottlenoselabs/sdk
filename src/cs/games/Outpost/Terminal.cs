@@ -27,10 +27,10 @@ internal static class Terminal
         var placement = UIPlacement.OnObject(screenTransform, Vector3.Zero, Quaternion.Identity, UnitsPerMeter, Size, viewProjection);
         ui.Style = Styles.Terminal;
         ui.BeginPanel(Panel, placement, Size);
-        ui.Text("REACTOR CONTROL", 32);
-        ui.Text($"CORE {reactor.Temperature:0} K");
+        ui.Text(Texts.Terminal.ReactorControl, 32);
+        ui.Text(Texts.Terminal.Core((long)MathF.Round(reactor.Temperature, MidpointRounding.AwayFromZero)));
         ui.ProgressBar(reactor.Temperature / Reactor.MaximumTemperature, new Vector2(444, 20));
-        ui.Text(reactor.IsOverheating ? "WARNING: OVERHEATING" : "STATUS: STABLE", 20, reactor.IsOverheating ? Colors.Red : Colors.Green);
+        ui.Text(reactor.IsOverheating ? Texts.Terminal.Overheating : Texts.Terminal.Stable, 20, reactor.IsOverheating ? Colors.Red : Colors.Green);
         ui.Space(new Vector2(0, 6));
         var toScreen = screenTransform.Translation - eyePosition;
         var isInReach = new Vector2(toScreen.X, toScreen.Z).Length() <= Reach;
@@ -38,7 +38,7 @@ internal static class Terminal
         if (isInReach)
         {
             ui.BeginButton(1, buttonSize);
-            ui.Text(VentLabel);
+            ui.Text(Texts.Terminal.VentCoolant);
             if (ui.EndButton(out var isFocused))
             {
                 reactor.Vent();
@@ -49,7 +49,7 @@ internal static class Terminal
         else
         {
             ui.BeginBox(buttonSize, Styles.Terminal.Box);
-            ui.Text("STEP CLOSER TO USE", 20);
+            ui.Text(Texts.Terminal.StepCloser, 20);
             ui.EndBox();
         }
 

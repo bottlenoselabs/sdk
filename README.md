@@ -30,7 +30,7 @@ Use one in your `.csproj`:
 
 | Library | What it is | Added by |
 | --- | --- | --- |
-| `bottlenoselabs.DnaEngine` | DNA Engine, what games are made of, on top of SDL: [windows, input, audio and the GPU](src/cs/production/DnaEngine/DnaEngine/README.md), [text](src/cs/production/DnaEngine/DnaEngine.Text/README.md), [user interfaces](src/cs/production/DnaEngine/DnaEngine.UI/README.md), [3D models](src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/README.md), [commands and a developer menu](docs/games.md#commands-and-the-developer-menu), [tools over the game](docs/game-tools.md) with [Dear ImGui](https://github.com/ocornut/imgui), and [tests that play it](docs/testing-games.md) | `bottlenoselabs.Sdk.GameApp` |
+| `bottlenoselabs.DnaEngine` | DNA Engine, what games are made of, on top of SDL: [windows, input, audio and the GPU](src/cs/production/DnaEngine/DnaEngine/README.md), [text](src/cs/production/DnaEngine/DnaEngine.Text/README.md) [in the player's language](src/cs/production/DnaEngine/DnaEngine.Text/README.md#texts-in-the-players-language), [user interfaces](src/cs/production/DnaEngine/DnaEngine.UI/README.md), [3D models](src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/README.md), [commands and a developer menu](docs/games.md#commands-and-the-developer-menu), [tools over the game](docs/game-tools.md) with [Dear ImGui](https://github.com/ocornut/imgui), and [tests that play it](docs/testing-games.md) | `bottlenoselabs.Sdk.GameApp` |
 | `bottlenoselabs.DnaEngine.Editor` | [An editor](docs/game-tools.md#the-editor) shown over the game while it runs, for its assets and models | `bottlenoselabs.Sdk.GameApp` |
 | `bottlenoselabs.SDL` | [SDL 3](https://github.com/libsdl-org/SDL)'s 1:1 bindings for C# | `bottlenoselabs.DnaEngine` |
 | `bottlenoselabs.SDL.Native` | SDL's native library for Windows, macOS and Linux | `bottlenoselabs.SDL` |
@@ -41,7 +41,7 @@ Use one in your `.csproj`:
 
 | Tool | What it is | Install |
 | --- | --- | --- |
-| `bottlenoselabs.Assetyard` | Cooks a game's assets, such as shaders, 3D models and fonts, from `Assets/Raw` into `Assets/Cooked`: once, or while the game runs | `dotnet tool install bottlenoselabs.Assetyard` |
+| `bottlenoselabs.Assetyard` | Cooks a game's assets, such as shaders, 3D models, fonts and texts in each language, from `Assets/Raw` into `Assets/Cooked`: once, or while the game runs | `dotnet tool install bottlenoselabs.Assetyard` |
 
 ## Quick start
 

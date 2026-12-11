@@ -108,7 +108,7 @@ internal sealed class Hologram
             DescribeItems(ui, character, ref health, icons, ref focused);
         }
 
-        ui.Text("Q E  TABS     ARROWS  SELECT     ENTER  USE     ALT  POINTER", 15, Colors.Dim);
+        ui.Text(Texts.Hologram.Keys, 15, Colors.Dim);
         ui.EndPanel();
     }
 
@@ -145,7 +145,7 @@ internal sealed class Hologram
     {
         ui.BeginRow(12, UIAlignment.Center);
         ui.BeginButton(InventoryTab, new Vector2(220, 52), !_isShowingSkills);
-        ui.Text("INVENTORY");
+        ui.Text(Texts.Hologram.Inventory);
         if (ui.EndButton(out var isFocused))
         {
             _isShowingSkills = false;
@@ -153,7 +153,7 @@ internal sealed class Hologram
 
         focused = isFocused ? "INVENTORY" : focused;
         ui.BeginButton(SkillsTab, new Vector2(220, 52), _isShowingSkills);
-        ui.Text("SKILLS");
+        ui.Text(Texts.Hologram.Skills);
         if (ui.EndButton(out isFocused))
         {
             _isShowingSkills = true;
@@ -161,7 +161,7 @@ internal sealed class Hologram
 
         focused = isFocused ? "SKILLS" : focused;
         ui.Space(new Vector2(250, 0));
-        ui.Text("SKILL POINTS", 18, Colors.Dim);
+        ui.Text(Texts.Hologram.SkillPoints, 18, Colors.Dim);
         ui.Text($"{character.SkillPoints}", 34);
         ui.EndRow();
     }
@@ -203,21 +203,21 @@ internal sealed class Hologram
         var selected = character.Items[_selectedItem];
         if (selected == null)
         {
-            ui.Text("EMPTY SLOT", 28, Colors.Dim);
+            ui.Text(Texts.Hologram.EmptySlot, 28, Colors.Dim);
         }
         else
         {
             ui.Image(icons[selected.Icon], new Vector2(88), selected.Color);
-            ui.Text(selected.Name, 30);
-            ui.Text(selected.Category, 16, Colors.Dim);
+            ui.Text(selected.Description.Name(), 30);
+            ui.Text(selected.Category(), 16, Colors.Dim);
             ui.Space(new Vector2(0, 10));
-            ui.Text(selected.FirstLine, 18);
-            ui.Text(selected.SecondLine, 18);
+            ui.Text(selected.Description.FirstLine(), 18);
+            ui.Text(selected.Description.SecondLine(), 18);
             ui.Space(new Vector2(0, 10));
-            ui.Text($"QUANTITY {selected.Count}", 18, Colors.Dim);
+            ui.Text(Texts.Hologram.Quantity(selected.Count), 18, Colors.Dim);
             ui.Space(new Vector2(0, 10));
             ui.BeginButton(UseButton, new Vector2(200, 52));
-            ui.Text("USE");
+            ui.Text(Texts.Hologram.Use);
             if (ui.EndButton(out var isFocused))
             {
                 character.Use(_selectedItem, ref health);
@@ -276,19 +276,19 @@ internal sealed class Hologram
 
         var selected = character.Skills[_selectedSkill];
         ui.BeginBox(new Vector2(400, 420), padding: 28, alignment: UIAlignment.Start);
-        ui.Text(selected.Name, 30);
-        ui.Text("PASSIVE SKILL", 16, Colors.Dim);
+        ui.Text(selected.Description.Name(), 30);
+        ui.Text(Texts.Hologram.PassiveSkill, 16, Colors.Dim);
         ui.Space(new Vector2(0, 10));
-        ui.Text($"LEVEL {selected.Level} / {selected.MaximumLevel}", 18);
+        ui.Text(Texts.Hologram.Level(selected.Level, selected.MaximumLevel), 18);
         ui.ProgressBar(selected.Level / (float)selected.MaximumLevel, new Vector2(344, 10));
         ui.Space(new Vector2(0, 10));
-        ui.Text(selected.FirstLine, 18);
-        ui.Text(selected.SecondLine, 18);
+        ui.Text(selected.Description.FirstLine(), 18);
+        ui.Text(selected.Description.SecondLine(), 18);
         ui.Space(new Vector2(0, 10));
         if (character.CanLearn(_selectedSkill))
         {
             ui.BeginButton(LearnButton, new Vector2(240, 52));
-            ui.Text("SPEND POINT");
+            ui.Text(Texts.Hologram.SpendPoint);
             if (ui.EndButton(out var isFocused))
             {
                 character.Learn(_selectedSkill);

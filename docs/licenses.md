@@ -12,13 +12,13 @@ Every package on NuGet.org has the license texts of what's in it.
 | --- | --- | --- |
 | `bottlenoselabs.Sdk.*` | MIT | Only this repository's work |
 | `bottlenoselabs.Templates` | MIT-0 | Only this repository's work |
-| `bottlenoselabs.DnaEngine` | MIT | This repository's work, and [Dear ImGui](https://github.com/ocornut/imgui) with [dear_bindings](https://github.com/dearimgui/dear_bindings) (MIT) |
+| `bottlenoselabs.DnaEngine` | MIT | This repository's work, [Dear ImGui](https://github.com/ocornut/imgui) with [dear_bindings](https://github.com/dearimgui/dear_bindings) (MIT), and the text of the Unicode License, for the plural rules in cooked texts |
 | `bottlenoselabs.DnaEngine.Editor` | MIT | Only this repository's work |
 | `bottlenoselabs.SDL` | MIT | Only this repository's work |
 | `bottlenoselabs.SDL.Native` | zlib | [SDL](https://github.com/libsdl-org/SDL) |
 | `bottlenoselabs.SDL.Ttf` | MIT, zlib and the FreeType License | This repository's work, and [SDL_ttf](https://github.com/libsdl-org/SDL_ttf) (zlib) with [FreeType](https://freetype.org) (the FreeType License), [HarfBuzz](https://github.com/harfbuzz/harfbuzz), [PlutoSVG](https://github.com/sammycage/plutosvg) and [PlutoVG](https://github.com/sammycage/plutovg) (MIT) |
 | `bottlenoselabs.SDL.ShaderCross.Native` | zlib, Apache 2.0, NCSA and MIT | [SDL_shadercross](https://github.com/libsdl-org/SDL_shadercross) (zlib), [SPIRV-Cross](https://github.com/KhronosGroup/SPIRV-Cross) (Apache 2.0), and [DirectXShaderCompiler](https://github.com/microsoft/DirectXShaderCompiler) (NCSA) with the libraries in it (Apache 2.0 and MIT) |
-| `bottlenoselabs.Assetyard` | MIT, zlib, Apache 2.0, NCSA and the FreeType License | Assetyard (MIT), [Roslyn](https://github.com/dotnet/roslyn) (MIT), the same as `SDL.ShaderCross.Native` with SDL, [msdf-atlas-gen](https://github.com/Chlumsky/msdf-atlas-gen) with [msdfgen](https://github.com/Chlumsky/msdfgen) (MIT) and [FreeType](https://freetype.org) (the FreeType License), [bc7enc_rdo](https://github.com/richgel999/bc7enc_rdo) (MIT) with [LodePNG](https://github.com/lvandeve/lodepng) (zlib) and [miniz](https://github.com/richgel999/miniz) (Apache 2.0), and [meshoptimizer](https://github.com/zeux/meshoptimizer) (MIT) |
+| `bottlenoselabs.Assetyard` | MIT, zlib, Apache 2.0, NCSA, the FreeType License and the Unicode License | Assetyard (MIT), [Roslyn](https://github.com/dotnet/roslyn) (MIT), the same as `SDL.ShaderCross.Native` with SDL, [msdf-atlas-gen](https://github.com/Chlumsky/msdf-atlas-gen) with [msdfgen](https://github.com/Chlumsky/msdfgen) (MIT) and [FreeType](https://freetype.org) (the FreeType License), [bc7enc_rdo](https://github.com/richgel999/bc7enc_rdo) (MIT) with [LodePNG](https://github.com/lvandeve/lodepng) (zlib) and [miniz](https://github.com/richgel999/miniz) (Apache 2.0), [meshoptimizer](https://github.com/zeux/meshoptimizer) (MIT), and the plural rules of [CLDR](https://cldr.unicode.org) (the Unicode License) |
 | `bottlenoselabs.Assetyard.Models3D.Blender` | MIT | Only this repository's work |
 | `bottlenoselabs.Assetyard.Shaders` | MIT | Only this repository's work |
 
@@ -28,7 +28,7 @@ Most licenses ask you to include their text with every copy. With `bottlenoselab
 
 | In `Licenses/` | What it's for |
 | --- | --- |
-| `bottlenoselabs.DnaEngine/`, `bottlenoselabs.DnaEngine.Editor/`, `bottlenoselabs.SDL/` | This repository's code, and Dear ImGui, which is only in the game if you set `IsEnabledImGui` to `true` for Release |
+| `bottlenoselabs.DnaEngine/`, `bottlenoselabs.DnaEngine.Editor/`, `bottlenoselabs.SDL/` | This repository's code; Dear ImGui, which is only in the game if you set `IsEnabledImGui` to `true` for Release; and the Unicode License, for the plural rules that Assetyard cooks into the game's texts |
 | `bottlenoselabs.SDL.Native/` | SDL |
 | `bottlenoselabs.SDL.Ttf/` | SDL_ttf and what's in it |
 | `dotnet/` | .NET, which NativeAOT compiles into the game |
@@ -50,7 +50,7 @@ These ask nothing of what you make with them:
 
 - **The templates** are under MIT-0, which is MIT without having to keep the notice. A project that you start from one is yours, under any license you like.
 - **The SDKs** (`bottlenoselabs.Sdk.*`) are settings for the build. The packages that an SDK adds to your project do end up in it: those in the table above for games, [MudBlazor](https://github.com/MudBlazor/MudBlazor) (MIT) for web apps.
-- **Assetyard** only makes files. The shaders, models and fonts it cooks are yours, as far as what you made them from is. A cooked font has the font file in it, so the font's own license still applies to your game.
+- **Assetyard** only makes files. The shaders, models and fonts it cooks are yours, as far as what you made them from is. A cooked font has the font file in it, so the font's own license still applies to your game. Cooked texts have plural rules from CLDR in them, under the Unicode License, whose text publishing includes.
 - **Blender** is under the GPL, but isn't in any package: Assetyard starts the one that you installed. The GPL is about Blender itself, [not about what you make with it](https://www.blender.org/about/license/).
 - **xUnit** (Apache 2.0) is only in your tests.
 

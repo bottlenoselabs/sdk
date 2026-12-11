@@ -20,7 +20,7 @@ internal sealed class Hud
     private static readonly TimeSpan ShownFor = TimeSpan.FromSeconds(4);
     private static readonly TimeSpan FadeTime = TimeSpan.FromSeconds(0.5);
 
-    private string? _objective;
+    private bool _isVenting;
     private TimeSpan _sinceObjectiveChanged;
     private int? _health;
     private TimeSpan _sinceHealthChanged;
@@ -47,9 +47,9 @@ internal sealed class Hud
         var width = screenSize.X / scale;
         ui.Style = Styles.Hud;
 
-        var objective = reactor.IsOverheating ? "VENT THE REACTOR AT THE TERMINAL" : "OPEN THE REACTOR'S DOOR";
-        _sinceObjectiveChanged = ReferenceEquals(objective, _objective) ? _sinceObjectiveChanged + deltaTime : TimeSpan.Zero;
-        _objective = objective;
+        var isVenting = reactor.IsOverheating;
+        _sinceObjectiveChanged = isVenting == _isVenting ? _sinceObjectiveChanged + deltaTime : TimeSpan.Zero;
+        _isVenting = isVenting;
         _sinceHealthChanged = health.Value == _health ? _sinceHealthChanged + deltaTime : TimeSpan.Zero;
         _health = health.Value;
 
@@ -63,7 +63,7 @@ internal sealed class Hud
             ui.BeginRow(14, UIAlignment.Center);
             ui.Image(icons[Icon.Heart], new Vector2(40), Colors.Red);
             ui.BeginColumn(6);
-            ui.Text("HEALTH", 16, Colors.WithAlpha(Rgba32F.White, 0.7f));
+            ui.Text(Texts.Hud.Health, 16, Colors.WithAlpha(Rgba32F.White, 0.7f));
             ui.ProgressBar(health.Value / (float)Health.Maximum, new Vector2(180, 14));
             ui.EndColumn();
             ui.Text($"{health.Value}", 30);
@@ -88,8 +88,8 @@ internal sealed class Hud
         {
             var objectiveSize = new Vector2(470, 84);
             ui.BeginPanel(ObjectivePanel, Place(new Vector2(Margin), screenSize, scale), objectiveSize, opacity: objectiveOpacity);
-            ui.Text("OBJECTIVE", 16, Colors.Amber);
-            ui.Text(objective, 20);
+            ui.Text(Texts.Hud.Objective, 16, Colors.Amber);
+            ui.Text(isVenting ? Texts.Hud.VentReactor : Texts.Hud.OpenReactorDoor, 20);
             ui.EndPanel();
         }
     }

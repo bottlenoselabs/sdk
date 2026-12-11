@@ -6,18 +6,55 @@ namespace Outpost;
 internal sealed class Character
 {
     private const int MedkitHealing = 25;
+    private const string Medkit = "MEDKIT";
 
     public int SkillPoints { get; private set; } = 2;
 
     public Item?[] Items { get; } =
     [
-        new("MEDKIT", "CONSUMABLE", "RESTORES 25 HEALTH.", "USE WHEN HURT.", Icon.Cross, Colors.Red, 3),
-        new("PULSE ROUNDS", "AMMUNITION", "FOR THE PULSE RIFLE.", "STANDARD ISSUE.", Icon.Bullet, Colors.Amber, 120),
-        new("POWER CELL", "COMPONENT", "STORES ENERGY FOR", "DOORS AND MACHINES.", Icon.Battery, Colors.Green, 2),
-        new("KEYCARD", "KEY ITEM", "OPENS THE REACTOR'S", "DOOR. LEVEL 3.", Icon.Card, Colors.Blue, 1),
+        new(
+            Medkit,
+            new Description(static () => Texts.Items.Medkit.Name, static () => Texts.Items.Medkit.FirstLine, static () => Texts.Items.Medkit.SecondLine),
+            static () => Texts.Categories.Consumable,
+            Icon.Cross,
+            Colors.Red,
+            3),
+        new(
+            "PULSE ROUNDS",
+            new Description(static () => Texts.Items.PulseRounds.Name, static () => Texts.Items.PulseRounds.FirstLine, static () => Texts.Items.PulseRounds.SecondLine),
+            static () => Texts.Categories.Ammunition,
+            Icon.Bullet,
+            Colors.Amber,
+            120),
+        new(
+            "POWER CELL",
+            new Description(static () => Texts.Items.PowerCell.Name, static () => Texts.Items.PowerCell.FirstLine, static () => Texts.Items.PowerCell.SecondLine),
+            static () => Texts.Categories.Component,
+            Icon.Battery,
+            Colors.Green,
+            2),
+        new(
+            "KEYCARD",
+            new Description(static () => Texts.Items.Keycard.Name, static () => Texts.Items.Keycard.FirstLine, static () => Texts.Items.Keycard.SecondLine),
+            static () => Texts.Categories.KeyItem,
+            Icon.Card,
+            Colors.Blue,
+            1),
         null,
-        new("STASIS PACK", "CONSUMABLE", "RECHARGES THE STASIS", "MODULE.", Icon.Bolt, Colors.Cyan, 1),
-        new("SCHEMATIC", "UPGRADE", "A CIRCUIT FOR THE", "BENCH TO BUILD.", Icon.Chip, Colors.Violet, 1),
+        new(
+            "STASIS PACK",
+            new Description(static () => Texts.Items.StasisPack.Name, static () => Texts.Items.StasisPack.FirstLine, static () => Texts.Items.StasisPack.SecondLine),
+            static () => Texts.Categories.Consumable,
+            Icon.Bolt,
+            Colors.Cyan,
+            1),
+        new(
+            "SCHEMATIC",
+            new Description(static () => Texts.Items.Schematic.Name, static () => Texts.Items.Schematic.FirstLine, static () => Texts.Items.Schematic.SecondLine),
+            static () => Texts.Categories.Upgrade,
+            Icon.Chip,
+            Colors.Violet,
+            1),
         null,
         null,
         null,
@@ -27,19 +64,61 @@ internal sealed class Character
 
     public Skill[] Skills { get; } =
     [
-        new("VITALITY", "MORE HEALTH, AND", "FASTER HEALING.", Icon.Heart, -1, 1, 3),
-        new("ARMOR", "TAKES LESS DAMAGE", "FROM ATTACKS.", Icon.Shield, 0, 1, 3),
-        new("FOCUS", "STEADIER AIM WHILE", "STANDING STILL.", Icon.Crosshair, 0, 0, 3),
-        new("STASIS", "SLOWS ENEMIES FOR", "LONGER.", Icon.Bolt, 0, 0, 2),
-        new("PLATING", "ARMOR ALSO STOPS", "SOME FIRE.", Icon.Shield, 1, 0, 2),
-        new("MARKSMAN", "MORE DAMAGE FROM", "FAR AWAY.", Icon.Crosshair, 2, 0, 2),
-        new("OVERCHARGE", "STASIS ALSO STUNS.", string.Empty, Icon.Bolt, 3, 0, 1)
+        new(
+            "VITALITY",
+            new Description(static () => Texts.Skills.Vitality.Name, static () => Texts.Skills.Vitality.FirstLine, static () => Texts.Skills.Vitality.SecondLine),
+            Icon.Heart,
+            -1,
+            1,
+            3),
+        new(
+            "ARMOR",
+            new Description(static () => Texts.Skills.Armor.Name, static () => Texts.Skills.Armor.FirstLine, static () => Texts.Skills.Armor.SecondLine),
+            Icon.Shield,
+            0,
+            1,
+            3),
+        new(
+            "FOCUS",
+            new Description(static () => Texts.Skills.Focus.Name, static () => Texts.Skills.Focus.FirstLine, static () => Texts.Skills.Focus.SecondLine),
+            Icon.Crosshair,
+            0,
+            0,
+            3),
+        new(
+            "STASIS",
+            new Description(static () => Texts.Skills.Stasis.Name, static () => Texts.Skills.Stasis.FirstLine, static () => Texts.Skills.Stasis.SecondLine),
+            Icon.Bolt,
+            0,
+            0,
+            2),
+        new(
+            "PLATING",
+            new Description(static () => Texts.Skills.Plating.Name, static () => Texts.Skills.Plating.FirstLine, static () => Texts.Skills.Plating.SecondLine),
+            Icon.Shield,
+            1,
+            0,
+            2),
+        new(
+            "MARKSMAN",
+            new Description(static () => Texts.Skills.Marksman.Name, static () => Texts.Skills.Marksman.FirstLine, static () => Texts.Skills.Marksman.SecondLine),
+            Icon.Crosshair,
+            2,
+            0,
+            2),
+        new(
+            "OVERCHARGE",
+            new Description(static () => Texts.Skills.Overcharge.Name, static () => Texts.Skills.Overcharge.FirstLine, static () => Texts.Skills.Overcharge.SecondLine),
+            Icon.Bolt,
+            3,
+            0,
+            1)
     ];
 
     public void Use(int itemIndex, ref Health health)
     {
         var item = Items[itemIndex];
-        if (item?.Name != "MEDKIT" || health.Value == Health.Maximum)
+        if (item?.Name != Medkit || health.Value == Health.Maximum)
         {
             return;
         }
@@ -71,22 +150,24 @@ internal sealed class Character
     }
 }
 
+internal sealed record Description(
+    Func<ReadOnlySpan<char>> Name,
+    Func<ReadOnlySpan<char>> FirstLine,
+    Func<ReadOnlySpan<char>> SecondLine);
+
 internal sealed class Item(
     string name,
-    string category,
-    string firstLine,
-    string secondLine,
+    Description description,
+    Func<ReadOnlySpan<char>> category,
     Icon icon,
     bottlenoselabs.DnaEngine.Rgba32F color,
     int count)
 {
     public string Name { get; } = name;
 
-    public string Category { get; } = category;
+    public Description Description { get; } = description;
 
-    public string FirstLine { get; } = firstLine;
-
-    public string SecondLine { get; } = secondLine;
+    public Func<ReadOnlySpan<char>> Category { get; } = category;
 
     public Icon Icon { get; } = icon;
 
@@ -97,8 +178,7 @@ internal sealed class Item(
 
 internal sealed class Skill(
     string name,
-    string firstLine,
-    string secondLine,
+    Description description,
     Icon icon,
     int requires,
     int level,
@@ -106,9 +186,7 @@ internal sealed class Skill(
 {
     public string Name { get; } = name;
 
-    public string FirstLine { get; } = firstLine;
-
-    public string SecondLine { get; } = secondLine;
+    public Description Description { get; } = description;
 
     public Icon Icon { get; } = icon;
 

@@ -47,6 +47,32 @@ internal struct CookedFileReader
         return true;
     }
 
+    public bool TryReadByte(out byte value)
+    {
+        value = 0;
+        if (Remaining < sizeof(byte))
+        {
+            return false;
+        }
+
+        value = _data.Span[_position];
+        _position += sizeof(byte);
+        return true;
+    }
+
+    public bool TryReadInt64(out long value)
+    {
+        value = 0;
+        if (Remaining < sizeof(long))
+        {
+            return false;
+        }
+
+        value = BinaryPrimitives.ReadInt64LittleEndian(_data.Span[_position..]);
+        _position += sizeof(long);
+        return true;
+    }
+
     public bool TryReadSingle(out float value)
     {
         value = 0;
