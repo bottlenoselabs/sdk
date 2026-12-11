@@ -1,92 +1,109 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Globalization;
+
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
-#pragma warning disable CA2000
-
 [PublicAPI]
-public sealed partial class GpuModel : Disposable
+public readonly struct GpuModel : IEquatable<GpuModel>, IDisposable
 {
-    private readonly Assets _assets;
-    private readonly ILogger _logger;
-    private GpuModelResources _resources;
-
-    internal GpuModel(
-        GpuDevice device,
-        Assets assets,
-        ILogger logger,
-        string assetPath,
-        GpuModelResources resources)
+    internal GpuModel(int index, int version)
     {
-        _assets = assets;
-        _logger = logger;
-        Device = device;
-        AssetPath = assetPath;
-        _resources = resources;
-        _assets.Changed += OnAssetChanged;
+        Index = index;
+        Version = version;
     }
 
-    public GpuDevice Device { get; }
+    public int Index { get; }
 
-    public string AssetPath { get; }
+    public int Version { get; }
 
-    public ImmutableArray<GpuModelPart> Parts => Source.Parts;
+    public bool IsValid => Version > 0;
 
-    public ImmutableArray<GpuModelAnimation> Animations => Source.Animations;
+    public bool IsLoaded => GpuModelStore.TryGet(this, out _);
 
-    public ImmutableArray<string> MorphTargets => _resources.MorphTargets;
+    public string AssetPath => GpuModelStore.TryGet(this, "GpuModel.AssetPath", out var data) ? data.AssetPath : string.Empty;
 
-    public int VertexCount => _resources.VertexCount;
+    public ReadOnlySpan<GpuModelPart> Parts => GpuModelStore.TryGet(this, "GpuModel.Parts", out var data) ? data.Parts : [];
 
-    public int IndexCount => _resources.IndexCount;
+    public ReadOnlySpan<GpuModelMaterial> Materials => GpuModelStore.TryGet(this, "GpuModel.Materials", out var data) ? data.Materials : [];
 
-    public GpuDataBuffer VertexBuffer => _resources.VertexBuffer;
+    public ReadOnlySpan<GpuModelAnimation> Animations => GpuModelStore.TryGet(this, "GpuModel.Animations", out var data) ? data.Animations : [];
 
-    public GpuDataBuffer IndexBuffer => _resources.IndexBuffer;
+    public ReadOnlySpan<string> MorphTargets => GpuModelStore.TryGet(this, "GpuModel.MorphTargets", out var data) ? data.Rig.MorphTargets : [];
 
-    public Vector3 BoundsMin => Source.BoundsMin;
+    public int VertexCount => GpuModelStore.TryGet(this, "GpuModel.VertexCount", out var data) ? data.VertexCount : 0;
 
-    public Vector3 BoundsMax => Source.BoundsMax;
+    public int IndexCount => GpuModelStore.TryGet(this, "GpuModel.IndexCount", out var data) ? data.IndexCount : 0;
 
-    internal GltfModel Source => _resources.Source;
+    public Vector3 BoundsMin => GpuModelStore.TryGet(this, "GpuModel.BoundsMin", out var data) ? data.BoundsMin : Vector3.Zero;
+
+    public Vector3 BoundsMax => GpuModelStore.TryGet(this, "GpuModel.BoundsMax", out var data) ? data.BoundsMax : Vector3.Zero;
+
+    public static bool operator ==(GpuModel left, GpuModel right)
+    {
+        return left.Equals(right);
+    }
+
+    public static bool operator !=(GpuModel left, GpuModel right)
+    {
+        return !left.Equals(right);
+    }
+
+    public bool TryGetAnimation(string name, out GpuModelAnimation animation)
+    {
+        if (GpuModelStore.TryGet(this, "GpuModel.TryGetAnimation", out var data))
+        {
+            var index = data.Rig.FindAnimation(name);
+            if (index >= 0)
+            {
+                animation = data.Animations[index];
+                return true;
+            }
+        }
+
+        animation = default;
+        return false;
+    }
+
+    public bool TryGetMorphTarget(string name, out int morphTarget)
+    {
+        morphTarget = GpuModelStore.TryGet(this, "GpuModel.TryGetMorphTarget", out var data) ? data.Rig.FindMorphTarget(name) : -1;
+        return morphTarget >= 0;
+    }
 
     public GpuModelPose CreatePose()
     {
-        return new GpuModelPose(this);
+        return GpuModelStore.AddPose(this);
     }
 
-    protected override void Dispose(bool isDisposing)
+    public void Unload()
     {
-        if (isDisposing)
-        {
-            _assets.Changed -= OnAssetChanged;
-            _resources.Dispose();
-        }
+        GpuModelStore.Remove(this);
     }
 
-    private void OnAssetChanged(object? sender, AssetChangedEventArgs e)
+    void IDisposable.Dispose()
     {
-        if (e.Path != AssetPath || IsDisposed || Device.IsDisposed)
-        {
-            return;
-        }
-
-        var resourcesResult = GpuModelLoader.Load(Device, _assets, _logger, AssetPath);
-        if (!resourcesResult.TryGetValue(out var resources))
-        {
-            LogReloadFailed(_logger, AssetPath);
-            return;
-        }
-
-        _resources.Dispose();
-        _resources = resources;
-        LogReloaded(_logger, AssetPath);
+        Unload();
     }
 
-    [LoggerMessage(LogEventId.ModelReloaded, LogLevel.Information, "Hot reload: reloaded the model {Path}")]
-    private static partial void LogReloaded(ILogger logger, string path);
+    public bool Equals(GpuModel other)
+    {
+        return Index == other.Index && Version == other.Version;
+    }
 
-    [LoggerMessage(LogEventId.ModelReloadFailed, LogLevel.Error, "Hot reload: reloading the model {Path} failed; the previous one stays in use")]
-    private static partial void LogReloadFailed(ILogger logger, string path);
+    public override bool Equals(object? obj)
+    {
+        return obj is GpuModel other && Equals(other);
+    }
+
+    public override int GetHashCode()
+    {
+        return HashCode.Combine(Index, Version);
+    }
+
+    public override string ToString()
+    {
+        return IsValid ? string.Create(CultureInfo.InvariantCulture, $"Model {Index} v{Version}") : "No model";
+    }
 }

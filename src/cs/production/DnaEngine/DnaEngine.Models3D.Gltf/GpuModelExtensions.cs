@@ -18,8 +18,11 @@ public static class GpuModelExtensions
 
     public static void BindModel(this GpuRenderPass renderPass, GpuModel model)
     {
-        renderPass.BindVertexBuffer(model.VertexBuffer);
-        renderPass.BindIndexBuffer(model.IndexBuffer, 0, sizeof(uint));
+        if (GpuModelStore.TryGet(model, "GpuRenderPass.BindModel", out var data))
+        {
+            renderPass.BindVertexBuffer(data.VertexBuffer);
+            renderPass.BindIndexBuffer(data.IndexBuffer, 0, sizeof(uint));
+        }
     }
 
     public static void BindModelPose(
@@ -27,7 +30,8 @@ public static class GpuModelExtensions
         GpuModelPose pose,
         int slotIndex = 0)
     {
-        if (pose.TryGetJointBuffer("GpuRenderPass.BindModelPose", out var buffer))
+        if (GpuModelStore.TryGetPose(pose, "GpuRenderPass.BindModelPose", out var data, out var model) &&
+            data.TryGetJointBuffer(model, "GpuRenderPass.BindModelPose", out var buffer))
         {
             renderPass.BindVertexStorageBuffer(buffer, slotIndex);
         }
@@ -38,7 +42,8 @@ public static class GpuModelExtensions
         GpuModelPose pose,
         int slotIndex = 1)
     {
-        if (pose.TryGetMorphBuffer("GpuRenderPass.BindModelMorphTargets", out var buffer))
+        if (GpuModelStore.TryGetPose(pose, "GpuRenderPass.BindModelMorphTargets", out var data, out var model) &&
+            data.TryGetMorphBuffer(model, "GpuRenderPass.BindModelMorphTargets", out var buffer))
         {
             renderPass.BindVertexStorageBuffer(buffer, slotIndex);
         }
@@ -54,7 +59,7 @@ public static class GpuModelExtensions
 
     public static void DrawModelPart(
         this GpuRenderPass renderPass,
-        GpuModelPart part,
+        in GpuModelPart part,
         int instanceCount = 1)
     {
         renderPass.DrawPrimitivesIndexed(part.IndexCount, instanceCount, part.FirstIndex, 0, 0);

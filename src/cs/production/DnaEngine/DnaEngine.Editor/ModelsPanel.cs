@@ -1,7 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Collections.Immutable;
 using System.Numerics;
 using bottlenoselabs.DnaEngine.ImGui;
 using bottlenoselabs.DnaEngine.Models3D.Gltf;
@@ -21,11 +20,10 @@ internal sealed class ModelsPanel : IDisposable
     private readonly Dictionary<string, float> _morphWeights = [];
     private string[] _paths;
     private string? _path;
-    private GpuModel? _model;
-    private GpuModelPose? _pose;
+    private GpuModel _model;
+    private GpuModelPose _pose;
     private ModelRenderer? _renderer;
     private bool _hasRendererFailed;
-    private ImmutableArray<GpuModelAnimation> _namedAnimations;
     private string[] _animationNames = [];
     private string _animationName = NoAnimation;
     private float _time;
@@ -62,7 +60,7 @@ internal sealed class ModelsPanel : IDisposable
     {
         if (_isDrawn)
         {
-            _renderer!.Draw(commandBuffer, _model!, _pose!, _camera);
+            _renderer!.Draw(commandBuffer, _model, _pose, _camera);
         }
 
         _isDrawn = false;
@@ -93,7 +91,7 @@ internal sealed class ModelsPanel : IDisposable
         }
 
         _paths = FindModels(_assets.Directory);
-        if (e.Path == _path && _model == null)
+        if (e.Path == _path && !_model.IsLoaded)
         {
             _path = null;
         }
@@ -119,7 +117,7 @@ internal sealed class ModelsPanel : IDisposable
             _hasRendererFailed = !ModelRenderer.Create(_device).TryGetValue(out _renderer);
         }
 
-        if (_model == null || _pose == null || _renderer == null)
+        if (!_model.IsLoaded || _renderer == null)
         {
             Gui.TextWrapped("The model can't be shown. The game's log says why.");
             return;
@@ -148,10 +146,9 @@ internal sealed class ModelsPanel : IDisposable
             return;
         }
 
-        if (_namedAnimations != model.Animations)
+        if (!HasAnimationNames(model.Animations))
         {
-            _namedAnimations = model.Animations;
-            _animationNames = [NoAnimation, .. model.Animations.Select(animation => animation.Name)];
+            _animationNames = [NoAnimation, .. model.Animations.ToArray().Select(animation => animation.Name)];
         }
 
         var index = Math.Max(Array.IndexOf(_animationNames, _animationName), 0);
@@ -180,13 +177,33 @@ internal sealed class ModelsPanel : IDisposable
             _time = Math.Clamp(_time, 0, duration);
         }
 
-        pose.TrySetAnimation(_animationName, TimeSpan.FromSeconds(_time), isLooping: false);
+        pose.SetAnimation(model.Animations[index - 1], TimeSpan.FromSeconds(_time), isLooping: false);
+    }
+
+    private bool HasAnimationNames(ReadOnlySpan<GpuModelAnimation> animations)
+    {
+        if (_animationNames.Length != animations.Length + 1)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < animations.Length; i++)
+        {
+            if (_animationNames[i + 1] != animations[i].Name)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private void ShowMorphTargets(GpuModel model, GpuModelPose pose)
     {
-        foreach (var name in model.MorphTargets)
+        var morphTargets = model.MorphTargets;
+        for (var i = 0; i < morphTargets.Length; i++)
         {
+            var name = morphTargets[i];
             var weight = _morphWeights.GetValueOrDefault(name);
             Gui.PushId("Shape keys");
             if (Gui.Slider(name, ref weight, 0, 1))
@@ -197,7 +214,7 @@ internal sealed class ModelsPanel : IDisposable
             Gui.PopId();
             if (_morphWeights.ContainsKey(name))
             {
-                pose.TrySetMorphTarget(name, weight);
+                pose.SetMorphTarget(i, weight);
             }
         }
 
@@ -235,10 +252,13 @@ internal sealed class ModelsPanel : IDisposable
 
     private void Unload()
     {
-        _pose?.Dispose();
-        _model?.Dispose();
-        _pose = null;
-        _model = null;
+        if (_model.IsLoaded)
+        {
+            _model.Unload();
+        }
+
+        _pose = default;
+        _model = default;
         _path = null;
         _time = 0;
         _morphWeights.Clear();

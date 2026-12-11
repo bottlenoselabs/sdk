@@ -4,4 +4,4 @@
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
 [PublicAPI]
-public sealed record GpuModelTexture(GpuTexture Texture, GpuSampler Sampler);
+public readonly record struct GpuModelTexture(GpuTexture Texture, GpuSampler Sampler);

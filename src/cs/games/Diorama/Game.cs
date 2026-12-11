@@ -40,13 +40,13 @@ internal sealed partial class Game(
     private GpuGraphicsPipeline? _pipeline;
     private GpuGraphicsPipeline? _blendPipeline;
     private GpuTexture? _depthTexture;
-    private GpuModel? _model;
+    private GpuModel _model;
     private LoadJob<GpuModel> _loadModelJob;
     private string? _loadModelPath;
     private long _loadModelStart;
-    private GpuModelPose? _pose;
+    private GpuModelPose _pose;
     private ModelInfo? _modelInfo;
-    private string? _animationName;
+    private GpuModelAnimation? _animation;
     private GameEditor? _editor;
     private TimeSpan _time;
     private int _drawnTriangleCount;
@@ -55,7 +55,7 @@ internal sealed partial class Game(
     public int ExitCode { get; private set; }
 
     [DeveloperCommand("The path of the model")]
-    private string? Model => _model?.AssetPath;
+    private string? Model => _model.IsLoaded ? _model.AssetPath : null;
 
     [DeveloperCommand("How many vertices the model has")]
     private int? Vertices => _modelInfo?.VertexCount;
@@ -228,10 +228,10 @@ internal sealed partial class Game(
         }
 
         _modelPaths = FindModels();
-        if (path == _model?.AssetPath)
+        if (_model.IsLoaded && path == _model.AssetPath)
         {
             _modelInfo = ModelInfo.Create(_model, Assets.GetFullPath(path), loadTime: null);
-            _animationName = GetAnimationName(_model);
+            _animation = GetAnimation(_model);
             CollectGarbage();
             _frameTimes.Reset();
         }
@@ -257,7 +257,7 @@ internal sealed partial class Game(
 
     protected override void OnDraw(TimeSpan deltaTime)
     {
-        if (_device == null || _pipeline == null || _blendPipeline == null || _pose == null)
+        if (_device == null || _pipeline == null || _blendPipeline == null || !_pose.IsCreated)
         {
             return;
         }
@@ -299,8 +299,7 @@ internal sealed partial class Game(
     protected override void OnExit()
     {
         _editor?.Dispose();
-        _pose?.Dispose();
-        _model?.Dispose();
+        UnloadModel();
         _depthTexture?.Dispose();
         _blendPipeline?.Dispose();
         _pipeline?.Dispose();
@@ -384,12 +383,11 @@ internal sealed partial class Game(
         string path,
         TimeSpan loadTime)
     {
-        _pose?.Dispose();
-        _model?.Dispose();
+        UnloadModel();
         _model = model;
         _pose = model.CreatePose();
         _modelInfo = ModelInfo.Create(model, Assets.GetFullPath(path), loadTime);
-        _animationName = GetAnimationName(model);
+        _animation = GetAnimation(model);
         if (Path.IsPathRooted(path) && !_outsideModelPaths.Contains(path))
         {
             _outsideModelPaths.Add(path);
@@ -408,9 +406,25 @@ internal sealed partial class Game(
         _memory.Measure();
     }
 
-    private static string? GetAnimationName(GpuModel model)
+    private static GpuModelAnimation? GetAnimation(GpuModel model)
     {
-        return model.Animations.Any(animation => animation.Name == "Idle") ? "Idle" : model.Animations.FirstOrDefault()?.Name;
+        if (model.TryGetAnimation("Idle", out var idle))
+        {
+            return idle;
+        }
+
+        return model.Animations.Length > 0 ? model.Animations[0] : null;
+    }
+
+    private void UnloadModel()
+    {
+        if (_model.IsLoaded)
+        {
+            _model.Unload();
+        }
+
+        _model = default;
+        _pose = default;
     }
 
     private string GetModelPath(string path)
@@ -453,13 +467,13 @@ internal sealed partial class Game(
         _editor?.BeginFrame(deltaTime);
         if (_editor is { IsShown: true })
         {
-            _tools.Show(_editor.Overlay, _model!, _modelPaths, _camera);
+            _tools.Show(_editor.Overlay, _model, _modelPaths, _camera);
             if (_tools.IsOpeningModel && !IsHidden)
             {
                 ModelFileDialog.Show(_window);
             }
 
-            if (_tools.ShowPerformance(_frameTimes, _memory, _model!, _modelInfo!, _drawnTriangleCount, out var isWaitingForScreen))
+            if (_tools.ShowPerformance(_frameTimes, _memory, _model, _modelInfo!, _drawnTriangleCount, out var isWaitingForScreen))
             {
                 SetWaitingForScreen(isWaitingForScreen);
             }
@@ -489,13 +503,13 @@ internal sealed partial class Game(
 
     private void DrawModel(GpuCommandBuffer commandBuffer, GpuTexture target)
     {
-        if (_animationName != null)
+        if (_animation is { } animation)
         {
-            _pose!.TrySetAnimation(_animationName, _time);
+            _pose.SetAnimation(animation, _time);
         }
 
-        _tools.ApplyMorphTargets(_pose!);
-        if (!TryUpdateDepthTexture(target.Width, target.Height) || _pose!.Upload(commandBuffer).IsError)
+        _tools.ApplyMorphTargets(_model, _pose);
+        if (!TryUpdateDepthTexture(target.Width, target.Height) || _pose.Upload(commandBuffer).IsError)
         {
             return;
         }
@@ -530,7 +544,7 @@ internal sealed partial class Game(
         for (var pass = 0; pass < 2; pass++)
         {
             var isBlended = pass == 1;
-            foreach (var part in _model!.Parts)
+            foreach (ref readonly var part in _model.Parts)
             {
                 if (part.Material.AlphaMode == GpuModelAlphaMode.Blend != isBlended)
                 {
@@ -575,12 +589,12 @@ internal sealed partial class Game(
 
     private (Vector3 Center, float Radius) GetModelSphere()
     {
-        var center = (_model!.BoundsMin + _model.BoundsMax) / 2;
+        var center = (_model.BoundsMin + _model.BoundsMax) / 2;
         var radius = Math.Max(Vector3.Distance(_model.BoundsMin, _model.BoundsMax) / 2, 0.01f);
         return (center, radius);
     }
 
-    private GpuModelLevelOfDetail GetLevelOfDetail(GpuModelPart part, Vector3 cameraPosition)
+    private GpuModelLevelOfDetail GetLevelOfDetail(in GpuModelPart part, Vector3 cameraPosition)
     {
         return _tools.IsUsingLevelsOfDetail
             ? part.GetLevelOfDetail(Matrix4x4.Identity, cameraPosition, FieldOfView, _screenHeight)
@@ -592,7 +606,7 @@ internal sealed partial class Game(
         var (center, radius) = GetModelSphere();
         var cameraPosition = center + (_camera.Offset * radius);
         var count = 0;
-        foreach (var part in _model!.Parts)
+        foreach (ref readonly var part in _model.Parts)
         {
             count += GetLevelOfDetail(part, cameraPosition).IndexCount / 3;
         }

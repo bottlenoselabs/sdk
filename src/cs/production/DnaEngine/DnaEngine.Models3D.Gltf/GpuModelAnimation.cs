@@ -4,21 +4,25 @@
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
 [PublicAPI]
-public sealed class GpuModelAnimation
+public readonly record struct GpuModelAnimation
 {
     internal GpuModelAnimation(
-        string name,
-        TimeSpan duration,
-        ImmutableArray<GltfChannel> channels)
+        GpuModel model,
+        int index,
+        TimeSpan duration)
     {
-        Name = name;
+        Model = model;
+        Index = index;
         Duration = duration;
-        Channels = channels;
     }
 
-    public string Name { get; }
+    public GpuModel Model { get; }
+
+    public int Index { get; }
 
     public TimeSpan Duration { get; }
 
-    internal ImmutableArray<GltfChannel> Channels { get; }
+    public string Name => GpuModelStore.TryGet(Model, out var data) && (uint)Index < (uint)data.Rig.AnimationNames.Length
+        ? data.Rig.AnimationNames[Index]
+        : string.Empty;
 }

@@ -6,16 +6,16 @@ namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 internal sealed record GltfModel(
     ImmutableArray<GpuModelVertex[]> VertexArrays,
     ImmutableArray<uint[]> IndexArrays,
-    ImmutableArray<GpuModelPart> Parts,
+    ImmutableArray<GltfPart> Parts,
     Vector3 BoundsMin,
     Vector3 BoundsMax,
-    ImmutableArray<GpuModelMaterial> Materials,
+    ImmutableArray<GltfMaterial> Materials,
     ImmutableArray<GltfImage> Images,
     GltfNode[] Nodes,
     int[] NodeOrder,
     GltfJoint[] Joints,
     ImmutableArray<GltfMorph> Morphs,
-    ImmutableArray<GpuModelAnimation> Animations,
+    ImmutableArray<GltfAnimation> Animations,
     ImmutableArray<string> Ignored)
 {
     public int MorphOffsetCount => Morphs.IsEmpty ? 1 : checked(Morphs[^1].FirstVertex + Morphs[^1].VertexCount);

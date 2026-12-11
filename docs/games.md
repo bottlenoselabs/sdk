@@ -336,6 +336,8 @@ var modelResult = device.LoadModel("Models/Crate.glb");
 
 It loads meshes and their [levels of detail](../src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/README.md#levels-of-detail), objects, materials, textures, skeletons, morph targets (Blender's shape keys) and animations.
 
+A `GpuModel` and a `GpuModelPose` are handles, like an [`Entity`](#entities), so components can hold them, and [systems can pose models](../src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/README.md#skeletons-and-animations) on all cores. `model.Unload()` frees a model and its poses.
+
 ### Loading as a job
 
 `LoadModel` and `LoadTexture` hold up the frame until the model or the texture is on the GPU. `LoadModelAsJob` and `LoadTextureAsJob` don't: a [background job](#jobs) reads and decompresses the file, a job on the main thread at the start of a later frame creates the GPU's buffers and textures, and the engine copies the data to them over the next frames, at most `GpuDeviceOptions.UploadBytesPerFrame` in a frame, 32 MB by default. They give a `LoadJob<GpuModel>` or a `LoadJob<GpuTexture>`, whose `IsDone` is true once it's done:

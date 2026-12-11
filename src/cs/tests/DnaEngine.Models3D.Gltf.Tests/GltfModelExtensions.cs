@@ -15,5 +15,41 @@ internal static class GltfModelExtensions
         public GpuModelVertex[] Vertices => VerticesByModel.GetValue(model, key => [.. key.VertexArrays.SelectMany(array => array)]);
 
         public uint[] Indices => IndicesByModel.GetValue(model, key => [.. key.IndexArrays.SelectMany(array => array)]);
+
+        public GltfPose CreatePose()
+        {
+            return new GltfPose(GltfRig.Create(model));
+        }
+    }
+
+    extension(GltfPose pose)
+    {
+        public bool TryBlend(
+            string name,
+            TimeSpan time,
+            float weight,
+            bool isLooping)
+        {
+            var animation = pose.Rig.FindAnimation(name);
+            if (animation < 0)
+            {
+                return false;
+            }
+
+            pose.Blend(animation, time, weight, isLooping);
+            return true;
+        }
+
+        public bool TrySetMorphTarget(string name, float weight)
+        {
+            var morphTarget = pose.Rig.FindMorphTarget(name);
+            if (morphTarget < 0)
+            {
+                return false;
+            }
+
+            pose.SetMorphTarget(morphTarget, weight);
+            return true;
+        }
     }
 }

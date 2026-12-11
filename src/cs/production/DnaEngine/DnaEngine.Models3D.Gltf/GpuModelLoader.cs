@@ -13,7 +13,7 @@ internal sealed partial class GpuModelLoader
     private readonly GpuDevice _device;
     private readonly GpuModelSource _source;
     private readonly string _name;
-    private readonly GpuModelResources _resources;
+    private readonly GpuModelData _data;
     private readonly List<(GpuTexture Texture, GpuModelImage Image)> _textureUploads = [];
     private readonly Dictionary<(int Image, bool IsSrgb), GpuTexture> _textures = [];
     private readonly Dictionary<GltfSampler, GpuSampler> _samplers = [];
@@ -21,12 +21,12 @@ internal sealed partial class GpuModelLoader
     private GpuModelLoader(
         GpuDevice device,
         GpuModelSource source,
-        string name)
+        GpuModelData data)
     {
         _device = device;
         _source = source;
-        _name = name;
-        _resources = new GpuModelResources(source.Model);
+        _name = Path.GetFileName(data.AssetPath);
+        _data = data;
     }
 
     public static LoadJob<GpuModel> LoadAsJob(GpuDevice device, string path)
@@ -86,16 +86,16 @@ internal sealed partial class GpuModelLoader
             return Fail(application.Logger, path, new Error(ErrorCode.Disposed, "Its GPU device was disposed."));
         }
 
-        var createdResult = Create(device, source, path, application.Logger);
+        var createdResult = Create(device, application.Assets, application.Logger, source, path);
         if (!createdResult.TryGetValue(out var created))
         {
             return Fail(application.Logger, path, createdResult.Error);
         }
 
-        return new Loaded<GpuModel>(new GpuModel(device, application.Assets, application.Logger, path, created.Resources), created.UploadJob);
+        return new Loaded<GpuModel>(GpuModelStore.Add(created.Data), created.UploadJob);
     }
 
-    public static Result<GpuModelResources> Load(
+    public static Result<GpuModelData> Load(
         GpuDevice device,
         Assets assets,
         ILogger logger,
@@ -107,7 +107,7 @@ internal sealed partial class GpuModelLoader
             return Fail(logger, path, readResult.Error);
         }
 
-        var createdResult = Create(device, source, path, logger);
+        var createdResult = Create(device, assets, logger, source, path);
         if (!createdResult.TryGetValue(out var created))
         {
             return Fail(logger, path, createdResult.Error);
@@ -116,11 +116,11 @@ internal sealed partial class GpuModelLoader
         var uploaded = created.UploadJob.Wait();
         if (uploaded.IsError)
         {
-            created.Resources.Dispose();
+            created.Data.Release();
             return Fail(logger, path, uploaded.Error);
         }
 
-        return created.Resources;
+        return created.Data;
     }
 
     private static Error Fail(
@@ -132,22 +132,24 @@ internal sealed partial class GpuModelLoader
         return error;
     }
 
-    private static Result<(GpuModelResources Resources, UploadJob UploadJob)> Create(
+    private static Result<(GpuModelData Data, UploadJob UploadJob)> Create(
         GpuDevice device,
+        Assets assets,
+        ILogger logger,
         GpuModelSource source,
-        string path,
-        ILogger logger)
+        string path)
     {
-        var loader = new GpuModelLoader(device, source, Path.GetFileName(path));
+        var data = new GpuModelData(device, assets, logger, path, source.Model);
+        var loader = new GpuModelLoader(device, source, data);
         var result = loader.CreateBuffers();
         if (!result.IsError)
         {
-            result = loader.CreateTextures();
+            result = loader.CreateMaterialsAndParts();
         }
 
         if (result.IsError)
         {
-            loader._resources.Dispose();
+            data.Release();
             return result.Error;
         }
 
@@ -156,7 +158,7 @@ internal sealed partial class GpuModelLoader
             LogPartlyLoaded(logger, path, string.Join(", ", source.Model.Ignored));
         }
 
-        return (loader._resources, loader.ScheduleUploads());
+        return (data, loader.ScheduleUploads());
     }
 
     private static Result<GpuModelImage> ReadImage(GltfImage image, GpuTextureFormatSupport formats)
@@ -203,30 +205,30 @@ internal sealed partial class GpuModelLoader
 
     private Result CreateBuffers()
     {
-        var vertexBufferResult = _device.CreateDataBuffer<GpuModelVertex>(_resources.VertexCount, _name);
+        var vertexBufferResult = _device.CreateDataBuffer<GpuModelVertex>(_data.VertexCount, _name);
         if (!vertexBufferResult.TryGetValue(out var vertexBuffer))
         {
             return vertexBufferResult.Error;
         }
 
-        _resources.Add(vertexBuffer);
-        _resources.VertexBuffer = vertexBuffer;
-        var indexBufferResult = _device.CreateDataBuffer<uint>(_resources.IndexCount, _name, GpuDataBufferUsages.Index);
+        _data.Add(vertexBuffer);
+        _data.VertexBuffer = vertexBuffer;
+        var indexBufferResult = _device.CreateDataBuffer<uint>(_data.IndexCount, _name, GpuDataBufferUsages.Index);
         if (!indexBufferResult.TryGetValue(out var indexBuffer))
         {
             return indexBufferResult.Error;
         }
 
-        _resources.Add(indexBuffer);
-        _resources.IndexBuffer = indexBuffer;
+        _data.Add(indexBuffer);
+        _data.IndexBuffer = indexBuffer;
         return Result.Success;
     }
 
     private UploadJob ScheduleUploads()
     {
         var uploadJob = _device.UploadJob()
-            .AddBuffer(_resources.VertexBuffer, _source.Vertices)
-            .AddBuffer(_resources.IndexBuffer, _source.Indices);
+            .AddBuffer(_data.VertexBuffer, _source.Vertices)
+            .AddBuffer(_data.IndexBuffer, _source.Indices);
         foreach (var (texture, image) in _textureUploads)
         {
             if (image.Cooked != null)
@@ -242,7 +244,7 @@ internal sealed partial class GpuModelLoader
         return uploadJob.Schedule();
     }
 
-    private Result CreateTextures()
+    private Result CreateMaterialsAndParts()
     {
         var whiteResult = CreateTexture("White", White, false);
         if (!whiteResult.TryGetValue(out var white))
@@ -264,20 +266,46 @@ internal sealed partial class GpuModelLoader
 
         var whiteTexture = new GpuModelTexture(white, sampler);
         var flatTexture = new GpuModelTexture(flat, sampler);
-        foreach (var material in _source.Model.Materials)
+        var model = _source.Model;
+        var materials = new GpuModelMaterial[model.Materials.Length];
+        var materialIndices = new Dictionary<GltfMaterial, int>(materials.Length);
+        for (var i = 0; i < materials.Length; i++)
         {
-            var result = SetTextures(material, whiteTexture, flatTexture);
-            if (result.IsError)
+            var materialResult = CreateMaterial(model.Materials[i], whiteTexture, flatTexture);
+            if (!materialResult.TryGetValue(out materials[i]))
             {
-                return result;
+                return materialResult.Error;
             }
+
+            materialIndices.Add(model.Materials[i], i);
         }
 
+        var parts = new GpuModelPart[model.Parts.Length];
+        for (var i = 0; i < parts.Length; i++)
+        {
+            var part = model.Parts[i];
+            parts[i] = new GpuModelPart(
+                part.Name,
+                materials[materialIndices[part.Material]],
+                part.Transform,
+                part.FirstIndex,
+                part.IndexCount,
+                part.FirstJoint,
+                part.FirstMorphVertex)
+            {
+                LevelsOfDetail = part.LevelsOfDetail,
+                BoundsMin = part.BoundsMin,
+                BoundsMax = part.BoundsMax
+            };
+        }
+
+        _data.Materials = materials;
+        _data.Parts = parts;
         return Result.Success;
     }
 
-    private Result SetTextures(
-        GpuModelMaterial material,
+    private Result<GpuModelMaterial> CreateMaterial(
+        GltfMaterial material,
         GpuModelTexture whiteTexture,
         GpuModelTexture flatTexture)
     {
@@ -312,12 +340,24 @@ internal sealed partial class GpuModelLoader
             return occlusion.Error;
         }
 
-        material.BaseColorTexture = baseColor.Value;
-        material.MetallicRoughnessTexture = metallicRoughness.Value;
-        material.EmissiveTexture = emissive.Value;
-        material.NormalTexture = normal.Value;
-        material.OcclusionTexture = occlusion.Value;
-        return Result.Success;
+        return new GpuModelMaterial
+        {
+            Name = material.Name,
+            BaseColor = material.BaseColor,
+            BaseColorTexture = baseColor.Value,
+            Metallic = material.Metallic,
+            Roughness = material.Roughness,
+            MetallicRoughnessTexture = metallicRoughness.Value,
+            Emissive = material.Emissive,
+            EmissiveTexture = emissive.Value,
+            NormalScale = material.NormalScale,
+            NormalTexture = normal.Value,
+            OcclusionStrength = material.OcclusionStrength,
+            OcclusionTexture = occlusion.Value,
+            AlphaMode = material.AlphaMode,
+            AlphaCutoff = material.AlphaCutoff,
+            IsDoubleSided = material.IsDoubleSided
+        };
     }
 
     private Result<GpuModelTexture> GetTexture(
@@ -363,7 +403,7 @@ internal sealed partial class GpuModelLoader
             return textureResult.Error;
         }
 
-        _resources.Add(texture);
+        _data.Add(texture);
         _textureUploads.Add((texture, image));
         return texture;
     }
@@ -409,7 +449,7 @@ internal sealed partial class GpuModelLoader
             return samplerResult.Error;
         }
 
-        _resources.Add(sampler);
+        _data.Add(sampler);
         _samplers.Add(source, sampler);
         return sampler;
     }

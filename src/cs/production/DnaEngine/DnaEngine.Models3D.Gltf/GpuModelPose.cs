@@ -1,182 +1,141 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Diagnostics.CodeAnalysis;
-using System.Runtime.CompilerServices;
+using System.Globalization;
 
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
 [PublicAPI]
-public sealed class GpuModelPose : Disposable
+public readonly struct GpuModelPose : IEquatable<GpuModelPose>
 {
-    private GltfModel _source;
-    private GltfPose _pose;
-    private GltfModel? _uploadedSource;
-    private GpuDataBuffer? _jointBuffer;
-    private GpuDataBuffer? _morphBuffer;
-    private GpuTransferBuffer? _transferBuffer;
-
-    internal GpuModelPose(GpuModel model)
+    internal GpuModelPose(int index, int version)
     {
-        Model = model;
-        _source = model.Source;
-        _pose = new GltfPose(_source);
+        Index = index;
+        Version = version;
     }
 
-    public GpuModel Model { get; }
+    public int Index { get; }
+
+    public int Version { get; }
+
+    public bool IsValid => Version > 0;
+
+    public bool IsCreated => GpuModelStore.TryGetPose(this, out var data) && GpuModelStore.TryGet(data.Model, out _);
+
+    public GpuModel Model => GpuModelStore.TryGetPose(this, "GpuModelPose.Model", out var data, out _) ? data.Model : default;
+
+    public static bool operator ==(GpuModelPose left, GpuModelPose right)
+    {
+        return left.Equals(right);
+    }
+
+    public static bool operator !=(GpuModelPose left, GpuModelPose right)
+    {
+        return !left.Equals(right);
+    }
 
     public void Reset()
     {
-        Update();
-        _pose.Reset();
+        if (GpuModelStore.TryGetPose(this, "GpuModelPose.Reset", out var data, out var model))
+        {
+            data.Update(model).Reset();
+        }
     }
 
-    public bool TrySetAnimation(
-        string name,
+    public void SetAnimation(
+        GpuModelAnimation animation,
         TimeSpan time,
         bool isLooping = true)
     {
-        return TryBlendAnimation(name, time, 1, isLooping);
+        Blend("GpuModelPose.SetAnimation", animation, time, 1, isLooping);
     }
 
-    public bool TryBlendAnimation(
-        string name,
+    public void BlendAnimation(
+        GpuModelAnimation animation,
         TimeSpan time,
         float weight,
         bool isLooping = true)
     {
-        Update();
-        return _pose.TryBlend(name, time, weight, isLooping);
+        Blend("GpuModelPose.BlendAnimation", animation, time, weight, isLooping);
     }
 
-    public bool TrySetMorphTarget(string name, float weight)
+    public void SetMorphTarget(int morphTarget, float weight)
     {
-        if (Checks.IsEnabled && !float.IsFinite(weight))
-        {
-            Checks.Fail($"GpuModelPose.TrySetMorphTarget takes a finite weight, not {weight}.");
-            return false;
-        }
-
-        Update();
-        return _pose.TrySetMorphTarget(name, weight);
-    }
-
-    public Result Upload(GpuCommandBuffer commandBuffer)
-    {
-        if (IsDisposed)
-        {
-            if (Checks.IsEnabled)
-            {
-                Checks.Fail("GpuModelPose.Upload is for a pose that isn't disposed, and this one was disposed.");
-            }
-
-            return new Error(ErrorCode.Disposed, "The model pose is disposed.");
-        }
-
-        Update();
-
-        var jointSize = checked(_source.Joints.Length * Unsafe.SizeOf<GpuModelJoint>());
-        var morphSize = checked(_source.MorphOffsetCount * Unsafe.SizeOf<GpuModelMorphOffset>());
-        if (_jointBuffer == null || _morphBuffer == null || _transferBuffer == null)
-        {
-            DisposeBuffers();
-            var name = Path.GetFileName(Model.AssetPath);
-            var jointBufferResult = Model.Device.CreateDataBuffer<GpuModelJoint>(_source.Joints.Length, name, GpuDataBufferUsages.GraphicsStorageRead);
-            if (!jointBufferResult.TryGetValue(out _jointBuffer))
-            {
-                return jointBufferResult.Error;
-            }
-
-            var morphBufferResult = Model.Device.CreateDataBuffer<GpuModelMorphOffset>(_source.MorphOffsetCount, name, GpuDataBufferUsages.GraphicsStorageRead);
-            if (!morphBufferResult.TryGetValue(out _morphBuffer))
-            {
-                return morphBufferResult.Error;
-            }
-
-            var transferBufferResult = Model.Device.CreateUploadTransferBuffer(checked(jointSize + morphSize));
-            if (!transferBufferResult.TryGetValue(out _transferBuffer))
-            {
-                return transferBufferResult.Error;
-            }
-        }
-
-        var destination = _transferBuffer.MapAsSpan(true);
-        if (destination.IsEmpty)
-        {
-            return new Error(ErrorCode.NativeFunctionFailed, "The pose's transfer buffer can't be mapped.");
-        }
-
-        _pose.GetJoints(MemoryMarshal.Cast<byte, GpuModelJoint>(destination[..jointSize]));
-        _pose.GetMorphOffsets(MemoryMarshal.Cast<byte, GpuModelMorphOffset>(destination.Slice(jointSize, morphSize)));
-        _transferBuffer.Unmap();
-        using (var copyPass = commandBuffer.BeginCopyPass())
-        {
-            copyPass.UploadToDataBuffer(_transferBuffer, 0, _jointBuffer, 0, jointSize, true);
-            copyPass.UploadToDataBuffer(_transferBuffer, jointSize, _morphBuffer, 0, morphSize, true);
-            copyPass.End();
-        }
-
-        _uploadedSource = _source;
-        return Result.Success;
-    }
-
-    internal bool TryGetJointBuffer(string function, [NotNullWhen(true)] out GpuDataBuffer? buffer)
-    {
-        return TryGetUploaded(function, _jointBuffer, out buffer);
-    }
-
-    internal bool TryGetMorphBuffer(string function, [NotNullWhen(true)] out GpuDataBuffer? buffer)
-    {
-        return TryGetUploaded(function, _morphBuffer, out buffer);
-    }
-
-    private bool TryGetUploaded(
-        string function,
-        GpuDataBuffer? uploadedBuffer,
-        [NotNullWhen(true)] out GpuDataBuffer? buffer)
-    {
-        if (uploadedBuffer != null && _uploadedSource == Model.Source)
-        {
-            buffer = uploadedBuffer;
-            return true;
-        }
-
-        if (Checks.IsEnabled)
-        {
-            Checks.Fail($"{function} is for a pose on the GPU: call GpuModelPose.TryUpload each frame, before the render pass.");
-        }
-
-        buffer = null;
-        return false;
-    }
-
-    protected override void Dispose(bool isDisposing)
-    {
-        if (isDisposing)
-        {
-            DisposeBuffers();
-        }
-    }
-
-    private void Update()
-    {
-        if (_source == Model.Source)
+        if (!GpuModelStore.TryGetPose(this, "GpuModelPose.SetMorphTarget", out var data, out var model))
         {
             return;
         }
 
-        _source = Model.Source;
-        _pose = new GltfPose(_source);
-        DisposeBuffers();
+        if ((uint)morphTarget >= (uint)model.Rig.MorphTargets.Length || !float.IsFinite(weight))
+        {
+            if (Checks.IsEnabled)
+            {
+                Checks.Fail($"GpuModelPose.SetMorphTarget takes one of the model's morph targets, from 0 to {model.Rig.MorphTargets.Length - 1}, and a finite weight, not {morphTarget} and {weight}.");
+            }
+
+            return;
+        }
+
+        data.Update(model).SetMorphTarget(morphTarget, weight);
     }
 
-    private void DisposeBuffers()
+    public Result Upload(GpuCommandBuffer commandBuffer)
     {
-        _jointBuffer?.Dispose();
-        _morphBuffer?.Dispose();
-        _transferBuffer?.Dispose();
-        _jointBuffer = null;
-        _morphBuffer = null;
-        _transferBuffer = null;
+        if (!GpuModelStore.TryGetPose(this, "GpuModelPose.Upload", out var data, out var model))
+        {
+            return new Error(ErrorCode.Disposed, "The pose was destroyed, or its model was unloaded.");
+        }
+
+        return data.Upload(commandBuffer, model);
+    }
+
+    public void Destroy()
+    {
+        GpuModelStore.RemovePose(this);
+    }
+
+    public bool Equals(GpuModelPose other)
+    {
+        return Index == other.Index && Version == other.Version;
+    }
+
+    public override bool Equals(object? obj)
+    {
+        return obj is GpuModelPose other && Equals(other);
+    }
+
+    public override int GetHashCode()
+    {
+        return HashCode.Combine(Index, Version);
+    }
+
+    public override string ToString()
+    {
+        return IsValid ? string.Create(CultureInfo.InvariantCulture, $"Pose {Index} v{Version}") : "No pose";
+    }
+
+    private void Blend(
+        string member,
+        GpuModelAnimation animation,
+        TimeSpan time,
+        float weight,
+        bool isLooping)
+    {
+        if (!GpuModelStore.TryGetPose(this, member, out var data, out var model))
+        {
+            return;
+        }
+
+        if (animation.Model != data.Model || (uint)animation.Index >= (uint)model.Rig.Animations.Length)
+        {
+            if (Checks.IsEnabled)
+            {
+                Checks.Fail($"{member} takes one of the animations of the pose's model, {data.Model}, not one of {animation.Model}'s.");
+            }
+
+            return;
+        }
+
+        data.Update(model).Blend(animation.Index, time, weight, isLooping);
     }
 }
