@@ -110,7 +110,7 @@ game.Replay();                                  // All of it, as fast as the gam
 Assert.Equal("room 4", game.SendCommand("room"));
 ```
 
-Until the recording ends, each frame that's stepped is one of the recording, with its time and its input, and `IsReplayingInput` is `true`. `Replay` plays the rest of it, and `Step` a frame at a time, such as to take screenshots in between. After that, the game is the test's, as usual. A recording of a play test that an exception ended ends with that exception again: `Replay` throws, with what the game wrote to the console.
+Until the recording ends, each frame that's stepped is one of the recording, with its time and its input, and `IsReplayingInput` is `true`. The game's texts are in the language that the player saw, not the test's first language. `Replay` plays the rest of it, and `Step` a frame at a time, such as to take screenshots in between. After that, the game is the test's, as usual. A recording of a play test that an exception ended ends with that exception again: `Replay` throws, with what the game wrote to the console.
 
 Commit the recording with the test. It isn't text: the `.gitattributes` of the game template has `*.dnainput binary`, so that Git never changes it. Add that line to a game's `.gitattributes` if it doesn't have it. Another version of the game can go differently with the same input, so record it again when the game changes what the test is about.
 

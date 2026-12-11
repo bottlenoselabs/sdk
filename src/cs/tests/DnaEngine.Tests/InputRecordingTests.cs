@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Buffers.Binary;
+using System.Globalization;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using bottlenoselabs.Bindings.Runtime;
@@ -14,8 +15,6 @@ public sealed unsafe class InputRecordingTests : IDisposable
     private const string Description = "Application: Game 1.0";
 
     private const string CommittedRecordingName = "EachKindOfRecord.dnainput";
-
-    private const string Version1RecordingName = "EachKindOfRecordVersion1.dnainput";
 
     private const int MeasurementCount = 15;
     private const int MostFrameCount = 1000 + (MeasurementCount * 100);
@@ -330,10 +329,10 @@ public sealed unsafe class InputRecordingTests : IDisposable
         var otherVersion = bytes.ToArray();
         otherVersion[8] = 99;
         error = ReadError(otherVersion);
-        Assert.Equal("It's a recording of version 99, and this version of DNA Engine replays versions 1 to 2.", error.Message);
+        Assert.Equal("It's a recording of version 99, and this version of DNA Engine replays versions 1 to 3.", error.Message);
         otherVersion[8] = 0;
         error = ReadError(otherVersion);
-        Assert.Equal("It's a recording of version 0, and this version of DNA Engine replays versions 1 to 2.", error.Message);
+        Assert.Equal("It's a recording of version 0, and this version of DNA Engine replays versions 1 to 3.", error.Message);
 
         var firstRecord = Read(bytes).FirstRecord;
         var unknown = bytes.ToArray();
@@ -359,6 +358,7 @@ public sealed unsafe class InputRecordingTests : IDisposable
             CanRumbleTriggers: false);
         using (var recorder = Create(path, randomSeed: 42))
         {
+            recorder.RecordPlayersLanguages(["fr-CA", "en-CA"]);
             recorder.RecordWindow(3);
             recorder.RecordStartCommand("say \"Grüße ✓\"");
             foreach (var type in EventTypeOfEachStruct)
@@ -371,6 +371,8 @@ public sealed unsafe class InputRecordingTests : IDisposable
             recorder.RecordEvent(Finger(3, 0.25f), SDL_TouchDeviceType.SDL_TOUCH_DEVICE_DIRECT);
             recorder.RecordJoystickAdded(JoystickAdded(7), joystick, "Stick"u8);
             recorder.RecordEvent(JoystickAdded(8));
+            recorder.RecordEvent(Event(SDL_EventType.SDL_EVENT_LOCALE_CHANGED));
+            recorder.RecordPlayersLanguages([]);
             recorder.RecordFrame(TimeSpan.FromMilliseconds(16));
             recorder.RecordJobsFinished(300, [1, 2, 3, 7, 200, 201]);
             recorder.RecordMousePosition(new Vector2(1.5f, -2));
@@ -390,13 +392,15 @@ public sealed unsafe class InputRecordingTests : IDisposable
         }
 
         var recording = Read(committed);
-        var records = AssertEachKindOfRecord(recording);
+        var records = AssertEachKindOfRecord(recording, SDL_EventType.SDL_EVENT_LOCALE_CHANGED);
         Assert.Equal(
             [
-                InputRecordKind.Window, InputRecordKind.StartCommand, InputRecordKind.Frame, InputRecordKind.JobsFinished, InputRecordKind.MousePosition,
-                InputRecordKind.ClipboardText, InputRecordKind.Frame, InputRecordKind.End
+                InputRecordKind.PlayersLanguages, InputRecordKind.Window, InputRecordKind.StartCommand, InputRecordKind.PlayersLanguages, InputRecordKind.Frame,
+                InputRecordKind.JobsFinished, InputRecordKind.MousePosition, InputRecordKind.ClipboardText, InputRecordKind.Frame, InputRecordKind.End
             ],
             records.Where(static record => record.Kind != InputRecordKind.Event).Select(static record => record.Kind));
+        var languages = records.Where(static record => record.Kind == InputRecordKind.PlayersLanguages).Select(record => recording.GetLanguages(record)).ToArray();
+        Assert.Equal([["fr-CA", "en-CA"], []], languages);
         var jobsFinished = Assert.Single(records, static record => record.Kind == InputRecordKind.JobsFinished);
         var jobNumbers = new List<long>();
         recording.GetJobsFinished(jobsFinished, jobNumbers);
@@ -404,18 +408,91 @@ public sealed unsafe class InputRecordingTests : IDisposable
         Assert.Equal([1L, 2, 3, 7, 200, 201], jobNumbers);
     }
 
-    [Fact]
-    public void ARecordingOfTheVersionBeforeIsReadAsItWasRecorded()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void ARecordingOfAVersionBeforeIsReadAsItWasRecorded(int version)
     {
-        var recording = Read(Path.Combine(AppContext.BaseDirectory, "Recordings", Version1RecordingName));
+        var path = Path.Combine(AppContext.BaseDirectory, "Recordings", string.Create(CultureInfo.InvariantCulture, $"EachKindOfRecordVersion{version}.dnainput"));
+        var recording = Read(path);
 
-        Assert.Equal(1, GetVersion(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Recordings", Version1RecordingName))));
+        Assert.Equal(version, GetVersion(File.ReadAllBytes(path)));
+        Assert.Equal(version, recording.Version);
         Assert.Equal(
             [
-                InputRecordKind.Window, InputRecordKind.StartCommand, InputRecordKind.Frame, InputRecordKind.MousePosition, InputRecordKind.ClipboardText,
-                InputRecordKind.Frame, InputRecordKind.End
+                InputRecordKind.Window, InputRecordKind.StartCommand, InputRecordKind.Frame, .. version >= 2 ? [InputRecordKind.JobsFinished] : Array.Empty<InputRecordKind>(),
+                InputRecordKind.MousePosition, InputRecordKind.ClipboardText, InputRecordKind.Frame, InputRecordKind.End
             ],
             AssertEachKindOfRecord(recording).Where(static record => record.Kind != InputRecordKind.Event).Select(static record => record.Kind));
+    }
+
+    [Fact]
+    public void AReplayHasThePlayersLanguagesThatTheRunHadWhenItAsked()
+    {
+        var path = GetPath();
+        using (var recorder = Create(path))
+        {
+            recorder.RecordPlayersLanguages(["fr-CA", "en-CA"]);
+            recorder.RecordFrame(FrameTime);
+            recorder.RecordEvent(Event(SDL_EventType.SDL_EVENT_LOCALE_CHANGED));
+            recorder.RecordPlayersLanguages(["de"]);
+            recorder.RecordFrame(FrameTime);
+            recorder.RecordPlayersLanguages([]);
+            recorder.RecordFrame(FrameTime);
+        }
+
+        using var replay = new InputReplay(Read(path));
+        Assert.Equal(["fr-CA", "en-CA"], replay.TakePlayersLanguages());
+        Assert.True(replay.TryBeginFrame(out _));
+        Assert.False(replay.TryTakeEvent(out _, out _));
+        replay.EndEvents();
+        Assert.Equal(["fr-CA", "en-CA"], replay.TakePlayersLanguages());
+
+        Assert.True(replay.TryBeginFrame(out _));
+        Assert.True(replay.TryTakeEvent(out var e, out _));
+        Assert.Equal(SDL_EventType.SDL_EVENT_LOCALE_CHANGED, (SDL_EventType)e.type);
+        Assert.Equal(["de"], replay.TakePlayersLanguages());
+        replay.EndEvents();
+
+        Assert.True(replay.TryBeginFrame(out _));
+        replay.EndEvents();
+        Assert.Empty(replay.TakePlayersLanguages());
+        Assert.True(replay.IsEnded);
+    }
+
+    [Fact]
+    public void AReplayIgnoresTheComputersLanguagesAndHasTheRecordedOnes()
+    {
+        Assert.True(InputRecordingFormat.IsOfPlayer(SDL_EventType.SDL_EVENT_LOCALE_CHANGED));
+
+        var assets = Path.Combine(_directory, "Assets");
+        WriteTexts(assets, "en", "Outpost");
+        WriteTexts(assets, "fr", "Avant-poste");
+        using (var stream = File.Create(Path.Combine(assets, LanguagesFile.Path)))
+        {
+            new LanguagesFile("en", ["en", "fr"]).Write(stream);
+        }
+
+        var path = GetPath();
+        using (var recorder = Create(path))
+        {
+            recorder.RecordPlayersLanguages(["fr-CA", "en-CA"]);
+            recorder.RecordFrame(FrameTime);
+        }
+
+        using var options = new ApplicationOptions
+        {
+            IsEnabledLogFile = false,
+            AssetsDirectory = assets,
+            IsEnabledAssetHotReload = false,
+            ReplayInputPath = path
+        };
+        using var game = new Game(options);
+        game.Translations.Load();
+
+        Assert.Equal("fr", game.Translations.Language);
+        Assert.True(game.Translations.IsPlayersLanguage);
+        Assert.Equal("Avant-poste", game.Translations.Get("title").ToString());
     }
 
     [Fact]
@@ -675,7 +752,19 @@ public sealed unsafe class InputRecordingTests : IDisposable
         return records;
     }
 
-    private static List<InputRecord> AssertEachKindOfRecord(InputRecordingReader recording)
+    private static void WriteTexts(
+        string assets,
+        string language,
+        string title)
+    {
+        var path = Path.Combine(assets, TextsFile.GetPath(language));
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using var stream = File.Create(path);
+        var message = new TextMessage([new TextMessage.LiteralPart(title)]);
+        new TextsFile(language, PluralRules.OnlyOther, PluralRules.OnlyOther, [new TextsFile.Text("title", message)]).Write(stream);
+    }
+
+    private static List<InputRecord> AssertEachKindOfRecord(InputRecordingReader recording, params SDL_EventType[] moreEventTypes)
     {
         Assert.Equal(42, recording.RandomSeed);
         Assert.Equal(Description, recording.Description);
@@ -689,7 +778,8 @@ public sealed unsafe class InputRecordingTests : IDisposable
                 SDL_EventType.SDL_EVENT_TEXT_EDITING,
                 SDL_EventType.SDL_EVENT_FINGER_DOWN,
                 SDL_EventType.SDL_EVENT_JOYSTICK_ADDED,
-                SDL_EventType.SDL_EVENT_JOYSTICK_ADDED
+                SDL_EventType.SDL_EVENT_JOYSTICK_ADDED,
+                .. moreEventTypes
             ],
             records.Where(static record => record.Kind == InputRecordKind.Event).Select(static record => record.EventType));
         return records;

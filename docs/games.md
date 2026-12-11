@@ -636,6 +636,7 @@ To see a play test again exactly as the player played it, have the game record w
 - **The time of each frame.**
 - **What the game asks** of the mouse with `Window.GetMousePosition`, and of the clipboard with `Clipboard.GetText`.
 - **The seed of `Application.Random`.**
+- **The languages that the player's computer lists,** when the game picks its [texts' language](../src/cs/production/DnaEngine/DnaEngine.Text/README.md#the-language-the-game-shows) from them.
 - **The [commands](#commands-and-the-developer-menu) that it ran when it started,** after `--command`.
 - **Which [jobs](#jobs) the game learned were done** at the start of each frame.
 

@@ -210,7 +210,7 @@ public sealed unsafe partial class Translations
         return null;
     }
 
-    private static List<string> GetPlayersLanguages()
+    internal static List<string> GetPlayersLanguages()
     {
         var languages = new List<string>();
         int count;

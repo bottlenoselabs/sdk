@@ -70,6 +70,18 @@ public abstract unsafe partial class Application
         return isDrawn;
     }
 
+    private IReadOnlyList<string> GetPlayersLanguages()
+    {
+        if (_inputReplay is { } replay && replay.Recording.Version >= InputRecordingFormat.FirstVersionWithPlayersLanguages)
+        {
+            return replay.TakePlayersLanguages();
+        }
+
+        IReadOnlyList<string> languages = IsTesting ? [] : Translations.GetPlayersLanguages();
+        _inputRecorder?.RecordPlayersLanguages(languages);
+        return languages;
+    }
+
     private static Result<InputReplay> OpenInputReplay(string path)
     {
         var recordingResult = InputRecordingReader.Read(path);
