@@ -14,15 +14,17 @@ internal sealed record FontFile(
     int AtlasWidth,
     int AtlasHeight,
     IReadOnlyList<FontFile.Glyph> Glyphs,
+    IReadOnlyList<FontFile.CharacterRange> Characters,
     ReadOnlyMemory<byte> Font,
     ReadOnlyMemory<byte> AtlasPixels)
 {
     public const string Extension = ".font";
 
-    public const int Version = 2;
+    public const int Version = 3;
 
     private const int BytesPerPixel = 4;
     private const int MaximumAtlasSize = 16384;
+    private const int MaximumCharacter = 0x10FFFF;
 
     private const string Damaged = "The cooked font is damaged.";
 
@@ -76,6 +78,11 @@ internal sealed record FontFile(
             glyphs[i] = new Glyph(index, character, planeBounds, atlasBounds);
         }
 
+        if (!TryReadCharacters(ref reader, out var characters))
+        {
+            return false;
+        }
+
         if (!reader.TryReadBytes(out var font) || !reader.TryReadBytes(out var compressedPixels))
         {
             return false;
@@ -87,7 +94,7 @@ internal sealed record FontFile(
             return false;
         }
 
-        file = new FontFile(distanceRange, size, atlasWidth, atlasHeight, glyphs, font, pixels);
+        file = new FontFile(distanceRange, size, atlasWidth, atlasHeight, glyphs, characters, font, pixels);
         error = null;
         return true;
     }
@@ -110,6 +117,13 @@ internal sealed record FontFile(
             WriteBounds(writer, glyph.AtlasBounds);
         }
 
+        writer.Write(Characters.Count);
+        foreach (var range in Characters)
+        {
+            writer.Write(range.First);
+            writer.Write(range.Last);
+        }
+
         writer.Write(Font.Length);
         writer.Write(Font.Span);
         using var compressed = new MemoryStream();
@@ -120,6 +134,35 @@ internal sealed record FontFile(
 
         writer.Write((int)compressed.Length);
         writer.Write(compressed.GetBuffer().AsSpan(0, (int)compressed.Length));
+    }
+
+    private static bool TryReadCharacters(ref CookedFileReader reader, [NotNullWhen(true)] out CharacterRange[]? characters)
+    {
+        characters = null;
+        if (!reader.TryReadCount(reader.Remaining, out var count))
+        {
+            return false;
+        }
+
+        var ranges = new CharacterRange[count];
+        var previousLast = -1;
+        for (var i = 0; i < ranges.Length; i++)
+        {
+            if (!reader.TryReadInt32(out var first) ||
+                !reader.TryReadInt32(out var last) ||
+                first <= previousLast ||
+                last < first ||
+                last > MaximumCharacter)
+            {
+                return false;
+            }
+
+            ranges[i] = new CharacterRange(first, last);
+            previousLast = last;
+        }
+
+        characters = ranges;
+        return true;
     }
 
     private static bool TryReadBounds(ref CookedFileReader reader, out Bounds bounds)
@@ -159,6 +202,10 @@ internal sealed record FontFile(
         int Character,
         Bounds PlaneBounds,
         Bounds AtlasBounds);
+
+    internal readonly record struct CharacterRange(
+        int First,
+        int Last);
 
     internal readonly record struct Bounds(
         float Left,

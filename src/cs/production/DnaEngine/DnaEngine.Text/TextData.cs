@@ -26,6 +26,12 @@ internal static class TextData
 
         [FieldOffset(64)]
         public TTF_DrawOperation* ops;
+
+        [FieldOffset(72)]
+        public int num_clusters;
+
+        [FieldOffset(80)]
+        public TTF_SubString* clusters;
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 64)]
@@ -33,6 +39,9 @@ internal static class TextData
     {
         [FieldOffset(0)]
         public int cmd;
+
+        [FieldOffset(4)]
+        public int text_offset;
 
         [FieldOffset(8)]
         public TTF_Font* glyph_font;

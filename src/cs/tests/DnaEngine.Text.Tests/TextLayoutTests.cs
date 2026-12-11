@@ -13,6 +13,7 @@ namespace bottlenoselabs.DnaEngine.Text.Tests;
 public sealed unsafe class TextLayoutTests : IDisposable
 {
     private const float OnePixel = 1 / TextLayout.Size;
+    private const int CharacterOfBox = 0x10FFFF;
 
     private readonly bool _isInitialized;
     private readonly TTF_Font* _font;
@@ -103,32 +104,84 @@ public sealed unsafe class TextLayoutTests : IDisposable
     }
 
     [Fact]
-    public void GlyphsThatArentInTheAtlasAreLeftOut()
+    public void GlyphsThatArentInTheAtlasAreTheBoxForMissingCharactersInTheMiddleOfTheirPlace()
     {
-        var text = CreateText("AB");
-        var missingGlyphs = new List<int>();
+        var text = CreateText("A€");
+        var missingGlyphs = new List<MissingGlyph>();
         TextLayout.LayOut(text, new Dictionary<int, GpuFontGlyph>(), [], missingGlyphs);
-        var glyphs = new Dictionary<int, GpuFontGlyph> { [missingGlyphs[0]] = CreateGlyph(missingGlyphs[0], 'A') };
+        var a = CreateGlyph(missingGlyphs[0].Index, 'A');
+        var euro = CreateGlyph(missingGlyphs[1].Index, '€');
+        var box = CreateGlyph(0, CharacterOfBox).Glyph;
+        var cookedVertices = new List<TextVertex>();
+        TextLayout.LayOut(text, new Dictionary<int, GpuFontGlyph> { [0] = box, [a.Index] = a.Glyph, [euro.Index] = euro.Glyph }, cookedVertices, []);
         var vertices = new List<TextVertex>();
-        var stillMissing = new List<int>();
+        var stillMissing = new List<MissingGlyph>();
 
-        TextLayout.LayOut(text, glyphs, vertices, stillMissing);
+        TextLayout.LayOut(text, new Dictionary<int, GpuFontGlyph> { [0] = box, [a.Index] = a.Glyph }, vertices, stillMissing);
+        TTF_DestroyText(text);
+
+        Assert.Equal([new MissingGlyph(euro.Index, new Rune('€'))], stillMissing);
+        Assert.Equal(12, vertices.Count);
+        var euroPenPosition = cookedVertices[6].Position;
+        var middleOfEuro = euroPenPosition.X + (GetAdvance('€') / 2);
+        var boxTopLeft = vertices[6].Position;
+        var boxBottomRight = vertices[10].Position;
+        Assert.Equal(middleOfEuro, (boxTopLeft.X + boxBottomRight.X) / 2, OnePixel);
+        Assert.Equal(euroPenPosition.Y, boxTopLeft.Y, OnePixel);
+    }
+
+    [Fact]
+    public void GlyphsThatArentInTheAtlasAreLeftOutWithoutABox()
+    {
+        var text = CreateText("A€");
+        var missingGlyphs = new List<MissingGlyph>();
+        TextLayout.LayOut(text, new Dictionary<int, GpuFontGlyph>(), [], missingGlyphs);
+        var a = CreateGlyph(missingGlyphs[0].Index, 'A');
+        var vertices = new List<TextVertex>();
+
+        TextLayout.LayOut(text, new Dictionary<int, GpuFontGlyph> { [a.Index] = a.Glyph }, vertices, []);
         TTF_DestroyText(text);
 
         Assert.Equal(6, vertices.Count);
-        Assert.Equal([missingGlyphs[1]], stillMissing);
+    }
+
+    [Fact]
+    public void MissingGlyphsSayWhichCharacterTheyAreFor()
+    {
+        var text = CreateText("Ü\n€ŮA");
+        var missingGlyphs = new List<MissingGlyph>();
+
+        TextLayout.LayOut(text, new Dictionary<int, GpuFontGlyph>(), [], missingGlyphs);
+        TTF_DestroyText(text);
+
+        Assert.Equal(["Ü", "€", "Ů", "A"], missingGlyphs.Select(glyph => glyph.Character.ToString()));
+    }
+
+    [Fact]
+    public void MissingGlyphsSayWhichCharacterTheyAreForOnLinesThatWrap()
+    {
+        var text = CreateText("AB €Ů");
+        Assert.True(TTF_SetTextWrapWidth(text, (int)(GetAdvance('A') * 3 / OnePixel)));
+        var missingGlyphs = new List<MissingGlyph>();
+
+        TextLayout.LayOut(text, new Dictionary<int, GpuFontGlyph>(), [], missingGlyphs);
+        var lineCount = text->num_lines;
+        TTF_DestroyText(text);
+
+        Assert.Equal(2, lineCount);
+        Assert.Equal(["A", "B", "€", "Ů"], missingGlyphs.Select(glyph => glyph.Character.ToString()));
     }
 
     [Fact]
     public void CharactersThatTheFontDoesntHaveAreGlyphZero()
     {
         var text = CreateText("Ā");
-        var glyphs = new List<int>();
+        var glyphs = new List<MissingGlyph>();
 
         TextLayout.LayOut(text, new Dictionary<int, GpuFontGlyph>(), [], glyphs);
         TTF_DestroyText(text);
 
-        Assert.Equal([0], glyphs);
+        Assert.Equal([new MissingGlyph(0, new Rune('Ā'))], glyphs);
     }
 
     [Fact]
@@ -137,7 +190,7 @@ public sealed unsafe class TextLayoutTests : IDisposable
         var text = CreateText(string.Empty);
         var bytes = "AB"u8.ToArray();
         TextLayout.SetString(text, bytes);
-        var glyphs = new List<int>();
+        var glyphs = new List<MissingGlyph>();
 
         TextLayout.SetString(text, bytes.AsSpan(0, 0));
         var size = TextLayout.LayOut(text, new Dictionary<int, GpuFontGlyph>(), [], glyphs);
@@ -152,14 +205,14 @@ public sealed unsafe class TextLayoutTests : IDisposable
         var text = CreateText(value);
         try
         {
-            var indices = new List<int>();
-            TextLayout.LayOut(text, new Dictionary<int, GpuFontGlyph>(), [], indices);
+            var missingGlyphs = new List<MissingGlyph>();
+            TextLayout.LayOut(text, new Dictionary<int, GpuFontGlyph>(), [], missingGlyphs);
             var characters = value.Replace("\n", string.Empty, StringComparison.Ordinal);
-            Assert.Equal(characters.Length, indices.Count);
+            Assert.Equal(characters.Length, missingGlyphs.Count);
             var glyphs = new Dictionary<int, GpuFontGlyph>();
-            for (var i = 0; i < indices.Count; i++)
+            foreach (var missingGlyph in missingGlyphs)
             {
-                glyphs[indices[i]] = CreateGlyph(indices[i], characters[i]);
+                glyphs[missingGlyph.Index] = CreateGlyph(missingGlyph.Index, missingGlyph.Character.Value).Glyph;
             }
 
             var vertices = new List<TextVertex>();
@@ -172,11 +225,11 @@ public sealed unsafe class TextLayoutTests : IDisposable
         }
     }
 
-    private GpuFontGlyph CreateGlyph(int index, char character)
+    private (int Index, GpuFontGlyph Glyph) CreateGlyph(int index, int character)
     {
         var glyph = new FontFile.Glyph(index, character, new FontFile.Bounds(0, 0, 1, 1), new FontFile.Bounds(0, 0, 1, 1));
         Assert.True(GpuFontGlyph.TryCreate(_font, glyph, Vector2.One, out var atlasGlyph));
-        return atlasGlyph;
+        return (index, atlasGlyph);
     }
 
     private TTF_Text* CreateText(string value)

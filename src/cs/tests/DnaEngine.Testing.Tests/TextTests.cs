@@ -55,6 +55,18 @@ public sealed unsafe class TextTests
     }
 
     [Fact]
+    public void AFontCanDrawTheCharactersThatWereCooked()
+    {
+        using var game = StartGame();
+        game.Step();
+
+        Assert.Equal("true", game.SendCommand("can-draw", TextScene.PlainString));
+        Assert.Equal("true", game.SendCommand("can-draw", "Ä 1 + 1 = 2\n"));
+        Assert.Equal("false", game.SendCommand("can-draw", "10 €"));
+        Assert.Equal("false", game.SendCommand("can-draw", "Łukasz"));
+    }
+
+    [Fact]
     public void TextHasItsOutlineAndShadow()
     {
         var screenshot = TakeScreenshot();

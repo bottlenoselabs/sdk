@@ -15,7 +15,7 @@ namespace bottlenoselabs.DnaEngine.Text;
 public sealed unsafe class GpuText : Disposable
 {
     private readonly List<TextVertex> _vertices = [];
-    private readonly List<int> _missingGlyphs = [];
+    private readonly List<MissingGlyph> _missingGlyphs = [];
 
     private TTF_Text* _text;
 
@@ -187,9 +187,9 @@ public sealed unsafe class GpuText : Disposable
         _vertices.Clear();
         _missingGlyphs.Clear();
         _layoutSize = TextLayout.LayOut(_text, Font.Resources.Glyphs, _vertices, _missingGlyphs);
-        foreach (var index in _missingGlyphs)
+        foreach (var glyph in _missingGlyphs)
         {
-            Font.WarnGlyphNotCooked(index);
+            Font.WarnGlyphNotCooked(glyph);
         }
 
         _isLaidOut = true;

@@ -49,7 +49,8 @@ public sealed class FontCookerTests
             new FontFile.Glyph(0, 0x10FFFF, default, default),
             new FontFile.Glyph(36, 'A', new FontFile.Bounds(-0.1f, -0.8f, 0.7f, 0.1f), new FontFile.Bounds(0.5f, 0.5f, 3.5f, 1.5f))
         };
-        var written = new FontFile(16, 48, 4, 2, glyphs, new byte[] { 1, 2, 3 }, pixels);
+        FontFile.CharacterRange[] characters = [new(0x20, 0x7E), new(0x20AC, 0x20AC)];
+        var written = new FontFile(16, 48, 4, 2, glyphs, characters, new byte[] { 1, 2, 3 }, pixels);
         using var stream = new MemoryStream();
         written.Write(stream);
 
@@ -57,11 +58,36 @@ public sealed class FontCookerTests
 
         Assert.Equal((16f, 48f, 4, 2), (read.DistanceRange, read.Size, read.AtlasWidth, read.AtlasHeight));
         Assert.Equal(glyphs, read.Glyphs);
+        Assert.Equal(characters, read.Characters);
         Assert.Equal(new byte[] { 1, 2, 3 }, read.Font.ToArray());
         Assert.Equal(pixels, read.AtlasPixels.ToArray());
         Assert.True(read.Glyphs[0].AtlasBounds.IsEmpty);
         Assert.False(FontFile.TryRead("SHDR"u8.ToArray(), out _, out _));
         Assert.False(FontFile.TryRead(stream.ToArray().AsMemory(0, 30), out _, out _));
+    }
+
+    [Theory]
+    [InlineData(0x41, 0x40)]
+    [InlineData(0x7E, 0x20AC)]
+    [InlineData(0x110000, 0x110000)]
+    public void FontFileRefusesCharactersOutOfOrder(int first, int last)
+    {
+        FontFile.CharacterRange[] characters = [new(0x20, 0x7E), new(first, last)];
+        var written = new FontFile(16, 48, 1, 1, [], characters, new byte[] { 1 }, new byte[4]);
+        using var stream = new MemoryStream();
+        written.Write(stream);
+
+        Assert.False(FontFile.TryRead(stream.ToArray(), out _, out var error));
+        Assert.Equal("The cooked font is damaged.", error);
+    }
+
+    [Fact]
+    public void CharactersAreKeptAsRanges()
+    {
+        Assert.Equal(
+            [new FontFile.CharacterRange(1, 3), new FontFile.CharacterRange(5, 5), new FontFile.CharacterRange(7, 8)],
+            FontCooker.ToRanges([8, 5, 1, 2, 3, 3, 7]));
+        Assert.Empty(FontCooker.ToRanges([]));
     }
 
     [Fact]
@@ -116,6 +142,13 @@ public sealed class FontCookerTests
             Assert.False(a.AtlasBounds.IsEmpty);
             Assert.True(a.PlaneBounds.Top < 0 && a.PlaneBounds.Bottom > 0, "A stands on the baseline, with y down");
             Assert.Contains(209, glyphs.Keys);
+            Assert.True(CanDraw(font, 'A'));
+            Assert.True(CanDraw(font, 'é'));
+            Assert.True(CanDraw(font, '€'));
+            Assert.False(CanDraw(font, 'Ů'));
+            Assert.False(CanDraw(font, 'Ā'));
+            Assert.False(CanDraw(font, 0x10FFFF));
+            Assert.Equal(glyphs.Count - 1, font.Characters.Sum(range => range.Last - range.First + 1));
 
             var pixels = font.AtlasPixels.Span;
             var middleOfLeg = Pixel(pixels, font.AtlasWidth, (int)a.AtlasBounds.Left + 10, (int)((a.AtlasBounds.Top + a.AtlasBounds.Bottom) / 2));
@@ -127,6 +160,11 @@ public sealed class FontCookerTests
         {
             folder.Delete(recursive: true);
         }
+    }
+
+    private static bool CanDraw(FontFile font, int character)
+    {
+        return font.Characters.Any(range => range.First <= character && character <= range.Last);
     }
 
     private static ReadOnlySpan<byte> Pixel(

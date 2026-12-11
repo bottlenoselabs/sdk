@@ -1,6 +1,8 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Globalization;
+using System.Text;
 using bottlenoselabs.Bindings.Runtime;
 using JetBrains.Annotations;
 using Microsoft.Extensions.Logging;
@@ -70,16 +72,36 @@ public sealed partial class GpuFont : Disposable
         return text;
     }
 
+    public bool CanDraw(Rune character)
+    {
+        return Resources.Characters.Contains(character);
+    }
+
+    public bool CanDraw(ReadOnlySpan<char> text)
+    {
+        return Resources.Characters.ContainsAll(text);
+    }
+
     internal void Remove(GpuText text)
     {
         _texts.Remove(text);
     }
 
-    internal void WarnGlyphNotCooked(int index)
+    internal void WarnGlyphNotCooked(MissingGlyph glyph)
     {
-        if (_missingGlyphs.Add(index))
+        if (!_missingGlyphs.Add(glyph.Index))
         {
-            LogGlyphNotCooked(_logger, AssetPath, index);
+            return;
+        }
+
+        var character = Describe(glyph.Character);
+        if (CanDraw(glyph.Character))
+        {
+            LogStandInGlyphNotCooked(_logger, AssetPath, glyph.Index, character);
+        }
+        else
+        {
+            LogGlyphNotCooked(_logger, AssetPath, character);
         }
     }
 
@@ -125,6 +147,12 @@ public sealed partial class GpuFont : Disposable
         LogReloaded(_logger, AssetPath);
     }
 
+    private static string Describe(Rune character)
+    {
+        var code = "U+" + character.Value.ToString("X4", CultureInfo.InvariantCulture);
+        return Rune.IsControl(character) || Rune.IsWhiteSpace(character) ? code : $"{code} ({character})";
+    }
+
     [LoggerMessage(LogEventId.FontReloaded, LogLevel.Information, "Hot reload: reloaded the font {Path}")]
     private static partial void LogReloaded(ILogger logger, string path);
 
@@ -137,9 +165,19 @@ public sealed partial class GpuFont : Disposable
     [LoggerMessage(
         LogEventId.GlyphNotCooked,
         LogLevel.Warning,
-        "The font {Path} has no glyph {Index} in its atlas, so texts leave it out. Add its character to the font's settings: the .json file next to the raw font")]
+        "The font {Path} has no glyph for {Character} in its atlas, so texts draw the font's box for missing characters in its place. Add the character to the font's settings: the .json file next to the raw font")]
     private static partial void LogGlyphNotCooked(
         ILogger logger,
         string path,
-        int index);
+        string character);
+
+    [LoggerMessage(
+        LogEventId.StandInGlyphNotCooked,
+        LogLevel.Warning,
+        "The font {Path} puts its glyph {Index} in place of text that starts with {Character}, such as for a ligature. Assetyard can't cook it yet, as it cooks only glyphs that are a character's own, so texts draw the font's box for missing characters there")]
+    private static partial void LogStandInGlyphNotCooked(
+        ILogger logger,
+        string path,
+        int index,
+        string character);
 }

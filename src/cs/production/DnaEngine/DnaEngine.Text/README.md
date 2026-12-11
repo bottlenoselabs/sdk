@@ -61,9 +61,25 @@ textRenderer.Add(score, transform, style);
 
 The outline and the shadow's edge reach at most a sixth of an em out of the glyphs: that's how far the cooked font has distances.
 
-### Glyphs that aren't cooked
+### Characters that a font can't draw
 
-Characters that the font doesn't have are drawn as its box for missing characters. Glyphs that it has but that aren't in the cooked atlas are left out, with a warning in the log: add their characters to the font's settings. That's also the case for glyphs that SDL_ttf puts in place of characters, such as ligatures like "fi", in fonts that have them.
+A font draws the glyphs that Assetyard cooked. In place of anything else, a text has the font's box for missing characters, so nothing goes missing without a sign:
+
+- **A character that the font doesn't have.**
+- **A glyph that the font has but that wasn't cooked.** The log names its character, once: add it to the font's settings. Glyphs that SDL_ttf puts in place of characters, such as ligatures like "fi" in fonts that have them, can't be cooked yet, and the log says so.
+
+Players type names and chat, and servers send texts, so a game can't know all the characters its texts will have. `CanDraw` says whether the font can draw a character, or each character of a string, without making garbage. Line breaks count as drawn:
+
+```csharp
+if (!font.CanDraw(playerName))
+{
+    // Keep what it can't draw out of a text field, or put something else in its place
+}
+
+var canDrawEuro = font.CanDraw(new Rune('€'));
+```
+
+It checks characters, not the glyphs that a font puts in their place, such as ligatures.
 
 ## Licenses
 
