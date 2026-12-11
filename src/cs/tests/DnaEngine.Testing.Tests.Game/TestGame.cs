@@ -15,6 +15,8 @@ internal sealed unsafe partial class TestGame(
     bool isFailing,
     ApplicationOptions options) : Application(options)
 {
+    private const nint NativeCrashAddress = 8;
+
     private readonly List<string> _events = [];
     private Window _window = null!;
     private GpuDevice? _device;
@@ -450,6 +452,26 @@ internal sealed unsafe partial class TestGame(
     {
         Console.Error.WriteLine("This game crashes.");
         Environment.Exit(7);
+    }
+
+    [DeveloperCommand("Crashes in native code", Name = "crash-natively")]
+    private static void CrashNatively()
+    {
+        Console.Error.WriteLine("This game crashes in native code.");
+        ((delegate* unmanaged<void>)NativeCrashAddress)();
+    }
+
+    [DeveloperCommand("Ends the process with Environment.FailFast", Name = "fail-fast")]
+    private static void FailFast()
+    {
+        Environment.FailFast("This game fails fast.");
+    }
+
+    [DeveloperCommand("Throws on another thread", Name = "throw-on-other-thread")]
+    private static void ThrowOnOtherThread()
+    {
+        new Thread(static () => throw new NotSupportedException("This game throws on another thread.")).Start();
+        Thread.Sleep(Timeout.Infinite);
     }
 
     [DeveloperCommand("The path of the log file, or none", Name = "log-file")]

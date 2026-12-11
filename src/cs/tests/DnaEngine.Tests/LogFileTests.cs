@@ -1,6 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
@@ -86,6 +87,42 @@ public sealed partial class LogFileTests : IDisposable
         var kept = Directory.EnumerateFiles(_directory).Select(Path.GetFileName).Order(StringComparer.Ordinal).ToArray();
         string?[] expected = [.. old[3..], Path.GetFileName(file.FilePath), .. others];
         Assert.Equal(expected.Order(StringComparer.Ordinal), kept);
+    }
+
+    [Fact]
+    public void TheFolderKeepsTheNewestCrashReportsOfTheApplication()
+    {
+        Directory.CreateDirectory(_directory);
+        var old = Enumerable.Range(1, 12).Select(day => $"Game_2020-01-{day:D2}_00-00-00Z_1.ips").ToArray();
+        foreach (var name in old)
+        {
+            File.WriteAllText(Path.Combine(_directory, name), "Old.");
+        }
+
+        using var file = LogFile.Create(_directory, "Game");
+
+        var kept = Directory.EnumerateFiles(_directory, "*.ips").Select(Path.GetFileName).Order(StringComparer.Ordinal).ToArray();
+        Assert.Equal(old[3..], kept);
+    }
+
+    [Fact]
+    public void TheCrashWatcherAddsHowTheApplicationEndedAtTheApplicationsTime()
+    {
+        var start = Stopwatch.GetTimestamp() - (Stopwatch.Frequency * 3661);
+        var file = LogFile.Create(_directory, "Game");
+        file.Write(LogLevel.Information, "Game", "Playing.");
+        file.Dispose();
+
+        using (var watcherFile = LogFile.OpenToAppend(file.FilePath, start))
+        {
+            watcherFile.WriteEnding(LogLevel.Critical, "The application crashed. Why.\nHow.");
+        }
+
+        var lines = ReadLines(file);
+        Assert.Equal(4, lines.Length);
+        Assert.EndsWith(" info DnaEngine: The application exited.", lines[1], StringComparison.Ordinal);
+        Assert.Matches(@"^01:01:0\d\.\d\d\d crit DnaEngine: The application crashed\. Why\.$", lines[2]);
+        Assert.Equal("    How.", lines[3]);
     }
 
     [Fact]

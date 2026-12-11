@@ -415,6 +415,8 @@ The world works out `WorldTransform3D` and `WorldTransform2D` after each frame's
 dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf
 ```
 
+The [crash watcher](docs/games.md#when-the-game-crashes) is in `DnaEngine/Crashes`. The game tells it how it ended through the watcher's standard input: `exited`, or `exception` and the error on the next line. Nothing at all means that it crashed. On macOS and Linux, the game starts it with `posix_spawn`, not SDL's process API, which closes every file descriptor after stderr in the new process: the watcher gets the game's stderr as file descriptor 3. On Windows, it starts with SDL's process API, and stderr doesn't go through it, as a published game has none there. `CrashWatcherTests` in `DnaEngine.Testing.Tests` run the test game without a test, so that it starts the watcher, and crash it in each way. On macOS, they leave crash reports in `~/Library/Logs/DiagnosticReports`.
+
 ## Testing games
 
 [Testing games](docs/testing-games.md) explains `src/cs/production/DnaEngine/DnaEngine.Testing`, and how to write tests that always go the same way. This repository's are in `tests/DnaEngine.Testing.Tests`; `PaddlesTests` and `DioramaTests` are examples. A script outside of `src/cs` can use it from source:

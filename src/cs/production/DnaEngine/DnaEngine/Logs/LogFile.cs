@@ -19,13 +19,15 @@ internal sealed class LogFile : ILoggerProvider
 
     private const string TimePattern = "0000-00-00_00-00-00Z_";
     private const string Extension = ".log";
+    private const string CrashReportExtension = ".ips";
 
     private const string Indent = "    ";
 
     private readonly Lock _lock = new();
     private readonly SafeFileHandle _handle;
     private readonly long _maximumSize;
-    private readonly long _startTimestamp = Stopwatch.GetTimestamp();
+    private readonly long _startTimestamp;
+    private readonly bool _isAppending;
     private readonly byte[] _bytes = new byte[4096];
     private int _byteCount;
     private long _size;
@@ -37,14 +39,20 @@ internal sealed class LogFile : ILoggerProvider
 
     public bool IsOpen => !_isClosed && !_isFull;
 
+    public long StartTimestamp => _startTimestamp;
+
     private LogFile(
         string filePath,
         SafeFileHandle handle,
-        long maximumSize)
+        long maximumSize,
+        long startTimestamp,
+        bool isAppending = false)
     {
         FilePath = filePath;
         _handle = handle;
         _maximumSize = maximumSize;
+        _startTimestamp = startTimestamp;
+        _isAppending = isAppending;
     }
 
     public static LogFile Create(
@@ -54,7 +62,14 @@ internal sealed class LogFile : ILoggerProvider
         long maximumSize = DefaultMaximumSize)
     {
         var handle = CreateRunFile(directory, name, Extension, maximumFileCount, out var path);
-        return new LogFile(path, handle, maximumSize);
+        DeleteOldest(Path.GetDirectoryName(path)!, name + "_", CrashReportExtension, maximumFileCount - 1);
+        return new LogFile(path, handle, maximumSize, Stopwatch.GetTimestamp());
+    }
+
+    public static LogFile OpenToAppend(string filePath, long startTimestamp)
+    {
+        var handle = File.OpenHandle(filePath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
+        return new LogFile(filePath, handle, DefaultMaximumSize, startTimestamp, isAppending: true) { _size = RandomAccess.GetLength(handle) };
     }
 
     public static SafeFileHandle CreateRunFile(
@@ -163,6 +178,17 @@ internal sealed class LogFile : ILoggerProvider
         }
     }
 
+    public void WriteEnding(LogLevel level, ReadOnlySpan<char> message)
+    {
+        lock (_lock)
+        {
+            if (!_isClosed)
+            {
+                WriteMessage(level, Category, message, null);
+            }
+        }
+    }
+
     public ILogger CreateLogger(string categoryName)
     {
         return new LogFileLogger(this, categoryName, LogLevel.Trace);
@@ -177,7 +203,7 @@ internal sealed class LogFile : ILoggerProvider
                 return;
             }
 
-            if (!_hasUnhandledException)
+            if (!_hasUnhandledException && !_isAppending)
             {
                 WriteMessage(LogLevel.Information, Category, "The application exited.", null);
             }

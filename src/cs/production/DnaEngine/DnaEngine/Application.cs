@@ -51,6 +51,7 @@ public abstract unsafe partial class Application : Disposable
 
     protected Application(ApplicationOptions? options = null)
     {
+        WatchIfCrashWatcher();
         using var defaultOptions = options == null ? new ApplicationOptions() : null;
         options ??= defaultOptions!;
         _sdlLogLevel = options.SdlLogLevel;
@@ -122,6 +123,7 @@ public abstract unsafe partial class Application : Disposable
         }
 
         _isEnabledCrashDialog = options.IsEnabledCrashDialog && !IsHidden;
+        _isEnabledCrashWatcher = options.IsEnabledCrashWatcher;
         _mainThreadId = Environment.CurrentManagedThreadId;
         if (_logFile != null || _isEnabledCrashDialog || _inputRecorder != null)
         {
@@ -167,6 +169,7 @@ public abstract unsafe partial class Application : Disposable
 
         _mainThreadId = Environment.CurrentManagedThreadId;
         Jobs.MainThreadId = _mainThreadId;
+        StartCrashWatcher();
 
         if (IsHidden)
         {
@@ -274,6 +277,7 @@ public abstract unsafe partial class Application : Disposable
         _inputRecorder?.Dispose();
         _engineLoggerFactory?.Dispose();
         _logHistoryProvider.Dispose();
+        StopCrashWatcher();
         _logFile?.Dispose();
     }
 

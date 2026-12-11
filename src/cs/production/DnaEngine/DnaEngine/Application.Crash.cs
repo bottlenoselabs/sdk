@@ -1,37 +1,71 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Diagnostics;
+using System.Reflection;
+
 namespace bottlenoselabs.DnaEngine;
 
 public unsafe partial class Application
 {
     internal const int CrashExitCode = 70;
 
-    private const int MaximumCrashErrorLength = 400;
-
-    private const int CloseButtonId = 0;
-    private const int ShowLogFileButtonId = 1;
-
     private readonly bool _isEnabledCrashDialog;
+    private readonly bool _isEnabledCrashWatcher;
     private readonly bool _isHandlingUnhandledExceptions;
+    private CrashWatcher? _crashWatcher;
     private int _mainThreadId;
     private int _hasCrashed;
 
     internal bool IsEnabledCrashDialog => _isEnabledCrashDialog;
 
-    internal static string GetCrashMessage(
-        string product,
-        Exception? exception,
-        string? logFilePath)
+    private static void WatchIfCrashWatcher()
     {
-        var error = exception == null ? "An error that isn't an exception." : $"{exception.GetType().Name}: {exception.Message}";
-        if (error.Length > MaximumCrashErrorLength)
+        if (Environment.GetEnvironmentVariable(CrashWatcherSettings.Variable) is { } settings)
         {
-            error = string.Concat(error.AsSpan(0, MaximumCrashErrorLength), "…");
+            Environment.Exit(CrashWatcher.Watch(settings, GetIdentity().Product));
+        }
+    }
+
+    private void StartCrashWatcher()
+    {
+        var isWatched = _isEnabledCrashWatcher &&
+                        !IsTesting &&
+                        !Debugger.IsAttached &&
+                        (_logFile != null || _isEnabledCrashDialog) &&
+                        GetType().Assembly == Assembly.GetEntryAssembly() &&
+                        CrashWatcher.IsSupported;
+        if (!isWatched)
+        {
+            return;
         }
 
-        var message = $"{product} has to close because of an error.\n\n{error}";
-        return logFilePath == null ? message : $"{message}\n\nIts log file has what happened:\n{logFilePath}";
+        var settings = new CrashWatcherSettings(Environment.ProcessId, _logFile?.StartTimestamp ?? 0, _isEnabledCrashDialog, LogFilePath);
+        var started = CrashWatcher.Start(settings);
+        if (!started.TryGetValue(out var crashWatcher))
+        {
+            LogCrashWatcherFailed(Logger, started.Error.Message);
+            return;
+        }
+
+        _crashWatcher = crashWatcher;
+        AppDomain.CurrentDomain.ProcessExit += OnProcessExit;
+    }
+
+    private void StopCrashWatcher()
+    {
+        if (_crashWatcher == null)
+        {
+            return;
+        }
+
+        AppDomain.CurrentDomain.ProcessExit -= OnProcessExit;
+        _crashWatcher.Dispose();
+    }
+
+    private void OnProcessExit(object? sender, EventArgs e)
+    {
+        _crashWatcher?.Dispose();
     }
 
     private void OnUnhandledException(object sender, UnhandledExceptionEventArgs e)
@@ -48,6 +82,13 @@ public unsafe partial class Application
             _logFile?.WriteUnhandledException(exception);
         }
 
+        if (_crashWatcher != null)
+        {
+            Console.Error.WriteLine($"Unhandled exception. {e.ExceptionObject}");
+            _crashWatcher.TellException(CrashDialog.GetError(exception));
+            Environment.Exit(CrashExitCode);
+        }
+
         if (!_isEnabledCrashDialog || Environment.CurrentManagedThreadId != _mainThreadId || !TryShowCrashDialog(exception))
         {
             return;
@@ -62,81 +103,20 @@ public unsafe partial class Application
         try
         {
             SDL.Interop.Initialize();
-
             foreach (var window in WindowsById.Values)
             {
                 _ = SDL_HideWindow(window.HandleTyped);
             }
-
-            var buttonId = ShowCrashMessageBox(GetCrashMessage(_product, exception, LogFilePath));
-            if (buttonId == ShowLogFileButtonId)
-            {
-                ShowLogFileFolder();
-            }
-
-            return buttonId >= 0;
         }
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException)
         {
             return false;
         }
+
+        var message = CrashDialog.GetMessage(_product, CrashDialog.GetError(exception), LogFilePath);
+        return CrashDialog.TryShow(_product, message, LogFilePath);
     }
 
-    private int ShowCrashMessageBox(string message)
-    {
-        var title = Marshal.StringToCoTaskMemUTF8(_product);
-        var text = Marshal.StringToCoTaskMemUTF8(message);
-        try
-        {
-            var buttons = stackalloc SDL_MessageBoxButtonData[2];
-            var buttonCount = 0;
-            var hasLogFile = LogFilePath != null;
-            if (hasLogFile)
-            {
-                buttons[buttonCount++] = new SDL_MessageBoxButtonData
-                {
-                    flags = SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT,
-                    buttonID = ShowLogFileButtonId,
-                    text = (CString)"Show log file"u8
-                };
-            }
-
-            buttons[buttonCount++] = new SDL_MessageBoxButtonData
-            {
-                flags = hasLogFile ? SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT : SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT | SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT,
-                buttonID = CloseButtonId,
-                text = (CString)"Close"u8
-            };
-
-            var data = new SDL_MessageBoxData
-            {
-                flags = SDL_MESSAGEBOX_ERROR,
-                title = new CString(title),
-                message = new CString(text),
-                numbuttons = buttonCount,
-                buttons = buttons
-            };
-
-            int buttonId;
-            return SDL_ShowMessageBox(&data, &buttonId) ? buttonId : -1;
-        }
-        finally
-        {
-            Marshal.FreeCoTaskMem(title);
-            Marshal.FreeCoTaskMem(text);
-        }
-    }
-
-    private void ShowLogFileFolder()
-    {
-        var url = Marshal.StringToCoTaskMemUTF8(new Uri(Path.GetDirectoryName(LogFilePath)!).AbsoluteUri);
-        try
-        {
-            _ = SDL_OpenURL(new CString(url));
-        }
-        finally
-        {
-            Marshal.FreeCoTaskMem(url);
-        }
-    }
+    [LoggerMessage(LogEventId.CrashWatcherFailed, LogLevel.Warning, "The crash watcher couldn't start, so crashes on other threads and in native code aren't noticed. {Error}")]
+    private static partial void LogCrashWatcherFailed(ILogger logger, string error);
 }
