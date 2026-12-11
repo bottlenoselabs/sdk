@@ -174,7 +174,7 @@ public sealed partial class GpuFont : Disposable
     [LoggerMessage(
         LogEventId.StandInGlyphNotCooked,
         LogLevel.Warning,
-        "The font {Path} puts its glyph {Index} in place of text that starts with {Character}, such as for a ligature. Assetyard can't cook it yet, as it cooks only glyphs that are a character's own, so texts draw the font's box for missing characters there")]
+        "The font {Path} puts its glyph {Index} in place of text that starts with {Character}, such as for a ligature, and the glyph isn't in its atlas, so texts draw the font's box for missing characters there. Add the characters that follow {Character} there to the font's settings: the .json file next to the raw font")]
     private static partial void LogStandInGlyphNotCooked(
         ILogger logger,
         string path,

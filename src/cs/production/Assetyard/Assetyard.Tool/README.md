@@ -138,6 +138,7 @@ It has the glyphs of English and most languages of Western Europe: Unicode's Bas
 ```
 
 - Assetyard says which of those the font doesn't have.
+- It also cooks the glyphs that the font puts in place of those characters, so texts look as the font's designer meant: ligatures such as "fi", the forms of a letter that depend on the letters around it, as in Arabic, and the like. These are the OpenType features that are on unless a text turns them off, which is how SDL_ttf draws texts. Features that a text has to turn on, such as stylistic sets, aren't cooked.
 - Glyphs are drawn with sharp corners, except where a glyph's outlines overlap, as they often do in variable fonts: there, the corners would have flaws. Assetyard rounds that glyph's corners instead, and says which glyphs it did that for. A font editor can merge the outlines, such as FontForge's **Element > Overlap > Remove Overlap**.
 - Font collections (`.ttc`) aren't cooked: save each font in its own file.
 

@@ -10,6 +10,7 @@
   <ItemGroup>
     <None Include="$(_NativeLibraryDirectory)/SDL/*SDL3.*;$(_NativeLibraryDirectory)/SDL_ttf/*SDL3_ttf.*" CopyToOutputDirectory="PreserveNewest" Visible="false" />
     <None Include="../SDL.Ttf.Tests/Assets/KenVectorFuture.ttf" Link="Assets/KenVectorFuture.ttf" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Assetyard.Tool.Tests/Fonts/Substitutions.ttf" Link="Assets/Substitutions.ttf" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

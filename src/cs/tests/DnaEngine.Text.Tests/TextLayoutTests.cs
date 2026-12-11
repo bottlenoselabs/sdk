@@ -14,6 +14,7 @@ public sealed unsafe class TextLayoutTests : IDisposable
 {
     private const float OnePixel = 1 / TextLayout.Size;
     private const int CharacterOfBox = 0x10FFFF;
+    private const int LigatureFI = 12;
 
     private readonly bool _isInitialized;
     private readonly TTF_Font* _font;
@@ -225,19 +226,55 @@ public sealed unsafe class TextLayoutTests : IDisposable
         }
     }
 
+    [Fact]
+    public void AGlyphWithoutACharacterIsWhereSdlTtfPutsIt()
+    {
+        var path = Marshal.StringToCoTaskMemUTF8(Path.Combine(AppContext.BaseDirectory, "Assets", "Substitutions.ttf"));
+        var font = TTF_OpenFont((CString)path, TextLayout.Size);
+        Marshal.FreeCoTaskMem(path);
+        Assert.True(font != null, CString.ToString(SDL_GetError()));
+        TextLayout.SetUp(font);
+        var text = CreateText(font, "fi");
+        try
+        {
+            var missingGlyphs = new List<MissingGlyph>();
+            TextLayout.LayOut(text, new Dictionary<int, GpuFontGlyph>(), [], missingGlyphs);
+            var ligature = Assert.Single(missingGlyphs);
+            Assert.Equal(new MissingGlyph(LigatureFI, new Rune('f')), ligature);
+            var glyph = new FontFile.Glyph(LigatureFI, FontFile.NoCharacter, new FontFile.BitmapOffset(61, 738), default, new FontFile.Bounds(0, 0, 1, 1));
+            Assert.True(GpuFontGlyph.TryCreate(font, glyph, Vector2.One, out var atlasGlyph));
+            var vertices = new List<TextVertex>();
+
+            TextLayout.LayOut(text, new Dictionary<int, GpuFontGlyph> { [LigatureFI] = atlasGlyph }, vertices, []);
+
+            Assert.Equal(new Vector2(61, -738), atlasGlyph.PenToBitmap);
+            Assert.Equal(new Vector2(0, TTF_GetFontAscent(font) * OnePixel), vertices[0].Position);
+        }
+        finally
+        {
+            TTF_DestroyText(text);
+            TTF_CloseFont(font);
+        }
+    }
+
     private (int Index, GpuFontGlyph Glyph) CreateGlyph(int index, int character)
     {
-        var glyph = new FontFile.Glyph(index, character, new FontFile.Bounds(0, 0, 1, 1), new FontFile.Bounds(0, 0, 1, 1));
+        var glyph = new FontFile.Glyph(index, character, default, new FontFile.Bounds(0, 0, 1, 1), new FontFile.Bounds(0, 0, 1, 1));
         Assert.True(GpuFontGlyph.TryCreate(_font, glyph, Vector2.One, out var atlasGlyph));
         return (index, atlasGlyph);
     }
 
     private TTF_Text* CreateText(string value)
     {
+        return CreateText(_font, value);
+    }
+
+    private static TTF_Text* CreateText(TTF_Font* font, string value)
+    {
         var bytes = Encoding.UTF8.GetBytes(value);
         fixed (byte* pointer = bytes)
         {
-            var text = TTF_CreateText(null, _font, pointer, (ulong)bytes.Length);
+            var text = TTF_CreateText(null, font, pointer, (ulong)bytes.Length);
             Assert.True(text != null, CString.ToString(SDL_GetError()));
             return text;
         }

@@ -46,8 +46,9 @@ public sealed class FontCookerTests
         var pixels = Enumerable.Range(0, 4 * 2 * 4).Select(value => (byte)value).ToArray();
         var glyphs = new[]
         {
-            new FontFile.Glyph(0, 0x10FFFF, default, default),
-            new FontFile.Glyph(36, 'A', new FontFile.Bounds(-0.1f, -0.8f, 0.7f, 0.1f), new FontFile.Bounds(0.5f, 0.5f, 3.5f, 1.5f))
+            new FontFile.Glyph(0, 0x10FFFF, default, default, default),
+            new FontFile.Glyph(36, 'A', default, new FontFile.Bounds(-0.1f, -0.8f, 0.7f, 0.1f), new FontFile.Bounds(0.5f, 0.5f, 3.5f, 1.5f)),
+            new FontFile.Glyph(212, FontFile.NoCharacter, new FontFile.BitmapOffset(-3, 700), new FontFile.Bounds(0, -0.7f, 0.5f, 0), new FontFile.Bounds(1, 0, 2, 1))
         };
         FontFile.CharacterRange[] characters = [new(0x20, 0x7E), new(0x20AC, 0x20AC)];
         var written = new FontFile(16, 48, 4, 2, glyphs, characters, new byte[] { 1, 2, 3 }, pixels);
@@ -155,6 +156,45 @@ public sealed class FontCookerTests
             var corner = Pixel(pixels, font.AtlasWidth, (int)a.AtlasBounds.Left, (int)a.AtlasBounds.Top);
             Assert.True(middleOfLeg[3] > 128, $"Alpha in A's leg is {middleOfLeg[3]}");
             Assert.True(corner[3] < 128, $"Alpha in the corner of A's rectangle is {corner[3]}");
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void CooksTheGlyphsThatTheFontPutsInPlaceOfOthers()
+    {
+        var toolName = OperatingSystem.IsWindows() ? "msdf-atlas-gen.exe" : "msdf-atlas-gen";
+        Assert.SkipUnless(
+            File.Exists(Path.Combine(AppContext.BaseDirectory, "msdf-atlas-gen", toolName)),
+            "Needs msdf-atlas-gen: run ext/build-msdf.sh");
+        var folder = Directory.CreateTempSubdirectory("assetyard-tests-");
+        try
+        {
+            var rawPath = Path.Combine(folder.FullName, "Assets", "Raw", "Fonts", SubstitutionsFont.TrueType);
+            Directory.CreateDirectory(Path.GetDirectoryName(rawPath)!);
+            File.Copy(SubstitutionsFont.PathOf(SubstitutionsFont.TrueType), rawPath);
+            var project = Assert.Single(AssetProject.FindAll(folder.FullName));
+
+            Assert.True(FontCooker.Cook(project, rawPath));
+            var cookedPath = Path.Combine(folder.FullName, "Assets", "Cooked", "Fonts", "Substitutions.font");
+            Assert.True(FontFile.TryRead(File.ReadAllBytes(cookedPath), out var font, out var error), error);
+
+            var glyphs = font.Glyphs.ToDictionary(glyph => glyph.Index);
+            int[] withoutCharacters = [SubstitutionsFont.LigatureFI, SubstitutionsFont.ContextualA, SubstitutionsFont.RingMark, SubstitutionsFont.LanguageL, SubstitutionsFont.ReverseC];
+            var offsets = GlyphOffsets.Read(SubstitutionsFont.Read(SubstitutionsFont.TrueType), withoutCharacters);
+            Assert.All(withoutCharacters, index =>
+            {
+                Assert.Equal(FontFile.NoCharacter, glyphs[index].Character);
+                Assert.Equal(offsets[index], glyphs[index].BitmapOffset);
+                Assert.False(glyphs[index].AtlasBounds.IsEmpty);
+            });
+            Assert.Equal(SubstitutionsFont.CharacterOfLigatureFL, glyphs[SubstitutionsFont.LigatureFL].Character);
+            Assert.True(CanDraw(font, SubstitutionsFont.CharacterOfLigatureFL));
+            Assert.DoesNotContain(SubstitutionsFont.DiscretionaryLigatureCC, glyphs.Keys);
+            Assert.DoesNotContain(SubstitutionsFont.StylisticB, glyphs.Keys);
         }
         finally
         {

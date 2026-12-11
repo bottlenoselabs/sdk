@@ -1,7 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Buffers.Binary;
+using static bottlenoselabs.Assetyard.FontTables;
 
 namespace bottlenoselabs.Assetyard;
 
@@ -16,7 +16,7 @@ internal static class CharacterMap
     {
         try
         {
-            var cmap = FindTable(font, "cmap"u8);
+            var cmap = FontTables.Find(font, "cmap"u8);
             var subtable = FindSubtable(cmap, 12) ?? FindSubtable(cmap, 4) ??
                 throw new InvalidDataException("The font has no map of Unicode characters to glyphs.");
             return ReadUInt16(cmap, subtable) == 12 ? ReadFormat12(cmap[subtable..]) : ReadFormat4(cmap[subtable..]);
@@ -25,34 +25,6 @@ internal static class CharacterMap
         {
             throw new InvalidDataException("The font is damaged.", exception);
         }
-    }
-
-    private static ReadOnlySpan<byte> FindTable(ReadOnlySpan<byte> font, ReadOnlySpan<byte> tag)
-    {
-        var version = font[..4];
-        if (version.SequenceEqual("ttcf"u8))
-        {
-            throw new InvalidDataException("It's a font collection (.ttc), with several fonts in one file. Save each font as its own .ttf or .otf file.");
-        }
-
-        if (!version.SequenceEqual(new byte[] { 0, 1, 0, 0 }) && !version.SequenceEqual("OTTO"u8) && !version.SequenceEqual("true"u8))
-        {
-            throw new InvalidDataException("It isn't a TrueType or OpenType font.");
-        }
-
-        var tableCount = ReadUInt16(font, 4);
-        for (var i = 0; i < tableCount; i++)
-        {
-            var record = 12 + (i * 16);
-            if (font.Slice(record, 4).SequenceEqual(tag))
-            {
-                var offset = (int)ReadUInt32(font, record + 8);
-                var length = (int)ReadUInt32(font, record + 12);
-                return font.Slice(offset, length);
-            }
-        }
-
-        throw new InvalidDataException($"The font has no {System.Text.Encoding.ASCII.GetString(tag)} table.");
     }
 
     private static int? FindSubtable(ReadOnlySpan<byte> cmap, int format)
@@ -135,15 +107,5 @@ internal static class CharacterMap
         }
 
         return glyphs;
-    }
-
-    private static int ReadUInt16(ReadOnlySpan<byte> data, int offset)
-    {
-        return BinaryPrimitives.ReadUInt16BigEndian(data.Slice(offset, 2));
-    }
-
-    private static uint ReadUInt32(ReadOnlySpan<byte> data, int offset)
-    {
-        return BinaryPrimitives.ReadUInt32BigEndian(data.Slice(offset, 4));
     }
 }

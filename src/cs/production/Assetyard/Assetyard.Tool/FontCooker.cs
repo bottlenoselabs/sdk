@@ -22,6 +22,8 @@ internal static class FontCooker
 
     private static readonly int[] MissingCharacters = [0x10FFFF, 0x10FFFE, 0xFFFF];
 
+    private const int MostGlyphsDescribed = 10;
+
     public static IEnumerable<int> DefaultCharacters => Enumerable.Range(0x20, 0x7F - 0x20).Concat(Enumerable.Range(0xA0, 0x100 - 0xA0));
 
     public static bool IsFont(string path)
@@ -89,6 +91,8 @@ internal static class FontCooker
             }
         }
 
+        var bitmapOffsets = AddSubstitutes(font, glyphsOfCharacters, characterOfGlyph, warnings);
+
         var temporaryFolder = Directory.CreateTempSubdirectory("assetyard-");
         try
         {
@@ -120,7 +124,8 @@ internal static class FontCooker
             List<int> flawedGlyphs;
             try
             {
-                cooked = ReadAtlas(font, glyphsOfCharacters, characterOfGlyph, File.ReadAllBytes(imagePath), File.ReadAllBytes(jsonPath), out flawedGlyphs);
+                var atlas = new Atlas(File.ReadAllBytes(imagePath), File.ReadAllBytes(jsonPath));
+                cooked = ReadAtlas(font, glyphsOfCharacters, characterOfGlyph, bitmapOffsets, atlas, out flawedGlyphs);
             }
             catch (Exception exception) when (exception is InvalidDataException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
             {
@@ -130,9 +135,8 @@ internal static class FontCooker
 
             if (flawedGlyphs.Count > 0)
             {
-                var flawedCharacters = flawedGlyphs.Select(glyph => characterOfGlyph[glyph]).Order().ToList();
                 warnings.Add(
-                    $"  Outlines overlap in {Describe(flawedCharacters)}, so their corners are rounded. A font editor can merge them, such as FontForge's Element > Overlap > Remove Overlap");
+                    $"  Outlines overlap in {DescribeGlyphs(flawedGlyphs, characterOfGlyph)}, so their corners are rounded. A font editor can merge them, such as FontForge's Element > Overlap > Remove Overlap");
             }
 
             return Write(project, rawPath, cooked, warnings.Count > 0 ? string.Join(Environment.NewLine, warnings) : null);
@@ -208,14 +212,69 @@ internal static class FontCooker
         return ranges;
     }
 
+    private static Dictionary<int, FontFile.BitmapOffset> AddSubstitutes(
+        byte[] font,
+        Dictionary<int, int> glyphsOfCharacters,
+        Dictionary<int, int> characterOfGlyph,
+        List<string> warnings)
+    {
+        HashSet<int> closedGlyphs;
+        try
+        {
+            closedGlyphs = GlyphSubstitutions.Close(font, characterOfGlyph.Keys);
+        }
+        catch (InvalidDataException exception)
+        {
+            warnings.Add($"  {exception.Message} Texts draw the font's box for missing characters where it puts a glyph in place of others, such as for ligatures");
+            return [];
+        }
+
+        var lowestCharacterOfGlyph = new Dictionary<int, int>();
+        foreach (var (character, glyph) in glyphsOfCharacters)
+        {
+            if (!lowestCharacterOfGlyph.TryGetValue(glyph, out var lowest) || character < lowest)
+            {
+                lowestCharacterOfGlyph[glyph] = character;
+            }
+        }
+
+        var substitutes = closedGlyphs.Where(glyph => !characterOfGlyph.ContainsKey(glyph)).Order().ToList();
+        var bitmapOffsets = GlyphOffsets.Read(font, substitutes.Where(glyph => !lowestCharacterOfGlyph.ContainsKey(glyph)));
+        var unreadGlyphs = new List<int>();
+        foreach (var glyph in substitutes)
+        {
+            if (lowestCharacterOfGlyph.TryGetValue(glyph, out var character))
+            {
+                characterOfGlyph[glyph] = character;
+            }
+            else if (bitmapOffsets.ContainsKey(glyph))
+            {
+                characterOfGlyph[glyph] = FontFile.NoCharacter;
+            }
+            else
+            {
+                unreadGlyphs.Add(glyph);
+            }
+        }
+
+        if (unreadGlyphs.Count > 0)
+        {
+            warnings.Add(
+                $"  Assetyard can't read the outlines of {DescribeGlyphs(unreadGlyphs, characterOfGlyph)}, which the font puts in place of others, such as for ligatures, so texts draw the font's box for missing characters there");
+        }
+
+        return bitmapOffsets;
+    }
+
     private static FontFile ReadAtlas(
         byte[] font,
         Dictionary<int, int> glyphsOfCharacters,
         Dictionary<int, int> characterOfGlyph,
-        byte[] image,
-        byte[] json,
+        Dictionary<int, FontFile.BitmapOffset> bitmapOffsets,
+        Atlas atlasFiles,
         out List<int> flawedGlyphs)
     {
+        var (image, json) = atlasFiles;
         if (image.Length < RgbaHeaderSize || !image.AsSpan(0, 4).SequenceEqual("RGBA"u8))
         {
             throw new InvalidDataException("msdf-atlas-gen wrote an image in another format.");
@@ -232,9 +291,11 @@ internal static class FontCooker
         foreach (var element in document.RootElement.GetProperty("glyphs").EnumerateArray())
         {
             var index = element.GetProperty("index").GetInt32();
+            var character = characterOfGlyph[index];
             var glyph = new FontFile.Glyph(
                 index,
-                characterOfGlyph[index],
+                character,
+                character == FontFile.NoCharacter ? bitmapOffsets[index] : default,
                 ReadBounds(element, "planeBounds"),
                 ReadBounds(element, "atlasBounds"));
             if (!glyph.AtlasBounds.IsEmpty && HasFlaws(pixels, width, glyph.AtlasBounds, distanceRange))
@@ -368,10 +429,24 @@ internal static class FontCooker
 
     private static string Describe(IEnumerable<int> characters)
     {
-        return string.Join(", ", characters.Select(character =>
+        return string.Join(", ", characters.Select(DescribeCharacter));
+    }
+
+    private static string DescribeGlyphs(List<int> glyphs, Dictionary<int, int> characterOfGlyph)
+    {
+        var descriptions = glyphs.Order().Select(glyph =>
         {
-            return character == 0 ? "the glyph for characters it doesn't have" : $"{char.ConvertFromUtf32(character)} (U+{character:X4})";
-        }));
+            return glyph == 0 ? "the glyph for characters it doesn't have"
+                : characterOfGlyph.TryGetValue(glyph, out var character) && character != FontFile.NoCharacter ? DescribeCharacter(character)
+                : $"glyph {glyph}";
+        }).ToList();
+        var described = string.Join(", ", descriptions.Take(MostGlyphsDescribed));
+        return descriptions.Count > MostGlyphsDescribed ? $"{described} and {descriptions.Count - MostGlyphsDescribed} more" : described;
+    }
+
+    private static string DescribeCharacter(int character)
+    {
+        return $"{char.ConvertFromUtf32(character)} (U+{character:X4})";
     }
 
     private static string CookedPath(AssetProject project, string rawPath)
@@ -383,6 +458,10 @@ internal static class FontCooker
     {
         return path[..^Path.GetExtension(path).Length];
     }
+
+    private readonly record struct Atlas(
+        byte[] Image,
+        byte[] Json);
 
     private static string Indent(string text)
     {
