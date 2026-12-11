@@ -1,6 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Globalization;
 using System.Numerics;
 using bottlenoselabs.DnaEngine.Text;
 
@@ -91,6 +92,12 @@ internal sealed partial class TextGame(ApplicationOptions options) : Application
     private bool CanDraw(string text)
     {
         return _font!.CanDraw(text);
+    }
+
+    [DeveloperCommand("How far the plain text's baseline is from its top, and how high its capitals are, in pixels")]
+    private string Measures()
+    {
+        return string.Create(CultureInfo.InvariantCulture, $"{_plain.GetBaseline(0)} {_font!.CapHeight * _plain.Size}");
     }
 
     [DeveloperCommand("How much memory the process has allocated, in bytes")]

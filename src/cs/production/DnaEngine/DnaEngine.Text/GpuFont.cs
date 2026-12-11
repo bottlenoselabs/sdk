@@ -36,6 +36,16 @@ public sealed partial class GpuFont : Disposable
 
     public string AssetPath { get; }
 
+    public float Ascent => Resources.Measures.Ascent;
+
+    public float Descent => Resources.Measures.Descent;
+
+    public float LineHeight => Resources.Measures.LineHeight;
+
+    public float CapHeight => Resources.Measures.CapHeight;
+
+    public float XHeight => Resources.Measures.XHeight;
+
     internal GpuFontResources Resources { get; private set; }
 
     internal static Result<GpuFont> Load(GpuDevice device, string path)

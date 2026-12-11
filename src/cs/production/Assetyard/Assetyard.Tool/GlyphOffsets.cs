@@ -12,39 +12,17 @@ internal static class GlyphOffsets
 
     public static Dictionary<int, FontFile.BitmapOffset> Read(ReadOnlySpan<byte> font, IEnumerable<int> glyphs)
     {
-        var offsets = new Dictionary<int, FontFile.BitmapOffset>();
+        int unitsPerEm;
         try
         {
-            var unitsPerEm = ReadUInt16(Find(font, "head"u8), 18);
-            var scale = FixedPoint.Divide(FontFile.LayoutSize * SubpixelsPerPixel, unitsPerEm);
-            if (TryFind(font, "glyf"u8, out _))
-            {
-                var outlines = new TrueTypeOutlines(font, scale);
-                foreach (var glyph in glyphs)
-                {
-                    if (outlines.TryMeasure(glyph, out var box))
-                    {
-                        offsets[glyph] = box.ToBitmapOffset();
-                    }
-                }
-            }
-            else
-            {
-                var outlines = new CffOutlines(font, scale);
-                foreach (var glyph in glyphs)
-                {
-                    if (outlines.TryMeasure(glyph, out var box))
-                    {
-                        offsets[glyph] = box.ToBitmapOffset();
-                    }
-                }
-            }
+            unitsPerEm = ReadUInt16(Find(font, "head"u8), 18);
         }
-        catch (Exception exception) when (exception is ArgumentOutOfRangeException or IndexOutOfRangeException or InvalidDataException or NotSupportedException)
+        catch (Exception exception) when (exception is ArgumentOutOfRangeException or InvalidDataException)
         {
-            return offsets;
+            return [];
         }
 
-        return offsets;
+        var scale = FixedPoint.Divide(FontFile.LayoutSize * SubpixelsPerPixel, unitsPerEm);
+        return GlyphBoxes.Read(font, scale, glyphs).ToDictionary(pair => pair.Key, pair => pair.Value.ToBitmapOffset());
     }
 }

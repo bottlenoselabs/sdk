@@ -32,10 +32,12 @@ internal static unsafe class TextLayout
         TTF_Text* text,
         IReadOnlyDictionary<int, GpuFontGlyph> glyphs,
         List<TextVertex> vertices,
-        List<MissingGlyph> missingGlyphs)
+        List<MissingGlyph> missingGlyphs,
+        List<float> baselines)
     {
         TTF_UpdateText(text);
         var data = (TextData.TTF_TextData*)text->@internal;
+        FindBaselines(TTF_GetTextFont(text), data, baselines);
         for (var i = 0; i < data->num_ops; i++)
         {
             var operation = &data->ops[i];
@@ -55,7 +57,7 @@ internal static unsafe class TextLayout
                 continue;
             }
 
-            var character = GetCharacter(text, GetOffsetInText(data, operation));
+            var character = GetCharacter(text, GetOffsetInText(text, data, operation));
             missingGlyphs.Add(new MissingGlyph(index, character));
             if (glyphs.TryGetValue(MissingGlyphIndex, out var box) && !box.IsEmpty)
             {
@@ -66,6 +68,36 @@ internal static unsafe class TextLayout
         return new Vector2(data->w, data->h) / Size;
     }
 
+    private static void FindBaselines(
+        TTF_Font* font,
+        TextData.TTF_TextData* data,
+        List<float> baselines)
+    {
+        baselines.Clear();
+        var ascent = TTF_GetFontAscent(font);
+        var lineSkip = TTF_GetFontLineSkip(font);
+        for (var i = 0; i < data->num_clusters; i++)
+        {
+            var cluster = &data->clusters[i];
+            var line = cluster->line_index;
+            while (baselines.Count <= line)
+            {
+                var lineTop = baselines.Count * lineSkip;
+                baselines.Add((lineTop + ascent) / Size);
+            }
+
+            if (line >= 0 && cluster->rect.h > 0)
+            {
+                baselines[line] = (cluster->rect.y + ascent) / Size;
+            }
+        }
+
+        if (baselines.Count == 0)
+        {
+            baselines.Add(ascent / Size);
+        }
+    }
+
     private static Vector2 GetBitmapPosition(TextData.TTF_DrawOperation* operation)
     {
         var source = new Vector2(operation->src.x, operation->src.y);
@@ -73,32 +105,34 @@ internal static unsafe class TextLayout
         return destination - source;
     }
 
-    private static int GetOffsetInText(TextData.TTF_TextData* data, TextData.TTF_DrawOperation* operation)
+    private static int GetOffsetInText(
+        TTF_Text* text,
+        TextData.TTF_TextData* data,
+        TextData.TTF_DrawOperation* operation)
     {
         var bitmapTop = operation->dst.y - operation->src.y;
-        var lineIndex = -1;
-        var lineTop = int.MinValue;
+        var lineSkip = TTF_GetFontLineSkip(TTF_GetTextFont(text));
+        var line = -1;
+        var offset = -1;
         for (var i = 0; i < data->num_clusters; i++)
         {
             var cluster = &data->clusters[i];
-            if (cluster->rect.h > 0 && cluster->rect.y <= bitmapTop && cluster->rect.y > lineTop)
+            var lineTopBeforeMovingDown = cluster->line_index * lineSkip;
+            var isLowerLine = cluster->line_index > line && lineTopBeforeMovingDown <= bitmapTop;
+            if (isLowerLine && cluster->offset == GetLineStart(text, cluster->line_index) + operation->text_offset)
             {
-                lineTop = cluster->rect.y;
-                lineIndex = cluster->line_index;
+                line = cluster->line_index;
+                offset = cluster->offset;
             }
         }
 
-        var lineStart = int.MaxValue;
-        for (var i = 0; i < data->num_clusters; i++)
-        {
-            var cluster = &data->clusters[i];
-            if (cluster->line_index == lineIndex)
-            {
-                lineStart = Math.Min(lineStart, cluster->offset);
-            }
-        }
+        return offset;
+    }
 
-        return lineIndex < 0 ? -1 : lineStart + operation->text_offset;
+    private static int GetLineStart(TTF_Text* text, int line)
+    {
+        TTF_SubString substring;
+        return TTF_GetTextSubStringForLine(text, line, &substring) ? substring.offset : -1;
     }
 
     private static Rune GetCharacter(TTF_Text* text, int offset)

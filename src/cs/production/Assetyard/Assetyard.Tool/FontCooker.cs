@@ -92,6 +92,7 @@ internal static class FontCooker
         }
 
         var bitmapOffsets = AddSubstitutes(font, glyphsOfCharacters, characterOfGlyph, warnings);
+        var letterHeights = LetterHeights.Read(font, glyphsOfCharacters);
 
         var temporaryFolder = Directory.CreateTempSubdirectory("assetyard-");
         try
@@ -125,7 +126,7 @@ internal static class FontCooker
             try
             {
                 var atlas = new Atlas(File.ReadAllBytes(imagePath), File.ReadAllBytes(jsonPath));
-                cooked = ReadAtlas(font, glyphsOfCharacters, characterOfGlyph, bitmapOffsets, atlas, out flawedGlyphs);
+                cooked = ReadAtlas(font, glyphsOfCharacters, characterOfGlyph, bitmapOffsets, letterHeights, atlas, out flawedGlyphs);
             }
             catch (Exception exception) when (exception is InvalidDataException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
             {
@@ -271,6 +272,7 @@ internal static class FontCooker
         Dictionary<int, int> glyphsOfCharacters,
         Dictionary<int, int> characterOfGlyph,
         Dictionary<int, FontFile.BitmapOffset> bitmapOffsets,
+        LetterHeights letterHeights,
         Atlas atlasFiles,
         out List<int> flawedGlyphs)
     {
@@ -309,7 +311,17 @@ internal static class FontCooker
 
         var cookedGlyphs = glyphs.Select(glyph => glyph.Index).Where(index => index != 0).ToHashSet();
         var characters = ToRanges(glyphsOfCharacters.Where(pair => cookedGlyphs.Contains(pair.Value)).Select(pair => pair.Key));
-        return new FontFile(distanceRange, atlas.GetProperty("size").GetSingle(), width, height, glyphs, characters, font, pixels);
+        return new FontFile(
+            distanceRange,
+            atlas.GetProperty("size").GetSingle(),
+            letterHeights.CapHeight,
+            letterHeights.XHeight,
+            width,
+            height,
+            glyphs,
+            characters,
+            font,
+            pixels);
     }
 
     private static FontFile.Bounds ReadBounds(JsonElement glyph, string name)
