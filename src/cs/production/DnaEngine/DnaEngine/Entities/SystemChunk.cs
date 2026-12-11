@@ -32,6 +32,8 @@ public readonly unsafe ref struct SystemChunk
 
     public WorldChanges Changes => new(_changes);
 
+    internal World World => _world;
+
     public Span<T> GetColumn<T>(int term)
         where T : unmanaged
     {
@@ -42,6 +44,13 @@ public readonly unsafe ref struct SystemChunk
         where T : unmanaged
     {
         return new ReadOnlySpan<T>(_table.GetColumn(_chunk, _columns[term]), Count);
+    }
+
+    internal ReadOnlySpan<T> FindReadOnlyColumn<T>()
+        where T : unmanaged
+    {
+        var column = _table.FindColumn(ComponentType.Of<T>().Id);
+        return column < 0 ? default : new ReadOnlySpan<T>(_table.GetColumn(_chunk, column), Count);
     }
 
     public ref T GetSingleton<T>()

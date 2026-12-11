@@ -5,7 +5,7 @@ using System.Numerics;
 using bottlenoselabs.Assetyard.Shaders;
 using static bottlenoselabs.Assetyard.Shaders.Shader;
 
-namespace bottlenoselabs.DnaEngine.Editor;
+namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
 internal record struct Joint(
     Vector4 X,

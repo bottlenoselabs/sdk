@@ -42,10 +42,6 @@ jobs:
         dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook ./src/cs/games/Outpost
         dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook ./src/cs/examples/SDL.Gpu
         dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook ./src/cs/tests/DnaEngine.Testing.Tests.Game
-        mkdir -p ./artifacts/diorama-shaders/Assets/Raw
-        cp -R ./src/cs/games/Diorama/Assets/Raw/Shaders ./artifacts/diorama-shaders/Assets/Raw/
-        cp ./src/cs/games/Diorama/ModelUniforms.cs ./artifacts/diorama-shaders/
-        dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook ./artifacts/diorama-shaders
 
         [[ "$RUNNER_OS" == Linux ]] || exit 0
 
@@ -53,7 +49,7 @@ jobs:
         changes="$(git status --porcelain -- src/cs/production/Assetyard/Assetyard.Models3D.Blender/Generated)"
         [[ -z "$changes" ]] || { echo "Run bindgen/Blender/bindgen.sh generate and commit the result:" >&2; echo "$changes" >&2; exit 1; }
 
-        for project in DnaEngine.ImGui DnaEngine.Text DnaEngine.UI DnaEngine.Editor; do
+        for project in DnaEngine.ImGui DnaEngine.Text DnaEngine.UI DnaEngine.Models3D.Gltf; do
           dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook "./src/cs/production/DnaEngine/$project"
         done
         changes="$(git status --porcelain -- src/cs/production/DnaEngine)"

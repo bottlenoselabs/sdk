@@ -1,7 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-#:project ../../../../../production/Assetyard/Assetyard.Shaders/Assetyard.Shaders.csproj
+#:project ../../../../../Assetyard/Assetyard.Shaders/Assetyard.Shaders.csproj
 #:property OutputType=Library
 #:include ../../../ModelUniforms.cs
 #:include Joint.cs
@@ -9,7 +9,8 @@
 
 using System.Numerics;
 using bottlenoselabs.Assetyard.Shaders;
-using Diorama;
+
+namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
 internal sealed class ModelShader(
     [VertexUniforms] ModelVertexUniforms part,
@@ -38,8 +39,8 @@ internal sealed class ModelShader(
         output.Normal = Vector3.TransformNormal(normal, part.NormalTransform);
         output.Color = vertex.Color;
         output.TexCoord = vertex.TexCoord;
-        output.WorldPosition = Vector3.Transform(position, part.NormalTransform);
-        output.Position = Vector4.Transform(position, part.Transform);
+        output.WorldPosition = Vector3.Transform(position, part.World);
+        output.Position = Vector4.Transform(position, part.WorldViewProjection);
         return output;
     }
 

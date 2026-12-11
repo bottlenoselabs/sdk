@@ -3,6 +3,7 @@
 
 using System.Diagnostics;
 using System.Globalization;
+using System.Numerics;
 using System.Runtime;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -97,6 +98,35 @@ public sealed partial class JobProcessTests
         Assert.Equal(5_000, world.EntityCount);
     }
 
+    [Fact]
+    public void FramesWithTransformsMakeNoGarbage()
+    {
+        using var jobs = new Jobs(NullLogger.Instance, workerThreadCount: 3, backgroundThreadCount: 1);
+        using var world = new World(jobs, NullLogger.Instance);
+        for (var i = 0; i < 1_000; i++)
+        {
+            var parent = world.Create(new Transform3D(Matrix4x4.CreateTranslation(i, 0, 0)));
+            var child = world.Create(new Transform3D(Matrix4x4.CreateRotationY(i)), new Speed { Value = i });
+            world.SetParent(child, parent);
+            var child2D = world.Create(new Transform2D(Matrix3x2.CreateRotation(i)));
+            world.SetParent(child2D, world.Create(new Transform2D()));
+        }
+
+        world.AddSystem(new TurnSystem());
+
+        var sizes = MeasureGarbage(frameCount =>
+        {
+            for (var frame = 0; frame < frameCount; frame++)
+            {
+                jobs.ObserveFinishedJobs();
+                world.BeginFrame(TimeSpan.FromSeconds(1.0 / 60));
+                world.RunSystems();
+            }
+        });
+
+        Assert.True(sizes[^1] == 0, $"Bytes for each 100 frames: {string.Join(", ", sizes)}");
+    }
+
     private static List<long> MeasureGarbage(Action<int> runFrames)
     {
         runFrames(1000);
@@ -120,6 +150,17 @@ public sealed partial class JobProcessTests
     private struct Speed
     {
         public float Value;
+    }
+
+    private partial struct TurnSystem : ISystem
+    {
+        public void Execute(
+            ref Transform3D transform,
+            in Speed speed,
+            in FrameTime time)
+        {
+            transform.Matrix = Matrix4x4.CreateRotationY(speed.Value * time.DeltaSeconds) * transform.Matrix;
+        }
     }
 
     private partial struct AgeSystem : ISystem

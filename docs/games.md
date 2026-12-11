@@ -282,6 +282,19 @@ Other kinds of components:
 - **Parents:** `World.SetParent(child, parent)` gives the child a `Parent` component. `GetChildren` gives the children, in the order that they were added in, and `GetDepth` how far an entity is from the top. Destroying a parent destroys its children.
 - **`[Relationship]`:** pairs of entities, such as one that likes another: `World.Add<Likes>(source, target)`, or `Set` with a value. `GetTargets` and `GetSources` give the other side of the pairs. With `IsExclusive = true`, a source has one target, which a new one replaces. With `IsDestroyedWithTarget = true`, destroying the target destroys its sources, and otherwise it only removes the pairs. Relationships don't move entities between tables either.
 
+Transforms place entities. `Transform3D` has a `Matrix4x4`, and `Transform2D` a `Matrix3x2`, from the entity's parent, or from the origin for one without a parent: `new Transform3D()` puts it where its parent is. The world gives an entity with one a `WorldTransform3D` or a `WorldTransform2D` too, and works it out after each frame's systems, on all cores, from the entity's transform and its parents'. Read it to know where the entity is in the world, such as in `OnDraw`, and leave setting it to the world. An entity whose parent has no transform is placed from the origin. A `Camera3D` with a `Transform3D` is a camera, which looks along -Z of its transform:
+
+```csharp
+var ship = World.Create(new Transform3D(Matrix4x4.CreateTranslation(0, 0, -10)));
+var turret = World.Create(new Transform3D(Matrix4x4.CreateTranslation(0, 1, 0)));
+World.SetParent(turret, ship);
+var camera = World.Create(new Transform3D(Matrix4x4.CreateWorld(new Vector3(0, 2, 5), -Vector3.UnitZ, Vector3.UnitY)), new Camera3D());
+
+// In OnDraw, the turret is at (0, 1, -10), and the camera gives what a shader needs
+var cameraWorld = World.Get<WorldTransform3D>(camera).Matrix;
+var viewProjection = World.Get<Camera3D>(camera).GetViewProjection(cameraWorld, aspectRatio);
+```
+
 A system reads other entities, such as the target that it follows, through fields: `ReadOnlyComponents<T>` from `World.GetReadOnlyComponents<T>()`, `Components<T>` to write them, `ReadOnlyRelationships<T>` from `World.GetRelationships<T>()`, and `World.Hierarchy` for parents and children.
 
 Frames with systems make no garbage: chunks come from blocks of memory that the world keeps, and the world reuses what it keeps the changes in. Each of those grows to the most that the game had at once. In Debug builds, the engine [checks](#checks) how the game uses the world, such as that a system's singletons are set, and that a system that `World.Run` runs makes its changes with `WorldChanges`, not with the world's own `Create`, `Destroy`, `Add` or `Remove`, which would change the tables that it goes through.
@@ -336,7 +349,7 @@ var modelResult = device.LoadModel("Models/Crate.glb");
 
 It loads meshes and their [levels of detail](../src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/README.md#levels-of-detail), objects, materials, textures, skeletons, morph targets (Blender's shape keys) and animations.
 
-A `GpuModel` and a `GpuModelPose` are handles, like an [`Entity`](#entities), so components can hold them, and [systems can pose models](../src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/README.md#skeletons-and-animations) on all cores. `model.Unload()` frees a model and its poses.
+A `GpuModel` and a `GpuModelPose` are handles, like an [`Entity`](#entities), so components can hold them, and [systems can pose models](../src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/README.md#skeletons-and-animations) on all cores. `model.Unload()` frees a model and its poses. `ModelRenderer` draws every entity that has a [transform](#entities) and a model or a pose, from a `Camera3D`, with a shader that lights it with a sun and the sky; a game can draw models with its own shaders too.
 
 ### Loading as a job
 

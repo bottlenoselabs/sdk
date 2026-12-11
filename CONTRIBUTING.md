@@ -71,7 +71,7 @@ src/cs/
       DnaEngine.Text/      Text drawn with the GPU, from fonts that Assetyard cooks, laid out by SDL_ttf
       DnaEngine.UI/        User interfaces for games, such as menus and HUDs, on the screen or in a 3D world, and the developer menu
       DnaEngine.ImGui/     Shows ImGui over a game, for development tools
-      DnaEngine.Models3D.Gltf/  Loads 3D models from .glb files, with the engine's public API only
+      DnaEngine.Models3D.Gltf/  Loads 3D models from .glb files and draws them, with the engine's public API only
       DnaEngine.Testing/   Runs a game from a test or a script, with input and screenshots
       DnaEngine.SourceGenerators/  Source generators that the package carries as analyzers: [GpuVertex], [DeveloperCommand] and [GameCommand]
       DnaEngine.Editor/    bottlenoselabs.DnaEngine.Editor: tools for making a game, shown over it while it runs
@@ -252,7 +252,7 @@ dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- watch src/cs/
 dotnet run --project src/cs/games/Lava                                  # In another terminal; then edit Assets/Raw/Shaders/
 ```
 
-`src/cs/games/Diorama` draws an animated 3D model made by a C# script, for trying `DnaEngine.Models3D.Gltf` and models' hot reload. It needs a GPU, and [Blender](https://www.blender.org) to cook the model, so CI only builds it and cooks its shader, which is in C#:
+`src/cs/games/Diorama` draws an animated 3D model made by a C# script, as an entity, for trying `DnaEngine.Models3D.Gltf` and models' hot reload. It needs a GPU, and [Blender](https://www.blender.org) to cook the model, so CI only builds it:
 
 ```bash
 dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- watch src/cs/games/Diorama
@@ -400,6 +400,14 @@ DNA Engine is built on the bindings in `src/cs/production/Bindings`, and is what
 
 The SDK adds both to every game. The bindings, `bottlenoselabs.SDL` and `bottlenoselabs.SDL.Ttf`, are packages of their own, for apps that don't need the engine. They only have what's generated from the C headers, and what loads the native libraries; anything that's easier to use goes in the engine.
 
+The world works out `WorldTransform3D` and `WorldTransform2D` after each frame's systems, in `World.Transforms.cs`: a system for each, whose batches each start from the entities in a chunk that no parent with a transform places, and go down through their children. `ComponentType.Companion` is what gives an entity a `WorldTransform3D` with its `Transform3D`, and takes it away with it.
+
+`ModelRenderer` in `DnaEngine.Models3D.Gltf` draws models with its own shader, in C#, which is cooked, committed and checked by CI like `DnaEngine.ImGui`'s (see [ImGui](#imgui)). Diorama and the editor's model viewer both draw with it. After changing the shader in `Assets/Raw`, or `ModelUniforms.cs`, which it includes, cook it again:
+
+```bash
+dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf
+```
+
 ## Testing games
 
 [Testing games](docs/testing-games.md) explains `src/cs/production/DnaEngine/DnaEngine.Testing`, and how to write tests that always go the same way. This repository's are in `tests/DnaEngine.Testing.Tests`; `PaddlesTests` and `DioramaTests` are examples. A script outside of `src/cs` can use it from source:
@@ -459,11 +467,7 @@ To upgrade ImGui, check out a newer `-docking` tag in the submodule, copy `dcimg
 
 In Debug, it runs `assetyard watch --json` for the game's project, in a process of its own, and reads a line of JSON for each thing that happens. Those lines are `LogEvent` in Assetyard and `AssetyardEvent` in the editor: change them together. Assetyard stops when its input is closed, so it doesn't outlive a game that crashes.
 
-The model viewer's shader is in C#. It's a copy of Diorama's, so that changing the light in Diorama doesn't change the editor: fix a bug in both. It's cooked, committed and checked by CI like `DnaEngine.ImGui`'s. After changing it in `Assets/Raw`, or `ModelUniforms.cs`, which it includes, cook it again:
-
-```bash
-dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/production/DnaEngine/DnaEngine.Editor
-```
+The model viewer draws with `ModelRenderer` from `DnaEngine.Models3D.Gltf`, as Diorama does (see [The engine](#the-engine)).
 
 ## Assetyard
 
@@ -475,7 +479,7 @@ Cooked textures are `.texture` files, compressed with [bc7enc](#bc7enc): BC7 for
 
 Cooked models' meshes are optimized with [meshoptimizer](#meshoptimizer), after their textures (`ModelMeshes.cs`). Each primitive of triangles whose vertices no other primitive uses (`MeshPrimitive.cs`) has the vertices that are the same in every attribute and morph target merged, and gets levels of detail: each simplified from the one before, to about half its triangles, as long as that leaves out at least a quarter of them. They're in the glTF extension `DNAENGINE_lod`, with how far their triangles are from the primitive's, in the units of the model, and `GltfReader` reads them. The triangles of each level are ordered for the GPU's vertex cache, and the vertices in the order that the triangles first use them, from the coarsest level's, as meshoptimizer's documentation says for levels that share vertices: that costs some of the compression of the indices. Then the data of every accessor, animations' too, is compressed with `KHR_meshopt_compression`, each kind of data with the filter and the number of bits in `MeshEncoding.cs`, and normals and tangents as integers, with `KHR_mesh_quantization`; images stay as they are, as they're compressed already. Vertex colors don't use the extension's COLOR filter: Blender 5.3 decodes it as the EXPONENTIAL one, so it would import them wrong. The engine decompresses a model while it loads it, with its own C# (`MeshDecoder.cs`), written from the extension's specification, so games don't need meshoptimizer. `ModelMeshesTests` in `Assetyard.Tool.Tests` checks that the engine reads cooked models as it read them before, and `MeshCompressionTests` that the engine's decoder reads what meshoptimizer compressed.
 
-Cooked shaders are `.shader` files. `ShaderFile.cs` in the engine (`DnaEngine`) has their format, and Assetyard compiles the same file, so one can't change without the other. When the format changes, change `Version` in it, and cook the committed shaders of `DnaEngine.ImGui`, `DnaEngine.Text`, `DnaEngine.UI` and `DnaEngine.Editor` again. `assetyard extract` writes what's in one to files.
+Cooked shaders are `.shader` files. `ShaderFile.cs` in the engine (`DnaEngine`) has their format, and Assetyard compiles the same file, so one can't change without the other. When the format changes, change `Version` in it, and cook the committed shaders of `DnaEngine.ImGui`, `DnaEngine.Text`, `DnaEngine.UI` and `DnaEngine.Models3D.Gltf` again. `assetyard extract` writes what's in one to files.
 
 Shaders in C# are an experiment. `ShaderSource` compiles one with Roslyn, against the .NET that runs Assetyard and `Assetyard.Shaders`, so no project is built, and it's as fast to cook as HLSL. `ShaderTranslator` then writes HLSL from the compiler's operations, not its syntax, so conversions and overloads are already resolved. Anything that it doesn't know is an error, never a guess. It's in `Assetyard.Shaders.Analyzers`, because `ShaderAnalyzer` runs it too: editors show the errors of the translation itself, not of a copy of its checks. Assetyard runs the analyzer before it cooks, with the `.editorconfig` files that apply to the shader. Errors are for shaders that can't be cooked, and warnings for code that's hard to read (`ShaderReadability`). To add a function, add it to `Shader.cs` with `[Hlsl("...")]`, and with C# that gives the same result, for running shaders in tests. To see the HLSL of a shader, use `assetyard extract Lava.shader.cs`. Matrices have the same rows in HLSL as in .NET, and `A * B` is `mul(A, B)`. `MatrixTests` in `DnaEngine.Testing.Tests` compares what the GPU makes of `Matrices.shader.cs` with the same code on the CPU: add what a shader can do with matrices there too. `TextureTests` does the same for `Textures.shader.cs`, with each kind of sampler, and for `ComputeTextures.shader.cs`, which writes textures for it, and `StorageTests` for `Storage.shader.cs`, and for `Compute.shader.cs`, which writes what that one shows. Storage buffers are a `ByteAddressBuffer` in HLSL, with a function that reads each field from where C# has it: a `StructuredBuffer` would have padding that C# doesn't.
 

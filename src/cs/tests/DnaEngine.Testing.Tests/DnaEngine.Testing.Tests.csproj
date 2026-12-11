@@ -25,8 +25,7 @@
     <ProjectReference Include="../../production/Assetyard/Assetyard.Shaders/Assetyard.Shaders.csproj" />
     <ProjectReference Include="../../production/Assetyard/Assetyard.Shaders.Analyzers/Assetyard.Shaders.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <Compile Include="../../games/Lava/LavaUniforms.cs;../../games/Lava/Assets/Raw/Shaders/*.cs" LinkBase="Lava" />
-    <Compile Include="../../games/Diorama/ModelUniforms.cs;../../games/Diorama/Assets/Raw/Shaders/*.cs" LinkBase="Diorama" />
-    <Compile Include="../../production/DnaEngine/DnaEngine.Editor/ModelUniforms.cs;../../production/DnaEngine/DnaEngine.Editor/Assets/Raw/Shaders/*.cs" LinkBase="Editor" />
+    <Compile Include="../../production/DnaEngine/DnaEngine.Models3D.Gltf/ModelUniforms.cs;../../production/DnaEngine/DnaEngine.Models3D.Gltf/Assets/Raw/Shaders/*.cs" LinkBase="Models3D" />
     <Compile Include="../../production/DnaEngine/DnaEngine.ImGui/ImGuiUniforms.cs;../../production/DnaEngine/DnaEngine.ImGui/Assets/Raw/Shaders/*.cs" LinkBase="ImGui" />
     <Compile Include="../../production/DnaEngine/DnaEngine.Text/TextUniforms.cs;../../production/DnaEngine/DnaEngine.Text/Assets/Raw/Shaders/*.cs" LinkBase="Text" />
     <Compile Include="../../production/DnaEngine/DnaEngine.UI/UIUniforms.cs;../../production/DnaEngine/DnaEngine.UI/Assets/Raw/Shaders/*.cs" LinkBase="UI" />

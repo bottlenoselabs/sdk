@@ -386,9 +386,16 @@ public sealed partial class World : IDisposable
             return with;
         }
 
-        var ids = new int[table.ComponentIds.Length + 1];
+        var companion = ComponentType.Get(componentId).Companion;
+        var isAddingCompanion = companion != null && !table.Has(companion.Id);
+        var ids = new int[table.ComponentIds.Length + (isAddingCompanion ? 2 : 1)];
         table.ComponentIds.CopyTo(ids, 0);
-        ids[^1] = componentId;
+        ids[table.ComponentIds.Length] = componentId;
+        if (isAddingCompanion)
+        {
+            ids[^1] = companion!.Id;
+        }
+
         Array.Sort(ids);
         with = FindOrAddTable(ids);
         table.AddEdges(componentId, with);
@@ -407,11 +414,13 @@ public sealed partial class World : IDisposable
             return without;
         }
 
-        var ids = new int[table.ComponentIds.Length - 1];
+        var companionId = ComponentType.Get(componentId).Companion?.Id ?? NoIndex;
+        var isRemovingCompanion = companionId != NoIndex && table.Has(companionId);
+        var ids = new int[table.ComponentIds.Length - (isRemovingCompanion ? 2 : 1)];
         var count = 0;
         foreach (var id in table.ComponentIds)
         {
-            if (id != componentId)
+            if (id != componentId && id != companionId)
             {
                 ids[count++] = id;
             }

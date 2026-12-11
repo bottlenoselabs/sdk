@@ -2,17 +2,45 @@
 
 Load 3D models from `.glb` files (binary glTF), and draw and animate them with DNA Engine's GPU API, in the `bottlenoselabs.DnaEngine.Models3D.Gltf` namespace. It's in the [bottlenoselabs.DnaEngine](https://www.nuget.org/packages/bottlenoselabs.DnaEngine) package, which games that use `bottlenoselabs.Sdk.GameApp` already have. The files can come from any tool that exports glTF. [Assetyard](https://www.nuget.org/packages/bottlenoselabs.Assetyard) cooks them from Blender files, or from C# scripts that use [bottlenoselabs.Assetyard.Models3D.Blender](https://www.nuget.org/packages/bottlenoselabs.Assetyard.Models3D.Blender).
 
-Load a model by its path in the cooked assets, and draw its parts:
+Load a model by its path in the cooked assets, and give it to an [entity](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#entities) with a transform. `ModelRenderer` draws every such entity, from a camera that's an entity too:
 
 ```csharp
 using bottlenoselabs.DnaEngine;
 using bottlenoselabs.DnaEngine.Models3D.Gltf;
 
-if (!device.LoadModel("Models/Crate.glb").TryGetValue(out var model))
+// In OnStart
+var modelsResult = ModelRenderer.Create(device, window.Swapchain!.TextureFormat, device.SupportedDepthStencilTargetFormat);
+if (!modelsResult.TryGetValue(out _models) || !device.LoadModel("Models/Crate.glb").TryGetValue(out var crate))
 {
     return;
 }
 
+_ = World.Create(new Transform3D(Matrix4x4.CreateTranslation(2, 0, 0)), crate);
+var cameraWorld = Matrix4x4.CreateWorld(new Vector3(0, 2, 8), -Vector3.UnitZ, Vector3.UnitY);
+_camera = World.Create(new Transform3D(cameraWorld), new Camera3D());
+
+// In OnDraw
+_models.Add(World);                                       // Every entity with a model and a transform
+_ = _models.Upload(commandBuffer);                        // Before the render pass
+// In a render pass that clears a depth texture
+_models.Draw(renderPass, target, World.Get<Camera3D>(_camera), World.Get<WorldTransform3D>(_camera).Matrix);
+```
+
+- An entity shows a model when it has a `Transform3D` and a `GpuModel`, or a `GpuModelPose` to show it posed (see below). Its children move with it.
+- `Camera3D` has the camera's vertical field of view in radians, and how near and far it sees. It looks along -Z of its transform, as `Matrix4x4.CreateWorld` places it.
+- The renderer lights models with a sun and the sky around them, draws see-through parts after the others, and draws each part at its [level of detail](#levels-of-detail), unless `IsUsingLevelsOfDetail` is false. `DrawnTriangleCount` says how many triangles the last `Draw` drew. Its shader is [`Model.shader.cs`](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/Assets/Raw/Shaders/Model.shader.cs), and uses all of a material's textures.
+- Without entities, add each model with where it is: `_models.Add(model, world)`, or `_models.Add(pose, world)`.
+- Drawing makes no garbage. Dispose the renderer before the device.
+
+`LoadModel` gives a [result](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#results): the model, or an error that says why when the file is missing or damaged. To load it without holding up frames, use `LoadModelAsJob`, as [Loading as a job](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#loading-as-a-job) shows.
+
+A `GpuModel` is a handle, an index and a version like an [entity](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#entities), so a component can hold one. Its parts, materials and animations are structs. `model.Unload()` frees it, with its poses. After that, the handle doesn't work: `IsLoaded` is false, its parts and animations are empty, and using it fails a check. Destroy the entities that show it first.
+
+## Your own shaders
+
+To draw with your own shaders and lighting, bind the model and draw its parts:
+
+```csharp
 // The pipeline reads the model's vertices: position, normal, UV, color, joints, weights and morph vertex, as
 // TEXCOORD0 to TEXCOORD6 in HLSL. A shader can leave out those it doesn't use
 pipelineOptions.SetVertexAttributes<GpuModelVertex>();
@@ -30,11 +58,7 @@ foreach (ref readonly var part in model.Parts)
 }
 ```
 
-A part is one material of one object in the model. The shaders and the lighting are yours. Y is up, as in glTF.
-
-`LoadModel` gives a [result](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#results): the model, or an error that says why when the file is missing or damaged. To load it without holding up frames, use `LoadModelAsJob`, as [Loading as a job](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#loading-as-a-job) shows.
-
-A `GpuModel` is a handle, an index and a version like an [entity](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#entities), so a component can hold one. Its parts, materials and animations are structs. `model.Unload()` frees it, with its poses. After that, the handle doesn't work: `IsLoaded` is false, its parts and animations are empty, and using it fails a check.
+A part is one material of one object in the model. Y is up, as in glTF. The rest of this page is for your own shaders too, except where it says otherwise.
 
 ## Materials and textures
 
@@ -57,7 +81,7 @@ float4 baseColor = BaseColor * color * BaseColorTexture.Sample(BaseColorSampler,
 - Base color and emissive textures have an sRGB format, so shaders read them as linear, like the material's values.
 - Assetyard compresses a model's textures, except those that a material shows sharp. A normal map is then BC5, which has no blue: work out Z from X and Y, as `sqrt(saturate(1 - dot(xy, xy)))`, which also works for one that isn't compressed.
 - `Material.AlphaMode` says whether the opacity cuts holes (use `discard` below `AlphaCutoff`), blends, or means nothing.
-- Vertices have no tangents. A shader that uses normal maps can get them from `ddx` and `ddy` of the position and UV, as [Diorama's shader](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/games/Diorama/Assets/Raw/Shaders/Model.shader.cs) does. It uses all of the textures.
+- Vertices have no tangents. A shader that uses normal maps can get them from `ddx` and `ddy` of the position and UV, as [`ModelRenderer`'s shader](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/Assets/Raw/Shaders/Model.shader.cs) does.
 
 ## Skeletons and animations
 
@@ -71,9 +95,9 @@ model.TryGetAnimation("Run", out var run);
 // Each frame, before the render pass
 pose.SetAnimation(walk, time);                            // The time since it started; it loops, unless isLooping is false
 pose.BlendAnimation(run, time, 0.3f);                     // Optional: 30% of the way from walking to running
-_ = pose.Upload(commandBuffer);
 
-// In the render pass, after BindModel
+// With your own shaders, copy it to the GPU, and bind it in the render pass after BindModel
+_ = pose.Upload(commandBuffer);
 renderPass.BindModelPose(pose);
 foreach (ref readonly var part in model.Parts)
 {
@@ -102,27 +126,28 @@ float3x4 joint = LoadJoint(input.Joints.x) * input.Weights.x + LoadJoint(input.J
 float3 position = mul(joint, float4(input.Position, 1.0f));
 ```
 
-Objects without a skeleton have one joint, themselves, so the same shader draws characters and everything else, animated or not. [Diorama's shader](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/games/Diorama/Assets/Raw/Shaders/Model.shader.cs) does this, and moves the normals too.
+Objects without a skeleton have one joint, themselves, so the same shader draws characters and everything else, animated or not. [`ModelRenderer`'s shader](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/Assets/Raw/Shaders/Model.shader.cs) does this, and moves the normals too.
 
-A [system](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#entities) can set poses on all cores, when a component holds the pose and its animation:
+`ModelRenderer` draws an entity that has a pose with that pose, and uploads it. A [system](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#entities) can set poses on all cores:
 
 ```csharp
-record struct Animator(
-    GpuModelPose Pose,
-    GpuModelAnimation Animation,
-    TimeSpan Time);
+record struct Animator(GpuModelAnimation Animation, TimeSpan Time);
 
 partial struct AnimateSystem : ISystem
 {
-    public void Execute(ref Animator animator, in FrameTime time)
+    public void Execute(ref Animator animator, in GpuModelPose pose, in FrameTime time)
     {
         animator.Time += time.DeltaTime;
-        animator.Pose.SetAnimation(animator.Animation, animator.Time);
+        pose.SetAnimation(animator.Animation, animator.Time);
     }
 }
+
+// In OnStart
+_ = World.Create(new Transform3D(), model.CreatePose(), new Animator(walk, TimeSpan.Zero));
+World.AddSystem(new AnimateSystem());
 ```
 
-Give each entity its own pose: two jobs that set the same pose at once mix up their work. The systems are done by `OnDraw`, where `Upload` copies the poses to the GPU. Setting a pose makes no garbage.
+Give each entity its own pose: two jobs that set the same pose at once mix up their work. The systems are done by `OnDraw`, where `Upload` copies the poses to the GPU. Setting a pose makes no garbage. Destroying an entity doesn't destroy its pose: call `pose.Destroy()` first, or unload the model.
 
 ## Morph targets
 

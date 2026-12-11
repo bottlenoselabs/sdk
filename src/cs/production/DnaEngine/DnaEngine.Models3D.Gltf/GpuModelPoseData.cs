@@ -95,6 +95,11 @@ internal sealed class GpuModelPoseData
         return Result.Success;
     }
 
+    public bool IsUploaded(GpuModelData model)
+    {
+        return _jointBuffer != null && _uploadedRig == model.Rig;
+    }
+
     public bool TryGetJointBuffer(
         GpuModelData model,
         string function,

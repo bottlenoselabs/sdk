@@ -22,8 +22,8 @@ internal sealed class ModelsPanel : IDisposable
     private string? _path;
     private GpuModel _model;
     private GpuModelPose _pose;
-    private ModelRenderer? _renderer;
-    private bool _hasRendererFailed;
+    private ModelImage? _image;
+    private bool _hasImageFailed;
     private string[] _animationNames = [];
     private string _animationName = NoAnimation;
     private float _time;
@@ -60,7 +60,7 @@ internal sealed class ModelsPanel : IDisposable
     {
         if (_isDrawn)
         {
-            _renderer!.Draw(commandBuffer, _model, _pose, _camera);
+            _image!.Draw(commandBuffer, _model, _pose, _camera);
         }
 
         _isDrawn = false;
@@ -70,7 +70,7 @@ internal sealed class ModelsPanel : IDisposable
     {
         _assets.Changed -= OnAssetChanged;
         Unload();
-        _renderer?.Dispose();
+        _image?.Dispose();
     }
 
     internal static string[] FindModels(string folder)
@@ -112,12 +112,12 @@ internal sealed class ModelsPanel : IDisposable
             Load(_paths[index]);
         }
 
-        if (_renderer == null && !_hasRendererFailed)
+        if (_image == null && !_hasImageFailed)
         {
-            _hasRendererFailed = !ModelRenderer.Create(_device).TryGetValue(out _renderer);
+            _hasImageFailed = !ModelImage.Create(_device).TryGetValue(out _image);
         }
 
-        if (!_model.IsLoaded || _renderer == null)
+        if (!_model.IsLoaded || _image == null)
         {
             Gui.TextWrapped("The model can't be shown. The game's log says why.");
             return;
@@ -132,7 +132,7 @@ internal sealed class ModelsPanel : IDisposable
             _camera.Reset();
         }
 
-        ShowImage(overlay, _renderer);
+        ShowImage(overlay, _image);
     }
 
     private void ShowAnimation(
@@ -224,16 +224,16 @@ internal sealed class ModelsPanel : IDisposable
         }
     }
 
-    private void ShowImage(ImGuiOverlay overlay, ModelRenderer renderer)
+    private void ShowImage(ImGuiOverlay overlay, ModelImage image)
     {
         var size = Vector2.Max(Gui.AvailableSize, new Vector2(64, 128));
         var pixels = Vector2.Clamp(size * Gui.PixelDensity, Vector2.One, new Vector2(MaximumTextureSize));
-        if (renderer.Resize((int)pixels.X, (int)pixels.Y).IsError)
+        if (image.Resize((int)pixels.X, (int)pixels.Y).IsError)
         {
             return;
         }
 
-        Gui.DragImage("Image", overlay.GetTexture(renderer.Texture!), size, out var drag, out var wheel);
+        Gui.DragImage("Image", overlay.GetTexture(image.Texture!), size, out var drag, out var wheel);
         _camera.Turn(drag);
         _camera.ZoomIn(wheel);
         _isDrawn = true;
