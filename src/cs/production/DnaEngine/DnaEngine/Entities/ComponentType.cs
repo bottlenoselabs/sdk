@@ -28,12 +28,15 @@ internal sealed class ComponentType
         int size)
     {
         Id = id;
+        Type = type;
         Name = type.Name;
         Size = size;
         Storage = ComponentStorage.Table;
     }
 
     public int Id { get; }
+
+    public Type Type { get; }
 
     public string Name { get; }
 
@@ -48,6 +51,8 @@ internal sealed class ComponentType
     public bool IsParent { get; private init; }
 
     public ComponentType? Companion { get; private init; }
+
+    public bool IsWrittenByWorld { get; private init; }
 
     public Func<ComponentType, SparseStore>? CreateSparseStore { get; private init; }
 
@@ -89,6 +94,7 @@ internal sealed class ComponentType
                 IsDestroyedWithTarget = relationship?.IsDestroyedWithTarget ?? false,
                 IsParent = type == typeof(Parent),
                 Companion = companion,
+                IsWrittenByWorld = type == typeof(WorldTransform3D) || type == typeof(WorldTransform2D),
                 CreateSparseStore = static componentType => new SparseStore<T>(componentType),
                 CreateRelationshipStore = static componentType => new RelationshipStore<T>(componentType),
                 CreateSingletonStore = static componentType => new SingletonStore<T>(componentType)

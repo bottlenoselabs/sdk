@@ -295,6 +295,10 @@ var cameraWorld = World.Get<WorldTransform3D>(camera).Matrix;
 var viewProjection = World.Get<Camera3D>(camera).GetViewProjection(cameraWorld, aspectRatio);
 ```
 
+### Names
+
+A `Name` component names an entity for [the editor's entities tool](game-tools.md#the-entities-tool): `World.Set(player, new Name("Player"))`. It has at most 31 bytes of UTF-8, so it's kept in the entity's memory and makes no garbage, and in Debug builds a longer one fails a [check](#checks) and keeps the characters that fit. It's `[DontFragment]`, so naming an entity doesn't move it between tables. `ToString` gives the text, and `TryFormat` writes it to a span.
+
 A system reads other entities, such as the target that it follows, through fields: `ReadOnlyComponents<T>` from `World.GetReadOnlyComponents<T>()`, `Components<T>` to write them, `ReadOnlyRelationships<T>` from `World.GetRelationships<T>()`, and `World.Hierarchy` for parents and children.
 
 Frames with systems make no garbage: chunks come from blocks of memory that the world keeps, and the world reuses what it keeps the changes in. Each of those grows to the most that the game had at once. In Debug builds, the engine [checks](#checks) how the game uses the world, such as that a system's singletons are set, and that a system that `World.Run` runs makes its changes with `WorldChanges`, not with the world's own `Create`, `Destroy`, `Add` or `Remove`, which would change the tables that it goes through.

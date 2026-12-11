@@ -16,6 +16,8 @@ internal abstract class SingletonStore
     public JobDataUse Use { get; }
 
     public bool IsSet { get; set; }
+
+    public abstract ref byte Data { get; }
 }
 
 internal sealed class SingletonStore<T> : SingletonStore
@@ -29,4 +31,6 @@ internal sealed class SingletonStore<T> : SingletonStore
     }
 
     public ref T Value => ref _value;
+
+    public override ref byte Data => ref Unsafe.As<T, byte>(ref _value);
 }

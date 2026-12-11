@@ -4,6 +4,8 @@
 using System.Globalization;
 using System.Numerics;
 using bottlenoselabs.DnaEngine;
+using bottlenoselabs.DnaEngine.Editor;
+using bottlenoselabs.SDL;
 
 namespace Paddles;
 
@@ -18,6 +20,7 @@ internal sealed partial class Game(
     private static readonly Rgba8U RightColor = 0xF6886BFF;
 
     private Window _window = null!;
+    private GameEditor? _editor;
     private Entity _left;
     private Entity _right;
     private Entity _ball;
@@ -56,8 +59,11 @@ internal sealed partial class Game(
             new Velocity(Vector2.Zero),
             new Ball(Ball.ServeSpeed, PaddleHitCount: 0),
             new Box(new Vector2(Ball.Size), Rgba8U.White));
+        World.Set(_ball, new Name("Ball"));
         _left = CreatePaddle(PaddleMargin, LeftColor);
         _right = CreatePaddle(Court.Width - PaddleMargin - Paddle.Width, RightColor);
+        World.Set(_left, new Name("Left paddle"));
+        World.Set(_right, new Name("Right paddle"));
         World.Set(_right, new ComputerPlayer(_ball));
         if (IsAutoPlaying)
         {
@@ -77,6 +83,17 @@ internal sealed partial class Game(
         World.AddSystem(new MoveBallSystem { LeftPaddle = _left, RightPaddle = _right, Positions = positions });
         World.AddSystem(new ServeSystem(), SystemPhase.LateUpdate);
         World.AddSystem(new ScoreSystem(), SystemPhase.LateUpdate);
+
+        if (GameEditor.Create(_window).TryGetValue(out _editor))
+        {
+            _editor.IsShown = false;
+            _editor.SelectedEntity = _ball;
+        }
+    }
+
+    protected override bool OnPreviewEvent(in Interop.SDL_Event e)
+    {
+        return _editor?.HandleEvent(e) == true;
     }
 
     protected override void OnKeyDown(in KeyboardEvent e)
@@ -126,6 +143,7 @@ internal sealed partial class Game(
 
     protected override void OnDraw(TimeSpan deltaTime)
     {
+        _editor?.BeginFrame(deltaTime);
         var renderer = _window.Renderer!;
         Court.Draw(renderer);
 
@@ -152,6 +170,7 @@ internal sealed partial class Game(
             FinishAutoPlay(renderer);
         }
 
+        _editor?.Draw(renderer);
         renderer.Present();
     }
 
@@ -177,6 +196,7 @@ internal sealed partial class Game(
 
     protected override void OnExit()
     {
+        _editor?.Dispose();
         _window?.Dispose();
     }
 

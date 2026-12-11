@@ -9,8 +9,13 @@ namespace bottlenoselabs.DnaEngine.ImGui;
 [PublicAPI]
 public sealed unsafe partial class ImGuiOverlay : Disposable
 {
+    public const string IsEnabledSwitch = "bottlenoselabs.DnaEngine.IsEnabledImGui";
+
+    private static readonly bool IsEnabledValue = !AppContext.TryGetSwitch(IsEnabledSwitch, out var isEnabled) || isEnabled;
+
     private readonly Window _window;
-    private readonly ImGuiRenderer _renderer;
+    private readonly ImGuiRenderer? _renderer;
+    private readonly ImGuiRenderer2D? _renderer2D;
     private readonly ImGuiWindows _windows;
     private readonly ImGuiContext* _context;
     private readonly IntPtr _settingsPath;
@@ -22,13 +27,15 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
     private int _mouseLeaveFrame = int.MaxValue;
 
     private ImGuiOverlay(
-        GpuDevice device,
+        GpuDevice? device,
         Window window,
-        ImGuiRenderer renderer,
+        ImGuiRenderer? renderer,
+        ImGuiRenderer2D? renderer2D,
         string? settingsPath)
     {
         _window = window;
         _renderer = renderer;
+        _renderer2D = renderer2D;
         _context = ImGui_CreateContext(null);
         ImGui_SetCurrentContext(_context);
 
@@ -54,6 +61,11 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
         _windows = new ImGuiWindows(device, window);
     }
 
+    [FeatureSwitchDefinition(IsEnabledSwitch)]
+    public static bool IsEnabled => IsEnabledValue;
+
+    internal static Error NotBuiltWithImGui => new(ErrorCode.NativeLibraryMissing, "The game was built without ImGui: IsEnabledImGui is false.");
+
     public bool IsMouseCaptured => ImGui_GetIO()->WantCaptureMouse;
 
     public bool IsKeyboardCaptured => ImGui_GetIO()->WantCaptureKeyboard;
@@ -63,6 +75,11 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
         Window window,
         string? settingsPath = null)
     {
+        if (!IsEnabled)
+        {
+            return NotBuiltWithImGui;
+        }
+
         if (window.Swapchain == null)
         {
             if (Checks.IsEnabled)
@@ -73,10 +90,10 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
             return new Error(ErrorCode.NotSupported, "The window isn't claimed by a GPU device.");
         }
 
-        if (!bottlenoselabs.ImGui.Interop.TryInitialize())
+        var libraryResult = LoadNativeLibrary();
+        if (libraryResult.IsError)
         {
-            LogNativeLibraryMissing(Application.Current.Logger);
-            return new Error(ErrorCode.NativeLibraryMissing, "The native ImGui library, dcimgui, isn't there or can't be loaded.");
+            return libraryResult.Error;
         }
 
         var rendererResult = ImGuiRenderer.Create(device, window.Swapchain.TextureFormat);
@@ -85,7 +102,34 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
             return rendererResult.Error;
         }
 
-        return new ImGuiOverlay(device, window, renderer, TryCreateSettingsFolder(settingsPath) ? settingsPath : null);
+        return new ImGuiOverlay(device, window, renderer, null, TryCreateSettingsFolder(settingsPath) ? settingsPath : null);
+    }
+
+    public static Result<ImGuiOverlay> Create(Window window, string? settingsPath = null)
+    {
+        if (!IsEnabled)
+        {
+            return NotBuiltWithImGui;
+        }
+
+        if (window.Renderer == null)
+        {
+            if (Checks.IsEnabled)
+            {
+                Checks.Fail("ImGuiOverlay.Create(Window) is for a window with a Renderer2D: set WindowOptions.IsEnabledCreateRenderer, or give the GPU device that claimed the window.");
+            }
+
+            return new Error(ErrorCode.NotSupported, "The window has no Renderer2D.");
+        }
+
+        var libraryResult = LoadNativeLibrary();
+        if (libraryResult.IsError)
+        {
+            return libraryResult.Error;
+        }
+
+        var renderer = new ImGuiRenderer2D(window.Renderer.HandleTyped);
+        return new ImGuiOverlay(null, window, null, renderer, TryCreateSettingsFolder(settingsPath) ? settingsPath : null);
     }
 
     public ImTextureRef GetTexture(GpuTexture texture)
@@ -105,6 +149,16 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
         if (Checks.IsEnabled && ((texture.Usages & GpuTextureUsages.Sampler) == 0 || texture.Type != GpuTextureType.TwoDimensional))
         {
             Checks.Fail($"ImGuiOverlay.GetTexture shows a two-dimensional texture with GpuTextureUsages.Sampler, not a {texture.Type} texture with {texture.Usages}.");
+            return default;
+        }
+
+        if (_renderer == null)
+        {
+            if (Checks.IsEnabled)
+            {
+                Checks.Fail("ImGuiOverlay.GetTexture shows a GPU texture, and this overlay draws with a Renderer2D.");
+            }
+
             return default;
         }
 
@@ -168,7 +222,7 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
             EndFrame();
         }
 
-        _renderer.ClearGameTextures();
+        _renderer?.ClearGameTextures();
         var io = ImGui_GetIO();
         io->DisplaySize = new Vector2(_window.Size.Width, _window.Size.Height);
         io->DisplayFramebufferScale = new Vector2(SDL_GetWindowPixelDensity(_window.HandleTyped));
@@ -187,13 +241,18 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
             return;
         }
 
-        if (!_isFrameBegun)
+        if (_renderer == null)
         {
             if (Checks.IsEnabled)
             {
-                Checks.Fail("ImGuiOverlay.Draw draws a frame that was begun: call BeginFrame first.");
+                Checks.Fail("ImGuiOverlay.Draw(GpuCommandBuffer, GpuTexture) is for an overlay made with a GPU device, and this one draws with a Renderer2D: call Draw(Renderer2D).");
             }
 
+            return;
+        }
+
+        if (!CheckFrameBegun())
+        {
             return;
         }
 
@@ -204,6 +263,33 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
         }
 
         _windows.DrawOutsideWindows(_renderer, commandBuffer);
+    }
+
+    public void Draw(Renderer2D renderer)
+    {
+        if (Checks.IsEnabled && IsDisposed)
+        {
+            Checks.Fail("ImGuiOverlay.Draw is for an overlay that isn't disposed, and this one was disposed.");
+            return;
+        }
+
+        if (_renderer2D == null || renderer != _window.Renderer)
+        {
+            if (Checks.IsEnabled)
+            {
+                Checks.Fail("ImGuiOverlay.Draw(Renderer2D) is for the renderer of the window that the overlay was made for, with ImGuiOverlay.Create(Window).");
+            }
+
+            return;
+        }
+
+        if (!CheckFrameBegun())
+        {
+            return;
+        }
+
+        EndFrame();
+        _renderer2D.Draw(ImGui_GetDrawData());
     }
 
     protected override void Dispose(bool isDisposing)
@@ -234,9 +320,36 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
             ImTextureData_SetStatus(textures.Data[i], ImTextureStatus.ImTextureStatus_Destroyed);
         }
 
-        _renderer.Dispose();
+        _renderer?.Dispose();
+        _renderer2D?.Dispose();
         ImGui_DestroyContext(_context);
         Marshal.FreeCoTaskMem(_settingsPath);
+    }
+
+    private static Result LoadNativeLibrary()
+    {
+        if (!bottlenoselabs.ImGui.Interop.TryInitialize())
+        {
+            LogNativeLibraryMissing(Application.Current.Logger);
+            return new Error(ErrorCode.NativeLibraryMissing, "The native ImGui library, dcimgui, isn't there or can't be loaded.");
+        }
+
+        return Result.Success;
+    }
+
+    private bool CheckFrameBegun()
+    {
+        if (_isFrameBegun)
+        {
+            return true;
+        }
+
+        if (Checks.IsEnabled)
+        {
+            Checks.Fail("ImGuiOverlay.Draw draws a frame that was begun: call BeginFrame first.");
+        }
+
+        return false;
     }
 
     private static bool TryCreateSettingsFolder(string? settingsPath)
@@ -427,7 +540,7 @@ public sealed unsafe partial class ImGuiOverlay : Disposable
     [LoggerMessage(
         LogEventId.NativeLibraryMissing,
         LogLevel.Warning,
-        "The native ImGui library, dcimgui, isn't there or can't be loaded, so there's no ImGui overlay. Release builds leave it out, unless the project sets IsEnabledImGui to true.")]
+        "The native ImGui library, dcimgui, isn't there or can't be loaded, so there's no ImGui overlay.")]
     private static partial void LogNativeLibraryMissing(ILogger logger);
 
     [LoggerMessage(

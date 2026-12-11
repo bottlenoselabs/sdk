@@ -21,6 +21,8 @@ internal abstract unsafe class RelationshipStore
 
     public abstract bool Has(Entity source, Entity target);
 
+    public abstract ref byte FindData(Entity source, Entity target);
+
     public abstract void SetRaw(
         Entity source,
         Entity target,
@@ -58,6 +60,12 @@ internal sealed unsafe class RelationshipStore<T> : RelationshipStore
     public override bool Has(Entity source, Entity target)
     {
         return GetTargets(source.Index).Contains(target);
+    }
+
+    public override ref byte FindData(Entity source, Entity target)
+    {
+        ref var value = ref Find(source, target);
+        return ref Unsafe.IsNullRef(ref value) ? ref Unsafe.NullRef<byte>() : ref Unsafe.As<T, byte>(ref value);
     }
 
     public ref T Find(Entity source, Entity target)

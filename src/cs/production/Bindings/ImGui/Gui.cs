@@ -15,6 +15,8 @@ public static unsafe class Gui
 
     public static Vector2 AvailableSize => ImGui_GetContentRegionAvail();
 
+    public static float TreeIndent => ImGui_GetTreeNodeToLabelSpacing();
+
     public static float PixelDensity => Math.Max(ImGui_GetWindowViewport()->FramebufferScale.X, 1);
 
     public static bool Begin(ReadOnlySpan<char> title, GuiWindowFlags flags = GuiWindowFlags.None)
@@ -344,6 +346,235 @@ public static unsafe class Gui
         drag = ImGui_IsItemActive() ? io->MouseDelta : Vector2.Zero;
         wheel = ImGui_IsItemHovered(ImGuiHoveredFlags.ImGuiHoveredFlags_None) ? io->MouseWheel : 0;
     }
+
+    public static void TextDisabled(ReadOnlySpan<char> text)
+    {
+        fixed (byte* textPointer = ToUtf8(text, stackalloc byte[StackSize]))
+        {
+            ImGui_TextDisabledUnformatted(textPointer);
+        }
+    }
+
+    public static void TextDisabled(ref DefaultInterpolatedStringHandler text)
+    {
+        TextDisabled(text.Text);
+        text.Clear();
+    }
+
+    public static void Tooltip(ReadOnlySpan<char> text)
+    {
+        fixed (byte* textPointer = ToUtf8(text, stackalloc byte[StackSize]))
+        {
+            ImGui_SetItemTooltipUnformatted(textPointer);
+        }
+    }
+
+    public static bool TreeNode(ReadOnlySpan<char> label, GuiTreeNodeFlags flags = GuiTreeNodeFlags.None)
+    {
+        fixed (byte* labelPointer = ToUtf8(label, stackalloc byte[StackSize]))
+        {
+            return ImGui_TreeNodeEx(labelPointer, (ImGuiTreeNodeFlags)flags);
+        }
+    }
+
+    public static void TreePop()
+    {
+        ImGui_TreePop();
+    }
+
+    public static void SetNextItemOpen(bool isOpen)
+    {
+        ImGui_SetNextItemOpen(isOpen, ImGuiCond.ImGuiCond_Always);
+    }
+
+    public static bool IsItemClicked()
+    {
+        return ImGui_IsItemClicked();
+    }
+
+    public static bool IsItemToggledOpen()
+    {
+        return ImGui_IsItemToggledOpen();
+    }
+
+    public static bool CollapsingHeader(ReadOnlySpan<char> label, bool isOpenAtFirst = true)
+    {
+        var flags = isOpenAtFirst ? ImGuiTreeNodeFlags.ImGuiTreeNodeFlags_DefaultOpen : ImGuiTreeNodeFlags.ImGuiTreeNodeFlags_None;
+        fixed (byte* labelPointer = ToUtf8(label, stackalloc byte[StackSize]))
+        {
+            return ImGui_CollapsingHeader(labelPointer, flags);
+        }
+    }
+
+    public static bool Selectable(ReadOnlySpan<char> label, bool isSelected)
+    {
+        fixed (byte* labelPointer = ToUtf8(label, stackalloc byte[StackSize]))
+        {
+            return ImGui_SelectableEx(labelPointer, isSelected, ImGuiSelectableFlags.ImGuiSelectableFlags_None, Vector2.Zero);
+        }
+    }
+
+    public static bool Drag(
+        ReadOnlySpan<char> label,
+        ref float value,
+        float speed = 0.01f)
+    {
+        fixed (byte* labelPointer = ToUtf8(label, stackalloc byte[StackSize]))
+        fixed (float* valuePointer = &value)
+        {
+            return ImGui_DragFloatEx(labelPointer, valuePointer, speed, 0, 0, DecimalFormat, ImGuiSliderFlags.ImGuiSliderFlags_None);
+        }
+    }
+
+    public static bool Drag(
+        ReadOnlySpan<char> label,
+        ref Vector2 value,
+        float speed = 0.01f)
+    {
+        fixed (byte* labelPointer = ToUtf8(label, stackalloc byte[StackSize]))
+        fixed (Vector2* valuePointer = &value)
+        {
+            return ImGui_DragFloat2Ex(labelPointer, (float*)valuePointer, speed, 0, 0, DecimalFormat, ImGuiSliderFlags.ImGuiSliderFlags_None);
+        }
+    }
+
+    public static bool Drag(
+        ReadOnlySpan<char> label,
+        ref Vector3 value,
+        float speed = 0.01f)
+    {
+        fixed (byte* labelPointer = ToUtf8(label, stackalloc byte[StackSize]))
+        fixed (Vector3* valuePointer = &value)
+        {
+            return ImGui_DragFloat3Ex(labelPointer, (float*)valuePointer, speed, 0, 0, DecimalFormat, ImGuiSliderFlags.ImGuiSliderFlags_None);
+        }
+    }
+
+    public static bool Drag(
+        ReadOnlySpan<char> label,
+        ref Vector4 value,
+        float speed = 0.01f)
+    {
+        fixed (byte* labelPointer = ToUtf8(label, stackalloc byte[StackSize]))
+        fixed (Vector4* valuePointer = &value)
+        {
+            return ImGui_DragFloat4Ex(labelPointer, (float*)valuePointer, speed, 0, 0, DecimalFormat, ImGuiSliderFlags.ImGuiSliderFlags_None);
+        }
+    }
+
+    public static bool Drag(
+        ReadOnlySpan<char> label,
+        ref double value,
+        float speed = 0.01f)
+    {
+        fixed (byte* labelPointer = ToUtf8(label, stackalloc byte[StackSize]))
+        fixed (double* valuePointer = &value)
+        {
+            return ImGui_DragScalarEx(labelPointer, ImGuiDataType.ImGuiDataType_Double, valuePointer, speed, null, null, DecimalFormat, ImGuiSliderFlags.ImGuiSliderFlags_None);
+        }
+    }
+
+    public static bool Drag(
+        ReadOnlySpan<char> label,
+        ref int value,
+        float speed = 0.2f)
+    {
+        fixed (byte* labelPointer = ToUtf8(label, stackalloc byte[StackSize]))
+        fixed (int* valuePointer = &value)
+        {
+            return ImGui_DragIntEx(labelPointer, valuePointer, speed, 0, 0, null, ImGuiSliderFlags.ImGuiSliderFlags_None);
+        }
+    }
+
+    public static bool Drag(
+        ReadOnlySpan<char> label,
+        ref long value,
+        float speed = 0.2f)
+    {
+        fixed (byte* labelPointer = ToUtf8(label, stackalloc byte[StackSize]))
+        fixed (long* valuePointer = &value)
+        {
+            return ImGui_DragScalarEx(labelPointer, ImGuiDataType.ImGuiDataType_S64, valuePointer, speed, null, null, null, ImGuiSliderFlags.ImGuiSliderFlags_None);
+        }
+    }
+
+    public static bool InputText(ReadOnlySpan<char> label, Span<byte> utf8)
+    {
+        fixed (byte* labelPointer = ToUtf8(label, stackalloc byte[StackSize]))
+        fixed (byte* textPointer = utf8)
+        {
+            return ImGui_InputText(labelPointer, textPointer, (ulong)utf8.Length, ImGuiInputTextFlags.ImGuiInputTextFlags_None);
+        }
+    }
+
+    public static bool InputText(
+        ReadOnlySpan<char> label,
+        ReadOnlySpan<char> hint,
+        Span<byte> utf8)
+    {
+        fixed (byte* labelPointer = ToUtf8(label, stackalloc byte[StackSize]))
+        fixed (byte* hintPointer = ToUtf8(hint, stackalloc byte[StackSize]))
+        fixed (byte* textPointer = utf8)
+        {
+            return ImGui_InputTextWithHint(labelPointer, hintPointer, textPointer, (ulong)utf8.Length, ImGuiInputTextFlags.ImGuiInputTextFlags_None);
+        }
+    }
+
+    public static bool ColorEdit(ReadOnlySpan<char> label, ref Vector4 color)
+    {
+        fixed (byte* labelPointer = ToUtf8(label, stackalloc byte[StackSize]))
+        fixed (Vector4* colorPointer = &color)
+        {
+            return ImGui_ColorEdit4(labelPointer, (float*)colorPointer, ImGuiColorEditFlags.ImGuiColorEditFlags_Float);
+        }
+    }
+
+    public static bool BeginChild(
+        ReadOnlySpan<char> id,
+        Vector2 size,
+        bool isResizable = false)
+    {
+        var flags = isResizable ? ImGuiChildFlags.ImGuiChildFlags_Borders | ImGuiChildFlags.ImGuiChildFlags_ResizeY : ImGuiChildFlags.ImGuiChildFlags_None;
+        fixed (byte* idPointer = ToUtf8(id, stackalloc byte[StackSize]))
+        {
+            return ImGui_BeginChild(idPointer, size, flags, ImGuiWindowFlags.ImGuiWindowFlags_None);
+        }
+    }
+
+    public static void EndChild()
+    {
+        ImGui_EndChild();
+    }
+
+    public static void Indent(float width)
+    {
+        ImGui_IndentEx(width);
+    }
+
+    public static void Unindent(float width)
+    {
+        ImGui_UnindentEx(width);
+    }
+
+    public static void SetNextItemWidth(float width)
+    {
+        ImGui_SetNextItemWidth(width);
+    }
+
+    public static void PushId(int id)
+    {
+        ImGui_PushIDInt(id);
+    }
+
+    public static uint GetId(ReadOnlySpan<char> id)
+    {
+        fixed (byte* idPointer = ToUtf8(id, stackalloc byte[StackSize]))
+        {
+            return ImGui_GetID(idPointer);
+        }
+    }
+
+    private static CString DecimalFormat => "%.3f"u8;
 
     private static ImGuiCond GetCondition(GuiCondition condition)
     {
