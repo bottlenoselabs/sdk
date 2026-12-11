@@ -12,6 +12,7 @@ internal static class LogEventId
     public const int ReplayOfOtherApplication = 4;
     public const int CheckFailed = 5;
     public const int ReplayOpenFailed = 6;
+    public const int CrashWatcherFailed = 7;
 
     public const int JobsStarted = 40;
     public const int JobFailed = 41;

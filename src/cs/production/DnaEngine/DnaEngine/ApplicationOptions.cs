@@ -27,6 +27,8 @@ public sealed class ApplicationOptions : BaseOptions
 
     public bool IsEnabledCrashDialog { get; set; } = true;
 
+    public bool IsEnabledCrashWatcher { get; set; } = true;
+
     public bool IsRecordingInput { get; set; } = Environment.GetEnvironmentVariable(RecordInputVariable) == "1";
 
     public string? ReplayInputPath { get; set; } =

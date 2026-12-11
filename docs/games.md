@@ -567,7 +567,7 @@ Each time a game runs, it writes a log file, so that you can find out what happe
 
 - **What the game runs on:** its version, the operating system, the processor, the memory, the displays and the GPU.
 - **What the game and the engine log,** with the time since the game started. That's what's `Information` and more severe, unless the game's `LoggerFactory` says otherwise.
-- **How it ended:** the exception that ended the game, with its stack trace, or that the game exited. A file without either is of a game that crashed in native code, or that was stopped.
+- **How it ended:** that the game exited, the exception that ended it, with its stack trace, or [how it crashed](#when-the-game-crashes), such as in native code.
 
 ```text
 Application: MyGame 1.2.0
@@ -597,7 +597,7 @@ The files are in the `Logs` folder of the game's folder for the player:
 
 `Company` and `Product` are the project's properties. A project without a `Company` has no folder for it, and `Product` is the project's name unless you set it.
 
-A file is named after the game and when it started, in UTC, such as `MyGame_2026-12-07_22-35-11Z_79570.log`. The folder keeps those of the last 10 runs. `Application.LogFilePath` is the file of this run: a game can show it, or open its folder, for a player who wants to send it.
+A file is named after the game and when it started, in UTC, such as `MyGame_2026-12-07_22-35-11Z_79570.log`. The folder keeps those of the last 10 runs, and the crash reports of macOS of the last 10 crashes. `Application.LogFilePath` is the file of this run: a game can show it, or open its folder, for a player who wants to send it.
 
 - **Nothing is lost in a crash.** Each message goes to the operating system as it's logged. That also holds for a game that can't start, such as one whose native library is missing.
 - **Writing a message makes no garbage,** so one that's logged in a frame only costs its own string.
@@ -607,26 +607,41 @@ A file is named after the game and when it started, in UTC, such as `MyGame_2026
 
 To use another folder, set `ApplicationOptions.LogDirectory`. To have no log file, set `IsEnabledLogFile` to `false`. A game that a [test](testing-games.md) runs has none, unless it sets `IsEnabledLogFile` to `true`.
 
-### When an exception ends the game
+### When the game crashes
 
-A dialog tells the player that the game has to close, with the error, and a **Show log file** button that opens the log file's folder, so that a play tester can send the file:
+A game that runs starts a copy of itself that watches it, the **crash watcher**, so that the log file says how the game ended, also when it crashed in native code. The watcher waits without using the processor. When the game exits, it tells the watcher, and both end. When the game crashes, the watcher finds out what it can about how, writes it in the log file, and shows the player a dialog. Its **Show log file** button opens the log file's folder, so that a play tester can send the file:
 
 ```text
-MyGame has to close because of an error.
+MyGame closed because of an error.
 
-NotSupportedException: This level has no exit.
+Segmentation fault: 11 (EXC_BAD_ACCESS, SIGSEGV).
 
 Its log file has what happened:
 /Users/player/Library/Application Support/MyGame/Logs/MyGame_2026-12-07_22-35-11Z_79570.log
 ```
 
-After the player closes it, the game ends with exit code 70 instead of crashing, so that the operating system doesn't also say that it crashed. Handlers of `AppDomain.UnhandledException` that the game adds after it creates its `Application` don't run then: add them before.
+| How the game ended | The log file | The dialog |
+| --- | --- | --- |
+| It exited, also with `Environment.Exit` | `The application exited.` | No |
+| An exception, on any thread | The exception, with its stack trace. The game ends with exit code 70, so that the operating system doesn't also say that it crashed | Yes |
+| A crash in native code, a stack overflow, or `Environment.FailFast` | `The application crashed.`, with what the operating system or .NET said about it | Yes, when the watcher could find out how |
+| It was stopped, such as with Force Quit or the Task Manager | `The application ended without saying how.` | No |
 
-- **Only for an exception on the game's own thread,** the one that runs it. One on another thread ends the game without the dialog: on macOS, the dialog has to be on the game's thread, which could be waiting for the other one. The log file still has the exception.
-- **Not for a crash in native code,** such as in a GPU driver, which ends the game at once. The log file then ends without saying how.
-- **Never while the game is hidden,** as when a test runs it, or with SDL's dummy video driver.
+How the watcher finds out how the game crashed:
 
-To have no dialog, set `ApplicationOptions.IsEnabledCrashDialog` to `false`.
+- **On Windows,** from the game's exit code, such as `An access violation (0xC0000005).`
+- **On macOS,** from the crash report that macOS writes, such as `Segmentation fault: 11 (EXC_BAD_ACCESS, SIGSEGV).` It's usually there after a few seconds, but the watcher waits for it for up to a minute, as it takes longer on a busy computer. It copies it next to the log file, with the same name and `.ips`. For a game in a `.app`, macOS can also show its own dialog that the game quit unexpectedly.
+- **On Linux,** only from what .NET wrote to stderr before the game ended: that's `Environment.FailFast`, and a stack overflow in a game that runs with JIT, not in a published one, which NativeAOT compiled. For a crash in native code, the log file says that the game ended without saying how, and there's no dialog.
+
+On macOS and Linux, what the game writes to stderr goes through the watcher, which passes it on. The log file of a crash also has its last 20 lines.
+
+- **The watcher is the game's own executable,** started with the environment variable `BOTTLENOSELABS_DNAENGINE_CRASH_WATCHER`. The `Application` constructor sees it and watches the game instead of running it, so the game's code before that, such as in `Program.cs`, runs in both. It uses about 12 MB of memory, and adds 81 KB to a game that NativeAOT compiled.
+- **It doesn't start when a test runs the game,** when a debugger is attached, when the game has neither a log file nor the dialog, or when the game's `Application` class isn't in its executable's assembly, such as in a unit test that creates one.
+- **Without the watcher,** an exception still ends the game with the dialog, but only on the game's own thread: on macOS, the dialog has to be on that thread, which could be waiting for the other one. A crash in native code ends the game at once, and its log file then ends without saying how.
+- **Handlers of `AppDomain.UnhandledException`** that the game adds after it creates its `Application` don't run when an exception ends the game: add them before.
+- **There's never a dialog while the game is hidden,** as when a test runs it, or with SDL's dummy video driver.
+
+To have no watcher, set `ApplicationOptions.IsEnabledCrashWatcher` to `false`. To have no dialog, set `IsEnabledCrashDialog` to `false`.
 
 ## Recording what the player does
 

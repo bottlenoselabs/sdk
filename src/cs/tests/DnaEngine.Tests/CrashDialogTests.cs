@@ -8,7 +8,7 @@ public sealed class CrashDialogTests
     [Fact]
     public void ItSaysWhatHappenedAndWhereTheLogFileIs()
     {
-        var message = Application.GetCrashMessage("My Game", new InvalidOperationException("The level has no exit."), "/logs/My Game_1.log");
+        var message = CrashDialog.GetMessage("My Game", CrashDialog.GetError(new InvalidOperationException("The level has no exit.")), "/logs/My Game_1.log");
 
         Assert.Equal(
             "My Game has to close because of an error.\n\nInvalidOperationException: The level has no exit.\n\nIts log file has what happened:\n/logs/My Game_1.log",
@@ -16,9 +16,17 @@ public sealed class CrashDialogTests
     }
 
     [Fact]
+    public void WhenTheGameHasClosedItSaysSo()
+    {
+        var message = CrashDialog.GetMessage("My Game", "Segmentation fault: 11 (EXC_BAD_ACCESS, SIGSEGV).", "/logs/My Game_1.log", isClosed: true);
+
+        Assert.StartsWith("My Game closed because of an error.\n\nSegmentation fault: 11 (EXC_BAD_ACCESS, SIGSEGV).\n\n", message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void WithoutALogFileItOnlySaysWhatHappened()
     {
-        var message = Application.GetCrashMessage("My Game", new InvalidOperationException("The level has no exit."), logFilePath: null);
+        var message = CrashDialog.GetMessage("My Game", CrashDialog.GetError(new InvalidOperationException("The level has no exit.")), logFilePath: null);
 
         Assert.Equal("My Game has to close because of an error.\n\nInvalidOperationException: The level has no exit.", message);
     }
@@ -26,7 +34,7 @@ public sealed class CrashDialogTests
     [Fact]
     public void ALongErrorIsCut()
     {
-        var message = Application.GetCrashMessage("My Game", new InvalidOperationException(new string('a', 1000)), "/logs/My Game_1.log");
+        var message = CrashDialog.GetMessage("My Game", CrashDialog.GetError(new InvalidOperationException(new string('a', 1000))), "/logs/My Game_1.log");
 
         Assert.Contains($"InvalidOperationException: {new string('a', 400 - 27)}…\n\n", message, StringComparison.Ordinal);
         Assert.DoesNotContain(new string('a', 400), message, StringComparison.Ordinal);
