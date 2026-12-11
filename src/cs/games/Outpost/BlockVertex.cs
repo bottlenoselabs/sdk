@@ -8,16 +8,14 @@ using bottlenoselabs.DnaEngine;
 namespace Outpost;
 
 [StructLayout(LayoutKind.Sequential)]
-internal readonly record struct SceneVertex(
+internal readonly record struct BlockVertex(
     Vector3 Position,
-    Vector3 Normal,
-    Vector4 Color) : IGpuVertex
+    Vector3 Normal) : IGpuVertex
 {
     private static readonly GpuVertexElement[] Elements =
     [
         new(0, GpuVertexElementFormat.Float3, 0),
-        new(1, GpuVertexElementFormat.Float3, 12),
-        new(2, GpuVertexElementFormat.Float4, 24)
+        new(1, GpuVertexElementFormat.Float3, 12)
     ];
 
     public static ReadOnlySpan<GpuVertexElement> VertexElements => Elements;

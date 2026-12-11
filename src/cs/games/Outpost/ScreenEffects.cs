@@ -7,27 +7,35 @@ using bottlenoselabs.DnaEngine.UI;
 
 namespace Outpost;
 
-internal static class ScreenEffects
+internal sealed class ScreenEffects
 {
     public const int Panel = 5;
 
     private static readonly TimeSpan FlashTime = TimeSpan.FromSeconds(0.6);
     private static readonly Rgba32F Hurt = new(0.75f, 0, 0, 0.9f);
 
-    public static void Describe(
+    private TimeSpan _time;
+    private int? _health;
+    private TimeSpan _sinceHurt = FlashTime;
+
+    public void Describe(
         GameUI ui,
-        Station station,
+        in Health health,
         Settings settings,
-        Vector2 screenSize)
+        Vector2 screenSize,
+        TimeSpan deltaTime)
     {
+        _time += deltaTime;
+        _sinceHurt = health.Value < _health ? TimeSpan.Zero : _sinceHurt + deltaTime;
+        _health = health.Value;
         if (!settings.AreScreenEffectsOn)
         {
             return;
         }
 
-        var flash = 1 - Math.Clamp((float)(station.SinceHurt / FlashTime), 0, 1);
-        var pulse = 0.5f + (0.5f * MathF.Sin((float)station.Time.TotalSeconds * 6));
-        var lowHealth = station.IsHealthLow ? 0.55f + (0.25f * pulse) : 0;
+        var flash = 1 - Math.Clamp((float)(_sinceHurt / FlashTime), 0, 1);
+        var pulse = 0.5f + (0.5f * MathF.Sin((float)_time.TotalSeconds * 6));
+        var lowHealth = health.IsLow ? 0.55f + (0.25f * pulse) : 0;
         var strength = Math.Max(flash, lowHealth);
         if (strength <= 0)
         {

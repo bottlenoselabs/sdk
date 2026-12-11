@@ -356,6 +356,19 @@ public sealed class OutpostTests
     }
 
     [Fact]
+    public void TheReactorsRadiationHurtsThePlayerOnceItsHot()
+    {
+        using var game = Start();
+
+        game.Step(TimeSpan.FromSeconds(14));
+        var health = game.SendCommand("health");
+        game.Step(TimeSpan.FromSeconds(4));
+
+        Assert.Equal("64", health);
+        Assert.Equal("58", game.SendCommand("health"));
+    }
+
+    [Fact]
     public void FramesMakeNoGarbage()
     {
         using var game = Start();

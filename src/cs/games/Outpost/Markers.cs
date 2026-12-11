@@ -21,20 +21,25 @@ internal static class Markers
 
     public static void Describe(
         GameUI ui,
-        Vector3 cameraPosition,
+        Vector3 cratePosition,
+        Vector3 reactorPosition,
+        Vector3 eyePosition,
         Matrix4x4 view,
         Matrix4x4 viewProjection,
         Vector2 screenSize)
     {
         ui.Style = Styles.Marker;
-        DescribeRing(ui, viewProjection);
-        DescribeLabel(ui, view, viewProjection);
-        DescribeWaypoint(ui, cameraPosition, viewProjection, screenSize);
+        DescribeRing(ui, reactorPosition, viewProjection);
+        DescribeLabel(ui, cratePosition, view, viewProjection);
+        DescribeWaypoint(ui, reactorPosition, eyePosition, viewProjection, screenSize);
     }
 
-    private static void DescribeRing(GameUI ui, Matrix4x4 viewProjection)
+    private static void DescribeRing(
+        GameUI ui,
+        Vector3 reactorPosition,
+        Matrix4x4 viewProjection)
     {
-        var center = new Vector3(Scene.ReactorDoorPosition.X, 0.01f, Scene.ReactorDoorPosition.Z + 1.2f);
+        var center = new Vector3(reactorPosition.X, 0.01f, reactorPosition.Z + 1.2f);
         var facingUp = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2);
         ui.BeginPanel(RingPanel, UIPlacement.InWorld(center, facingUp, 250, RingSize, viewProjection) with { IsMouseTransparent = true }, RingSize);
         ui.PlaceNextAt(new Vector2(30));
@@ -46,10 +51,11 @@ internal static class Markers
 
     private static void DescribeLabel(
         GameUI ui,
+        Vector3 cratePosition,
         Matrix4x4 view,
         Matrix4x4 viewProjection)
     {
-        var center = Scene.CratePosition + new Vector3(0, 1.5f, 0);
+        var center = cratePosition + new Vector3(0, 1.5f, 0);
         ui.BeginPanel(LabelPanel, UIPlacement.FacingCamera(center, view, 400, LabelSize, viewProjection) with { IsMouseTransparent = true }, LabelSize);
         ui.BeginBox(LabelSize, Styles.Label);
         ui.Text("SUPPLY CRATE", 24);
@@ -60,11 +66,12 @@ internal static class Markers
 
     private static void DescribeWaypoint(
         GameUI ui,
-        Vector3 cameraPosition,
+        Vector3 reactorPosition,
+        Vector3 eyePosition,
         Matrix4x4 viewProjection,
         Vector2 screenSize)
     {
-        var place = Scene.ReactorDoorPosition + new Vector3(0, 1.9f, 0);
+        var place = reactorPosition + new Vector3(0, 1.9f, 0);
         var scale = screenSize.Y / Hud.DesignHeight;
         var diamondMiddle = new Vector2(0.5f, 16 / WaypointSize.Y);
         if (!UIPlacement.TryOverWorldPosition(place, viewProjection, screenSize, WaypointSize, diamondMiddle, out var placement, scale))
@@ -72,7 +79,7 @@ internal static class Markers
             return;
         }
 
-        var distance = Vector3.Distance(cameraPosition, place);
+        var distance = Vector3.Distance(eyePosition, place);
         var opacity = Math.Clamp((distance - FadedDistance) / FadeDistance, 0, 1);
         if (opacity <= 0)
         {

@@ -3,22 +3,22 @@
 
 #:project ../../../../../production/Assetyard/Assetyard.Shaders/Assetyard.Shaders.csproj
 #:property OutputType=Library
-#:include ../../../SceneUniforms.cs
+#:include ../../../BlockUniforms.cs
 
 using System.Numerics;
 using bottlenoselabs.Assetyard.Shaders;
 using Outpost;
 
-internal sealed class SceneShader([VertexUniforms] SceneUniforms uniforms) : Shader
+internal sealed class BlockShader([VertexUniforms] BlockUniforms block) : Shader
 {
     private const float AmbientLight = 0.35f;
 
     public Varyings VertexMain(Vertex vertex)
     {
         Varyings output;
-        output.Normal = vertex.Normal;
-        output.Color = vertex.Color;
-        output.Position = Vector4.Transform(new Vector4(vertex.Position, 1), uniforms.ViewProjection);
+        output.Normal = Vector3.TransformNormal(vertex.Normal, block.World);
+        output.Color = block.Color;
+        output.Position = Vector4.Transform(vertex.Position, block.WorldViewProjection);
         return output;
     }
 
@@ -32,8 +32,7 @@ internal sealed class SceneShader([VertexUniforms] SceneUniforms uniforms) : Sha
 
     internal record struct Vertex(
         Vector3 Position,
-        Vector3 Normal,
-        Vector4 Color);
+        Vector3 Normal);
 
     internal struct Varyings
     {

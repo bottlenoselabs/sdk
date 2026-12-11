@@ -18,21 +18,21 @@ internal static class Terminal
 
     public static void Describe(
         GameUI ui,
-        Station station,
-        Vector3 cameraPosition,
+        ref Reactor reactor,
+        Matrix4x4 screenTransform,
+        Vector3 eyePosition,
         Matrix4x4 viewProjection,
         ref string? focused)
     {
-        var placement = UIPlacement.OnObject(Scene.CreateTerminalScreenTransform(), Vector3.Zero, Quaternion.Identity, UnitsPerMeter, Size, viewProjection);
+        var placement = UIPlacement.OnObject(screenTransform, Vector3.Zero, Quaternion.Identity, UnitsPerMeter, Size, viewProjection);
         ui.Style = Styles.Terminal;
         ui.BeginPanel(Panel, placement, Size);
         ui.Text("REACTOR CONTROL", 32);
-        ui.Text($"CORE {station.Temperature:0} K");
-        ui.ProgressBar(station.Temperature / Station.MaximumTemperature, new Vector2(444, 20));
-        var isOverheating = station.Temperature > 1000;
-        ui.Text(isOverheating ? "WARNING: OVERHEATING" : "STATUS: STABLE", 20, isOverheating ? Colors.Red : Colors.Green);
+        ui.Text($"CORE {reactor.Temperature:0} K");
+        ui.ProgressBar(reactor.Temperature / Reactor.MaximumTemperature, new Vector2(444, 20));
+        ui.Text(reactor.IsOverheating ? "WARNING: OVERHEATING" : "STATUS: STABLE", 20, reactor.IsOverheating ? Colors.Red : Colors.Green);
         ui.Space(new Vector2(0, 6));
-        var toScreen = Scene.TerminalScreenCenter - cameraPosition;
+        var toScreen = screenTransform.Translation - eyePosition;
         var isInReach = new Vector2(toScreen.X, toScreen.Z).Length() <= Reach;
         var buttonSize = new Vector2(444, 64);
         if (isInReach)
@@ -41,7 +41,7 @@ internal static class Terminal
             ui.Text(VentLabel);
             if (ui.EndButton(out var isFocused))
             {
-                station.Vent();
+                reactor.Vent();
             }
 
             focused = isFocused ? VentLabel : focused;
