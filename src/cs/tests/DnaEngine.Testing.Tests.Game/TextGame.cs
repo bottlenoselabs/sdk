@@ -87,6 +87,12 @@ internal sealed partial class TextGame(ApplicationOptions options) : Application
         _window.Dispose();
     }
 
+    [DeveloperCommand("Whether the font can draw each character of the text", Name = "can-draw")]
+    private bool CanDraw(string text)
+    {
+        return _font!.CanDraw(text);
+    }
+
     [DeveloperCommand("How much memory the process has allocated, in bytes")]
     private static long Allocated()
     {

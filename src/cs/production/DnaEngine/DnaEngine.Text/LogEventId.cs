@@ -9,4 +9,5 @@ internal static class LogEventId
     public const int FontReloaded = 3001;
     public const int FontReloadFailed = 3002;
     public const int GlyphNotCooked = 3003;
+    public const int StandInGlyphNotCooked = 3004;
 }

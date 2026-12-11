@@ -129,7 +129,7 @@ To load a cooked model in a game, use [`DnaEngine.Models3D.Gltf`](https://github
 
 ## Fonts
 
-Put `.ttf` and `.otf` fonts in `Assets/Raw`, so `Fonts/Title.ttf` becomes `Fonts/Title.font`. A cooked font has the font itself, and its glyphs as multi-channel signed distance fields ([MSDF](https://github.com/Chlumsky/msdfgen)): images that stay sharp at any size, also on surfaces in 3D. Games draw them with [`DnaEngine.Text`](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/DnaEngine/DnaEngine.Text/README.md): use Assetyard and it in the same version.
+Put `.ttf` and `.otf` fonts in `Assets/Raw`, so `Fonts/Title.ttf` becomes `Fonts/Title.font`. A cooked font has the font itself, its glyphs as multi-channel signed distance fields ([MSDF](https://github.com/Chlumsky/msdfgen)): images that stay sharp at any size, also on surfaces in 3D, and which characters those glyphs are for, so a game can ask whether it can draw one. Games draw them with [`DnaEngine.Text`](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/DnaEngine/DnaEngine.Text/README.md): use Assetyard and it in the same version.
 
 It has the glyphs of English and most languages of Western Europe: Unicode's Basic Latin and Latin-1 Supplement, those that the font has. To add more, put them in a file named after the font with `.json` added, here `Fonts/Title.ttf.json`:
 
