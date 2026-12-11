@@ -4,7 +4,6 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Numerics;
-using System.Reflection;
 using System.Text;
 using System.Text.Unicode;
 using bottlenoselabs.Bindings.Runtime;
@@ -118,7 +117,6 @@ internal sealed partial class Game(
         var editorOptions = new GameEditorOptions
         {
             SettingsPath = GetEditorSettingsPath(),
-            AssetyardCommand = GetAssetyardCommand(),
             IsModelViewerCollapsed = true,
             IsEntitiesCollapsed = true
         };
@@ -453,13 +451,6 @@ internal sealed partial class Game(
         return settingsPath != null || screenshotPath != null || IsTesting
             ? settingsPath
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Diorama", "Tools.ini");
-    }
-
-    private static string[]? GetAssetyardCommand()
-    {
-        var path = typeof(Game).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-            .FirstOrDefault(attribute => attribute.Key == "Diorama.Assetyard")?.Value;
-        return path == null ? null : ["dotnet", path];
     }
 
     private void ShowTools(TimeSpan deltaTime)

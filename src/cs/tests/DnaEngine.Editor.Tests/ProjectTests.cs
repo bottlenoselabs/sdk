@@ -41,6 +41,19 @@ public sealed class ProjectTests : IDisposable
     }
 
     [Fact]
+    public void AnAssetyardThatTheBuildSetsComesFirst()
+    {
+        var project = Path.Combine(_folder, "src", "Game");
+        Directory.CreateDirectory(project);
+        Directory.CreateDirectory(Path.Combine(_folder, ".config"));
+        File.WriteAllText(Path.Combine(_folder, ".config", "dotnet-tools.json"), "{\"tools\": {\"bottlenoselabs.assetyard\": {}}}");
+        var assetyardPath = Path.Combine(_folder, "Assetyard.dll");
+
+        Assert.Equal(["dotnet", assetyardPath], AssetyardCommand.Find(project, assetyardPath));
+        Assert.Equal(["dotnet", "assetyard"], AssetyardCommand.Find(project, null));
+    }
+
+    [Fact]
     public void ModelsAreFoundByThePathTheyAreLoadedWith()
     {
         Directory.CreateDirectory(Path.Combine(_folder, "Models", "Props"));

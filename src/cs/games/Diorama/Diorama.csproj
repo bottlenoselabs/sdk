@@ -11,16 +11,6 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="11.0.0" />
   </ItemGroup>
 
-  <ItemGroup Condition=" '$(Configuration)' == 'Debug' ">
-    <ProjectReference Include="../../production/Assetyard/Assetyard.Tool/Assetyard.Tool.csproj" ReferenceOutputAssembly="false" OutputItemType="_AssetyardAssembly" />
-  </ItemGroup>
-
-  <Target Name="_AddAssetyardPath" AfterTargets="ResolveProjectReferences" BeforeTargets="GetAssemblyAttributes" Condition=" '@(_AssetyardAssembly)' != '' ">
-    <ItemGroup>
-      <AssemblyMetadata Include="Diorama.Assetyard" Value="@(_AssetyardAssembly->'%(FullPath)')" />
-    </ItemGroup>
-  </Target>
-
   <Import Project="../../production/Sdks/Sdk.GameApp/Sdk/Sdk.targets" />
 
 </Project>

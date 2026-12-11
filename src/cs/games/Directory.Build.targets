@@ -17,6 +17,16 @@
     <ProjectReference Include="$(MSBuildThisFileDirectory)../production/DnaEngine/DnaEngine.SourceGenerators/DnaEngine.SourceGenerators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
+  <ItemGroup Condition=" '$(FileBasedProgram)' != 'true' AND '$(Configuration)' == 'Debug' AND Exists('$(MSBuildProjectDirectory)/Assets/Raw') ">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../production/Assetyard/Assetyard.Tool/Assetyard.Tool.csproj" ReferenceOutputAssembly="false" OutputItemType="_AssetyardAssembly" />
+  </ItemGroup>
+
+  <Target Name="_AddAssetyardPath" AfterTargets="ResolveProjectReferences" BeforeTargets="GenerateBuildRuntimeConfigurationFiles" Condition=" '@(_AssetyardAssembly)' != '' ">
+    <ItemGroup>
+      <RuntimeHostConfigurationOption Include="bottlenoselabs.DnaEngine.Editor.AssetyardPath" Value="@(_AssetyardAssembly->'%(FullPath)')" />
+    </ItemGroup>
+  </Target>
+
   <PropertyGroup>
     <_SdlNativeLibraryDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../lib'))</_SdlNativeLibraryDirectory>
   </PropertyGroup>
