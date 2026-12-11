@@ -51,6 +51,7 @@ ui.Draw(renderPass);
 ```
 
 - Sizes are in a panel's units. On the screen they're pixels, times the `scale` given to `OnScreen`; in the world, `unitsPerMeter` says how many make a meter. y goes down from the panel's top left corner.
+- A panel on an [entity](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#entities), such as a terminal's screen, is placed with `OnObject` and the matrix of the entity's `WorldTransform3D`, so it goes where the entity goes.
 - Panels that are depth tested are drawn first, hidden behind what's closer in the world, and then the others in the order they were begun. Panels in the world are depth tested unless their placement says otherwise, such as a waypoint seen through walls.
 - A panel's `opacity`, from 0 to 1, fades it and all that's in it, such as a HUD that hides when nothing changes.
 - A placement that `IsMouseTransparent` lets the mouse through to the panels behind it, such as a marker in front of a terminal, or a screen effect over everything.
@@ -103,4 +104,4 @@ var hologram = new UIStyle
 
 ## Example
 
-[Outpost](https://github.com/bottlenoselabs/sdk/tree/main/src/cs/games/Outpost) is a room with each type: a terminal's screen and an inventory as a hologram, a HUD that hides when nothing changes and a pause menu, markers, and red at the screen's edges when the player is hurt. Its pause menu turns the screen effects off, or the HUD to a classic one, and the key under Escape opens its developer menu.
+[Outpost](https://github.com/bottlenoselabs/sdk/tree/main/src/cs/games/Outpost) is a room with each type: a terminal's screen and an inventory as a hologram, a HUD that hides when nothing changes and a pause menu, markers, and red at the screen's edges when the player is hurt. Its pause menu turns the screen effects off, or the HUD to a classic one, and the key under Escape opens its developer menu. The room, the player and the reactor are entities, and the user interface is placed from where they are.

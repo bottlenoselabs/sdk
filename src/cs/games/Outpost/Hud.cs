@@ -22,6 +22,8 @@ internal sealed class Hud
 
     private string? _objective;
     private TimeSpan _sinceObjectiveChanged;
+    private int? _health;
+    private TimeSpan _sinceHealthChanged;
 
     public static UIPlacement Place(
         Vector2 position,
@@ -33,7 +35,9 @@ internal sealed class Hud
 
     public void Describe(
         GameUI ui,
-        Station station,
+        in Health health,
+        in Ammo ammo,
+        in Reactor reactor,
         Settings settings,
         Icons icons,
         Vector2 screenSize,
@@ -43,12 +47,14 @@ internal sealed class Hud
         var width = screenSize.X / scale;
         ui.Style = Styles.Hud;
 
-        var objective = station.Objective;
+        var objective = reactor.IsOverheating ? "VENT THE REACTOR AT THE TERMINAL" : "OPEN THE REACTOR'S DOOR";
         _sinceObjectiveChanged = ReferenceEquals(objective, _objective) ? _sinceObjectiveChanged + deltaTime : TimeSpan.Zero;
         _objective = objective;
+        _sinceHealthChanged = health.Value == _health ? _sinceHealthChanged + deltaTime : TimeSpan.Zero;
+        _health = health.Value;
 
-        var isHealthShown = settings.IsClassicHud || station.IsHealthLow;
-        var healthOpacity = isHealthShown ? 1 : FadeOut(station.SinceHealthChanged);
+        var isHealthShown = settings.IsClassicHud || health.IsLow;
+        var healthOpacity = isHealthShown ? 1 : FadeOut(_sinceHealthChanged);
         if (healthOpacity > 0)
         {
             var healthSize = new Vector2(340, 72);
@@ -58,9 +64,9 @@ internal sealed class Hud
             ui.Image(icons[Icon.Heart], new Vector2(40), Colors.Red);
             ui.BeginColumn(6);
             ui.Text("HEALTH", 16, Colors.WithAlpha(Rgba32F.White, 0.7f));
-            ui.ProgressBar(station.Health / (float)Station.MaximumHealth, new Vector2(180, 14));
+            ui.ProgressBar(health.Value / (float)Health.Maximum, new Vector2(180, 14));
             ui.EndColumn();
-            ui.Text($"{station.Health}", 30);
+            ui.Text($"{health.Value}", 30);
             ui.EndRow();
             ui.EndPanel();
         }
@@ -71,8 +77,8 @@ internal sealed class Hud
             ui.BeginPanel(AmmoPanel, Place(new Vector2(width - Margin - ammoSize.X, DesignHeight - Margin - ammoSize.Y), screenSize, scale), ammoSize);
             ui.BeginRow(12, UIAlignment.End);
             ui.Image(icons[Icon.Bullet], new Vector2(40), Colors.Amber);
-            ui.Text($"{station.Ammo}", 34);
-            ui.Text($"/ {station.ReserveAmmo}", 20, Colors.WithAlpha(Rgba32F.White, 0.7f));
+            ui.Text($"{ammo.Loaded}", 34);
+            ui.Text($"/ {ammo.Reserve}", 20, Colors.WithAlpha(Rgba32F.White, 0.7f));
             ui.EndRow();
             ui.EndPanel();
         }

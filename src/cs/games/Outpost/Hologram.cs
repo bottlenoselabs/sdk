@@ -71,9 +71,11 @@ internal sealed class Hologram
 
     public void Describe(
         GameUI ui,
-        Station station,
+        Character character,
+        ref Health health,
         Icons icons,
-        Camera camera,
+        Vector3 eyePosition,
+        float yaw,
         Matrix4x4 viewProjection,
         bool isMouseLooking,
         TimeSpan deltaTime,
@@ -84,9 +86,9 @@ internal sealed class Hologram
             return;
         }
 
-        Follow(camera, deltaTime);
+        Follow(yaw, deltaTime);
         var direction = new Vector3(MathF.Sin(Yaw), 0, -MathF.Cos(Yaw));
-        var center = camera.Position + (direction * Distance) - new Vector3(0, 0.12f, 0);
+        var center = eyePosition + (direction * Distance) - new Vector3(0, 0.12f, 0);
         var facingPlayer = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -Yaw);
 
         var placement = UIPlacement.InWorld(center, facingPlayer, UnitsPerMeter, Size, viewProjection, isDepthTested: false) with
@@ -95,15 +97,15 @@ internal sealed class Hologram
         };
         ui.Style = Styles.Hologram;
         ui.BeginPanel(Panel, placement, Size);
-        DescribeTabs(ui, station, ref focused);
+        DescribeTabs(ui, character, ref focused);
         ui.Box(new Vector2(Size.X - 48, 2), Styles.Separator);
         if (_isShowingSkills)
         {
-            DescribeSkills(ui, station, icons, ref focused);
+            DescribeSkills(ui, character, icons, ref focused);
         }
         else
         {
-            DescribeItems(ui, station, icons, ref focused);
+            DescribeItems(ui, character, ref health, icons, ref focused);
         }
 
         ui.Text("Q E  TABS     ARROWS  SELECT     ENTER  USE     ALT  POINTER", 15, Colors.Dim);
@@ -115,16 +117,16 @@ internal sealed class Hologram
         ui.Focus(Panel, _isShowingSkills ? FirstSkill : FirstSlot);
     }
 
-    private void Follow(Camera camera, TimeSpan deltaTime)
+    private void Follow(float yaw, TimeSpan deltaTime)
     {
         if (!_isPlaced)
         {
-            Yaw = camera.Yaw;
+            Yaw = yaw;
             _isPlaced = true;
             _isFollowing = false;
         }
 
-        var turned = MathF.IEEERemainder(camera.Yaw - Yaw, MathF.Tau);
+        var turned = MathF.IEEERemainder(yaw - Yaw, MathF.Tau);
         _isFollowing |= MathF.Abs(turned) > FollowAngle;
         if (!_isFollowing)
         {
@@ -138,7 +140,7 @@ internal sealed class Hologram
 
     private void DescribeTabs(
         GameUI ui,
-        Station station,
+        Character character,
         ref string? focused)
     {
         ui.BeginRow(12, UIAlignment.Center);
@@ -160,21 +162,22 @@ internal sealed class Hologram
         focused = isFocused ? "SKILLS" : focused;
         ui.Space(new Vector2(250, 0));
         ui.Text("SKILL POINTS", 18, Colors.Dim);
-        ui.Text($"{station.SkillPoints}", 34);
+        ui.Text($"{character.SkillPoints}", 34);
         ui.EndRow();
     }
 
     private void DescribeItems(
         GameUI ui,
-        Station station,
+        Character character,
+        ref Health health,
         Icons icons,
         ref string? focused)
     {
         ui.BeginRow(30);
         ui.BeginGrid(4, new Vector2(SlotSize), 12);
-        for (var i = 0; i < station.Items.Length; i++)
+        for (var i = 0; i < character.Items.Length; i++)
         {
-            var item = station.Items[i];
+            var item = character.Items[i];
             ui.BeginButton(FirstSlot + i, new Vector2(SlotSize), i == _selectedItem);
             if (item != null)
             {
@@ -184,7 +187,7 @@ internal sealed class Hologram
 
             if (ui.EndButton(out var isFocused))
             {
-                station.Use(i);
+                character.Use(i, ref health);
             }
 
             if (isFocused)
@@ -197,7 +200,7 @@ internal sealed class Hologram
         ui.EndGrid();
 
         ui.BeginBox(new Vector2(400, 420), padding: 28, alignment: UIAlignment.Start);
-        var selected = station.Items[_selectedItem];
+        var selected = character.Items[_selectedItem];
         if (selected == null)
         {
             ui.Text("EMPTY SLOT", 28, Colors.Dim);
@@ -217,7 +220,7 @@ internal sealed class Hologram
             ui.Text("USE");
             if (ui.EndButton(out var isFocused))
             {
-                station.Use(_selectedItem);
+                character.Use(_selectedItem, ref health);
             }
 
             focused = isFocused ? "USE" : focused;
@@ -229,7 +232,7 @@ internal sealed class Hologram
 
     private void DescribeSkills(
         GameUI ui,
-        Station station,
+        Character character,
         Icons icons,
         ref string? focused)
     {
@@ -238,9 +241,9 @@ internal sealed class Hologram
         ui.Style = Styles.SkillTree;
         ui.BeginBox(new Vector2(460, 420), padding: 0, alignment: UIAlignment.Start);
         var halfSkill = new Vector2(SkillSize / 2);
-        for (var i = 0; i < station.Skills.Length; i++)
+        for (var i = 0; i < character.Skills.Length; i++)
         {
-            var skill = station.Skills[i];
+            var skill = character.Skills[i];
             if (skill.Requires >= 0)
             {
                 var isLearned = skill.Level > 0;
@@ -249,16 +252,16 @@ internal sealed class Hologram
             }
         }
 
-        for (var i = 0; i < station.Skills.Length; i++)
+        for (var i = 0; i < character.Skills.Length; i++)
         {
-            var skill = station.Skills[i];
-            var isLocked = skill.Requires >= 0 && station.Skills[skill.Requires].Level == 0;
+            var skill = character.Skills[i];
+            var isLocked = skill.Requires >= 0 && character.Skills[skill.Requires].Level == 0;
             ui.PlaceNextAt(SkillPositions[i]);
             ui.BeginButton(FirstSkill + i, new Vector2(SkillSize), i == _selectedSkill);
             ui.Image(icons[isLocked ? Icon.Lock : skill.Icon], new Vector2(38), skill.Level > 0 ? Colors.Cyan : Colors.Dim);
             if (ui.EndButton(out var isFocused))
             {
-                station.Learn(i);
+                character.Learn(i);
             }
 
             if (isFocused)
@@ -271,7 +274,7 @@ internal sealed class Hologram
         ui.EndBox();
         ui.Style = Styles.Hologram;
 
-        var selected = station.Skills[_selectedSkill];
+        var selected = character.Skills[_selectedSkill];
         ui.BeginBox(new Vector2(400, 420), padding: 28, alignment: UIAlignment.Start);
         ui.Text(selected.Name, 30);
         ui.Text("PASSIVE SKILL", 16, Colors.Dim);
@@ -282,13 +285,13 @@ internal sealed class Hologram
         ui.Text(selected.FirstLine, 18);
         ui.Text(selected.SecondLine, 18);
         ui.Space(new Vector2(0, 10));
-        if (station.CanLearn(_selectedSkill))
+        if (character.CanLearn(_selectedSkill))
         {
             ui.BeginButton(LearnButton, new Vector2(240, 52));
             ui.Text("SPEND POINT");
             if (ui.EndButton(out var isFocused))
             {
-                station.Learn(_selectedSkill);
+                character.Learn(_selectedSkill);
             }
 
             focused = isFocused ? "SPEND POINT" : focused;

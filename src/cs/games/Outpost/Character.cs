@@ -3,43 +3,9 @@
 
 namespace Outpost;
 
-internal sealed class Station
+internal sealed class Character
 {
-    public const float MaximumTemperature = 1200;
-    public const int MaximumHealth = 100;
-
-    public const float RadiationTemperature = 1100;
-    public const int LowHealth = 40;
-    private const int RadiationDamage = 6;
-    private const int LeastHealth = 10;
-    private static readonly TimeSpan RadiationInterval = TimeSpan.FromSeconds(2);
-
-    private const float Heating = 4;
-    private const float VentCooling = 180;
-    private const float LowestTemperature = 420;
     private const int MedkitHealing = 25;
-
-    private TimeSpan _radiationCountdown = RadiationInterval;
-
-    public int Health { get; private set; } = 64;
-
-    public int Ammo { get; } = 30;
-
-    public int ReserveAmmo { get; } = 120;
-
-    public float Temperature { get; private set; } = 1040;
-
-    public int VentCount { get; private set; }
-
-    public TimeSpan Time { get; private set; }
-
-    public TimeSpan SinceHealthChanged { get; private set; }
-
-    public TimeSpan SinceHurt { get; private set; } = TimeSpan.FromHours(1);
-
-    public bool IsHealthLow => Health < LowHealth;
-
-    public string Objective => Temperature > 1000 ? "VENT THE REACTOR AT THE TERMINAL" : "OPEN THE REACTOR'S DOOR";
 
     public int SkillPoints { get; private set; } = 2;
 
@@ -70,57 +36,15 @@ internal sealed class Station
         new("OVERCHARGE", "STASIS ALSO STUNS.", string.Empty, Icon.Bolt, 3, 0, 1)
     ];
 
-    public void Update(TimeSpan deltaTime)
-    {
-        Time += deltaTime;
-        SinceHealthChanged += deltaTime;
-        SinceHurt += deltaTime;
-        var heating = Heating * (float)deltaTime.TotalSeconds;
-        Temperature = Math.Min(Temperature + heating, MaximumTemperature);
-
-        if (Temperature < RadiationTemperature)
-        {
-            _radiationCountdown = RadiationInterval;
-            return;
-        }
-
-        _radiationCountdown -= deltaTime;
-        if (_radiationCountdown <= TimeSpan.Zero)
-        {
-            _radiationCountdown += RadiationInterval;
-            Hurt(RadiationDamage);
-        }
-    }
-
-    public void Hurt(int damage)
-    {
-        var health = Math.Max(Health - damage, LeastHealth);
-        if (health == Health)
-        {
-            return;
-        }
-
-        Health = health;
-        SinceHealthChanged = TimeSpan.Zero;
-        SinceHurt = TimeSpan.Zero;
-    }
-
-    public void Vent()
-    {
-        Temperature = Math.Max(Temperature - VentCooling, LowestTemperature);
-        VentCount++;
-    }
-
-    public void Use(int itemIndex)
+    public void Use(int itemIndex, ref Health health)
     {
         var item = Items[itemIndex];
-        if (item?.Name != "MEDKIT" || Health == MaximumHealth)
+        if (item?.Name != "MEDKIT" || health.Value == Health.Maximum)
         {
             return;
         }
 
-        Health = Math.Min(Health + MedkitHealing, MaximumHealth);
-        SinceHealthChanged = TimeSpan.Zero;
+        health.Heal(MedkitHealing);
         item.Count--;
         if (item.Count == 0)
         {

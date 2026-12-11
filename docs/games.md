@@ -299,7 +299,7 @@ A system reads other entities, such as the target that it follows, through field
 
 Frames with systems make no garbage: chunks come from blocks of memory that the world keeps, and the world reuses what it keeps the changes in. Each of those grows to the most that the game had at once. In Debug builds, the engine [checks](#checks) how the game uses the world, such as that a system's singletons are set, and that a system that `World.Run` runs makes its changes with `WorldChanges`, not with the world's own `Create`, `Destroy`, `Add` or `Remove`, which would change the tables that it goes through.
 
-`src/cs/games/Fireworks` has thousands of entities, made and destroyed by systems.
+`src/cs/games/Fireworks` has thousands of entities, made and destroyed by systems. In `src/cs/games/Outpost`, the camera is on the player's head, a child of the player, and the terminal's screen and the markers are where entities are.
 
 ## Assets
 
