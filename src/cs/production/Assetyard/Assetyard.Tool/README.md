@@ -1,6 +1,6 @@
 # bottlenoselabs.Assetyard
 
-Cooks a game's assets: from the files you edit, in `Assets/Raw`, to the files the game loads, in `Assets/Cooked`. Once, or each time you save one while the game runs. It cooks shaders, 3D models, fonts and textures; files with nothing to cook are copied as they are.
+Cooks a game's assets: from the files you edit, in `Assets/Raw`, to the files the game loads, in `Assets/Cooked`. Once, or each time you save one while the game runs. It cooks shaders, 3D models, fonts, textures and texts in each language; files with nothing to cook are copied as they are.
 
 ## Install
 
@@ -141,8 +141,21 @@ It has the glyphs of English and most languages of Western Europe: Unicode's Bas
 - It also cooks the glyphs that the font puts in place of those characters, so texts look as the font's designer meant: ligatures such as "fi", the forms of a letter that depend on the letters around it, as in Arabic, and the like. These are the OpenType features that are on unless a text turns them off, which is how SDL_ttf draws texts. Features that a text has to turn on, such as stylistic sets, aren't cooked.
 - Glyphs are drawn with sharp corners, except where a glyph's outlines overlap, as they often do in variable fonts: there, the corners would have flaws. Assetyard rounds that glyph's corners instead, and says which glyphs it did that for. A font editor can merge the outlines, such as FontForge's **Element > Overlap > Remove Overlap**.
 - Font collections (`.ttc`) aren't cooked: save each font in its own file.
+- It has the characters of the game's [texts](#texts) too, in every language. To leave a language's texts out of a font, such as a font for Latin letters in a game also in Japanese, list those it's for, `"texts": ["en", "fr"]`, or leave them all out with `"texts": false`. Assetyard says which characters of the texts a font doesn't have, and in which languages.
 
 The cooked file has the font in it, so ship the font's license with your game.
+
+## Texts
+
+Put a game's texts in `Assets/Raw/Texts/`, in a JSON file for each language, and name the first language, which the others translate, in `Texts/settings.json`. [`DnaEngine.Text`'s readme](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/DnaEngine/DnaEngine.Text/README.md#texts-in-the-players-language) says how to write them and show them in a game. Each language is cooked into one file, `Texts/fr.json` into `Texts/fr.texts`, with the plural rules of [CLDR](https://cldr.unicode.org) for that language, and `Texts/languages.texts` lists them.
+
+A game shows a text in the first language where a translation lacks it or has a mistake in it, and Assetyard says so:
+
+- A text that a translation doesn't have, or one that the first language doesn't have, which the game can't show.
+- A mistake in a text, such as a brace that isn't closed, or a value that the first language doesn't have, or has as a number where the translation has it as a text.
+- A plural case that never applies in the language, such as `few` in English, and one that the language needs but the text doesn't have, so `other` shows in its place. Cases needed only for numbers from 1,000 up, such as `many` in French for millions, don't count.
+
+Saving a texts file while `assetyard watch` runs cooks its language again, and the fonts that use its characters.
 
 ## Textures
 
@@ -168,6 +181,6 @@ Only PNG images are cooked into textures. Games load them with `GpuDevice.LoadTe
 
 Windows, macOS and Linux, x64 and Arm64. `dotnet tool install` downloads only your platform's package, which carries [SDL_shadercross](https://github.com/libsdl-org/SDL_shadercross) to compile shaders, [msdf-atlas-gen](https://github.com/Chlumsky/msdf-atlas-gen) to cook fonts, bc7enc, from [bc7enc_rdo](https://github.com/richgel999/bc7enc_rdo), to compress textures, and [meshoptimizer](https://github.com/zeux/meshoptimizer) to optimize and compress models' meshes.
 
-Licenses: Assetyard is MIT, and so is [Roslyn](https://github.com/dotnet/roslyn), which reads shaders in C#. SDL_shadercross and SDL are zlib, SPIRV-Cross is Apache 2.0, and DirectXShaderCompiler is LLVM's University of Illinois/NCSA license. msdf-atlas-gen and msdfgen are MIT, and FreeType, in it, has its own license. bc7enc_rdo and meshoptimizer are MIT, and LodePNG and miniz, in bc7enc_rdo, are zlib and Apache 2.0. Their texts are in the tool's `Licenses/`, `shadercross/licenses/`, `msdf-atlas-gen/licenses/`, `bc7enc/licenses/` and `meshoptimizer/licenses/` folders. The shaders, models, fonts and textures you cook are yours: none of these licenses apply to them.
+Licenses: Assetyard is MIT, and so is [Roslyn](https://github.com/dotnet/roslyn), which reads shaders in C#. SDL_shadercross and SDL are zlib, SPIRV-Cross is Apache 2.0, and DirectXShaderCompiler is LLVM's University of Illinois/NCSA license. msdf-atlas-gen and msdfgen are MIT, and FreeType, in it, has its own license. bc7enc_rdo and meshoptimizer are MIT, and LodePNG and miniz, in bc7enc_rdo, are zlib and Apache 2.0. CLDR's plural rules are under the Unicode License. Their texts are in the tool's `Licenses/`, `shadercross/licenses/`, `msdf-atlas-gen/licenses/`, `bc7enc/licenses/` and `meshoptimizer/licenses/` folders. The shaders, models, fonts, textures and texts you cook are yours: none of these licenses apply to them, except the Unicode License to the plural rules in cooked texts, whose text `bottlenoselabs.Sdk.GameApp` puts in the published game.
 
 Built by [bottlenoselabs/sdk](https://github.com/bottlenoselabs/sdk).

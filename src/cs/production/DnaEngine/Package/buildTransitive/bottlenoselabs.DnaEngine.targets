@@ -22,6 +22,15 @@
     <RuntimeHostConfigurationOption Include="bottlenoselabs.DnaEngine.IsEnabledComponentInspections" Value="$(IsEnabledImGui)" Trim="true" />
   </ItemGroup>
 
+  <ItemGroup Condition=" '$(GameAssetsDirectory)' != '' ">
+    <AdditionalFiles Include="$(GameAssetsDirectory)/Raw/Texts/*.json" DnaEngineTexts="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="DnaEngineTexts" />
+    <CompilerVisibleProperty Include="RootNamespace" />
+  </ItemGroup>
+
   <Target Name="_RemoveImGuiNativeLibrary" AfterTargets="ResolvePackageAssets" Condition=" '$(IsEnabledImGui)' != 'true' ">
     <ItemGroup>
       <NativeCopyLocalItems Remove="@(NativeCopyLocalItems)" Condition=" '%(NativeCopyLocalItems.NuGetPackageId)' == 'bottlenoselabs.DnaEngine' " />

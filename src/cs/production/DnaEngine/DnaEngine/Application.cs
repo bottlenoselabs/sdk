@@ -37,6 +37,8 @@ public abstract unsafe partial class Application : Disposable
 
     public Assets Assets { get; }
 
+    public Translations Translations { get; }
+
     public bool IsHidden { get; }
 
     public bool IsTesting => _testPipeName != null;
@@ -135,6 +137,7 @@ public abstract unsafe partial class Application : Disposable
         World = new World(Jobs, _loggerFactory.CreateLogger<World>());
         FileSystem = new NativeFileSystem(_loggerFactory.CreateLogger<NativeFileSystem>(), options.IsEnabledPoolLeakTracking);
         Assets = new Assets(_loggerFactory.CreateLogger<Assets>(), options);
+        Translations = new Translations(_loggerFactory.CreateLogger<Translations>(), Assets, IsTesting ? static () => [] : null);
         if (logFileError is { } logFileFailure)
         {
             LogLogFileFailed(Logger, logFileFailure.Message);
@@ -192,6 +195,8 @@ public abstract unsafe partial class Application : Disposable
         }
 
         WriteDisplaysToLogFile();
+        Translations.MainThreadId = _mainThreadId;
+        Translations.Load();
         if (_testPipeName != null)
         {
             RunTest(_testPipeName);
@@ -407,6 +412,7 @@ public abstract unsafe partial class Application : Disposable
     private bool Update(TimeSpan deltaTime, bool isDrawing)
     {
         _inputRecorder?.RecordFrame(deltaTime);
+        Translations.BeginFrame();
         BeginJobsFrame();
         World.BeginFrame(deltaTime);
         UploadToGpus();
@@ -615,6 +621,12 @@ public abstract unsafe partial class Application : Disposable
             case SDL_EventType.SDL_EVENT_PEN_AXIS:
                 {
                     HandlePenAxisEvent(e.paxis);
+                    break;
+                }
+
+            case SDL_EventType.SDL_EVENT_LOCALE_CHANGED:
+                {
+                    Translations.OnPlayersLanguagesChanged();
                     break;
                 }
         }

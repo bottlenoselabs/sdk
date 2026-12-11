@@ -32,6 +32,7 @@ ext/
   build-bc7enc.sh        Builds the bc7enc tool into lib/<runtime identifier>/bc7enc/
   meshoptimizer/         meshoptimizer's source, a Git submodule pinned to a release: Assetyard's mesh optimizer
   build-meshoptimizer.sh Builds the meshoptimizer library into lib/<runtime identifier>/meshoptimizer/
+  cldr/                  CLDR's plural rules, copied from cldr-json: Assetyard cooks them into games' texts
   native-artifacts.sh    Puts what CI built into lib/, from its artifacts
 src/bash/
   host-rid.sh            This computer's .NET runtime identifier (HOST_RID), for other scripts to source
@@ -73,7 +74,7 @@ src/cs/
       DnaEngine.ImGui/     Shows ImGui over a game, for development tools
       DnaEngine.Models3D.Gltf/  Loads 3D models from .glb files and draws them, with the engine's public API only
       DnaEngine.Testing/   Runs a game from a test or a script, with input and screenshots
-      DnaEngine.SourceGenerators/  Source generators that the package carries as analyzers: [GpuVertex], [DeveloperCommand] and [GameCommand]
+      DnaEngine.SourceGenerators/  Source generators that the package carries as analyzers: [GpuVertex], [DeveloperCommand], [GameCommand] and a game's Texts
       DnaEngine.Editor/    bottlenoselabs.DnaEngine.Editor: tools for making a game, shown over it while it runs
       Package/             bottlenoselabs.DnaEngine: the package with the assemblies of the projects above, except the editor, and ImGui's native library
     Assetyard/           Cooks a game's assets, such as shaders and models
@@ -329,6 +330,12 @@ The library loads the SDL next to it, by the name `ext/build-sdl.sh` gives it: s
 dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/production/DnaEngine/DnaEngine.Text
 ```
 
+### Texts in each language
+
+A game's texts are JSON files in `Assets/Raw/Texts/`, one for each language, in ICU's message format (see `DnaEngine.Text`'s README). Three files in `DnaEngine.SourceGenerators` are linked into Assetyard too, so both read texts the same way: `TextsJson.cs` reads a file with where each text is, for errors, `TextSyntax.cs` parses a text, and `TextsLanguages.cs` names languages and finds the first one. The source generators target .NET Standard 2.0 and run in the compiler, without packages such as System.Text.Json, so these read JSON and numbers themselves.
+
+`TextsGenerator` reads the first language's file, from the `AdditionalFiles` that the package's `buildTransitive` targets add for `$(GameAssetsDirectory)/Raw/Texts/*.json`, and writes the game's `Texts` class: a property for each text, and for a text with values, a method and a `ref struct` with `ITextValues`, so values are passed without boxing. `Translations`, in the core project's `Texts/`, loads the cooked texts of one language, picks the player's, and writes a text with values into a `char` buffer that `BeginFrame` empties. When the buffer is full, it takes a new one, twice as big, so the spans that it gave earlier in the frame stay as they were. A cooked text is a `TextMessage`, already parsed, and `PluralRules` has CLDR's rules for whole numbers only: n and i are the number, and v, w, f, t, c and e are 0. `TextsFile.cs` and `LanguagesFile.cs` have the formats of the cooked files, and Assetyard compiles the same files: change `Version` in them when a format changes. `TextsCooker` in Assetyard fills what a translation lacks, or has a mistake in, from the first language, so the game loads one file for a language. `TextsCookerTests` and `CldrPluralsTests` in `Assetyard.Tool.Tests`, and `TranslationsTests` and `TextsGeneratorTests` in `DnaEngine.Tests`, test them, and `OutpostTests` switch Outpost to French.
+
 ### Game UI
 
 `DnaEngine.UI` draws user interfaces for games with the GPU: `GameUI` lays out what a frame describes, and draws it with its own shader, in C#, and `TextRenderer`. Each box is two triangles a little bigger than it, for its glow and its smooth edge, and the shader draws its shape as a distance from its edge, in the panel's units, so it's sharp at any size and angle, as texts are. Lines are boxes turned along them. A panel's boxes are drawn in batches, one for each image in a row, with a white texture for boxes without one, then its texts over them.
@@ -575,6 +582,10 @@ ext/build-meshoptimizer.sh
 It writes `lib/<runtime identifier>/meshoptimizer/`: the library, with the C++ runtime inside it on Windows and Linux, and its license. It's built with meshoptimizer's own CMake file, as a shared library that only has the functions that meshoptimizer keeps stable (`MESHOPT_STABLE_EXPORTS`). Assetyard loads it from `meshoptimizer/` next to itself, or from the path in the `ASSETYARD_MESHOPTIMIZER` environment variable, and calls it in `MeshOptimizer.cs`. Without it, models are cooked with their meshes as Blender exported them, and Assetyard says why. In CI, `native-library.yml` builds it like bc7enc.
 
 To upgrade it, check out a newer release tag in the submodule and run `ext/build-meshoptimizer.sh`, then the tests that optimize meshes: `src/cs/tests/Assetyard.Tool.Tests`, `src/cs/tests/DnaEngine.Models3D.Gltf.Tests` and `src/cs/tests/Assetyard/test.sh`. If a function that Assetyard calls changed, change `MeshOptimizer.cs`. Keep the version of its vertex codec that Assetyard asks for one that `MeshDecoder.cs` reads.
+
+## CLDR
+
+[CLDR](https://cldr.unicode.org), Unicode's data about languages, has the rules for which plural category a number is in, for each language. Assetyard has CLDR's `plurals.json` and `ordinals.json` in it, from `ext/cldr/`, and cooks a language's rules into its texts (`CldrPlurals.cs`). Games run with `InvariantGlobalization`, which leaves out ICU and its copy of the rules. To upgrade them, copy both files from `cldr-json/cldr-core/supplemental/` in a newer release of [cldr-json](https://github.com/unicode-org/cldr-json), and its `LICENSE` to `ext/cldr/LICENSE.txt`, change the release in `ext/cldr/README.md`, and run `src/cs/tests/Assetyard.Tool.Tests`: `CldrPluralsTests` checks every sample number that CLDR gives, for each rule of each language. If a rule has an operand or a form that `CldrPlurals.ParseRule` doesn't read, it says so.
 
 ## Releasing
 

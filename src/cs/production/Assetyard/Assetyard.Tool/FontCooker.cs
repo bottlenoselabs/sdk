@@ -36,6 +36,19 @@ internal static class FontCooker
         return path.EndsWith(SettingsExtension, StringComparison.OrdinalIgnoreCase) && IsFont(path[..^SettingsExtension.Length]);
     }
 
+    public static bool UsesTexts(string fontPath, IReadOnlyCollection<string> languages)
+    {
+        try
+        {
+            var texts = ReadSettings(fontPath + SettingsExtension).Texts;
+            return texts == null || texts.Intersect(languages, StringComparer.OrdinalIgnoreCase).Any();
+        }
+        catch (InvalidDataException)
+        {
+            return true;
+        }
+    }
+
     public static string? GetFontOfSettings(string settingsPath)
     {
         var font = settingsPath[..^SettingsExtension.Length];
@@ -64,10 +77,13 @@ internal static class FontCooker
         var font = File.ReadAllBytes(rawPath);
         Dictionary<int, int> glyphsOfCharacters;
         List<int> characters;
+        Dictionary<int, SortedSet<string>> textCharacters;
         try
         {
             glyphsOfCharacters = CharacterMap.Read(font);
-            characters = ReadCharacters(rawPath + SettingsExtension);
+            var settings = ReadSettings(rawPath + SettingsExtension);
+            characters = settings.Characters;
+            textCharacters = TextsCooker.ReadCharacters(project, settings.Texts);
         }
         catch (InvalidDataException exception)
         {
@@ -82,8 +98,21 @@ internal static class FontCooker
             warnings.Add($"  The font has no glyph for {Describe(missing)}, from {project.Relative(rawPath + SettingsExtension)}");
         }
 
+        var missingInTexts = textCharacters
+            .Where(x => !glyphsOfCharacters.ContainsKey(x.Key) && !Rune.IsControl(new Rune(x.Key)))
+            .OrderBy(x => x.Key)
+            .ToList();
+        if (missingInTexts.Count > 0)
+        {
+            var described = Describe(missingInTexts.Take(MostGlyphsDescribed).Select(x => x.Key));
+            var more = missingInTexts.Count > MostGlyphsDescribed ? $" and {missingInTexts.Count - MostGlyphsDescribed} more" : string.Empty;
+            var languages = string.Join(", ", missingInTexts.SelectMany(x => x.Value).Distinct().Order(StringComparer.Ordinal));
+            warnings.Add(
+                $"  The font has no glyph for {described}{more}, which texts in {languages} use. To show those texts in another font, leave them out of this one in {project.Relative(rawPath + SettingsExtension)}, such as with \"texts\": [\"en\"]");
+        }
+
         var characterOfGlyph = new Dictionary<int, int> { [0] = MissingCharacters.First(character => !glyphsOfCharacters.ContainsKey(character)) };
-        foreach (var character in DefaultCharacters.Concat(characters))
+        foreach (var character in DefaultCharacters.Concat(characters).Concat(textCharacters.Keys))
         {
             if (glyphsOfCharacters.TryGetValue(character, out var glyph))
             {
@@ -385,11 +414,11 @@ internal static class FontCooker
         return MathF.Max(MathF.Min(a, b), MathF.Min(MathF.Max(a, b), c));
     }
 
-    private static List<int> ReadCharacters(string settingsPath)
+    private static FontSettings ReadSettings(string settingsPath)
     {
         if (!File.Exists(settingsPath))
         {
-            return [];
+            return new FontSettings([], null);
         }
 
         var settingsName = Path.GetFileName(settingsPath);
@@ -397,17 +426,31 @@ internal static class FontCooker
         {
             using var document = JsonDocument.Parse(File.ReadAllBytes(settingsPath));
             var characters = new List<int>();
+            string[]? texts = null;
             foreach (var property in document.RootElement.EnumerateObject())
             {
-                if (property.Name != "characters" || property.Value.ValueKind != JsonValueKind.String)
+                if (property.Name == "characters" && property.Value.ValueKind == JsonValueKind.String)
                 {
-                    throw new InvalidDataException($"{settingsName}: only \"characters\", with a string of the characters to add, can be in it; not \"{property.Name}\".");
+                    characters.AddRange(property.Value.GetString()!.EnumerateRunes().Where(rune => !Rune.IsControl(rune)).Select(rune => rune.Value));
                 }
-
-                characters.AddRange(property.Value.GetString()!.EnumerateRunes().Where(rune => !Rune.IsControl(rune)).Select(rune => rune.Value));
+                else if (property.Name == "texts" && property.Value.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                {
+                    texts = property.Value.GetBoolean() ? null : [];
+                }
+                else if (property.Name == "texts" &&
+                    property.Value.ValueKind == JsonValueKind.Array &&
+                    property.Value.EnumerateArray().All(x => x.ValueKind == JsonValueKind.String))
+                {
+                    texts = [.. property.Value.EnumerateArray().Select(x => x.GetString()!)];
+                }
+                else
+                {
+                    throw new InvalidDataException(
+                        $"{settingsName}: it can have \"characters\", with a string of the characters to add, and \"texts\", with true, false, or the languages of the texts to add the characters of; not \"{property.Name}\" with that.");
+                }
             }
 
-            return characters.Distinct().ToList();
+            return new FontSettings([.. characters.Distinct()], texts);
         }
         catch (JsonException exception)
         {
@@ -470,6 +513,8 @@ internal static class FontCooker
     {
         return path[..^Path.GetExtension(path).Length];
     }
+
+    private sealed record FontSettings(List<int> Characters, string[]? Texts);
 
     private readonly record struct Atlas(
         byte[] Image,

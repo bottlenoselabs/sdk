@@ -51,6 +51,11 @@ public abstract partial class Application
         }
 
         _isOwnCommandsAdded = true;
+        if (Commands.IsEnabledDeveloperCommands)
+        {
+            _commands.Add(Translations.CreateCommand());
+        }
+
         if (this is ICommandProvider provider)
         {
             _commands.Add(provider);

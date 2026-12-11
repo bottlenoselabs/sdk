@@ -161,8 +161,19 @@ internal static class Watcher
 
     private static void Cook(List<(AssetProject Project, string Path)> batch, ShaderCross shaderCross)
     {
+        var projectsWithTexts = new List<AssetProject>();
         foreach (var (project, path) in batch.DistinctBy(change => change.Path))
         {
+            if (TextsCooker.IsTexts(project, path) || string.Equals(path, TextsCooker.GetRawDirectory(project), StringComparison.Ordinal))
+            {
+                if (!projectsWithTexts.Contains(project))
+                {
+                    projectsWithTexts.Add(project);
+                }
+
+                continue;
+            }
+
             if (Directory.Exists(path))
             {
                 foreach (var file in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
@@ -210,6 +221,27 @@ internal static class Watcher
             {
                 ModelCooker.Cook(project, script);
             }
+        }
+
+        foreach (var project in projectsWithTexts)
+        {
+            CookTexts(project, shaderCross);
+        }
+    }
+
+    private static void CookTexts(AssetProject project, ShaderCross shaderCross)
+    {
+        var (_, _, changedLanguages) = TextsCooker.Cook(project);
+        if (changedLanguages.Count == 0)
+        {
+            return;
+        }
+
+        var fonts = Directory.EnumerateFiles(project.RawPath, "*", SearchOption.AllDirectories)
+            .Where(path => FontCooker.IsFont(path) && FontCooker.UsesTexts(path, changedLanguages));
+        foreach (var font in fonts)
+        {
+            Cooker.Cook(project, font, shaderCross);
         }
     }
 

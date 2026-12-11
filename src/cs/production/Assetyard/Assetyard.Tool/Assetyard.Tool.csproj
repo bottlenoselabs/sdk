@@ -13,9 +13,9 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <NoWarn>$(NoWarn);NU5100</NoWarn>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <PackageLicenseExpression>MIT AND Zlib AND Apache-2.0 AND NCSA AND FTL</PackageLicenseExpression>
-    <PackageTags>assets;game;shaders;models;fonts;textures;Blender;glTF;meshoptimizer;LOD;HLSL;SPIR-V;MSL;DXIL;MSDF;BC7;SDL;hot-reload</PackageTags>
-    <PackageDescription>Cooks a game's assets, from Assets/Raw into Assets/Cooked, once or while the game runs. Shaders: HLSL to SPIR-V, MSL and DXIL for SDL's GPU API, with SDL_shadercross. 3D models: Blender files and C# scripts to glTF, with Blender, and their meshes optimized for the GPU, with levels of detail, and compressed, with meshoptimizer. Fonts: an atlas of multi-channel signed distance fields (MSDF), with msdf-atlas-gen. Textures: images and models' textures compressed to BC4, BC5 and BC7, with mipmaps, with bc7enc. Run `dotnet assetyard watch` next to a game for hot reload.</PackageDescription>
+    <PackageLicenseExpression>MIT AND Zlib AND Apache-2.0 AND NCSA AND FTL AND Unicode-3.0</PackageLicenseExpression>
+    <PackageTags>assets;game;shaders;models;fonts;textures;localization;CLDR;Blender;glTF;meshoptimizer;LOD;HLSL;SPIR-V;MSL;DXIL;MSDF;BC7;SDL;hot-reload</PackageTags>
+    <PackageDescription>Cooks a game's assets, from Assets/Raw into Assets/Cooked, once or while the game runs. Shaders: HLSL to SPIR-V, MSL and DXIL for SDL's GPU API, with SDL_shadercross. 3D models: Blender files and C# scripts to glTF, with Blender, and their meshes optimized for the GPU, with levels of detail, and compressed, with meshoptimizer. Fonts: an atlas of multi-channel signed distance fields (MSDF), with msdf-atlas-gen. Textures: images and models' textures compressed to BC4, BC5 and BC7, with mipmaps, with bc7enc. Texts: a game's texts in each language, in ICU's message format, with CLDR's plural rules. Run `dotnet assetyard watch` next to a game for hot reload.</PackageDescription>
     <_UseRepositoryPackageReadme>false</_UseRepositoryPackageReadme>
     <_LibraryDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../../lib'))</_LibraryDirectory>
   </PropertyGroup>
@@ -34,6 +34,21 @@
 
   <ItemGroup>
     <Compile Include="../../DnaEngine/DnaEngine/GPU/TextureFile.cs" Link="TextureFile.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../../DnaEngine/DnaEngine/Texts/TextsFile.cs" Link="TextsFile.cs" />
+    <Compile Include="../../DnaEngine/DnaEngine/Texts/LanguagesFile.cs" Link="LanguagesFile.cs" />
+    <Compile Include="../../DnaEngine/DnaEngine/Texts/TextMessage.cs" Link="TextMessage.cs" />
+    <Compile Include="../../DnaEngine/DnaEngine/Texts/PluralRules.cs" Link="PluralRules.cs" />
+    <Compile Include="../../DnaEngine/DnaEngine.SourceGenerators/TextsJson.cs" Link="TextsJson.cs" />
+    <Compile Include="../../DnaEngine/DnaEngine.SourceGenerators/TextSyntax.cs" Link="TextSyntax.cs" />
+    <Compile Include="../../DnaEngine/DnaEngine.SourceGenerators/TextsLanguages.cs" Link="TextsLanguages.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="../../../../../ext/cldr/*.json" LogicalName="cldr/%(Filename)%(Extension)" Visible="false" />
+    <None Include="../../../../../ext/cldr/LICENSE.txt" Link="Licenses/Unicode.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

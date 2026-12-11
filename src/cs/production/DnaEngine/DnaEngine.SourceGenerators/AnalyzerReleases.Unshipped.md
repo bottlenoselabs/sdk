@@ -23,3 +23,8 @@ BLDNA0015 | bottlenoselabs.DnaEngine | Warning | ResultAnalyzer: a returned Resu
 BLDNA0016 | bottlenoselabs.DnaEngine | Error | SystemGenerator: a system type, and any type it's nested in, must be partial
 BLDNA0017 | bottlenoselabs.DnaEngine | Error | SystemGenerator: a system without one Execute method that returns nothing
 BLDNA0018 | bottlenoselabs.DnaEngine | Error | SystemGenerator: unsupported parameter of a system's Execute
+BLDNA0019 | bottlenoselabs.DnaEngine | Error | TextsGenerator: a texts file, or Texts/settings.json, that isn't JSON of texts
+BLDNA0020 | bottlenoselabs.DnaEngine | Error | TextsGenerator: texts in more than one language, and no first language in Texts/settings.json
+BLDNA0021 | bottlenoselabs.DnaEngine | Error | TextsGenerator: a text in the first language that can't be read, such as one with a '{' too many
+BLDNA0022 | bottlenoselabs.DnaEngine | Error | TextsGenerator: a name of a text that can't be a name in code
+BLDNA0023 | bottlenoselabs.DnaEngine | Error | TextsGenerator: two texts that need the same name in code, such as start_game and start-game

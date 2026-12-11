@@ -16,6 +16,9 @@ internal static class Cooker
             var rawFiles = Directory.EnumerateFiles(project.RawPath, "*", SearchOption.AllDirectories)
                 .Where(path => !IsInHiddenFolder(project, path))
                 .ToList();
+            var texts = TextsCooker.Cook(project);
+            cookedCount += texts.Cooked;
+            failedCount += texts.Failed;
             Parallel.ForEach(rawFiles, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, rawPath =>
             {
                 var result = Cook(project, rawPath, shaderCross);
@@ -62,6 +65,7 @@ internal static class Cooker
         ShaderCross shaderCross)
     {
         if (AssetProject.IsHidden(rawPath) ||
+            TextsCooker.IsTexts(project, rawPath) ||
             ShaderCooker.IsInclude(rawPath) ||
             ModelCooker.IsInclude(rawPath) ||
             ModelCooker.IsLeftover(rawPath) ||

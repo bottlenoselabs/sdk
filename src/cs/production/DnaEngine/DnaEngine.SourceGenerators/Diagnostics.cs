@@ -154,6 +154,46 @@ internal static class Diagnostics
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
+    public static readonly DiagnosticDescriptor TextsFileUnreadable = new(
+        "BLDNA0019",
+        "Texts file can't be read",
+        "{0}",
+        Category,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor TextsFirstLanguageUnknown = new(
+        "BLDNA0020",
+        "First language of the texts unknown",
+        "{0}",
+        Category,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor InvalidText = new(
+        "BLDNA0021",
+        "Text can't be read",
+        "The text '{0}' can't be read: {1}",
+        Category,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor InvalidTextName = new(
+        "BLDNA0022",
+        "Invalid name of a text",
+        "'{0}' can't be the name of a text: {1}",
+        Category,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor DuplicateTextName = new(
+        "BLDNA0023",
+        "Two texts with one name in code",
+        "The texts '{0}' and '{1}' both need Texts.{2} in code: give one of them another name",
+        Category,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
     public static readonly ImmutableArray<DiagnosticDescriptor> All =
     [
         VertexTypeNotPartial,
@@ -173,6 +213,11 @@ internal static class Diagnostics
         ResultIgnored,
         SystemTypeNotPartial,
         SystemExecuteMissing,
-        UnsupportedSystemParameter
+        UnsupportedSystemParameter,
+        TextsFileUnreadable,
+        TextsFirstLanguageUnknown,
+        InvalidText,
+        InvalidTextName,
+        DuplicateTextName
     ];
 }

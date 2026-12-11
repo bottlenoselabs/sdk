@@ -11,8 +11,8 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <DebugType>none</DebugType>
     <IsPackable>true</IsPackable>
-    <PackageDescription>DNA Engine: what games are made of, on top of SDL 3. Windows, input, audio and the GPU; 3D models from .glb files (binary glTF) with animations; text, sharp at any size and angle; user interfaces on the screen or in the world; tools shown over the game while it runs (Dear ImGui); and tests that play the game without showing a window.</PackageDescription>
-    <PackageTags>SDL;SDL3;game;engine;gpu;3D;models;glTF;glb;text;UI;ImGui;testing</PackageTags>
+    <PackageDescription>DNA Engine: what games are made of, on top of SDL 3. Windows, input, audio and the GPU; 3D models from .glb files (binary glTF) with animations; text, sharp at any size and angle, in the player's language; user interfaces on the screen or in the world; tools shown over the game while it runs (Dear ImGui); and tests that play the game without showing a window.</PackageDescription>
+    <PackageTags>SDL;SDL3;game;engine;gpu;3D;models;glTF;glb;text;localization;UI;ImGui;testing</PackageTags>
     <_UseRepositoryPackageReadme>false</_UseRepositoryPackageReadme>
     <_LibraryDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../../lib'))</_LibraryDirectory>
   </PropertyGroup>
@@ -48,6 +48,7 @@
     <None Include="README.md" Pack="true" PackagePath="README.md" />
     <None Include="buildTransitive/bottlenoselabs.DnaEngine.targets" Pack="true" PackagePath="buildTransitive/" />
     <None Include="../../../../../ext/dcimgui/LICENSE.txt" Pack="true" PackagePath="ImGui-LICENSE.txt" Visible="false" />
+    <None Include="../../../../../ext/cldr/LICENSE.txt" Pack="true" PackagePath="Unicode-LICENSE.txt" Visible="false" />
   </ItemGroup>
 
   <PropertyGroup>
