@@ -51,13 +51,14 @@ public sealed class FontCookerTests
             new FontFile.Glyph(212, FontFile.NoCharacter, new FontFile.BitmapOffset(-3, 700), new FontFile.Bounds(0, -0.7f, 0.5f, 0), new FontFile.Bounds(1, 0, 2, 1))
         };
         FontFile.CharacterRange[] characters = [new(0x20, 0x7E), new(0x20AC, 0x20AC)];
-        var written = new FontFile(16, 48, 4, 2, glyphs, characters, new byte[] { 1, 2, 3 }, pixels);
+        var written = new FontFile(16, 48, 0.7f, 0.5f, 4, 2, glyphs, characters, new byte[] { 1, 2, 3 }, pixels);
         using var stream = new MemoryStream();
         written.Write(stream);
 
         Assert.True(FontFile.TryRead(stream.ToArray(), out var read, out var error), error);
 
         Assert.Equal((16f, 48f, 4, 2), (read.DistanceRange, read.Size, read.AtlasWidth, read.AtlasHeight));
+        Assert.Equal((0.7f, 0.5f), (read.CapHeight, read.XHeight));
         Assert.Equal(glyphs, read.Glyphs);
         Assert.Equal(characters, read.Characters);
         Assert.Equal(new byte[] { 1, 2, 3 }, read.Font.ToArray());
@@ -74,7 +75,21 @@ public sealed class FontCookerTests
     public void FontFileRefusesCharactersOutOfOrder(int first, int last)
     {
         FontFile.CharacterRange[] characters = [new(0x20, 0x7E), new(first, last)];
-        var written = new FontFile(16, 48, 1, 1, [], characters, new byte[] { 1 }, new byte[4]);
+        var written = new FontFile(16, 48, 0.7f, 0.5f, 1, 1, [], characters, new byte[] { 1 }, new byte[4]);
+        using var stream = new MemoryStream();
+        written.Write(stream);
+
+        Assert.False(FontFile.TryRead(stream.ToArray(), out _, out var error));
+        Assert.Equal("The cooked font is damaged.", error);
+    }
+
+    [Theory]
+    [InlineData(-0.1f, 0.5f)]
+    [InlineData(0.7f, float.NaN)]
+    [InlineData(float.PositiveInfinity, 0.5f)]
+    public void FontFileRefusesHeightsThatArentHeights(float capHeight, float xHeight)
+    {
+        var written = new FontFile(16, 48, capHeight, xHeight, 1, 1, [], [], new byte[] { 1 }, new byte[4]);
         using var stream = new MemoryStream();
         written.Write(stream);
 
@@ -132,6 +147,7 @@ public sealed class FontCookerTests
             Assert.Null(FontCooker.Cook(project, rawPath));
 
             Assert.Equal((16f, 48f), (font.DistanceRange, font.Size));
+            Assert.Equal((640 / 1024f, 640 / 1024f), (font.CapHeight, font.XHeight));
             Assert.Equal(File.ReadAllBytes(FontPath), font.Font.ToArray());
             Assert.Equal(font.AtlasWidth * font.AtlasHeight * 4, font.AtlasPixels.Length);
             var glyphs = font.Glyphs.ToDictionary(glyph => glyph.Index);

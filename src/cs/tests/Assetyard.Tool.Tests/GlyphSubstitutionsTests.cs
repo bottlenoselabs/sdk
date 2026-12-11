@@ -69,19 +69,4 @@ public sealed class GlyphSubstitutionsTests
         var glyphs = CharacterMap.Read(font);
         return characters.EnumerateRunes().Select(character => glyphs[character.Value]);
     }
-
-    private static int FindTable(byte[] font, ReadOnlySpan<byte> tag)
-    {
-        var tableCount = BinaryPrimitives.ReadUInt16BigEndian(font.AsSpan(4));
-        for (var i = 0; i < tableCount; i++)
-        {
-            var record = 12 + (i * 16);
-            if (font.AsSpan(record, 4).SequenceEqual(tag))
-            {
-                return (int)BinaryPrimitives.ReadUInt32BigEndian(font.AsSpan(record + 8));
-            }
-        }
-
-        throw new InvalidOperationException();
-    }
 }

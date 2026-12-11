@@ -42,8 +42,31 @@ textRenderer.Draw(renderPass, TextRenderer.CreateScreenProjection(width, height)
   ```
 
 - Make each text once and keep it. Changing what it says with `SetString($"...")` makes no garbage, and neither does drawing, so texts don't make the garbage collector pause the game.
-- With hot reload, a font changes when Assetyard cooks it again, and so do its texts.
+- With hot reload, a font changes when Assetyard cooks it again, and so do its texts and its measures.
 - Dispose texts, fonts and the renderer before the device. Disposing a font disposes its texts.
+
+### Lining texts up
+
+A font has its measures in ems, as texts are laid out: times a text's `Size`, they're in the text's units.
+
+| Measure | What it is |
+| --- | --- |
+| `Ascent` | From the top of a line to its baseline |
+| `Descent` | From the baseline to the bottom of a line |
+| `LineHeight` | From the top of a line to the top of the next |
+| `CapHeight` | How high capitals are on the baseline, such as H |
+| `XHeight` | How high lowercase letters are on the baseline, such as x |
+
+A text has `LineCount` lines, and `GetBaseline(line)` is how far each line's baseline is from the text's top, in its units. That's usually `Ascent` times `Size` for the first line, and a `LineHeight` more for each line after it. SDL_ttf moves a line down, though, by as much as its glyphs rise above the font's ascent, such as accents on capitals in some fonts. An empty text has one line, and a line break at the end starts another.
+
+```csharp
+// A count in the corner of a slot: its capitals' tops level with the slot's top
+var capitalsTop = count.GetBaseline(0) - (font.CapHeight * count.Size);
+textRenderer.Add(count, Matrix4x4.CreateTranslation(slotRight - count.Width, slotTop - capitalsTop, 0), Rgba32F.White);
+```
+
+- `CapHeight` and `XHeight` are the ones the font gives. For a font that doesn't, they're how high its H and its x are, and 0 for a font that has neither.
+- Baselines are where SDL_ttf puts them at 1,024 pixels per em, as it lays texts out at that size: it rounds the ascent up to a whole pixel there. A text drawn at another size is scaled from that layout, so its baselines aren't rounded to whole pixels at that size, as SDL_ttf's are when it draws a text at the size itself.
 
 ### Outline and shadow
 

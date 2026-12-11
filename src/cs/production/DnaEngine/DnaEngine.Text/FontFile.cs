@@ -11,6 +11,8 @@ namespace bottlenoselabs.DnaEngine.Text;
 internal sealed record FontFile(
     float DistanceRange,
     float Size,
+    float CapHeight,
+    float XHeight,
     int AtlasWidth,
     int AtlasHeight,
     IReadOnlyList<FontFile.Glyph> Glyphs,
@@ -20,7 +22,7 @@ internal sealed record FontFile(
 {
     public const string Extension = ".font";
 
-    public const int Version = 4;
+    public const int Version = 5;
 
     public const int LayoutSize = 1024;
 
@@ -61,6 +63,8 @@ internal sealed record FontFile(
 
         if (!reader.TryReadSingle(out var distanceRange) ||
             !reader.TryReadSingle(out var size) ||
+            !TryReadHeight(ref reader, out var capHeight) ||
+            !TryReadHeight(ref reader, out var xHeight) ||
             !reader.TryReadCount(MaximumAtlasSize, out var atlasWidth) ||
             !reader.TryReadCount(MaximumAtlasSize, out var atlasHeight) ||
             !reader.TryReadCount(reader.Remaining, out var glyphCount))
@@ -100,7 +104,7 @@ internal sealed record FontFile(
             return false;
         }
 
-        file = new FontFile(distanceRange, size, atlasWidth, atlasHeight, glyphs, characters, font, pixels);
+        file = new FontFile(distanceRange, size, capHeight, xHeight, atlasWidth, atlasHeight, glyphs, characters, font, pixels);
         error = null;
         return true;
     }
@@ -112,6 +116,8 @@ internal sealed record FontFile(
         writer.Write(Version);
         writer.Write(DistanceRange);
         writer.Write(Size);
+        writer.Write(CapHeight);
+        writer.Write(XHeight);
         writer.Write(AtlasWidth);
         writer.Write(AtlasHeight);
         writer.Write(Glyphs.Count);
@@ -175,6 +181,11 @@ internal sealed record FontFile(
 
         characters = ranges;
         return true;
+    }
+
+    private static bool TryReadHeight(ref CookedFileReader reader, out float height)
+    {
+        return reader.TryReadSingle(out height) && float.IsFinite(height) && height >= 0;
     }
 
     private static bool TryReadBitmapOffset(

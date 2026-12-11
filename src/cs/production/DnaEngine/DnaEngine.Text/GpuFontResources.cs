@@ -19,6 +19,7 @@ internal sealed unsafe class GpuFontResources : IDisposable
         GpuTexture atlas,
         Dictionary<int, GpuFontGlyph> glyphs,
         CookedCharacters characters,
+        FontMeasures measures,
         float distanceRange,
         float size)
     {
@@ -27,6 +28,7 @@ internal sealed unsafe class GpuFontResources : IDisposable
         Atlas = atlas;
         Glyphs = glyphs;
         Characters = characters;
+        Measures = measures;
         DistanceRange = distanceRange;
         Size = size;
     }
@@ -36,6 +38,8 @@ internal sealed unsafe class GpuFontResources : IDisposable
     public IReadOnlyDictionary<int, GpuFontGlyph> Glyphs { get; }
 
     public CookedCharacters Characters { get; }
+
+    public FontMeasures Measures { get; }
 
     public GpuTexture Atlas { get; }
 
@@ -93,7 +97,8 @@ internal sealed unsafe class GpuFontResources : IDisposable
             return atlasResult.Error;
         }
 
-        return new GpuFontResources(font, fontMemory, atlas, glyphs, new CookedCharacters([.. file.Characters]), file.DistanceRange, file.Size);
+        var measures = FontMeasures.Read(font, file.CapHeight, file.XHeight);
+        return new GpuFontResources(font, fontMemory, atlas, glyphs, new CookedCharacters([.. file.Characters]), measures, file.DistanceRange, file.Size);
     }
 
     internal static Error NativeFunctionFailed(string functionName)

@@ -17,18 +17,19 @@ SCALED_COMPONENT_OFFSET = 0x0800
 
 GLYPHS = [
     ".notdef", "space", "A", "B", "C", "f", "i", "l", "ring", "Aring", "dotcomb", "Bdot",
-    "f_i", "A.alt", "ringcomb", "l.alt", "C.end", "C_C", "B.ss01", "f_l",
+    "f_i", "A.alt", "ringcomb", "l.alt", "C.end", "C_C", "B.ss01", "f_l", "H", "x", "Aacute",
 ]
 
 CHARACTERS = {
     0x20: "space", 0x41: "A", 0x42: "B", 0x43: "C", 0x66: "f", 0x69: "i", 0x6C: "l",
-    0xC5: "Aring", 0x2DA: "ring", 0x307: "dotcomb", 0x1E02: "Bdot", 0xFB02: "f_l",
+    0xC5: "Aring", 0x2DA: "ring", 0x307: "dotcomb", 0x1E02: "Bdot", 0xFB02: "f_l", 0x48: "H", 0x78: "x",
+    0xC1: "Aacute",
 }
 
 ADVANCES = {
     ".notdef": 500, "space": 250, "A": 600, "B": 580, "C": 560, "f": 320, "i": 260, "l": 260, "ring": 300,
     "Aring": 600, "dotcomb": 0, "Bdot": 580, "f_i": 560, "A.alt": 600, "ringcomb": 0, "l.alt": 280,
-    "C.end": 600, "C_C": 1100, "B.ss01": 580, "f_l": 560,
+    "C.end": 600, "C_C": 1100, "B.ss01": 580, "f_l": 560, "H": 600, "x": 500, "Aacute": 600,
 }
 
 FEATURES = """
@@ -99,14 +100,23 @@ def bowl(pen, left, bottom, right, top, is_cubic):
     pen.closePath()
 
 
+def polygon(pen, points):
+    pen.moveTo(points[0])
+    for point in points[1:]:
+        pen.lineTo(point)
+    pen.closePath()
+
+
 def draw(name, pen, is_cubic):
     if name in (".notdef", "B.ss01"):
         box(pen, 50, 0, 450, 700)
-    elif name in ("A", "A.alt"):
+    elif name in ("A", "A.alt", "Aacute"):
         pen.moveTo((20, 0))
         pen.lineTo((300, 710))
         pen.lineTo((580, 0))
         pen.closePath()
+        if name == "Aacute":
+            polygon(pen, [(260, 760), (360, 900), (440, 900), (320, 760)])
     elif name in ("B", "Bdot"):
         bowl(pen, 70, 0, 420, 700, is_cubic)
         if name == "Bdot":
@@ -137,6 +147,16 @@ def draw(name, pen, is_cubic):
         box(pen, 60, 0, 140, 700)
         box(pen, 60, 640, 520, 720)
         box(pen, 380, 0, 460, 500 if name == "f_i" else 640)
+    elif name == "H":
+        polygon(pen, [
+            (60, 0), (60, 700), (140, 700), (140, 400), (460, 400), (460, 700),
+            (540, 700), (540, 0), (460, 0), (460, 320), (140, 320), (140, 0),
+        ])
+    elif name == "x":
+        polygon(pen, [
+            (20, 0), (200, 250), (20, 500), (120, 500), (250, 320), (380, 500),
+            (480, 500), (300, 250), (480, 0), (380, 0), (250, 180), (120, 0),
+        ])
 
 
 def make_composites(glyphs):
@@ -219,7 +239,9 @@ def finish(builder, path):
     builder.setupCharacterMap(CHARACTERS)
     builder.setupHorizontalHeader(ascent=800, descent=-200)
     builder.setupNameTable({"familyName": "Substitutions", "styleName": "Regular"})
-    builder.setupOS2(sTypoAscender=800, sTypoDescender=-200, usWinAscent=900, usWinDescent=200)
+    builder.setupOS2(
+        sTypoAscender=800, sTypoDescender=-200, usWinAscent=900, usWinDescent=200, sCapHeight=700, sxHeight=500,
+    )
     builder.setupPost()
     addOpenTypeFeaturesFromString(builder.font, FEATURES)
     builder.updateHead(created=0, modified=0)

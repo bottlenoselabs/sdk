@@ -55,6 +55,24 @@ public sealed unsafe class TextTests
     }
 
     [Fact]
+    public void CapitalsAreTheCapHeightHighOnTheBaseline()
+    {
+        using var game = StartGame();
+        game.Step(2);
+        var measures = game.SendCommand("measures").Split(' ').Select(value => float.Parse(value, CultureInfo.InvariantCulture)).ToArray();
+        var screenshot = game.TakeScreenshot();
+
+        var (baseline, capHeight) = (TextScene.PlainPosition.Y + measures[0], measures[1]);
+        var inkRows = Enumerable.Range(0, (int)TextScene.StyledPosition.Y - 8)
+            .Where(y => Enumerable.Range(0, TextScene.WorldLeft).Any(x => screenshot.GetPixel(x, y).R >= 128))
+            .ToArray();
+
+        Assert.NotEmpty(inkRows);
+        Assert.Equal(baseline - capHeight, inkRows[0], 1f);
+        Assert.Equal(baseline, inkRows[^1] + 1, 1f);
+    }
+
+    [Fact]
     public void AFontCanDrawTheCharactersThatWereCooked()
     {
         using var game = StartGame();

@@ -16,6 +16,7 @@ public sealed unsafe class GpuText : Disposable
 {
     private readonly List<TextVertex> _vertices = [];
     private readonly List<MissingGlyph> _missingGlyphs = [];
+    private readonly List<float> _baselines = [];
 
     private TTF_Text* _text;
 
@@ -86,6 +87,15 @@ public sealed unsafe class GpuText : Disposable
 
     public float Height => LayOut().Y * _size;
 
+    public int LineCount
+    {
+        get
+        {
+            LayOut();
+            return _baselines.Count;
+        }
+    }
+
     internal static Result<GpuText> Create(GpuFont font, ReadOnlySpan<char> value)
     {
         var handle = TTF_CreateText(null, font.Resources.Font, default, 0);
@@ -137,6 +147,22 @@ public sealed unsafe class GpuText : Disposable
         value.Clear();
     }
 
+    public float GetBaseline(int line)
+    {
+        var lineCount = LineCount;
+        if (line >= 0 && line < lineCount)
+        {
+            return _baselines[line] * _size;
+        }
+
+        if (Checks.IsEnabled)
+        {
+            Checks.Fail($"GpuText.GetBaseline takes a line from 0 to {lineCount - 1}, not {line}.");
+        }
+
+        return 0;
+    }
+
     internal ReadOnlySpan<TextVertex> Vertices
     {
         get
@@ -175,7 +201,7 @@ public sealed unsafe class GpuText : Disposable
     {
         if (Checks.IsEnabled && IsDisposed)
         {
-            Checks.Fail("GpuText.Width and Height are for a text that isn't disposed, and this one was disposed.");
+            Checks.Fail("GpuText.Width, Height and its lines are for a text that isn't disposed, and this one was disposed.");
             return Vector2.Zero;
         }
 
@@ -186,7 +212,7 @@ public sealed unsafe class GpuText : Disposable
 
         _vertices.Clear();
         _missingGlyphs.Clear();
-        _layoutSize = TextLayout.LayOut(_text, Font.Resources.Glyphs, _vertices, _missingGlyphs);
+        _layoutSize = TextLayout.LayOut(_text, Font.Resources.Glyphs, _vertices, _missingGlyphs, _baselines);
         foreach (var glyph in _missingGlyphs)
         {
             Font.WarnGlyphNotCooked(glyph);
