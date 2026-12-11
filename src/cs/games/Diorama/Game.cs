@@ -30,27 +30,22 @@ internal sealed partial class Game(
     private readonly Tools _tools = new();
     private readonly FrameTimes _frameTimes = new();
     private readonly MemoryHistory _memory = new();
-    private readonly ArcballCamera _camera = new();
+    private readonly ArcballCamera _arcball = new();
     private readonly List<string> _outsideModelPaths = [];
     private string[] _modelPaths = [];
     private Window _window = null!;
     private GpuDevice? _device;
-    private GpuGraphicsShader? _vertexShader;
-    private GpuGraphicsShader? _fragmentShader;
-    private GpuGraphicsPipeline? _pipeline;
-    private GpuGraphicsPipeline? _blendPipeline;
+    private ModelRenderer? _models;
     private GpuTexture? _depthTexture;
     private GpuModel _model;
+    private Entity _modelEntity;
+    private Entity _camera;
     private LoadJob<GpuModel> _loadModelJob;
     private string? _loadModelPath;
     private long _loadModelStart;
-    private GpuModelPose _pose;
     private ModelInfo? _modelInfo;
-    private GpuModelAnimation? _animation;
     private GameEditor? _editor;
-    private TimeSpan _time;
     private int _drawnTriangleCount;
-    private int _screenHeight = Height;
 
     public int ExitCode { get; private set; }
 
@@ -67,7 +62,7 @@ internal sealed partial class Game(
     private int DrawnTriangles => _drawnTriangleCount;
 
     [DeveloperCommand("How far the animation is, in seconds")]
-    private double Time => _time.TotalSeconds;
+    private double Time => World.TryGet<Animator>(_modelEntity, out var animator) ? animator.Time.TotalSeconds : 0;
 
     [DeveloperCommand("How much of the GPU's memory is used, in MB", Name = "vram")]
     private float UsedGpuMemory => _memory.Gpu.Span[_memory.LastIndex];
@@ -99,53 +94,18 @@ internal sealed partial class Game(
             return;
         }
 
-        if (!_device.LoadGraphicsShader("Shaders/Model", GpuGraphicsShaderStage.Vertex).TryGetValue(out _vertexShader) ||
-            !_device.LoadGraphicsShader("Shaders/Model", GpuGraphicsShaderStage.Fragment).TryGetValue(out _fragmentShader))
+        var modelsResult = ModelRenderer.Create(_device, _window.Swapchain!.TextureFormat, _device.SupportedDepthStencilTargetFormat);
+        if (!modelsResult.TryGetValue(out _models))
         {
-            ExitWithError("The assets aren't cooked. Cook them with: dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/games/Diorama");
+            ExitWithError(modelsResult.Error.Message);
             return;
         }
 
+        _camera = World.Create(new Transform3D(), new Camera3D());
+        World.AddSystem(new AnimateSystem());
         if (!TryLoadModel(modelPath))
         {
-            ExitWithError($"The model {modelPath} couldn't be loaded.");
-            return;
-        }
-
-        using var pipelineOptions = new GpuGraphicsPipelineOptions
-        {
-            VertexShader = _vertexShader,
-            FragmentShader = _fragmentShader,
-            PrimitiveType = GpuGraphicsPipelineVertexPrimitiveType.TriangleList,
-            IsEnabledDepthStencilRenderTarget = true,
-            DepthStencilRenderTargetFormat = _device.SupportedDepthStencilTargetFormat
-        };
-        pipelineOptions.SetRenderTargetColor(_window.Swapchain!);
-        pipelineOptions.SetVertexAttributes<GpuModelVertex>();
-        pipelineOptions.SetVertexBufferDescription<GpuModelVertex>();
-        pipelineOptions.RasterizerState.CullMode = GpuGraphicsPipelineCullMode.Back;
-        pipelineOptions.RasterizerState.FrontFace = GpuGraphicsPipelineFrontFace.CounterClockwise;
-        pipelineOptions.DepthStencilState.IsEnabledDepthTest = true;
-        pipelineOptions.DepthStencilState.IsEnabledDepthWrite = true;
-        pipelineOptions.DepthStencilState.CompareOp = GpuCompareOp.Less;
-        if (!_device.CreateGraphicsPipeline(pipelineOptions).TryGetValue(out _pipeline))
-        {
-            ExitWithError("Creating the pipeline failed.");
-            return;
-        }
-
-        pipelineOptions.DepthStencilState.IsEnabledDepthWrite = false;
-        var blendState = pipelineOptions.ColorRenderTargets[0].BlendState;
-        blendState.IsEnabledBlend = true;
-        blendState.SourceColorBlendFactor = GpuBlendFactor.SourceAlpha;
-        blendState.DestinationColorBlendFactor = GpuBlendFactor.OneMinusSourceAlpha;
-        blendState.ColorBlendOp = Interop.SDL_GPUBlendOp.SDL_GPU_BLENDOP_ADD;
-        blendState.SourceAlphaBlendFactor = GpuBlendFactor.One;
-        blendState.DestinationAlphaBlendFactor = GpuBlendFactor.OneMinusSourceAlpha;
-        blendState.AlphaBlendOp = Interop.SDL_GPUBlendOp.SDL_GPU_BLENDOP_ADD;
-        if (!_device.CreateGraphicsPipeline(pipelineOptions).TryGetValue(out _blendPipeline))
-        {
-            ExitWithError("Creating the pipeline for see-through materials failed.");
+            ExitWithError($"The model {modelPath} couldn't be loaded. Cook it with: dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/games/Diorama");
             return;
         }
 
@@ -177,7 +137,7 @@ internal sealed partial class Game(
                 break;
 
             case Interop.SDL_EventType.SDL_EVENT_MOUSE_WHEEL when !IsMouseOnTools:
-                _camera.ZoomIn(e.wheel.y);
+                _arcball.ZoomIn(e.wheel.y);
                 break;
         }
     }
@@ -186,7 +146,7 @@ internal sealed partial class Game(
     {
         if (e.MouseButton == MouseButton.Left && e.Window == _window && !IsMouseOnTools)
         {
-            _camera.BeginDrag(e.Position, _window.Size);
+            _arcball.BeginDrag(e.Position, _window.Size);
         }
     }
 
@@ -194,7 +154,7 @@ internal sealed partial class Game(
     {
         if (e.Window == _window)
         {
-            _camera.Drag(e.Position, _window.Size);
+            _arcball.Drag(e.Position, _window.Size);
         }
     }
 
@@ -202,7 +162,7 @@ internal sealed partial class Game(
     {
         if (e.MouseButton == MouseButton.Left)
         {
-            _camera.EndDrag();
+            _arcball.EndDrag();
         }
     }
 
@@ -231,7 +191,7 @@ internal sealed partial class Game(
         if (_model.IsLoaded && path == _model.AssetPath)
         {
             _modelInfo = ModelInfo.Create(_model, Assets.GetFullPath(path), loadTime: null);
-            _animation = GetAnimation(_model);
+            SetAnimator();
             CollectGarbage();
             _frameTimes.Reset();
         }
@@ -252,18 +212,22 @@ internal sealed partial class Game(
         }
 
         _memory.Update(deltaTime);
-        _time += deltaTime * _tools.AnimationSpeed;
+        if (World.Has<Animator>(_modelEntity))
+        {
+            World.Get<Animator>(_modelEntity).Speed = _tools.AnimationSpeed;
+        }
+
+        UpdateCamera();
     }
 
     protected override void OnDraw(TimeSpan deltaTime)
     {
-        if (_device == null || _pipeline == null || _blendPipeline == null || !_pose.IsCreated)
+        if (_device == null || _models == null || !_model.IsLoaded)
         {
             return;
         }
 
         _frameTimes.BeginFrame();
-        _drawnTriangleCount = CountDrawnTriangles();
         ShowTools(deltaTime);
         if (screenshotPath != null)
         {
@@ -301,10 +265,7 @@ internal sealed partial class Game(
         _editor?.Dispose();
         UnloadModel();
         _depthTexture?.Dispose();
-        _blendPipeline?.Dispose();
-        _pipeline?.Dispose();
-        _vertexShader?.Dispose();
-        _fragmentShader?.Dispose();
+        _models?.Dispose();
         _device?.ReleaseWindow(_window);
         _device?.Dispose();
         _window?.Dispose();
@@ -336,7 +297,7 @@ internal sealed partial class Game(
     [DeveloperCommand("Where the camera is, from what it looks at", Name = "camera")]
     private string CameraOffset()
     {
-        return string.Create(CultureInfo.InvariantCulture, $"{_camera.Offset.X:F3} {_camera.Offset.Y:F3} {_camera.Offset.Z:F3}");
+        return string.Create(CultureInfo.InvariantCulture, $"{_arcball.Offset.X:F3} {_arcball.Offset.Y:F3} {_arcball.Offset.Z:F3}");
     }
 
     [DeveloperCommand("How much memory the process has allocated, in bytes")]
@@ -385,9 +346,9 @@ internal sealed partial class Game(
     {
         UnloadModel();
         _model = model;
-        _pose = model.CreatePose();
+        _modelEntity = World.Create(new Transform3D(), model, model.CreatePose());
+        SetAnimator();
         _modelInfo = ModelInfo.Create(model, Assets.GetFullPath(path), loadTime);
-        _animation = GetAnimation(model);
         if (Path.IsPathRooted(path) && !_outsideModelPaths.Contains(path))
         {
             _outsideModelPaths.Add(path);
@@ -416,15 +377,44 @@ internal sealed partial class Game(
         return model.Animations.Length > 0 ? model.Animations[0] : null;
     }
 
+    private void SetAnimator()
+    {
+        if (GetAnimation(_model) is not { } animation)
+        {
+            World.Remove<Animator>(_modelEntity);
+            return;
+        }
+
+        var time = World.TryGet<Animator>(_modelEntity, out var animator) ? animator.Time : TimeSpan.Zero;
+        World.Set(_modelEntity, new Animator(animation, time, _tools.AnimationSpeed));
+    }
+
     private void UnloadModel()
     {
+        if (World.IsAlive(_modelEntity))
+        {
+            World.Destroy(_modelEntity);
+        }
+
         if (_model.IsLoaded)
         {
             _model.Unload();
         }
 
+        _modelEntity = default;
         _model = default;
-        _pose = default;
+    }
+
+    private void UpdateCamera()
+    {
+        if (!_model.IsLoaded)
+        {
+            return;
+        }
+
+        var (center, radius) = GetModelSphere();
+        World.Set(_camera, new Transform3D(_arcball.GetWorld(center, radius)));
+        World.Set(_camera, new Camera3D(FieldOfView, radius * 0.02f, radius * 20));
     }
 
     private string GetModelPath(string path)
@@ -467,7 +457,7 @@ internal sealed partial class Game(
         _editor?.BeginFrame(deltaTime);
         if (_editor is { IsShown: true })
         {
-            _tools.Show(_editor.Overlay, _model, _modelPaths, _camera);
+            _tools.Show(_editor.Overlay, _model, _modelPaths, _arcball);
             if (_tools.IsOpeningModel && !IsHidden)
             {
                 ModelFileDialog.Show(_window);
@@ -503,13 +493,10 @@ internal sealed partial class Game(
 
     private void DrawModel(GpuCommandBuffer commandBuffer, GpuTexture target)
     {
-        if (_animation is { } animation)
-        {
-            _pose.SetAnimation(animation, _time);
-        }
-
-        _tools.ApplyMorphTargets(_model, _pose);
-        if (!TryUpdateDepthTexture(target.Width, target.Height) || _pose.Upload(commandBuffer).IsError)
+        _tools.ApplyMorphTargets(_model, World.Get<GpuModelPose>(_modelEntity));
+        _models!.IsUsingLevelsOfDetail = _tools.IsUsingLevelsOfDetail;
+        _models.Add(World);
+        if (!TryUpdateDepthTexture(target.Width, target.Height) || _models.Upload(commandBuffer).IsError)
         {
             return;
         }
@@ -533,58 +520,9 @@ internal sealed partial class Game(
                 StoreOp = GpuRenderTargetStoreOp.Store
             });
 
-        _screenHeight = target.Height;
-        var (center, radius) = GetModelSphere();
-        var cameraPosition = center + (_camera.Offset * radius);
-        var view = _camera.GetView(center, radius);
-        var projection = Matrix4x4.CreatePerspectiveFieldOfView(FieldOfView, (float)target.Width / target.Height, radius * 0.02f, radius * 20);
-        var viewProjection = view * projection;
-
-        GpuGraphicsPipeline? boundPipeline = null;
-        for (var pass = 0; pass < 2; pass++)
-        {
-            var isBlended = pass == 1;
-            foreach (ref readonly var part in _model.Parts)
-            {
-                if (part.Material.AlphaMode == GpuModelAlphaMode.Blend != isBlended)
-                {
-                    continue;
-                }
-
-                var pipeline = isBlended ? _blendPipeline! : _pipeline!;
-                if (pipeline != boundPipeline)
-                {
-                    renderPass.BindPipeline(pipeline);
-                    renderPass.BindModel(_model);
-                    renderPass.BindModelPose(_pose);
-                    renderPass.BindModelMorphTargets(_pose);
-                    boundPipeline = pipeline;
-                }
-
-                commandBuffer.PushVertexShaderUniformData(new ModelVertexUniforms(viewProjection, Matrix4x4.Identity, (uint)part.FirstJoint, (uint)part.FirstMorphVertex));
-                var material = part.Material;
-                var baseColor = material.BaseColor;
-                var alphaCutoff = material.AlphaMode == GpuModelAlphaMode.Mask ? material.AlphaCutoff : 0;
-                commandBuffer.PushFragmentShaderUniformData(new ModelFragmentUniforms(
-                    new Vector4(baseColor.R, baseColor.G, baseColor.B, baseColor.A),
-                    new Vector4(material.Emissive, 0),
-                    cameraPosition,
-                    alphaCutoff,
-                    material.NormalScale,
-                    material.Metallic,
-                    material.Roughness,
-                    material.OcclusionStrength,
-                    isBlended ? 0 : 1));
-                renderPass.BindModelTexture(material.BaseColorTexture, 0);
-                renderPass.BindModelTexture(material.EmissiveTexture, 1);
-                renderPass.BindModelTexture(material.NormalTexture, 2);
-                renderPass.BindModelTexture(material.MetallicRoughnessTexture, 3);
-                renderPass.BindModelTexture(material.OcclusionTexture, 4);
-                renderPass.DrawModelPart(GetLevelOfDetail(part, cameraPosition));
-            }
-        }
-
+        _models.Draw(renderPass, target, World.Get<Camera3D>(_camera), World.Get<WorldTransform3D>(_camera).Matrix);
         renderPass.End();
+        _drawnTriangleCount = _models.DrawnTriangleCount;
     }
 
     private (Vector3 Center, float Radius) GetModelSphere()
@@ -592,26 +530,6 @@ internal sealed partial class Game(
         var center = (_model.BoundsMin + _model.BoundsMax) / 2;
         var radius = Math.Max(Vector3.Distance(_model.BoundsMin, _model.BoundsMax) / 2, 0.01f);
         return (center, radius);
-    }
-
-    private GpuModelLevelOfDetail GetLevelOfDetail(in GpuModelPart part, Vector3 cameraPosition)
-    {
-        return _tools.IsUsingLevelsOfDetail
-            ? part.GetLevelOfDetail(Matrix4x4.Identity, cameraPosition, FieldOfView, _screenHeight)
-            : part.GetLevelOfDetail(0);
-    }
-
-    private int CountDrawnTriangles()
-    {
-        var (center, radius) = GetModelSphere();
-        var cameraPosition = center + (_camera.Offset * radius);
-        var count = 0;
-        foreach (ref readonly var part in _model.Parts)
-        {
-            count += GetLevelOfDetail(part, cameraPosition).IndexCount / 3;
-        }
-
-        return count;
     }
 
     private bool TryUpdateDepthTexture(int width, int height)

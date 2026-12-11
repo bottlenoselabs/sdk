@@ -8,13 +8,7 @@
     <PackageDescription>An editor for games made with DNA Engine, shown over the game while it runs in Debug: its assets, cooked by Assetyard while you change them, and a viewer for its 3D models.</PackageDescription>
     <PackageTags>game;engine;editor;tools;ImGui;assets</PackageTags>
     <_UseRepositoryPackageReadme>false</_UseRepositoryPackageReadme>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
-
-  <ItemGroup>
-    <Compile Remove="Assets/Raw/**/*" />
-    <EmbeddedResource Include="Assets/Cooked/Shaders/*.shader" LogicalName="%(Filename)%(Extension)" />
-  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="../DnaEngine.ImGui/DnaEngine.ImGui.csproj" PrivateAssets="all" />

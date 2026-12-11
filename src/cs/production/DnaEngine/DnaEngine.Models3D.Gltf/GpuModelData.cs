@@ -36,6 +36,8 @@ internal sealed partial class GpuModelData
 
     public GpuModel Model { get; private set; }
 
+    public GpuModelPose RestPose { get; set; }
+
     public GpuModelPart[] Parts { get; set; } = [];
 
     public GpuModelMaterial[] Materials { get; set; } = [];

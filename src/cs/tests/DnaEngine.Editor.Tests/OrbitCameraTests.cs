@@ -20,7 +20,7 @@ public sealed class OrbitCameraTests
         for (var i = 0; i < 100; i++)
         {
             camera.Turn(new Vector2(37, (i % 20) < 10 ? 41 : -41));
-            var viewProjection = camera.GetViewProjection(BoundsMin, BoundsMax, aspectRatio);
+            var viewProjection = GetViewProjection(camera, aspectRatio);
             for (var corner = 0; corner < 8; corner++)
             {
                 var position = new Vector3(
@@ -45,7 +45,7 @@ public sealed class OrbitCameraTests
         camera.Turn(new Vector2(0, 100000));
 
         Assert.InRange(camera.Pitch, 1.5f, MathF.PI / 2);
-        var viewProjection = camera.GetViewProjection(BoundsMin, BoundsMax, 1);
+        var viewProjection = GetViewProjection(camera, 1);
         Assert.True(float.IsFinite(viewProjection.GetDeterminant()));
     }
 
@@ -54,11 +54,11 @@ public sealed class OrbitCameraTests
     {
         var camera = new OrbitCamera();
         var front = new Vector3(2, 1, 1);
-        var before = Vector4.Transform(front, camera.GetViewProjection(BoundsMin, BoundsMax, 1));
+        var before = Vector4.Transform(front, GetViewProjection(camera, 1));
 
         camera.Turn(new Vector2(10, 0));
 
-        var after = Vector4.Transform(front, camera.GetViewProjection(BoundsMin, BoundsMax, 1));
+        var after = Vector4.Transform(front, GetViewProjection(camera, 1));
         Assert.True(after.X / after.W > before.X / before.W);
     }
 
@@ -74,5 +74,21 @@ public sealed class OrbitCameraTests
 
         camera.ZoomIn(100000);
         Assert.True(Vector3.Distance(camera.GetPosition(BoundsMin, BoundsMax, 1), center) > 0);
+    }
+
+    [Fact]
+    public void TheCameraIsWhereItsPositionSays()
+    {
+        var camera = new OrbitCamera();
+
+        _ = camera.GetCamera(BoundsMin, BoundsMax, 1.5f, out var world);
+
+        Assert.Equal(camera.GetPosition(BoundsMin, BoundsMax, 1.5f), world.Translation);
+    }
+
+    private static Matrix4x4 GetViewProjection(OrbitCamera camera, float aspectRatio)
+    {
+        var camera3D = camera.GetCamera(BoundsMin, BoundsMax, aspectRatio, out var world);
+        return camera3D.GetViewProjection(world, aspectRatio);
     }
 }

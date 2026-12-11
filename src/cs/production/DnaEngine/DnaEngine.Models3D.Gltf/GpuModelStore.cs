@@ -58,6 +58,7 @@ internal static class GpuModelStore
             }
 
             Models.GetValue(model.Index) = data;
+            data.RestPose = previous.RestPose;
             data.Attach(model);
         }
 
@@ -112,6 +113,17 @@ internal static class GpuModelStore
 
             return new GpuModelPose(index, version);
         }
+    }
+
+    public static GpuModelPoseData? GetRestPose(GpuModelData model)
+    {
+        if (TryGetPose(model.RestPose, out var data))
+        {
+            return data;
+        }
+
+        model.RestPose = AddPose(model.Model);
+        return TryGetPose(model.RestPose, out data) ? data : null;
     }
 
     public static bool TryGetPose(GpuModelPose pose, [NotNullWhen(true)] out GpuModelPoseData? data)

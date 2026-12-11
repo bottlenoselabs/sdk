@@ -50,18 +50,19 @@ internal sealed class OrbitCamera
         return GetCenter(boundsMin, boundsMax) + (direction * (GetRadius(boundsMin, boundsMax) / MathF.Sin(halfAngle) / Zoom));
     }
 
-    public Matrix4x4 GetViewProjection(
+    public Camera3D GetCamera(
         Vector3 boundsMin,
         Vector3 boundsMax,
-        float aspectRatio)
+        float aspectRatio,
+        out Matrix4x4 world)
     {
         var center = GetCenter(boundsMin, boundsMax);
         var radius = GetRadius(boundsMin, boundsMax);
         var position = GetPosition(boundsMin, boundsMax, aspectRatio);
         var distance = Vector3.Distance(position, center);
         var near = Math.Max(distance - (radius * 3), distance * 0.01f);
-        return Matrix4x4.CreateLookAt(position, center, Vector3.UnitY) *
-               Matrix4x4.CreatePerspectiveFieldOfView(FieldOfView, aspectRatio, near, distance + (radius * 3));
+        world = Matrix4x4.CreateWorld(position, center - position, Vector3.UnitY);
+        return new Camera3D(FieldOfView, near, distance + (radius * 3));
     }
 
     private static Vector3 GetCenter(Vector3 boundsMin, Vector3 boundsMax)

@@ -59,11 +59,11 @@ internal sealed class ArcballCamera
         _distance = Math.Clamp(_distance * MathF.Pow(0.9f, steps), 0.2f, 10);
     }
 
-    public Matrix4x4 GetView(Vector3 center, float radius)
+    public Matrix4x4 GetWorld(Vector3 center, float radius)
     {
-        return Matrix4x4.CreateTranslation(-center) *
-               Matrix4x4.CreateFromQuaternion(_orientation) *
-               Matrix4x4.CreateTranslation(0, 0, -_distance * radius);
+        return Matrix4x4.CreateTranslation(0, 0, _distance * radius) *
+               Matrix4x4.CreateFromQuaternion(Quaternion.Conjugate(_orientation)) *
+               Matrix4x4.CreateTranslation(center);
     }
 
     private static Vector3 GetPointOnBall(Vector2 position, Size windowSize)

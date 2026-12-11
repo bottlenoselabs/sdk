@@ -47,6 +47,8 @@ internal sealed class ComponentType
 
     public bool IsParent { get; private init; }
 
+    public ComponentType? Companion { get; private init; }
+
     public Func<ComponentType, SparseStore>? CreateSparseStore { get; private init; }
 
     public Func<ComponentType, RelationshipStore>? CreateRelationshipStore { get; private init; }
@@ -73,6 +75,9 @@ internal sealed class ComponentType
             : type.IsDefined(typeof(SingletonAttribute), inherit: false) ? ComponentStorage.Singleton
             : type.IsDefined(typeof(DontFragmentAttribute), inherit: false) ? ComponentStorage.Sparse
             : ComponentStorage.Table;
+        var companion = type == typeof(Transform3D) ? Of<WorldTransform3D>()
+            : type == typeof(Transform2D) ? Of<WorldTransform2D>()
+            : null;
 
         lock (RegisterLock)
         {
@@ -83,6 +88,7 @@ internal sealed class ComponentType
                 IsExclusive = relationship?.IsExclusive ?? false,
                 IsDestroyedWithTarget = relationship?.IsDestroyedWithTarget ?? false,
                 IsParent = type == typeof(Parent),
+                Companion = companion,
                 CreateSparseStore = static componentType => new SparseStore<T>(componentType),
                 CreateRelationshipStore = static componentType => new RelationshipStore<T>(componentType),
                 CreateSingletonStore = static componentType => new SingletonStore<T>(componentType)

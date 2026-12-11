@@ -128,6 +128,8 @@ public sealed partial class World
 
             Sync();
         }
+
+        UpdateTransforms();
     }
 
     internal void TrackJob(JobHandle handle)

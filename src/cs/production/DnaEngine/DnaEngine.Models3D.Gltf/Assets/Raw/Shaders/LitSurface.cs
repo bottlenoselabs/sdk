@@ -4,7 +4,7 @@
 using System.Numerics;
 using static bottlenoselabs.Assetyard.Shaders.Shader;
 
-namespace bottlenoselabs.DnaEngine.Editor;
+namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
 internal record struct LitSurface(
     Vector3 Normal,
