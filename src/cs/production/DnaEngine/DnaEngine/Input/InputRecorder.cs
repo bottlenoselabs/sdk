@@ -206,6 +206,20 @@ internal sealed unsafe class InputRecorder : IDisposable
         }
     }
 
+    public void RecordPlayersLanguages(IReadOnlyList<string> languages)
+    {
+        lock (_lock)
+        {
+            if (_isClosed)
+            {
+                return;
+            }
+
+            AppendKind(InputRecordKind.PlayersLanguages);
+            AppendString(string.Join(InputRecordingFormat.LanguagesSeparator, languages));
+        }
+    }
+
     public void RecordStartCommand(string line)
     {
         lock (_lock)

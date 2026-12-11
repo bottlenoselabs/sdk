@@ -137,7 +137,7 @@ public abstract unsafe partial class Application : Disposable
         World = new World(Jobs, _loggerFactory.CreateLogger<World>());
         FileSystem = new NativeFileSystem(_loggerFactory.CreateLogger<NativeFileSystem>(), options.IsEnabledPoolLeakTracking);
         Assets = new Assets(_loggerFactory.CreateLogger<Assets>(), options);
-        Translations = new Translations(_loggerFactory.CreateLogger<Translations>(), Assets, IsTesting ? static () => [] : null);
+        Translations = new Translations(_loggerFactory.CreateLogger<Translations>(), Assets, GetPlayersLanguages);
         if (logFileError is { } logFileFailure)
         {
             LogLogFileFailed(Logger, logFileFailure.Message);

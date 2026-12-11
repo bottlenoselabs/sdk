@@ -171,7 +171,8 @@ translations.Changed += (_, _) => title.SetString(Texts.Menu.Title);
 - `Language`, `Languages` and `FirstLanguage` are the language that the game shows, those that were cooked, and the first language.
 - A text that a language doesn't have, or that has a mistake in it, shows in the first language. An ID that the cooked texts don't have, such as before Assetyard has cooked a new one, shows as the ID, and the log says so once.
 - The developer command `language` shows the language, and `language fr` changes it.
-- In tests, a game is in its first language, whatever the computer's languages, so tests and screenshots are the same on every computer. Replays don't record the language that the game was in.
+- In tests, a game is in its first language, whatever the computer's languages, so tests and screenshots are the same on every computer.
+- A [recording of what the player does](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#recording-what-the-player-does) has the languages that the player's computer listed, so a replay is in the language that the player saw, also in a test, and on a computer with other languages.
 
 ## Licenses
 

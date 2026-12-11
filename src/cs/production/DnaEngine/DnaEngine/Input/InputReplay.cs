@@ -12,6 +12,7 @@ internal sealed unsafe class InputReplay : IDisposable
     private int _createdWindowCount;
     private Vector2 _mousePosition;
     private string _clipboardText = string.Empty;
+    private IReadOnlyList<string> _playersLanguages = [];
 
     public InputRecordingReader Recording => _reader;
 
@@ -132,6 +133,16 @@ internal sealed unsafe class InputReplay : IDisposable
         }
 
         return _clipboardText;
+    }
+
+    public IReadOnlyList<string> TakePlayersLanguages()
+    {
+        if (TryTake(InputRecordKind.PlayersLanguages, out var record))
+        {
+            _playersLanguages = _reader.GetLanguages(record);
+        }
+
+        return _playersLanguages;
     }
 
     public bool TryTakeJobsFinished(List<long> numbers, out long scheduledCount)
@@ -280,12 +291,17 @@ internal sealed unsafe class InputReplay : IDisposable
                    InputRecordKind.StartCommand or
                    InputRecordKind.MousePosition or
                    InputRecordKind.ClipboardText or
-                   InputRecordKind.JobsFinished)
+                   InputRecordKind.JobsFinished or
+                   InputRecordKind.PlayersLanguages)
         {
             _position = position;
             if (record.Kind == InputRecordKind.MousePosition)
             {
                 _mousePosition = record.MousePosition;
+            }
+            else if (record.Kind == InputRecordKind.PlayersLanguages)
+            {
+                _playersLanguages = _reader.GetLanguages(record);
             }
         }
 

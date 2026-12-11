@@ -12,6 +12,8 @@ internal sealed unsafe class InputRecordingReader
     private int _end;
     private int _firstRecord;
 
+    public int Version { get; private set; }
+
     public long RandomSeed { get; private set; }
 
     public DateTime StartTime { get; private set; }
@@ -99,6 +101,7 @@ internal sealed unsafe class InputRecordingReader
                 $"It's a recording of version {version}, and this version of DNA Engine replays versions {InputRecordingFormat.OldestReplayableVersion} to {InputRecordingFormat.Version}.");
         }
 
+        Version = version;
         RandomSeed = BinaryPrimitives.ReadInt64LittleEndian(bytes.AsSpan(magic.Length + sizeof(int)));
         StartTime = new DateTime(BinaryPrimitives.ReadInt64LittleEndian(bytes.AsSpan(magic.Length + sizeof(int) + sizeof(long))), DateTimeKind.Utc);
         var descriptionLength = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(headerSize - sizeof(int)));
@@ -240,7 +243,7 @@ internal sealed unsafe class InputRecordingReader
 
                 record = new InputRecord(kind) { MousePosition = new Vector2(BitConverter.Int32BitsToSingle(x), BitConverter.Int32BitsToSingle(y)) };
                 break;
-            case InputRecordKind.ClipboardText or InputRecordKind.StartCommand:
+            case InputRecordKind.ClipboardText or InputRecordKind.StartCommand or InputRecordKind.PlayersLanguages:
                 if (!reader.TryRead(out int length) || length < 0 || !reader.TrySkip(length))
                 {
                     return false;
@@ -320,6 +323,11 @@ internal sealed unsafe class InputRecordingReader
     public string GetText(in InputRecord record)
     {
         return Encoding.UTF8.GetString(_bytes, record.Text, record.TextLength);
+    }
+
+    public string[] GetLanguages(in InputRecord record)
+    {
+        return GetText(record).Split(InputRecordingFormat.LanguagesSeparator, StringSplitOptions.RemoveEmptyEntries);
     }
 
     private ref struct Reader(

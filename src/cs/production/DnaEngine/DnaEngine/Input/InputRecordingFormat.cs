@@ -5,9 +5,13 @@ namespace bottlenoselabs.DnaEngine;
 
 internal static unsafe class InputRecordingFormat
 {
-    public const int Version = 2;
+    public const int Version = 3;
 
     public const int OldestReplayableVersion = 1;
+
+    public const int FirstVersionWithPlayersLanguages = 3;
+
+    public const char LanguagesSeparator = ',';
 
     public const long MaximumJobsFinished = 1 << 20;
 
@@ -24,6 +28,7 @@ internal static unsafe class InputRecordingFormat
         return type switch
         {
             SDL_EventType.SDL_EVENT_QUIT => sizeof(SDL_QuitEvent),
+            SDL_EventType.SDL_EVENT_LOCALE_CHANGED => sizeof(SDL_CommonEvent),
             SDL_EventType.SDL_EVENT_WINDOW_RESIZED or
                 SDL_EventType.SDL_EVENT_WINDOW_MINIMIZED or
                 SDL_EventType.SDL_EVENT_WINDOW_MAXIMIZED or
@@ -104,7 +109,9 @@ internal enum InputRecordKind : byte
 
     StartCommand = 7,
 
-    JobsFinished = 8
+    JobsFinished = 8,
+
+    PlayersLanguages = 9
 }
 
 internal enum InputRecordingEnd : byte
