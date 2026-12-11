@@ -465,7 +465,7 @@ To upgrade ImGui, check out a newer `-docking` tag in the submodule, copy `dcimg
 
 `src/cs/production/DnaEngine/DnaEngine.Editor` shows tools for making a game over it, with `DnaEngine.ImGui`. [Game tools](docs/game-tools.md#the-editor) explains what they do and how games use them. Every game here does; F1 shows and hides them. `DnaEngine.ImGui` draws them with the GPU API, or for Paddles and Fireworks with SDL's renderer, through `SDL_RenderGeometryRaw`.
 
-In Debug, once its Assets window is open, it runs `assetyard watch --json` for the game's project, in a process of its own, and reads a line of JSON for each thing that happens. Those lines are `LogEvent` in Assetyard and `AssetyardEvent` in the editor: change them together. Assetyard stops when its input is closed, so it doesn't outlive a game that crashes.
+In Debug, once its Assets window is open, it runs `assetyard watch --json` for the game's project, in a process of its own, and reads a line of JSON for each thing that happens. Those lines are `LogEvent` in Assetyard and `AssetyardEvent` in the editor: change them together. Assetyard stops when its input is closed, so it doesn't outlive a game that crashes. The games here run this repository's own build of Assetyard, not an installed one: in Debug, `src/cs/games/Directory.Build.targets` builds it with each game that has raw assets, and gives the game its path as the runtime setting `bottlenoselabs.DnaEngine.Editor.AssetyardPath`.
 
 The model viewer draws with `ModelRenderer` from `DnaEngine.Models3D.Gltf`, as Diorama does (see [The engine](#the-engine)).
 

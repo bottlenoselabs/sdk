@@ -7,10 +7,22 @@ namespace bottlenoselabs.DnaEngine.Editor;
 
 internal static class AssetyardCommand
 {
+    public const string PathSetting = "bottlenoselabs.DnaEngine.Editor.AssetyardPath";
+
     private const string PackageId = "bottlenoselabs.assetyard";
 
     public static string[] Find(string projectFolder)
     {
+        return Find(projectFolder, AppContext.GetData(PathSetting) as string);
+    }
+
+    public static string[] Find(string projectFolder, string? assetyardPath)
+    {
+        if (!string.IsNullOrEmpty(assetyardPath))
+        {
+            return ["dotnet", assetyardPath];
+        }
+
         for (var folder = new DirectoryInfo(projectFolder); folder != null; folder = folder.Parent)
         {
             string[] manifests =
