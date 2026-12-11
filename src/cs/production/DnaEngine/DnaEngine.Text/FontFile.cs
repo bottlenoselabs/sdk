@@ -20,7 +20,11 @@ internal sealed record FontFile(
 {
     public const string Extension = ".font";
 
-    public const int Version = 3;
+    public const int Version = 4;
+
+    public const int LayoutSize = 1024;
+
+    public const int NoCharacter = -1;
 
     private const int BytesPerPixel = 4;
     private const int MaximumAtlasSize = 16384;
@@ -69,13 +73,15 @@ internal sealed record FontFile(
         {
             if (!reader.TryReadInt32(out var index) ||
                 !reader.TryReadInt32(out var character) ||
+                character is < NoCharacter or > MaximumCharacter ||
+                !TryReadBitmapOffset(ref reader, character, out var bitmapOffset) ||
                 !TryReadBounds(ref reader, out var planeBounds) ||
                 !TryReadBounds(ref reader, out var atlasBounds))
             {
                 return false;
             }
 
-            glyphs[i] = new Glyph(index, character, planeBounds, atlasBounds);
+            glyphs[i] = new Glyph(index, character, bitmapOffset, planeBounds, atlasBounds);
         }
 
         if (!TryReadCharacters(ref reader, out var characters))
@@ -113,6 +119,12 @@ internal sealed record FontFile(
         {
             writer.Write(glyph.Index);
             writer.Write(glyph.Character);
+            if (glyph.Character == NoCharacter)
+            {
+                writer.Write(glyph.BitmapOffset.Left);
+                writer.Write(glyph.BitmapOffset.Top);
+            }
+
             WriteBounds(writer, glyph.PlaneBounds);
             WriteBounds(writer, glyph.AtlasBounds);
         }
@@ -165,6 +177,22 @@ internal sealed record FontFile(
         return true;
     }
 
+    private static bool TryReadBitmapOffset(
+        ref CookedFileReader reader,
+        int character,
+        out BitmapOffset bitmapOffset)
+    {
+        bitmapOffset = default;
+        if (character != NoCharacter)
+        {
+            return true;
+        }
+
+        var isRead = reader.TryReadInt32(out var left) & reader.TryReadInt32(out var top);
+        bitmapOffset = new BitmapOffset(left, top);
+        return isRead;
+    }
+
     private static bool TryReadBounds(ref CookedFileReader reader, out Bounds bounds)
     {
         var isRead = reader.TryReadSingle(out var left) &
@@ -200,8 +228,13 @@ internal sealed record FontFile(
     internal sealed record Glyph(
         int Index,
         int Character,
+        BitmapOffset BitmapOffset,
         Bounds PlaneBounds,
         Bounds AtlasBounds);
+
+    internal readonly record struct BitmapOffset(
+        int Left,
+        int Top);
 
     internal readonly record struct CharacterRange(
         int First,

@@ -11,7 +11,7 @@ namespace bottlenoselabs.DnaEngine.Text;
 
 internal static unsafe class TextLayout
 {
-    public const float Size = 1024;
+    public const float Size = FontFile.LayoutSize;
 
     private const int MissingGlyphIndex = 0;
 

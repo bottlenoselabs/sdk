@@ -3,10 +3,18 @@
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>bottlenoselabs.Assetyard.Tests</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <_NativeLibraryDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../lib/$(NETCoreSdkPortableRuntimeIdentifier)'))</_NativeLibraryDirectory>
   </PropertyGroup>
 
   <ItemGroup>
+    <None Include="$(_NativeLibraryDirectory)/SDL/*SDL3.*;$(_NativeLibraryDirectory)/SDL_ttf/*SDL3_ttf.*" CopyToOutputDirectory="PreserveNewest" Visible="false" />
     <None Include="../SDL.Ttf.Tests/Assets/KenVectorFuture.ttf" Link="Assets/KenVectorFuture.ttf" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Fonts/*.ttf;Fonts/*.otf" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../production/Bindings/SDL.Ttf/SDL.Ttf.csproj" />
   </ItemGroup>
 
   <ItemGroup>

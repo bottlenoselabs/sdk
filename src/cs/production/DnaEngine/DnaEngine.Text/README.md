@@ -66,7 +66,7 @@ The outline and the shadow's edge reach at most a sixth of an em out of the glyp
 A font draws the glyphs that Assetyard cooked. In place of anything else, a text has the font's box for missing characters, so nothing goes missing without a sign:
 
 - **A character that the font doesn't have.**
-- **A glyph that the font has but that wasn't cooked.** The log names its character, once: add it to the font's settings. Glyphs that SDL_ttf puts in place of characters, such as ligatures like "fi" in fonts that have them, can't be cooked yet, and the log says so.
+- **A glyph that the font has but that wasn't cooked.** The log names its character, once: add it to the font's settings. A font can also put glyphs in place of characters, such as a ligature like "fi" in fonts that have one: Assetyard cooks those when it cooks all their characters. Where one wasn't cooked, the log says which character the text has there, and to add the characters after it.
 
 Players type names and chat, and servers send texts, so a game can't know all the characters its texts will have. `CanDraw` says whether the font can draw a character, or each character of a string, without making garbage. Line breaks count as drawn:
 

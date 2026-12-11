@@ -20,9 +20,8 @@ internal readonly record struct GpuFontGlyph(
         Vector2 atlasSize,
         out GpuFontGlyph atlasGlyph)
     {
-        int left;
-        int top;
-        if (!TTF_GetGlyphMetrics(font, (uint)glyph.Character, &left, null, null, &top, null))
+        var (left, top) = glyph.BitmapOffset;
+        if (glyph.Character != FontFile.NoCharacter && !TTF_GetGlyphMetrics(font, (uint)glyph.Character, &left, null, null, &top, null))
         {
             atlasGlyph = default;
             return false;
