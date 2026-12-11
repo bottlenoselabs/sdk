@@ -16,13 +16,13 @@ internal sealed class AssetsPanel : IDisposable
     private readonly string? _projectFolder;
     private readonly IReadOnlyList<string> _command;
     private AssetyardProcess? _process;
+    private bool _isStarted;
     private bool _isShowingOnlyFailed;
 
     public AssetsPanel(string? projectFolder, IReadOnlyList<string>? command)
     {
         _projectFolder = projectFolder;
         _command = command ?? (projectFolder == null ? [] : AssetyardCommand.Find(projectFolder));
-        Start();
     }
 
     public void Update()
@@ -45,6 +45,11 @@ internal sealed class AssetsPanel : IDisposable
             }
             else
             {
+                if (!_isStarted)
+                {
+                    Start();
+                }
+
                 ShowState();
                 ShowErrors();
                 ShowAssets();
@@ -66,6 +71,7 @@ internal sealed class AssetsPanel : IDisposable
             return;
         }
 
+        _isStarted = true;
         _process?.Dispose();
         _assets.Clear();
         _process = AssetyardProcess.Start(_command, _projectFolder, out var error);

@@ -42,7 +42,7 @@ internal static class Room
 
     public static Entity CreateTerminal(World world)
     {
-        var screen = world.Create(new Transform3D(CreateTerminalTransform()));
+        var screen = world.Create(new Transform3D(CreateTerminalTransform()), new Name("Terminal"));
         CreateBlock(world, Matrix4x4.CreateScale(1.4f, 0.9f, 0.7f) * Matrix4x4.CreateTranslation(0, -1, -0.3f), MetalColor, screen);
         CreateBlock(world, Matrix4x4.CreateScale(1.3f, 0.9f, 0.1f) * Matrix4x4.CreateTranslation(0, 0, -0.06f), MetalColor, screen);
         CreateBlock(world, Matrix4x4.CreateScale(0.1f, 0.4f, 0.1f) * Matrix4x4.CreateTranslation(0, -0.6f, -0.1f), MetalColor, screen);
@@ -52,6 +52,7 @@ internal static class Room
     public static Entity CreateCrates(World world)
     {
         var crate = CreateBlock(world, Matrix4x4.CreateTranslation(CratePosition), CrateColor);
+        world.Set(crate, new Name("Crate"));
         var smallCrateTransform = Matrix4x4.CreateScale(0.6f) * Matrix4x4.CreateRotationY(0.4f) * Matrix4x4.CreateTranslation(0.1f, 0.8f, 0);
         CreateBlock(world, smallCrateTransform, CrateColor, crate);
         CreateBlock(world, Matrix4x4.CreateScale(0.9f) * Matrix4x4.CreateRotationY(-0.3f) * Matrix4x4.CreateTranslation(BackCratePosition), CrateColor);
@@ -60,7 +61,7 @@ internal static class Room
 
     public static Entity CreateReactor(World world, in Reactor reactor)
     {
-        var door = world.Create(new Transform3D(Matrix4x4.CreateTranslation(ReactorDoorPosition)), reactor);
+        var door = world.Create(new Transform3D(Matrix4x4.CreateTranslation(ReactorDoorPosition)), reactor, new Name("Reactor"));
         CreateBlock(world, Matrix4x4.CreateScale(1.6f, 2.6f, 0.2f), DoorColor, door);
         return door;
     }

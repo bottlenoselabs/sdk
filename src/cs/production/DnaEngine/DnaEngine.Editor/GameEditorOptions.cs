@@ -10,5 +10,7 @@ public sealed class GameEditorOptions
 
     public bool IsModelViewerCollapsed { get; set; }
 
+    public bool IsEntitiesCollapsed { get; set; }
+
     public IReadOnlyList<string>? AssetyardCommand { get; set; }
 }

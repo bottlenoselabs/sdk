@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="DnaEngine.ImGui.Tests" />
+    <InternalsVisibleTo Include="DnaEngine.Editor" />
   </ItemGroup>
 
 </Project>

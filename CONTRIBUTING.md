@@ -259,7 +259,7 @@ dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- watch src/cs/
 dotnet run --project src/cs/games/Diorama                               # In another terminal; then edit Assets/Raw/Models/Diorama.model.cs
 ```
 
-Drag next to its windows to turn the camera around the model, and scroll to zoom.
+Drag next to its windows to turn the camera around the model, and scroll to zoom. Open the **Entities** window to see the model and the camera as entities, and change their components.
 
 It's also for testing other models, and how fast they are. Click **Open...** in its **Diorama** window to choose a `.glb` file from anywhere, drop one on the window, or start with one:
 
@@ -463,9 +463,9 @@ To upgrade ImGui, check out a newer `-docking` tag in the submodule, copy `dcimg
 
 ## Editor
 
-`src/cs/production/DnaEngine/DnaEngine.Editor` shows tools for making a game over it, with `DnaEngine.ImGui`. [Game tools](docs/game-tools.md#the-editor) explains what they do and how games use them. Diorama does; F1 shows and hides them.
+`src/cs/production/DnaEngine/DnaEngine.Editor` shows tools for making a game over it, with `DnaEngine.ImGui`. [Game tools](docs/game-tools.md#the-editor) explains what they do and how games use them. Every game here does; F1 shows and hides them. `DnaEngine.ImGui` draws them with the GPU API, or for Paddles and Fireworks with SDL's renderer, through `SDL_RenderGeometryRaw`.
 
-In Debug, it runs `assetyard watch --json` for the game's project, in a process of its own, and reads a line of JSON for each thing that happens. Those lines are `LogEvent` in Assetyard and `AssetyardEvent` in the editor: change them together. Assetyard stops when its input is closed, so it doesn't outlive a game that crashes.
+In Debug, once its Assets window is open, it runs `assetyard watch --json` for the game's project, in a process of its own, and reads a line of JSON for each thing that happens. Those lines are `LogEvent` in Assetyard and `AssetyardEvent` in the editor: change them together. Assetyard stops when its input is closed, so it doesn't outlive a game that crashes.
 
 The model viewer draws with `ModelRenderer` from `DnaEngine.Models3D.Gltf`, as Diorama does (see [The engine](#the-engine)).
 

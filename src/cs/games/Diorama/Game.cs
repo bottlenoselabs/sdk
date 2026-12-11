@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Reflection;
 using System.Text;
+using System.Text.Unicode;
 using bottlenoselabs.Bindings.Runtime;
 using bottlenoselabs.DnaEngine;
 using bottlenoselabs.DnaEngine.Editor;
@@ -101,7 +102,7 @@ internal sealed partial class Game(
             return;
         }
 
-        _camera = World.Create(new Transform3D(), new Camera3D());
+        _camera = World.Create(new Transform3D(), new Camera3D(), new Name("Camera"));
         World.AddSystem(new AnimateSystem());
         if (!TryLoadModel(modelPath))
         {
@@ -118,25 +119,30 @@ internal sealed partial class Game(
         {
             SettingsPath = GetEditorSettingsPath(),
             AssetyardCommand = GetAssetyardCommand(),
-            IsModelViewerCollapsed = true
+            IsModelViewerCollapsed = true,
+            IsEntitiesCollapsed = true
         };
         if (GameEditor.Create(_device, _window, editorOptions).TryGetValue(out _editor))
         {
             _editor.IsShown = isShowingTools;
+            _editor.SelectedEntity = _modelEntity;
         }
+    }
+
+    protected override bool OnPreviewEvent(in Interop.SDL_Event e)
+    {
+        return _editor?.HandleEvent(e) == true;
     }
 
     protected override void OnEvent(in Interop.SDL_Event e)
     {
-        _editor?.HandleEvent(e);
-
         switch ((Interop.SDL_EventType)e.type)
         {
             case Interop.SDL_EventType.SDL_EVENT_DROP_FILE:
                 _tools.ChosenModelPath = CString.ToString(e.drop.data);
                 break;
 
-            case Interop.SDL_EventType.SDL_EVENT_MOUSE_WHEEL when !IsMouseOnTools:
+            case Interop.SDL_EventType.SDL_EVENT_MOUSE_WHEEL:
                 _arcball.ZoomIn(e.wheel.y);
                 break;
         }
@@ -144,7 +150,7 @@ internal sealed partial class Game(
 
     protected override void OnMouseDown(in MouseButtonEvent e)
     {
-        if (e.MouseButton == MouseButton.Left && e.Window == _window && !IsMouseOnTools)
+        if (e.MouseButton == MouseButton.Left && e.Window == _window)
         {
             _arcball.BeginDrag(e.Position, _window.Size);
         }
@@ -168,15 +174,9 @@ internal sealed partial class Game(
 
     protected override void OnKeyDown(in KeyboardEvent e)
     {
-        switch (e.Key)
+        if (e.Key == KeyboardKey.Escape)
         {
-            case KeyboardKey.F1 when _editor != null:
-                _editor.IsShown = !_editor.IsShown;
-                break;
-
-            case KeyboardKey.Escape when _editor is not { Overlay.IsKeyboardCaptured: true }:
-                Exit();
-                break;
+            Exit();
         }
     }
 
@@ -271,8 +271,6 @@ internal sealed partial class Game(
         _window?.Dispose();
     }
 
-    private bool IsMouseOnTools => _editor is { Overlay.IsMouseCaptured: true };
-
     [DeveloperCommand("Loads a model, by its path in the cooked assets or anywhere else")]
     private void Load(string path)
     {
@@ -346,7 +344,12 @@ internal sealed partial class Game(
     {
         UnloadModel();
         _model = model;
-        _modelEntity = World.Create(new Transform3D(), model, model.CreatePose());
+        _modelEntity = World.Create(new Transform3D(), model, model.CreatePose(), GetModelName(path));
+        if (_editor != null && !World.IsAlive(_editor.SelectedEntity))
+        {
+            _editor.SelectedEntity = _modelEntity;
+        }
+
         SetAnimator();
         _modelInfo = ModelInfo.Create(model, Assets.GetFullPath(path), loadTime);
         if (Path.IsPathRooted(path) && !_outsideModelPaths.Contains(path))
@@ -358,6 +361,13 @@ internal sealed partial class Game(
         CollectGarbage();
         _tools.ResetModel();
         _frameTimes.Reset();
+    }
+
+    private static Name GetModelName(string path)
+    {
+        Span<byte> name = stackalloc byte[Name.MaximumLength];
+        _ = Utf8.FromUtf16(Path.GetFileNameWithoutExtension(path.AsSpan()), name, out _, out var length);
+        return new Name(name[..length]);
     }
 
     private void CollectGarbage()

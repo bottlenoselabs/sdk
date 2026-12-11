@@ -17,6 +17,8 @@ internal abstract unsafe class SparseStore
 
     public abstract bool Has(int entityIndex);
 
+    public abstract ref byte FindData(int entityIndex);
+
     public abstract void SetRaw(Entity entity, void* value);
 
     public abstract bool Remove(int entityIndex);
@@ -40,6 +42,12 @@ internal sealed unsafe class SparseStore<T> : SparseStore
     public override bool Has(int entityIndex)
     {
         return entityIndex < _denseByEntity.Length && _denseByEntity[entityIndex] > 0;
+    }
+
+    public override ref byte FindData(int entityIndex)
+    {
+        ref var value = ref Find(entityIndex);
+        return ref Unsafe.IsNullRef(ref value) ? ref Unsafe.NullRef<byte>() : ref Unsafe.As<T, byte>(ref value);
     }
 
     public ref T Find(int entityIndex)

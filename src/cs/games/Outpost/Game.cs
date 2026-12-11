@@ -5,6 +5,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Numerics;
 using bottlenoselabs.DnaEngine;
+using bottlenoselabs.DnaEngine.Editor;
 using bottlenoselabs.DnaEngine.Text;
 using bottlenoselabs.DnaEngine.UI;
 using Microsoft.Extensions.Logging;
@@ -33,6 +34,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
     private BlockRenderer? _blocks;
     private GameUI? _ui;
     private DeveloperMenu? _developerMenu;
+    private GameEditor? _editor;
     private GpuTexture? _depthTexture;
     private Cursor? _cursor;
     private bool _isTurningLeft;
@@ -128,12 +130,18 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         }
 
         _ = DeveloperMenu.Create(_device, _window, _font).TryGetValue(out _developerMenu);
+        if (GameEditor.Create(_device, _window, new GameEditorOptions { IsModelViewerCollapsed = true }).TryGetValue(out _editor))
+        {
+            _editor.IsShown = false;
+            _editor.SelectedEntity = _player;
+        }
+
         Cursor = _cursor;
     }
 
     protected override bool OnPreviewEvent(in SDL_Event e)
     {
-        return _developerMenu?.HandleEvent(e) == true;
+        return _editor?.HandleEvent(e) == true || _developerMenu?.HandleEvent(e) == true;
     }
 
     protected override void OnEvent(in SDL_Event e)
@@ -220,7 +228,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
     protected override void OnUpdate(TimeSpan deltaTime)
     {
         var isDeveloperMenuOpen = _developerMenu?.IsOpen == true;
-        var isMouseLooking = !_pauseMenu.IsOpen && !_isPointing && !isDeveloperMenuOpen;
+        var isMouseLooking = !_pauseMenu.IsOpen && !_isPointing && !isDeveloperMenuOpen && _editor is not { IsShown: true };
         if (_window.IsRelativeMouseMode != isMouseLooking)
         {
             _ = _window.SetRelativeMouseMode(isMouseLooking);
@@ -253,26 +261,31 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         _ = Matrix4x4.Invert(eye, out var view);
         var viewProjection = World.Get<Camera3D>(_head).GetViewProjection(eye, screenSize.X / screenSize.Y);
         DescribeUserInterface(deltaTime, eye.Translation, view, viewProjection, screenSize);
+        _editor?.BeginFrame(deltaTime);
 
         if (!_device.GetCommandBuffer().TryGetValue(out var commandBuffer))
         {
             return;
         }
 
+        GpuTexture? drawnTexture = null;
         if (commandBuffer.TryGetSwapchainTexture(_window, out var texture) &&
             TryUpdateDepthTexture(texture.Width, texture.Height) &&
             !_ui.Upload(commandBuffer).IsError)
         {
             Draw(commandBuffer, texture, viewProjection);
             _developerMenu?.Draw(commandBuffer, texture, deltaTime);
+            drawnTexture = texture;
         }
 
+        _editor?.Draw(commandBuffer, drawnTexture);
         commandBuffer.Submit();
     }
 
     protected override void OnExit()
     {
         Cursor = null;
+        _editor?.Dispose();
         _cursor?.Dispose();
         _depthTexture?.Dispose();
         _developerMenu?.Dispose();
@@ -456,7 +469,8 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
             new Health(64),
             new Ammo(Loaded: 30, Reserve: 120));
         World.Set(_player, new RadiationExposure(_reactor, RadiationExposure.Interval));
-        _head = World.Create(new Transform3D(), new Head(Head.StartPitch), new Camera3D(MathF.PI / 3, 0.05f, 100));
+        World.Set(_player, new Name("Player"));
+        _head = World.Create(new Transform3D(), new Head(Head.StartPitch), new Camera3D(MathF.PI / 3, 0.05f, 100), new Name("Head"));
         World.SetParent(_head, _player);
 
         World.AddSystem(new MovePlayerSystem());

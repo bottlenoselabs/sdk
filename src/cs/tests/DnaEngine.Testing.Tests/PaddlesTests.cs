@@ -71,6 +71,33 @@ public sealed class PaddlesTests
     }
 
     [Fact]
+    public void TypingInTheEditorDoesntMoveThePaddle()
+    {
+        var path = Games.GetPath("Paddles");
+        Assert.SkipUnless(Games.HasNativeLibrary(path, "dcimgui"), "Needs the native ImGui library: run ext/build-imgui.sh");
+        using var game = GameDriver.Start(path);
+        var start = GetLeftPaddle(game);
+        game.Press(KeyboardKey.F1);
+        game.Step(2);
+
+        game.Click(700, 246);
+        game.Step(2);
+        game.KeyDown(KeyboardKey.W);
+        game.Step(6);
+        game.KeyUp(KeyboardKey.W);
+        game.Step();
+        Assert.Equal(start, GetLeftPaddle(game));
+
+        game.Click(200, 500);
+        game.Step(2);
+        game.KeyDown(KeyboardKey.W);
+        game.Step(6);
+        game.KeyUp(KeyboardKey.W);
+        game.Step();
+        Assert.True(GetLeftPaddle(game) < start, "W should move the paddle once the editor has no focus.");
+    }
+
+    [Fact]
     public void EscapeQuits()
     {
         using var game = Start();

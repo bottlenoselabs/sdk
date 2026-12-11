@@ -7,12 +7,12 @@ namespace bottlenoselabs.DnaEngine.ImGui;
 
 internal sealed unsafe class ImGuiWindows : IDisposable
 {
-    private readonly GpuDevice _device;
+    private readonly GpuDevice? _device;
     private readonly Window _mainWindow;
     private readonly Dictionary<uint, Window> _outsideWindows = [];
     private GCHandle _handle;
 
-    public ImGuiWindows(GpuDevice device, Window mainWindow)
+    public ImGuiWindows(GpuDevice? device, Window mainWindow)
     {
         _device = device;
         _mainWindow = mainWindow;
@@ -24,7 +24,7 @@ internal sealed unsafe class ImGuiWindows : IDisposable
         viewport->PlatformHandle = mainWindow.HandleTyped;
 
         var videoDriver = Marshal.PtrToStringUTF8(SDL_GetCurrentVideoDriver());
-        IsEnabled = videoDriver is "windows" or "cocoa" or "x11";
+        IsEnabled = device != null && videoDriver is "windows" or "cocoa" or "x11";
         if (!IsEnabled)
         {
             return;
@@ -202,12 +202,12 @@ internal sealed unsafe class ImGuiWindows : IDisposable
         }
 
         _ = window.SetPosition((int)viewport->Pos.X, (int)viewport->Pos.Y);
-        _ = _device.ClaimWindow(window);
+        _ = _device!.ClaimWindow(window);
     }
 
     private void Close(Window window)
     {
-        _device.ReleaseWindow(window);
+        _device!.ReleaseWindow(window);
         window.Dispose();
     }
 

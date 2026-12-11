@@ -12,6 +12,7 @@ public sealed class DioramaTests
     private static readonly Vector2 LevelsOfDetail = new(34, 253);
     private static readonly Vector2 OpenViewer = new(523, 190);
     private static readonly Vector2 PlayInViewer = new(529, 263);
+    private static readonly Vector2 OpenEntities = new(523, 220);
 
     [Fact]
     public void PauseStopsTheAnimation()
@@ -152,6 +153,7 @@ public sealed class DioramaTests
     public void FramesMakeNoGarbage()
     {
         using var game = Start();
+        Click(game, OpenEntities);
         Click(game, OpenViewer);
         var sizes = new List<long>();
         do

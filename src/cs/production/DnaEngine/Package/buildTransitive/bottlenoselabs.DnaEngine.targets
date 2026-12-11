@@ -18,6 +18,8 @@
   <ItemGroup>
     <RuntimeHostConfigurationOption Include="bottlenoselabs.DnaEngine.IsEnabledDeveloperCommands" Value="$(IsEnabledDeveloperCommands)" Trim="true" />
     <RuntimeHostConfigurationOption Include="bottlenoselabs.DnaEngine.IsEnabledChecks" Value="$(IsEnabledChecks)" Trim="true" />
+    <RuntimeHostConfigurationOption Include="bottlenoselabs.DnaEngine.IsEnabledImGui" Value="$(IsEnabledImGui)" Trim="true" />
+    <RuntimeHostConfigurationOption Include="bottlenoselabs.DnaEngine.IsEnabledComponentInspections" Value="$(IsEnabledImGui)" Trim="true" />
   </ItemGroup>
 
   <Target Name="_RemoveImGuiNativeLibrary" AfterTargets="ResolvePackageAssets" Condition=" '$(IsEnabledImGui)' != 'true' ">

@@ -3,6 +3,8 @@
 
 using System.Numerics;
 using bottlenoselabs.DnaEngine;
+using bottlenoselabs.DnaEngine.Editor;
+using bottlenoselabs.SDL;
 using Microsoft.Extensions.Logging;
 
 namespace Lava;
@@ -14,13 +16,14 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
     private GpuGraphicsShader? _vertexShader;
     private GpuGraphicsShader? _fragmentShader;
     private GpuGraphicsPipeline? _pipeline;
+    private GameEditor? _editor;
     private Entity _lava;
 
     public int ExitCode { get; private set; }
 
     protected override void OnStart()
     {
-        _lava = World.Create(new ShaderTime(TimeSpan.Zero));
+        _lava = World.Create(new ShaderTime(TimeSpan.Zero), new Name("Lava"));
         World.AddSystem(new AdvanceShaderTimeSystem());
 
         using var windowOptions = new WindowOptions { Title = "Lava", Width = 960, Height = 600 };
@@ -62,7 +65,19 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         if (!_device.CreateGraphicsPipeline(pipelineOptions).TryGetValue(out _pipeline))
         {
             ExitWithError("Creating the pipeline failed.");
+            return;
         }
+
+        if (GameEditor.Create(_device, _window, new GameEditorOptions { IsModelViewerCollapsed = true }).TryGetValue(out _editor))
+        {
+            _editor.IsShown = false;
+            _editor.SelectedEntity = _lava;
+        }
+    }
+
+    protected override bool OnPreviewEvent(in Interop.SDL_Event e)
+    {
+        return _editor?.HandleEvent(e) == true;
     }
 
     protected override void OnKeyDown(in KeyboardEvent e)
@@ -80,17 +95,37 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
             return;
         }
 
+        _editor?.BeginFrame(deltaTime);
         if (!_device.GetCommandBuffer().TryGetValue(out var commandBuffer))
         {
             return;
         }
 
-        if (!commandBuffer.TryGetSwapchainTexture(_window, out var swapchainTexture))
+        if (commandBuffer.TryGetSwapchainTexture(_window, out var swapchainTexture))
         {
-            commandBuffer.Submit();
-            return;
+            DrawLava(commandBuffer, swapchainTexture, _pipeline);
         }
 
+        _editor?.Draw(commandBuffer, swapchainTexture);
+        commandBuffer.Submit();
+    }
+
+    protected override void OnExit()
+    {
+        _editor?.Dispose();
+        _pipeline?.Dispose();
+        _vertexShader?.Dispose();
+        _fragmentShader?.Dispose();
+        _device?.ReleaseWindow(_window);
+        _device?.Dispose();
+        _window?.Dispose();
+    }
+
+    private void DrawLava(
+        GpuCommandBuffer commandBuffer,
+        GpuTexture swapchainTexture,
+        GpuGraphicsPipeline pipeline)
+    {
         var renderPass = commandBuffer.BeginRenderPass(null, new GpuRenderTargetInfoColor
         {
             Texture = swapchainTexture,
@@ -98,24 +133,13 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
             LoadOperation = GpuRenderTargetLoadOperation.Clear,
             StoreOp = GpuRenderTargetStoreOp.Store
         });
-        renderPass.BindPipeline(_pipeline);
+        renderPass.BindPipeline(pipeline);
         var time = World.Get<ShaderTime>(_lava).Value;
         commandBuffer.PushFragmentShaderUniformData(new LavaUniforms(
             (float)time.TotalSeconds,
             new Vector2(_window.SizeInPixels.Width, _window.SizeInPixels.Height)));
         renderPass.DrawPrimitives(3, 1, 0, 0);
         renderPass.End();
-        commandBuffer.Submit();
-    }
-
-    protected override void OnExit()
-    {
-        _pipeline?.Dispose();
-        _vertexShader?.Dispose();
-        _fragmentShader?.Dispose();
-        _device?.ReleaseWindow(_window);
-        _device?.Dispose();
-        _window?.Dispose();
     }
 
     private void ExitWithError(string message)

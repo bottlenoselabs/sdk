@@ -27,7 +27,8 @@ public sealed class FireworksTests
     [Fact]
     public void FramesMakeNoGarbage()
     {
-        using var game = Start();
+        using var game = StartWithEditor();
+        game.Press(KeyboardKey.F1);
         game.Press(KeyboardKey.Space);
         game.Step(TimeSpan.FromSeconds(8));
         game.Click(480, 200);
@@ -62,6 +63,27 @@ public sealed class FireworksTests
     }
 
     [Fact]
+    public void ClicksOnTheEditorDontLaunchRockets()
+    {
+        using var clicked = StartWithEditor();
+        using var notClicked = StartWithEditor();
+        foreach (var game in (GameDriver[])[clicked, notClicked])
+        {
+            game.Step(30);
+            game.Press(KeyboardKey.F1);
+            game.Step(2);
+        }
+
+        clicked.Click(700, 300);
+        notClicked.MoveMouse(700, 300);
+        notClicked.Step(3);
+        clicked.Step(60);
+        notClicked.Step(60);
+
+        Assert.Equal(notClicked.SendCommand("entities"), clicked.SendCommand("entities"));
+    }
+
+    [Fact]
     public void EscapeQuits()
     {
         using var game = Start();
@@ -73,6 +95,13 @@ public sealed class FireworksTests
     private static GameDriver Start()
     {
         return GameDriver.Start(Games.GetPath("Fireworks"));
+    }
+
+    private static GameDriver StartWithEditor()
+    {
+        var path = Games.GetPath("Fireworks");
+        Assert.SkipUnless(Games.HasNativeLibrary(path, "dcimgui"), "Needs the native ImGui library: run ext/build-imgui.sh");
+        return GameDriver.Start(path);
     }
 
     private static double GetNumber(GameDriver game, string command)

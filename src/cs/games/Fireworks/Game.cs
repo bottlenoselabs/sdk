@@ -5,6 +5,8 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Numerics;
 using bottlenoselabs.DnaEngine;
+using bottlenoselabs.DnaEngine.Editor;
+using bottlenoselabs.SDL;
 
 namespace Fireworks;
 
@@ -19,6 +21,8 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
     private readonly Quads _lights = new();
     private readonly long[] _systemsTimestampSpans = new long[MeasuredFrameCount];
     private Window _window = null!;
+    private GameEditor? _editor;
+    private Entity _firstLauncher;
     private RandomNumbers _randomNumbers = RandomNumbers.FromSeed(LauncherCount + 1);
     private long _updateStartTimestamp;
     private long _allocatedBytesAtUpdateStart;
@@ -47,7 +51,13 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         for (var i = 0; i < LauncherCount; i++)
         {
             var x = Sky.Width * (i + 0.5f) / LauncherCount;
-            _ = World.Create(new Launcher(x, Countdown: 0.3f + (i * 0.17f), VolleyLeft: 0, RandomNumbers.FromSeed((uint)i + 1)));
+            var launcher = World.Create(
+                new Launcher(x, Countdown: 0.3f + (i * 0.17f), VolleyLeft: 0, RandomNumbers.FromSeed((uint)i + 1)),
+                new Name($"Launcher {i + 1}"));
+            if (i == 0)
+            {
+                _firstLauncher = launcher;
+            }
         }
 
         World.AddSystem(new LaunchSystem());
@@ -60,6 +70,17 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         _scenery.Add(Vector2.Zero, new Vector2(Sky.Width, Sky.GroundY), Sky.TopColor, Sky.HorizonColor);
         _scenery.Add(new Vector2(0, Sky.GroundY), new Vector2(Sky.Width, Sky.Height - Sky.GroundY), Sky.GroundColor);
         World.Run(new DrawLaunchersSystem { Quads = _scenery });
+
+        if (GameEditor.Create(_window).TryGetValue(out _editor))
+        {
+            _editor.IsShown = false;
+            _editor.SelectedEntity = _firstLauncher;
+        }
+    }
+
+    protected override bool OnPreviewEvent(in Interop.SDL_Event e)
+    {
+        return _editor?.HandleEvent(e) == true;
     }
 
     protected override void OnKeyDown(in KeyboardEvent e)
@@ -108,6 +129,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
     {
         _systemsTimestampSpans[_frameNumber % MeasuredFrameCount] = Stopwatch.GetTimestamp() - _updateStartTimestamp;
 
+        _editor?.BeginFrame(deltaTime);
         var renderer = _window.Renderer!;
         renderer.DrawBlendMode = BlendMode.None;
         _scenery.Draw(renderer);
@@ -118,12 +140,14 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         renderer.DrawBlendMode = BlendMode.Add;
         _lights.Draw(renderer);
 
+        _editor?.Draw(renderer);
         renderer.Present();
         _garbageBytes += GC.GetTotalAllocatedBytes(precise: true) - _allocatedBytesAtUpdateStart;
     }
 
     protected override void OnExit()
     {
+        _editor?.Dispose();
         _window?.Dispose();
     }
 
