@@ -194,6 +194,22 @@ internal static class Diagnostics
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
+    public static readonly DiagnosticDescriptor UnsupportedChangedComponent = new(
+        "BLDNA0024",
+        "Changes of this component aren't followed",
+        "[Changed<{0}>] can't be on a system: the world follows the changes of the components that entities have in tables, and '{0}' is a singleton, a relationship, or has [DontFragment]",
+        Category,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor ChangesACopy = new(
+        "BLDNA0025",
+        "A method that can change a struct is called on a read-only reference",
+        "'{0}' can change the '{1}' that it's called on, which is read-only here, so it changes a copy: take the '{1}' by ref, such as with World.GetRef or a ref parameter, or make '{0}' readonly if it changes nothing",
+        Category,
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
+
     public static readonly ImmutableArray<DiagnosticDescriptor> All =
     [
         VertexTypeNotPartial,
@@ -218,6 +234,8 @@ internal static class Diagnostics
         TextsFirstLanguageUnknown,
         InvalidText,
         InvalidTextName,
-        DuplicateTextName
+        DuplicateTextName,
+        UnsupportedChangedComponent,
+        ChangesACopy
     ];
 }

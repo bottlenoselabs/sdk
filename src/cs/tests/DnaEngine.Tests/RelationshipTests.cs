@@ -132,7 +132,7 @@ public sealed partial class RelationshipTests
         world.Set(alice, bob, new Likes(3));
         world.Add<Likes>(alice, carol);
         world.Add<Likes>(carol, bob);
-        world.Get<Likes>(alice, bob).Amount++;
+        world.GetRef<Likes>(alice, bob).Amount++;
 
         Assert.Equal([bob, carol], world.GetTargets<Likes>(alice).ToArray());
         Assert.Equal([alice, carol], world.GetSources<Likes>(bob).ToArray());

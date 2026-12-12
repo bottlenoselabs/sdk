@@ -58,7 +58,13 @@ public sealed partial class World
 
         ref var record = ref _records[entity.Index];
         var column = record.Table!.FindColumn(type.Id);
-        return ref column < 0 ? ref Unsafe.NullRef<byte>() : ref Unsafe.AsRef<byte>(record.Table.GetComponent(record.Row, column));
+        if (column < 0)
+        {
+            return ref Unsafe.NullRef<byte>();
+        }
+
+        record.Table.SetChangeTickOfRow(record.Row, column, NextChangeTick());
+        return ref Unsafe.AsRef<byte>(record.Table.GetComponent(record.Row, column));
     }
 
     internal void GetSingletonTypes(List<ComponentType> types)

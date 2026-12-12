@@ -50,6 +50,8 @@ internal struct TransformSystem<TLocal, TWorld, TTransforms> : ISystem
     {
         query.Read<TLocal>();
         query.Write<TWorld>();
+        query.Changed<TLocal>();
+        query.ChangedIfHas<Parent>();
     }
 
     public readonly void ExecuteChunk(in SystemChunk chunk)

@@ -38,7 +38,7 @@ public sealed partial class WorldTests
         var entity = world.Create(new Position(1, 2), new Velocity(3, 4));
 
         world.Set(entity, new Health(10));
-        world.Get<Position>(entity).Value += new Vector2(1, 1);
+        world.GetRef<Position>(entity).Value += new Vector2(1, 1);
         world.Remove<Velocity>(entity);
 
         Assert.Equal(new Vector2(2, 3), world.Get<Position>(entity).Value);
@@ -107,7 +107,7 @@ public sealed partial class WorldTests
         var tableCount = world.TableCount;
 
         world.Set(entity, new Burning(2));
-        world.Get<Burning>(entity).Seconds -= 0.5f;
+        world.GetRef<Burning>(entity).Seconds -= 0.5f;
 
         Assert.Equal(tableCount, world.TableCount);
         Assert.Equal(1.5f, world.Get<Burning>(entity).Seconds);
@@ -141,7 +141,7 @@ public sealed partial class WorldTests
         var destroyed = world.Create();
         world.Destroy(destroyed);
 
-        world.Get<Velocity>(entity).Value = Vector2.One;
+        world.GetRef<Velocity>(entity).Value = Vector2.One;
         world.Set(destroyed, new Position(3, 4));
         world.Set(entity, new Likes(1));
         world.Set(entity, new Gravity(1));
@@ -149,7 +149,7 @@ public sealed partial class WorldTests
 
         Assert.Collection(
             test.Problems,
-            x => Assert.Contains($"World.Get<Velocity> needs an entity with a Velocity, and {entity} has none", x, StringComparison.Ordinal),
+            x => Assert.Contains($"World.GetRef<Velocity> needs an entity with a Velocity, and {entity} has none", x, StringComparison.Ordinal),
             x => Assert.Contains($"World.Set needs an entity that's alive, and {destroyed} was destroyed", x, StringComparison.Ordinal),
             x => Assert.Contains("Likes is a relationship", x, StringComparison.Ordinal),
             x => Assert.Contains("Gravity is a singleton", x, StringComparison.Ordinal),

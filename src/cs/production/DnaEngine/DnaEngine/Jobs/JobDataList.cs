@@ -48,6 +48,7 @@ public ref struct JobDataList
         if (components.World != null)
         {
             UseWorld(components.World, components.World.GetUse(ComponentType.Of<T>()), isWrite: true);
+            components.World.MarkAllChanged(ComponentType.Of<T>());
         }
     }
 

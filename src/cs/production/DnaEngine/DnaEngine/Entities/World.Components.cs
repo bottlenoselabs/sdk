@@ -39,6 +39,7 @@ public sealed partial class World
         {
             WaitToWrite(GetUse(type));
             Unsafe.Write(record.Table.GetComponent(record.Row, column), component);
+            record.Table.SetChangeTickOfRow(record.Row, column, NextChangeTick());
             return;
         }
 
@@ -48,30 +49,58 @@ public sealed partial class World
         }
     }
 
-    public ref T Get<T>(Entity entity)
+    public ref readonly T Get<T>(Entity entity)
         where T : unmanaged
     {
-        if (!CheckUsable("World.Get") || !CheckAlive(entity, "World.Get"))
+        return ref Find<T>(entity, isWrite: false, "World.Get");
+    }
+
+    public ref T GetRef<T>(Entity entity)
+        where T : unmanaged
+    {
+        return ref Find<T>(entity, isWrite: true, "World.GetRef");
+    }
+
+    private ref T Find<T>(
+        Entity entity,
+        bool isWrite,
+        string function)
+        where T : unmanaged
+    {
+        if (!CheckUsable(function) || !CheckAlive(entity, function))
         {
             return ref Missing<T>.Value;
         }
 
         var type = ComponentType.Of<T>();
-        if (!CheckComponent(type, "World.Get"))
+        if (!CheckComponent(type, function))
         {
             return ref Missing<T>.Value;
         }
 
-        WaitToWrite(GetUse(type));
+        if (isWrite)
+        {
+            WaitToWrite(GetUse(type));
+        }
+        else
+        {
+            WaitToRead(GetUse(type));
+        }
+
         ref var component = ref GetUnchecked<T>(entity);
         if (!Unsafe.IsNullRef(ref component))
         {
+            if (isWrite)
+            {
+                MarkChanged(entity, type);
+            }
+
             return ref component;
         }
 
         if (Checks.IsEnabled)
         {
-            Checks.Fail(_logger, $"World.Get<{type.Name}> needs an entity with a {type.Name}, and {entity} has none. Check with World.Has or World.TryGet first.");
+            Checks.Fail(_logger, $"{function}<{type.Name}> needs an entity with a {type.Name}, and {entity} has none. Check with World.Has or World.TryGet first.");
         }
 
         return ref Missing<T>.Value;
@@ -178,6 +207,7 @@ public sealed partial class World
                 ref var record = ref _records[entity.Index];
                 var column = record.Table!.FindColumn(type.Id);
                 new Span<byte>(component, type.Size).CopyTo(new Span<byte>(record.Table.GetComponent(record.Row, column), type.Size));
+                record.Table.SetChangeTickOfRow(record.Row, column, NextChangeTick());
                 return;
             case ComponentStorage.Sparse:
                 GetSparseStore(type).SetRaw(entity, component);

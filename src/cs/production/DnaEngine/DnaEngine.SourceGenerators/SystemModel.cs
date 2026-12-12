@@ -32,7 +32,14 @@ internal sealed record SystemParameterModel(
     bool IsWrite,
     bool IsByReference);
 
+internal enum SystemFilterKind
+{
+    With,
+    Without,
+    Changed
+}
+
 internal sealed record SystemFilterModel(
     string TypeName,
-    bool IsWithout,
+    SystemFilterKind Kind,
     bool IsSparse);

@@ -27,13 +27,37 @@ internal sealed class SystemRunData
 
     public JobHandle Handle { get; set; }
 
-    public void Begin(SystemQuery query, Func<WorldChangeBuffer> rentBuffer)
+    public long ChangeTick { get; private set; }
+
+    public long ChangedSince { get; private set; }
+
+    public void Begin(
+        SystemQuery query,
+        Func<WorldChangeBuffer> rentBuffer,
+        long changeTick)
     {
         Query = query;
+        ChangeTick = changeTick;
+        ChangedSince = query.LastRunTick;
         foreach (var queryTable in query.Tables)
         {
+            if (!query.HasChangedTerms)
+            {
+                query.MarkWritten(queryTable, changeTick);
+            }
+
             for (var chunk = 0; chunk < queryTable.Table.ChunkCount; chunk++)
             {
+                if (query.HasChangedTerms)
+                {
+                    if (!query.IsChanged(queryTable, chunk))
+                    {
+                        continue;
+                    }
+
+                    query.MarkWritten(queryTable, chunk, changeTick);
+                }
+
                 BatchTables.Add(queryTable);
                 BatchChunks.Add(chunk);
             }
@@ -59,7 +83,7 @@ internal sealed class SystemRunData
     {
         foreach (var term in Query.Terms)
         {
-            if (term.Kind is SystemTermKind.Read or SystemTermKind.Write)
+            if (term.Kind is SystemTermKind.Read or SystemTermKind.Write or SystemTermKind.Changed or SystemTermKind.ChangedIfHas)
             {
                 list.Use(World.GetUse(term.Type), term.Kind == SystemTermKind.Write);
             }
@@ -116,7 +140,13 @@ internal sealed class SystemStore<TSystem> : JobStore<SystemRun<TSystem>>
 
                 try
                 {
-                    system.ExecuteChunk(new SystemChunk(data.World, data.BatchTables[batch], data.BatchChunks[batch], data.GetBuffer(batch)));
+                    system.ExecuteChunk(new SystemChunk(
+                        data.World,
+                        data.BatchTables[batch],
+                        data.BatchChunks[batch],
+                        data.GetBuffer(batch),
+                        data.ChangeTick,
+                        data.ChangedSince));
                 }
                 catch (Exception exception) when (jobs.Fail(slot, exception))
                 {

@@ -9,7 +9,8 @@ public sealed partial class World
         where T : unmanaged
     {
         var type = ComponentType.Of<T>();
-        if (_jobs.IsOnMainThread)
+        var isOnMainThread = _jobs.IsOnMainThread;
+        if (isOnMainThread)
         {
             _jobs.WaitForUse(GetUse(type), isWrite);
         }
@@ -17,6 +18,11 @@ public sealed partial class World
         ref var component = ref GetUnchecked<T>(entity);
         if (!Unsafe.IsNullRef(ref component))
         {
+            if (isWrite && isOnMainThread)
+            {
+                MarkChanged(entity, type);
+            }
+
             return ref component;
         }
 

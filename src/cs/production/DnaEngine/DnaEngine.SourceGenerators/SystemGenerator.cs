@@ -22,6 +22,7 @@ public sealed class SystemGenerator : IIncrementalGenerator
     private const string RelationshipAttributeName = Engine + "RelationshipAttribute";
     private const string WithAttributeName = Engine + "WithAttribute`1";
     private const string WithoutAttributeName = Engine + "WithoutAttribute`1";
+    private const string ChangedAttributeName = Engine + "ChangedAttribute`1";
     private const string ExecuteName = "Execute";
     private const string ExecuteChunkName = "ExecuteChunk";
 
@@ -104,13 +105,27 @@ public sealed class SystemGenerator : IIncrementalGenerator
             var definition = attribute.AttributeClass?.OriginalDefinition;
             var isWith = SymbolEqualityComparer.Default.Equals(definition, symbols.WithAttribute);
             var isWithout = SymbolEqualityComparer.Default.Equals(definition, symbols.WithoutAttribute);
-            if ((isWith || isWithout) && attribute.AttributeClass!.TypeArguments[0] is { } filterType)
+            var isChanged = SymbolEqualityComparer.Default.Equals(definition, symbols.ChangedAttribute);
+            if ((!isWith && !isWithout && !isChanged) || attribute.AttributeClass!.TypeArguments[0] is not { } filterType)
             {
-                filters.Add(new SystemFilterModel(
-                    filterType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
-                    isWithout,
-                    HasAttribute(filterType, symbols.DontFragmentAttribute)));
+                continue;
             }
+
+            var isSparse = HasAttribute(filterType, symbols.DontFragmentAttribute);
+            if (isChanged && (isSparse || HasAttribute(filterType, symbols.SingletonAttribute) || HasAttribute(filterType, symbols.RelationshipAttribute)))
+            {
+                var location = attribute.ApplicationSyntaxReference?.GetSyntax(cancellationToken).GetLocation() ?? typeSyntax.Identifier.GetLocation();
+                diagnostics.Add(DiagnosticModel.Create(
+                    Diagnostics.UnsupportedChangedComponent,
+                    location,
+                    filterType.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)));
+                continue;
+            }
+
+            filters.Add(new SystemFilterModel(
+                filterType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+                isChanged ? SystemFilterKind.Changed : isWithout ? SystemFilterKind.Without : SystemFilterKind.With,
+                isSparse));
         }
 
         var readOnlyModifier = type.IsReadOnly ? "readonly " : string.Empty;
@@ -271,7 +286,7 @@ public sealed class SystemGenerator : IIncrementalGenerator
 
         foreach (var filter in model.Filters)
         {
-            source.AppendLine($"        __query.{(filter.IsWithout ? "Without" : "With")}<{filter.TypeName}>();");
+            source.AppendLine($"        __query.{filter.Kind}<{filter.TypeName}>();");
         }
 
         source.AppendLine("    }");
@@ -339,7 +354,7 @@ public sealed class SystemGenerator : IIncrementalGenerator
                 continue;
             }
 
-            rowLines.Add($"            if ({(filter.IsWithout ? string.Empty : "!")}__chunk.HasSparse<{filter.TypeName}>(__entity))");
+            rowLines.Add($"            if ({(filter.Kind == SystemFilterKind.Without ? string.Empty : "!")}__chunk.HasSparse<{filter.TypeName}>(__entity))");
             rowLines.Add("            {");
             rowLines.Add("                continue;");
             rowLines.Add("            }");
@@ -392,5 +407,7 @@ public sealed class SystemGenerator : IIncrementalGenerator
         public INamedTypeSymbol? WithAttribute { get; } = compilation.GetTypeByMetadataName(WithAttributeName);
 
         public INamedTypeSymbol? WithoutAttribute { get; } = compilation.GetTypeByMetadataName(WithoutAttributeName);
+
+        public INamedTypeSymbol? ChangedAttribute { get; } = compilation.GetTypeByMetadataName(ChangedAttributeName);
     }
 }

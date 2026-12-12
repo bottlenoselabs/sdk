@@ -29,3 +29,8 @@ public sealed class WithAttribute<T> : Attribute
 [AttributeUsage(AttributeTargets.Struct, AllowMultiple = true, Inherited = false)]
 public sealed class WithoutAttribute<T> : Attribute
     where T : unmanaged;
+
+[PublicAPI]
+[AttributeUsage(AttributeTargets.Struct, AllowMultiple = true, Inherited = false)]
+public sealed class ChangedAttribute<T> : Attribute
+    where T : unmanaged;

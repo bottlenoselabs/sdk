@@ -246,7 +246,16 @@ World.AddSystem(new MoveSystem());
 World.Add<Frozen>(ship);
 ```
 
-On the main thread, `World` has `Create`, `Destroy`, `IsAlive`, `Set`, `Add` for tags, `Get`, which gives a `ref`, `TryGet`, `Has` and `Remove`. Entities with the same components are kept together, in a table with a column for each component, in chunks of 16 KB, so that systems read memory in order. Adding or removing a component moves the entity to another table.
+On the main thread, `World` has `Create`, `Destroy`, `IsAlive`, `Set`, `Add` for tags, `Get`, `GetRef`, `TryGet`, `Has` and `Remove`. Entities with the same components are kept together, in a table with a column for each component, in chunks of 16 KB, so that systems read memory in order. Adding or removing a component moves the entity to another table.
+
+`Get` is for reading a component and `GetRef` for changing it. Both give the component where the world keeps it, without copying it: `Get` gives a `ref readonly` and `GetRef` a `ref`.
+
+```csharp
+var speed = World.Get<Velocity>(ship).Value.Length();
+World.GetRef<Position>(ship).Value += new Vector2(0, 10);
+```
+
+Setting a field or property through `Get` is a compile error. Calling a method that can change the component through it isn't one in C#, which calls the method on a copy, so it's a warning (`BLDNA0025`), also on an `in` parameter and on what a `ReadOnlySpan<T>` gives. Use `GetRef`, or mark the method `readonly` when it changes nothing.
 
 A system is a `partial` struct, and its `Execute` method's parameters say what it uses: `ref` for a component that it writes, `in` for one that it only reads, and `Entity` for the entity. It goes through each entity that has all of those components, and `[With<T>]` and `[Without<T>]` on the struct choose further. `FrameTime` is a singleton (see below) that the engine sets each frame. The package's source generator writes what finds the entities, and a system that isn't `partial` (`BLDNA0016`), doesn't have one `Execute` method (`BLDNA0017`), or has a parameter that it can't give (`BLDNA0018`) is a compile error.
 
@@ -254,7 +263,7 @@ A system is a `partial` struct, and its `Execute` method's parameters say what i
 - **`World.Schedule`** runs a system once, as a job, and gives its handle.
 - **`World.Run`** runs it on the main thread now, such as one that draws, with the renderer in a field.
 
-Systems are [jobs](#jobs), with a batch for each chunk, so they use all of the CPU's cores. A system that writes a component waits for those added or scheduled before it that use the component, and one that reads it waits for those that write it, so systems end the same way each time. On the main thread, `Get` and `Set` wait for the systems that use the component. `Create`, `Destroy`, `Add`, `Remove`, and a `Set` that gives an entity a component that it didn't have, wait for all of them.
+Systems are [jobs](#jobs), with a batch for each chunk, so they use all of the CPU's cores. A system that writes a component waits for those added or scheduled before it that use the component, and one that reads it waits for those that write it, so systems end the same way each time. On the main thread, `Set` and `GetRef` wait for the systems that use the component, and `Get` only for those that write it. `Create`, `Destroy`, `Add`, `Remove`, and a `Set` that gives an entity a component that it didn't have, wait for all of them.
 
 A system can't add or destroy entities itself, as other batches go through the same tables at the same time. It takes a `WorldChanges` parameter for that, which has `Create`, `Destroy`, `Set`, `Add`, `Remove`, `SetParent` and `RemoveParent`. The world makes the changes on the main thread after the phase, or after the system for `World.Run`, in the order of the systems and their batches, so that they're the same each time and [replays](#what-a-replay-needs-from-the-game) work. An entity from `WorldChanges.Create` can be given components and a parent right away, before it's made:
 
@@ -275,6 +284,37 @@ partial struct BurstSystem : ISystem
 }
 ```
 
+`[Changed<T>]` on a system makes it skip what wasn't written since it last ran, so that a world that's mostly still costs little:
+
+```csharp
+record struct Cell(int X, int Y);                        // The square of the map that an entity is in
+
+[Changed<Position>]
+partial struct FindCellSystem : ISystem
+{
+    public void Execute(in Position position, ref Cell cell)
+    {
+        cell = new Cell((int)MathF.Floor(position.Value.X / 64), (int)MathF.Floor(position.Value.Y / 64));
+    }
+}
+```
+
+The world doesn't compare values, and doesn't follow each entity. For each chunk, it remembers when each component was last taken to be written, which costs nothing per entity. So the system goes through all of a chunk's entities when the `Position` of any of them was written, and skips the chunks where none was. These count as writing `T`:
+
+- **A system that takes `T` by `ref`,** for every chunk that it goes through, also when it changes nothing.
+- **`World.Set` and `WorldChanges.Set`,** and **`World.GetRef` and `Components<T>.Get`,** which give a `ref`, for the entity's chunk, also when nothing is changed through it. A job with a `Components<T>` field, or a system with one that's added or scheduled, counts for every chunk, as the world can't know which entities it writes.
+- **An entity that arrives in the chunk:** a new one, one that got or lost a component, and one that moved to fill the place of an entity that left.
+
+Reading doesn't count: `in`, `World.Get`, `TryGet`, `Has` and `ReadOnlyComponents<T>`. So only take a component with `GetRef` to change it.
+
+- **The first time,** the system goes through everything.
+- **What the system writes itself** doesn't make it run again.
+- **A write by a system that ran before it** is seen in the same frame, and one by a system that ran after it in the next frame.
+- **With more than one `[Changed<T>]`,** a change of either counts.
+- **The world remembers when a system last ran by the system's type.** Two of the same system in a world, such as one that's added and one that `World.Run` runs, share that, so the second only sees what was written after the first.
+- **It only goes through entities that have `T`,** like `[With<T>]`.
+- **`T` is a component that's in the tables.** On a `[Singleton]`, `[DontFragment]` or `[Relationship]` component, it's a compile error (`BLDNA0024`).
+
 Other kinds of components:
 
 - **`[Singleton]`:** a world has one of it, such as the game's gravity. `World.SetSingleton` sets it, `World.GetSingleton` gives a `ref` to it, and a system takes it as an `in` or `ref` parameter.
@@ -282,7 +322,7 @@ Other kinds of components:
 - **Parents:** `World.SetParent(child, parent)` gives the child a `Parent` component. `GetChildren` gives the children, in the order that they were added in, and `GetDepth` how far an entity is from the top. Destroying a parent destroys its children.
 - **`[Relationship]`:** pairs of entities, such as one that likes another: `World.Add<Likes>(source, target)`, or `Set` with a value. `GetTargets` and `GetSources` give the other side of the pairs. With `IsExclusive = true`, a source has one target, which a new one replaces. With `IsDestroyedWithTarget = true`, destroying the target destroys its sources, and otherwise it only removes the pairs. Relationships don't move entities between tables either.
 
-Transforms place entities. `Transform3D` has a `Matrix4x4`, and `Transform2D` a `Matrix3x2`, from the entity's parent, or from the origin for one without a parent: `new Transform3D()` puts it where its parent is. The world gives an entity with one a `WorldTransform3D` or a `WorldTransform2D` too, and works it out after each frame's systems, on all cores, from the entity's transform and its parents'. Read it to know where the entity is in the world, such as in `OnDraw`, and leave setting it to the world. An entity whose parent has no transform is placed from the origin. A `Camera3D` with a `Transform3D` is a camera, which looks along -Z of its transform:
+Transforms place entities. `Transform3D` has a `Matrix4x4`, and `Transform2D` a `Matrix3x2`, from the entity's parent, or from the origin for one without a parent: `new Transform3D()` puts it where its parent is. The world gives an entity with one a `WorldTransform3D` or a `WorldTransform2D` too, and works it out after each frame's systems, on all cores, from the entity's transform and its parents'. It only does that for what moved: the chunks where a transform was written or an entity got another parent, as for [`[Changed<T>]`](#entities), and the entities below those. Read it to know where the entity is in the world, such as in `OnDraw`, and leave setting it to the world. An entity whose parent has no transform is placed from the origin. A `Camera3D` with a `Transform3D` is a camera, which looks along -Z of its transform:
 
 ```csharp
 var ship = World.Create(new Transform3D(Matrix4x4.CreateTranslation(0, 0, -10)));

@@ -16,13 +16,17 @@ public readonly unsafe ref struct SystemChunk
         World world,
         SystemQueryTable queryTable,
         int chunk,
-        WorldChangeBuffer? changes)
+        WorldChangeBuffer? changes,
+        long changeTick,
+        long changedSince)
     {
         _world = world;
         _table = queryTable.Table;
         _chunk = chunk;
         _columns = queryTable.Columns;
         _changes = changes;
+        ChangeTick = changeTick;
+        ChangedSince = changedSince;
         Count = queryTable.Table.GetChunkRowCount(chunk);
     }
 
@@ -33,6 +37,10 @@ public readonly unsafe ref struct SystemChunk
     public WorldChanges Changes => new(_changes);
 
     internal World World => _world;
+
+    internal long ChangeTick { get; }
+
+    internal long ChangedSince { get; }
 
     public Span<T> GetColumn<T>(int term)
         where T : unmanaged

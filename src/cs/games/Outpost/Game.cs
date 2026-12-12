@@ -240,7 +240,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
             return;
         }
 
-        ref var player = ref World.Get<Player>(_player);
+        ref var player = ref World.GetRef<Player>(_player);
         player.TurnDirection = _hologram.IsOpen ? 0 : Direction(_isTurningLeft, _isTurningRight);
         player.WalkDirection = new Vector2(Direction(_isWalkingLeft, _isWalkingRight), Direction(_isWalkingBack, _isWalkingForward));
         if (_rightStick.Length() > StickDeadZone && !isDeveloperMenuOpen)
@@ -313,8 +313,8 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         }
 
         _focused = null;
-        ref var health = ref World.Get<Health>(_player);
-        ref var reactor = ref World.Get<Reactor>(_reactor);
+        ref var health = ref World.GetRef<Health>(_player);
+        ref var reactor = ref World.GetRef<Reactor>(_reactor);
         Terminal.Describe(ui, ref reactor, World.Get<WorldTransform3D>(_terminal).Matrix, eyePosition, viewProjection, ref _focused);
         if (!_hologram.IsOpen)
         {
@@ -424,7 +424,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
     [DeveloperCommand("Hurts the player, and says their health", Minimum = 0)]
     private int Hurt(int damage)
     {
-        ref var health = ref World.Get<Health>(_player);
+        ref var health = ref World.GetRef<Health>(_player);
         health.Hurt(damage);
         return health.Value;
     }
@@ -481,8 +481,8 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
 
     private void Look(Vector2 turn)
     {
-        World.Get<Player>(_player).Yaw += turn.X;
-        World.Get<Head>(_head).Tilt(turn.Y);
+        World.GetRef<Player>(_player).Yaw += turn.X;
+        World.GetRef<Head>(_head).Tilt(turn.Y);
     }
 
     private static float Direction(bool isNegative, bool isPositive)

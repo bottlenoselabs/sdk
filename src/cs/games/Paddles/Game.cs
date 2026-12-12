@@ -264,9 +264,9 @@ internal sealed partial class Game(
     private void StartNewGame()
     {
         World.GetSingleton<Match>().StartNewGame();
-        Paddle.Reset(ref World.Get<Position>(_left));
-        Paddle.Reset(ref World.Get<Position>(_right));
-        World.Get<Ball>(_ball).Reset(ref World.Get<Position>(_ball), ref World.Get<Velocity>(_ball));
+        Paddle.Reset(ref World.GetRef<Position>(_left));
+        Paddle.Reset(ref World.GetRef<Position>(_right));
+        World.GetRef<Ball>(_ball).Reset(ref World.GetRef<Position>(_ball), ref World.GetRef<Velocity>(_ball));
         if (World.Has<Hidden>(_ball))
         {
             World.Remove<Hidden>(_ball);

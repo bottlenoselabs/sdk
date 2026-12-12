@@ -28,3 +28,5 @@ BLDNA0020 | bottlenoselabs.DnaEngine | Error | TextsGenerator: texts in more tha
 BLDNA0021 | bottlenoselabs.DnaEngine | Error | TextsGenerator: a text in the first language that can't be read, such as one with a '{' too many
 BLDNA0022 | bottlenoselabs.DnaEngine | Error | TextsGenerator: a name of a text that can't be a name in code
 BLDNA0023 | bottlenoselabs.DnaEngine | Error | TextsGenerator: two texts that need the same name in code, such as start_game and start-game
+BLDNA0024 | bottlenoselabs.DnaEngine | Error | SystemGenerator: [Changed<T>] with a singleton, a relationship or a [DontFragment] component
+BLDNA0025 | bottlenoselabs.DnaEngine | Warning | ReadOnlyReferenceAnalyzer: a method that can change a struct is called on a read-only reference, so it changes a copy

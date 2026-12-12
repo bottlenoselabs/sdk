@@ -42,7 +42,7 @@ public sealed partial class World
 
         var data = _freeRunData.Count > 0 ? _freeRunData.Pop() : new SystemRunData(this);
         _rentBuffer ??= RentBuffer;
-        data.Begin(query, _rentBuffer);
+        data.Begin(query, _rentBuffer, NextChangeTick());
         var handle = _jobs.ScheduleBatches<SystemStore<TSystem>, SystemRun<TSystem>>(new SystemRun<TSystem>(system, data), data.BatchCount, after);
         if (!handle.IsValid)
         {
@@ -50,6 +50,7 @@ public sealed partial class World
             return default;
         }
 
+        query.LastRunTick = data.ChangeTick;
         data.Handle = handle;
         _pendingRuns.Add(data);
         return handle;
@@ -71,7 +72,7 @@ public sealed partial class World
 
         foreach (var term in query.Terms)
         {
-            if (term.Kind is SystemTermKind.Read or SystemTermKind.Write)
+            if (term.Kind is SystemTermKind.Read or SystemTermKind.Write or SystemTermKind.Changed or SystemTermKind.ChangedIfHas)
             {
                 _jobs.WaitForUse(GetUse(term.Type), term.Kind == SystemTermKind.Write);
             }
@@ -79,20 +80,44 @@ public sealed partial class World
 
         var buffer = query.HasChanges ? RentBuffer() : null;
         var copy = system;
+        var changeTick = NextChangeTick();
+        var changedSince = query.LastRunTick;
         _iterationDepth++;
         try
         {
             foreach (var queryTable in query.Tables)
             {
+                if (!query.HasChangedTerms)
+                {
+                    query.MarkWritten(queryTable, changeTick);
+                }
+
                 for (var chunk = 0; chunk < queryTable.Table.ChunkCount; chunk++)
                 {
-                    copy.ExecuteChunk(new SystemChunk(this, queryTable, chunk, buffer));
+                    if (query.HasChangedTerms)
+                    {
+                        if (!query.IsChanged(queryTable, chunk))
+                        {
+                            continue;
+                        }
+
+                        query.MarkWritten(queryTable, chunk, changeTick);
+                    }
+
+                    copy.ExecuteChunk(new SystemChunk(
+                        this,
+                        queryTable,
+                        chunk,
+                        buffer,
+                        changeTick,
+                        changedSince));
                 }
             }
         }
         finally
         {
             _iterationDepth--;
+            query.LastRunTick = changeTick;
         }
 
         if (buffer == null)
