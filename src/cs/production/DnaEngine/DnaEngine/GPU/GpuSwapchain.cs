@@ -1,6 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 
 namespace bottlenoselabs.DnaEngine;
@@ -9,6 +10,7 @@ namespace bottlenoselabs.DnaEngine;
 public sealed unsafe class GpuSwapchain : Disposable
 {
     private SDL_GPUTexture* _testTexture;
+    private long _waitTimestampSpan;
 
     public Window Window { get; private set; }
 
@@ -41,6 +43,18 @@ public sealed unsafe class GpuSwapchain : Disposable
             1,
             GpuTextureUsages.ColorRenderTarget,
             isSwapchain: true);
+    }
+
+    internal void AddWait(long timestampSpan)
+    {
+        _waitTimestampSpan += timestampSpan;
+    }
+
+    internal TimeSpan TakeWaitTime()
+    {
+        var time = Stopwatch.GetElapsedTime(0, _waitTimestampSpan);
+        _waitTimestampSpan = 0;
+        return time;
     }
 
     public bool IsCompositionSupported(GpuSwapchainComposition composition)

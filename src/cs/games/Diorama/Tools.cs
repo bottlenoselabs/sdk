@@ -14,7 +14,6 @@ internal sealed class Tools
     private static readonly string[] TextureNames = ["Base color", "Emissive", "Normal", "Metallic and roughness", "Occlusion"];
 
     private readonly Dictionary<string, float> _morphWeights = [];
-    private readonly PerformanceWindow _performance = new();
     private string[]? _namedModelPaths;
     private string[] _modelNames = [];
     private GpuModelMaterial[] _modelMaterials = [];
@@ -80,17 +79,6 @@ internal sealed class Tools
     {
         ShowControls(model, modelPaths, camera);
         ShowTextures(overlay, model);
-    }
-
-    public bool ShowPerformance(
-        FrameTimes times,
-        MemoryHistory memory,
-        ModelInfo modelInfo,
-        int drawnPartCount,
-        int drawnTriangleCount,
-        out bool isWaitingForScreen)
-    {
-        return _performance.Show(times, memory, modelInfo, drawnPartCount, drawnTriangleCount, out isWaitingForScreen);
     }
 
     private void ShowControls(

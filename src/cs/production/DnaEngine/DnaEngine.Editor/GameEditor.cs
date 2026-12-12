@@ -14,19 +14,22 @@ public sealed class GameEditor : Disposable
     private readonly ModelsPanel? _modelsPanel;
     private readonly EntitiesPanel _entitiesPanel;
     private readonly FrameCapturePanel? _frameCapturePanel;
+    private readonly PerformancePanel _performancePanel;
 
     private GameEditor(
         ImGuiOverlay overlay,
         AssetsPanel? assetsPanel,
         ModelsPanel? modelsPanel,
         EntitiesPanel entitiesPanel,
-        FrameCapturePanel? frameCapturePanel)
+        FrameCapturePanel? frameCapturePanel,
+        PerformancePanel performancePanel)
     {
         Overlay = overlay;
         _assetsPanel = assetsPanel;
         _modelsPanel = modelsPanel;
         _entitiesPanel = entitiesPanel;
         _frameCapturePanel = frameCapturePanel;
+        _performancePanel = performancePanel;
     }
 
     public ImGuiOverlay Overlay { get; }
@@ -62,7 +65,8 @@ public sealed class GameEditor : Disposable
             CreateAssetsPanel(application.Assets, options),
             new ModelsPanel(device, application.Assets, options.IsModelViewerCollapsed),
             new EntitiesPanel(application.World, options.IsEntitiesCollapsed),
-            device.CanCaptureFrames ? new FrameCapturePanel(device, options.IsFrameCaptureCollapsed) : null);
+            device.CanCaptureFrames ? new FrameCapturePanel(device, options.IsFrameCaptureCollapsed) : null,
+            new PerformancePanel(application.World, device, window, options.IsPerformanceCollapsed));
     }
 
     public static Result<GameEditor> Create(Window window, GameEditorOptions? options = null)
@@ -85,7 +89,8 @@ public sealed class GameEditor : Disposable
             CreateAssetsPanel(application.Assets, options),
             null,
             new EntitiesPanel(application.World, options.IsEntitiesCollapsed),
-            null);
+            null,
+            new PerformancePanel(application.World, null, null, options.IsPerformanceCollapsed));
     }
 
     public bool HandleEvent(in Interop.SDL_Event e)
@@ -124,6 +129,11 @@ public sealed class GameEditor : Disposable
             _modelsPanel?.Show(Overlay, deltaTime);
             _entitiesPanel.Show();
             _frameCapturePanel?.Show();
+            _performancePanel.Show(deltaTime);
+        }
+        else
+        {
+            _performancePanel.Pause();
         }
     }
 

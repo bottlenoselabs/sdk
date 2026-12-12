@@ -1,6 +1,8 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Diagnostics;
+
 namespace bottlenoselabs.DnaEngine;
 
 internal enum SystemTermKind
@@ -22,9 +24,13 @@ internal readonly record struct SystemTerm(ComponentType Type, SystemTermKind Ki
 
 internal sealed class SystemQuery
 {
+    private long _executeTimestampSpan;
+    private long _applyTimestampSpan;
+
     public SystemQuery(string name)
     {
         Name = name;
+        LastFrame = new SystemMeasurement(name, TimeSpan.Zero, TimeSpan.Zero, 0);
     }
 
     public string Name { get; }
@@ -38,6 +44,28 @@ internal sealed class SystemQuery
     public bool HasChangedTerms { get; set; }
 
     public long LastRunTick { get; set; }
+
+    public int MeasuredChunkCount { get; set; }
+
+    public SystemMeasurement LastFrame { get; private set; }
+
+    public void AddExecuteTime(long timestampSpan)
+    {
+        _ = Interlocked.Add(ref _executeTimestampSpan, timestampSpan);
+    }
+
+    public void AddApplyTime(long timestampSpan)
+    {
+        _ = Interlocked.Add(ref _applyTimestampSpan, timestampSpan);
+    }
+
+    public void EndMeasuredFrame()
+    {
+        var executeTime = Stopwatch.GetElapsedTime(0, Interlocked.Exchange(ref _executeTimestampSpan, 0));
+        var applyTime = Stopwatch.GetElapsedTime(0, Interlocked.Exchange(ref _applyTimestampSpan, 0));
+        LastFrame = new SystemMeasurement(Name, executeTime, applyTime, MeasuredChunkCount);
+        MeasuredChunkCount = 0;
+    }
 
     public bool IsChanged(SystemQueryTable queryTable, int chunk)
     {
