@@ -26,6 +26,7 @@ public sealed partial class World : IDisposable
     private readonly List<RelationshipStore> _relationshipStoreList = [];
 
     private int _iterationDepth;
+    private long _changeTick;
     private bool _isDisposed;
 
     internal World(Jobs jobs, ILogger logger)
@@ -167,6 +168,29 @@ public sealed partial class World : IDisposable
         }
     }
 
+    internal long NextChangeTick()
+    {
+        return ++_changeTick;
+    }
+
+    internal void MarkAllChanged(ComponentType type)
+    {
+        if (type.Storage != ComponentStorage.Table)
+        {
+            return;
+        }
+
+        var tick = NextChangeTick();
+        foreach (var table in _tables)
+        {
+            var column = table.FindColumn(type.Id);
+            if (column >= 0)
+            {
+                table.SetColumnChangeTick(column, tick);
+            }
+        }
+    }
+
     internal JobDataUse GetUse(ComponentType type)
     {
         switch (type.Storage)
@@ -297,7 +321,7 @@ public sealed partial class World : IDisposable
         ref var record = ref _records[index];
         var entity = new Entity(index, record.Version);
         record.Table = table;
-        record.Row = table.Add(entity);
+        record.Row = table.Add(entity, NextChangeTick());
         record.Depth = 0;
         record.FirstChild = NoIndex;
         record.LastChild = NoIndex;
@@ -353,7 +377,7 @@ public sealed partial class World : IDisposable
         }
 
         ref var record = ref _records[entity.Index];
-        RemoveRow(record.Table!, record.Row);
+        RemoveRow(record.Table!, record.Row, NextChangeTick());
         record.Table = null;
         record.Row = 0;
         record.Depth = 0;
@@ -459,20 +483,43 @@ public sealed partial class World : IDisposable
             return;
         }
 
+        var tick = NextChangeTick();
         var row = record.Row;
-        var toRow = to.Add(entity);
+        var toRow = to.Add(entity, tick);
         from.CopyRowTo(row, to, toRow);
-        RemoveRow(from, row);
+        RemoveRow(from, row, tick);
         record.Table = to;
         record.Row = toRow;
+        if (record.FirstChild != NoIndex && !HasSameWorldTransforms(from, to))
+        {
+            MarkParentChanged(record.FirstChild, tick);
+        }
     }
 
-    private void RemoveRow(Table table, int row)
+    private void RemoveRow(
+        Table table,
+        int row,
+        long changeTick)
     {
-        var moved = table.RemoveSwap(row);
+        var moved = table.RemoveSwap(row, changeTick);
         if (moved.IsValid)
         {
             _records[moved.Index].Row = row;
+        }
+    }
+
+    private void MarkChanged(Entity entity, ComponentType type)
+    {
+        if (type.Storage != ComponentStorage.Table)
+        {
+            return;
+        }
+
+        ref var record = ref _records[entity.Index];
+        var column = record.Table!.FindColumn(type.Id);
+        if (column >= 0)
+        {
+            record.Table.SetChangeTickOfRow(record.Row, column, NextChangeTick());
         }
     }
 

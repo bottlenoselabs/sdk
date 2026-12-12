@@ -238,7 +238,7 @@ internal sealed partial class Game(
         _memory.Update(deltaTime);
         if (World.Has<Animator>(_modelEntity))
         {
-            World.Get<Animator>(_modelEntity).Speed = _tools.AnimationSpeed;
+            World.GetRef<Animator>(_modelEntity).Speed = _tools.AnimationSpeed;
         }
 
         UpdateCamera();

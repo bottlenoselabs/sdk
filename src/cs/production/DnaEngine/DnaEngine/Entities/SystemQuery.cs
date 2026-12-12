@@ -11,7 +11,11 @@ internal enum SystemTermKind
 
     With,
 
-    Without
+    Without,
+
+    Changed,
+
+    ChangedIfHas
 }
 
 internal readonly record struct SystemTerm(ComponentType Type, SystemTermKind Kind);
@@ -30,6 +34,42 @@ internal sealed class SystemQuery
     public List<SystemQueryTable> Tables { get; } = [];
 
     public bool HasChanges { get; set; }
+
+    public bool HasChangedTerms { get; set; }
+
+    public long LastRunTick { get; set; }
+
+    public bool IsChanged(SystemQueryTable queryTable, int chunk)
+    {
+        foreach (var column in queryTable.ChangedColumns)
+        {
+            if (queryTable.Table.GetChangeTick(chunk, column) > LastRunTick)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public void MarkWritten(SystemQueryTable queryTable, long tick)
+    {
+        foreach (var column in queryTable.WrittenColumns)
+        {
+            queryTable.Table.SetColumnChangeTick(column, tick);
+        }
+    }
+
+    public void MarkWritten(
+        SystemQueryTable queryTable,
+        int chunk,
+        long tick)
+    {
+        foreach (var column in queryTable.WrittenColumns)
+        {
+            queryTable.Table.SetChangeTick(chunk, column, tick);
+        }
+    }
 
     public void AddIfMatches(Table table)
     {
@@ -54,7 +94,7 @@ internal sealed class SystemQuery
                 continue;
             }
 
-            if (column < 0)
+            if (column < 0 && term.Kind != SystemTermKind.ChangedIfHas)
             {
                 return;
             }
@@ -62,11 +102,33 @@ internal sealed class SystemQuery
             columns[i] = column;
         }
 
-        Tables.Add(new SystemQueryTable(table, columns));
+        Tables.Add(new SystemQueryTable(
+            table,
+            columns,
+            FindColumns(columns, [SystemTermKind.Write]),
+            FindColumns(columns, [SystemTermKind.Changed, SystemTermKind.ChangedIfHas])));
+    }
+
+    private int[] FindColumns(int[] columns, ReadOnlySpan<SystemTermKind> kinds)
+    {
+        var found = new List<int>();
+        for (var i = 0; i < Terms.Count; i++)
+        {
+            if (columns[i] >= 0 && kinds.Contains(Terms[i].Kind))
+            {
+                found.Add(columns[i]);
+            }
+        }
+
+        return [.. found];
     }
 }
 
-internal sealed record SystemQueryTable(Table Table, int[] Columns);
+internal sealed record SystemQueryTable(
+    Table Table,
+    int[] Columns,
+    int[] WrittenColumns,
+    int[] ChangedColumns);
 
 internal static class SystemQueryIndex
 {

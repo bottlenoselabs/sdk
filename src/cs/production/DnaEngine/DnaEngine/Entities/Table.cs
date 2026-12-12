@@ -12,6 +12,8 @@ internal sealed unsafe class Table
     private readonly Dictionary<int, Table> _withEdges = [];
     private readonly Dictionary<int, Table> _withoutEdges = [];
     private nint[] _chunks = new nint[4];
+    private readonly long[] _columnChangeTicks;
+    private long[] _changeTicks;
 
     public Table(
         int index,
@@ -34,6 +36,8 @@ internal sealed unsafe class Table
 
         ColumnSizes = sizes;
         RowSize = rowSize;
+        _columnChangeTicks = new long[componentIds.Length];
+        _changeTicks = new long[_chunks.Length * componentIds.Length];
         _columnByComponentId = new int[maximumId + 1];
         for (var i = 0; i < componentIds.Length; i++)
         {
@@ -94,7 +98,14 @@ internal sealed unsafe class Table
     public byte* GetComponent(int row, int column)
     {
         var chunk = row / RowsPerChunk;
-        var rowInChunk = row - (chunk * RowsPerChunk);
+        return GetComponent(chunk, row - (chunk * RowsPerChunk), column);
+    }
+
+    public byte* GetComponent(
+        int chunk,
+        int rowInChunk,
+        int column)
+    {
         return GetColumn(chunk, column) + ((nint)rowInChunk * ColumnSizes[column]);
     }
 
@@ -104,7 +115,43 @@ internal sealed unsafe class Table
         return GetEntities(chunk)[row - (chunk * RowsPerChunk)];
     }
 
-    public int Add(Entity entity)
+    public long GetChangeTick(int chunk, int column)
+    {
+        return Math.Max(_columnChangeTicks[column], _changeTicks[(chunk * ColumnSizes.Length) + column]);
+    }
+
+    public long GetColumnChangeTick(int column)
+    {
+        return _columnChangeTicks[column];
+    }
+
+    public void SetColumnChangeTick(int column, long tick)
+    {
+        _columnChangeTicks[column] = tick;
+    }
+
+    public void SetChangeTick(
+        int chunk,
+        int column,
+        long tick)
+    {
+        _changeTicks[(chunk * ColumnSizes.Length) + column] = tick;
+    }
+
+    public void SetChangeTickOfRow(
+        int row,
+        int column,
+        long tick)
+    {
+        SetChangeTick(row / RowsPerChunk, column, tick);
+    }
+
+    public void SetChangeTicks(int chunk, long tick)
+    {
+        _changeTicks.AsSpan(chunk * ColumnSizes.Length, ColumnSizes.Length).Fill(tick);
+    }
+
+    public int Add(Entity entity, long changeTick)
     {
         var row = Count;
         var chunk = row / RowsPerChunk;
@@ -113,12 +160,14 @@ internal sealed unsafe class Table
             if (ChunkCount == _chunks.Length)
             {
                 Array.Resize(ref _chunks, _chunks.Length * 2);
+                Array.Resize(ref _changeTicks, _chunks.Length * ColumnSizes.Length);
             }
 
             _chunks[ChunkCount++] = (nint)_memory.Rent();
         }
 
         Count++;
+        SetChangeTicks(chunk, changeTick);
         var rowInChunk = row - (chunk * RowsPerChunk);
         GetEntities(chunk)[rowInChunk] = entity;
         for (var column = 0; column < ColumnSizes.Length; column++)
@@ -130,7 +179,7 @@ internal sealed unsafe class Table
         return row;
     }
 
-    public Entity RemoveSwap(int row)
+    public Entity RemoveSwap(int row, long changeTick)
     {
         var last = Count - 1;
         Entity moved = default;
@@ -138,6 +187,7 @@ internal sealed unsafe class Table
         {
             moved = GetEntity(last);
             CopyWithin(last, row);
+            SetChangeTicks(row / RowsPerChunk, changeTick);
         }
 
         Count--;

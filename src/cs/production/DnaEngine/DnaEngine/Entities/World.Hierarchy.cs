@@ -100,7 +100,9 @@ public sealed partial class World
         var parentType = ComponentType.Of<Parent>();
         MoveTo(child, GetTableWith(_records[child.Index].Table!, parentType.Id));
         ref var record = ref _records[child.Index];
-        *(Parent*)record.Table!.GetComponent(record.Row, record.Table.FindColumn(parentType.Id)) = new Parent(parent);
+        var parentColumn = record.Table!.FindColumn(parentType.Id);
+        *(Parent*)record.Table.GetComponent(record.Row, parentColumn) = new Parent(parent);
+        record.Table.SetChangeTickOfRow(record.Row, parentColumn, NextChangeTick());
         AddToChildren(child.Index, parent.Index);
         SetDepth(child.Index, _records[parent.Index].Depth + 1);
     }
@@ -115,6 +117,27 @@ public sealed partial class World
         RemoveFromParent(child);
         MoveTo(child, GetTableWithout(_records[child.Index].Table!, ComponentType.Of<Parent>().Id));
         SetDepth(child.Index, 0);
+    }
+
+    private static bool HasSameWorldTransforms(Table from, Table to)
+    {
+        var world3D = ComponentType.Of<WorldTransform3D>().Id;
+        var world2D = ComponentType.Of<WorldTransform2D>().Id;
+        return from.Has(world3D) == to.Has(world3D) && from.Has(world2D) == to.Has(world2D);
+    }
+
+    private void MarkParentChanged(int firstChild, long tick)
+    {
+        var parentId = ComponentType.Of<Parent>().Id;
+        for (var child = firstChild; child != NoIndex; child = _records[child].NextSibling)
+        {
+            ref var record = ref _records[child];
+            var column = record.Table!.FindColumn(parentId);
+            if (column >= 0)
+            {
+                record.Table.SetChangeTickOfRow(record.Row, column, tick);
+            }
+        }
     }
 
     private void AddToChildren(int childIndex, int parentIndex)

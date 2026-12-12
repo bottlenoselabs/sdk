@@ -82,6 +82,7 @@ public sealed partial class JobProcessTests
         }
 
         world.AddSystem(new AgeSystem());
+        world.AddSystem(new LimitSpeedSystem());
         world.AddSystem(new ReplaceSystem(), SystemPhase.LateUpdate);
 
         var sizes = MeasureGarbage(frameCount =>
@@ -172,6 +173,15 @@ public sealed partial class JobProcessTests
         {
             lifetime.Frames--;
             speed.Value += time.DeltaSeconds;
+        }
+    }
+
+    [Changed<Lifetime>]
+    private partial struct LimitSpeedSystem : ISystem
+    {
+        public void Execute(ref Speed speed)
+        {
+            speed.Value = MathF.Min(speed.Value, 1_000);
         }
     }
 

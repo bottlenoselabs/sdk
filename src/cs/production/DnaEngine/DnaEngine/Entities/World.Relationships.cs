@@ -40,28 +40,24 @@ public sealed partial class World
         return store.Has(source, target);
     }
 
-    public ref T Get<T>(Entity source, Entity target)
+    public ref readonly T Get<T>(Entity source, Entity target)
         where T : unmanaged
     {
-        if (!CheckRelationship<T>("World.Get", source, target))
-        {
-            return ref Missing<T>.Value;
-        }
+        return ref Find<T>(
+            source,
+            target,
+            isWrite: false,
+            "World.Get");
+    }
 
-        var store = GetRelationshipStore<T>();
-        WaitToWrite(store.Use);
-        ref var relationship = ref store.Find(source, target);
-        if (!Unsafe.IsNullRef(ref relationship))
-        {
-            return ref relationship;
-        }
-
-        if (Checks.IsEnabled)
-        {
-            Checks.Fail(_logger, $"World.Get<{typeof(T).Name}> needs {source} to have the relationship with {target}, and it doesn't. Check with World.Has first.");
-        }
-
-        return ref Missing<T>.Value;
+    public ref T GetRef<T>(Entity source, Entity target)
+        where T : unmanaged
+    {
+        return ref Find<T>(
+            source,
+            target,
+            isWrite: true,
+            "World.GetRef");
     }
 
     public void Remove<T>(Entity source, Entity target)
@@ -134,5 +130,41 @@ public sealed partial class World
         }
 
         return false;
+    }
+
+    private ref T Find<T>(
+        Entity source,
+        Entity target,
+        bool isWrite,
+        string function)
+        where T : unmanaged
+    {
+        if (!CheckRelationship<T>(function, source, target))
+        {
+            return ref Missing<T>.Value;
+        }
+
+        var store = GetRelationshipStore<T>();
+        if (isWrite)
+        {
+            WaitToWrite(store.Use);
+        }
+        else
+        {
+            WaitToRead(store.Use);
+        }
+
+        ref var relationship = ref store.Find(source, target);
+        if (!Unsafe.IsNullRef(ref relationship))
+        {
+            return ref relationship;
+        }
+
+        if (Checks.IsEnabled)
+        {
+            Checks.Fail(_logger, $"{function}<{typeof(T).Name}> needs {source} to have the relationship with {target}, and it doesn't. Check with World.Has first.");
+        }
+
+        return ref Missing<T>.Value;
     }
 }

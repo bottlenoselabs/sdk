@@ -101,6 +101,57 @@ public sealed class SystemGeneratorTests
     }
 
     [Fact]
+    public void ASystemAsksItsQueryForTheChangesOfAComponent()
+    {
+        var (diagnostics, generatedSources) = Compile(
+            """
+            internal record struct Position(Vector2 Value);
+            internal record struct Cell(int X, int Y);
+
+            [Changed<Position>]
+            internal partial struct FindCellSystem : ISystem
+            {
+                public void Execute(in Position position, ref Cell cell)
+                {
+                    cell = new Cell((int)position.Value.X, (int)position.Value.Y);
+                }
+            }
+            """);
+
+        Assert.Empty(diagnostics);
+        var generatedSource = Assert.Single(generatedSources);
+        Assert.Contains("__query.Read<global::Position>();", generatedSource, StringComparison.Ordinal);
+        Assert.Contains("__query.Write<global::Cell>();", generatedSource, StringComparison.Ordinal);
+        Assert.Contains("__query.Changed<global::Position>();", generatedSource, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("[Singleton]")]
+    [InlineData("[DontFragment]")]
+    [InlineData("[Relationship]")]
+    public void AskingForTheChangesOfAComponentThatIsntInTheTablesIsAnError(string attribute)
+    {
+        var (diagnostics, _) = Compile(
+            $$"""
+              internal record struct Health(int Points);
+
+              {{attribute}}
+              internal record struct Wind(float Speed);
+
+              [Changed<Wind>]
+              internal partial struct HealSystem : ISystem
+              {
+                  public void Execute(ref Health health)
+                  {
+                  }
+              }
+              """);
+
+        var diagnostic = Assert.Single(diagnostics, x => x.Id == "BLDNA0024");
+        Assert.Contains("[Changed<Wind>]", diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ASystemThatIsntPartialIsAnError()
     {
         var (diagnostics, _) = Compile(
