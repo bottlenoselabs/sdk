@@ -160,6 +160,7 @@ public sealed class GameEditor : Disposable
     {
         _modelsPanel?.Dispose();
         _assetsPanel?.Dispose();
+        _performancePanel.Dispose();
         Overlay.Dispose();
     }
 
