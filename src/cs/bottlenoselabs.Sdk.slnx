@@ -8,6 +8,7 @@
     <Project Path="games/Diorama/Diorama.csproj" />
     <Project Path="games/Fireworks/Fireworks.csproj" />
     <Project Path="games/Lava/Lava.csproj" />
+    <Project Path="games/Metropolis/Metropolis.csproj" />
     <Project Path="games/Outpost/Outpost.csproj" />
     <Project Path="games/Paddles/Paddles.csproj" />
   </Folder>
