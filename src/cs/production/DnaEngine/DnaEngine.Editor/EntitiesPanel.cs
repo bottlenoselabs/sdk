@@ -50,7 +50,9 @@ internal sealed class EntitiesPanel
         Gui.SetNextWindowPosition(new Vector2(512, 210));
         Gui.SetNextWindowSize(new Vector2(420, 360));
         Gui.SetNextWindowCollapsed(_isCollapsedAtFirst);
-        if (Gui.Begin("Entities"))
+        Span<char> title = stackalloc char[EntityList.TitleSize];
+        var titleLength = EntityList.FormatTitle(_world.EntityCount, title);
+        if (Gui.Begin(title[..titleLength]))
         {
             ShowFilter();
             ShowList();
