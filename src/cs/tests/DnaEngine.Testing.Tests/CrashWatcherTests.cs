@@ -9,9 +9,12 @@ namespace bottlenoselabs.DnaEngine.Testing.Tests;
 
 public sealed class CrashWatcherTests : IDisposable
 {
+    private const string WithoutSayingHow = "without saying how.";
+
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(2);
 
     private readonly string _directory = Path.Combine(Path.GetTempPath(), $"dnaengine-crashes-{Guid.NewGuid():N}");
+    private int _processId;
 
     public void Dispose()
     {
@@ -149,6 +152,7 @@ public sealed class CrashWatcherTests : IDisposable
     private (int ExitCode, string StandardError) Run(string command)
     {
         using var process = Start("--command", command);
+        _processId = process.Id;
         var standardError = WaitForEnd(process, ReadOutput(process));
         return (process.ExitCode, standardError);
     }
@@ -197,10 +201,64 @@ public sealed class CrashWatcherTests : IDisposable
 
             Thread.Sleep(100);
         }
-        while (Stopwatch.GetElapsedTime(start) < Timeout);
+        while (Stopwatch.GetElapsedTime(start) < Timeout && !lines.Any(static line => line.Contains(WithoutSayingHow, StringComparison.Ordinal)));
 
+        SkipWhenMacOSKeptNoCrashReport(lines);
         Assert.Fail($"The log file has no message like '{pattern}':\n{string.Join('\n', lines)}");
         return lines;
+    }
+
+    private void SkipWhenMacOSKeptNoCrashReport(string[] lines)
+    {
+        if (!OperatingSystem.IsMacOS() || !lines.Any(static line => line.Contains(WithoutSayingHow, StringComparison.Ordinal)))
+        {
+            return;
+        }
+
+        var isRefused = false;
+        var isOfTheGame = false;
+        foreach (var line in ReadMacOSCrashReporterLog())
+        {
+            if (line.Contains("Formulating", StringComparison.Ordinal))
+            {
+                isOfTheGame = line.Contains($"corpse[{_processId}]", StringComparison.Ordinal);
+            }
+            else if (isOfTheGame && line.Contains("Log limit exceeded", StringComparison.Ordinal))
+            {
+                isRefused = true;
+            }
+        }
+
+        Assert.SkipWhen(
+            isRefused,
+            "macOS kept no report of this crash, and has none of an earlier crash like it to count it on, so nothing says how the game ended. " +
+            "That's so after crash reports were deleted from ~/Library/Logs/DiagnosticReports: macOS goes on counting them. Restarting the Mac should end it.");
+    }
+
+    private static string[] ReadMacOSCrashReporterLog()
+    {
+        var startInfo = new ProcessStartInfo("/usr/bin/log")
+        {
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        string[] arguments =
+        [
+            "show", "--last", "5m", "--style", "compact", "--predicate",
+            "process == \"ReportCrash\" AND (eventMessage CONTAINS \"Formulating\" OR eventMessage CONTAINS \"Log limit exceeded\")"
+        ];
+        foreach (var argument in arguments)
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+
+        using var process = Process.Start(startInfo)!;
+        process.ErrorDataReceived += static (_, _) => { };
+        process.BeginErrorReadLine();
+        var output = process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+        return output.Split('\n');
     }
 
     private void AssertWatcherWroteNothing()
