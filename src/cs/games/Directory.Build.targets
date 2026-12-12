@@ -33,6 +33,7 @@
 
   <PropertyGroup>
     <IsEnabledDeveloperCommands Condition=" '$(IsEnabledDeveloperCommands)' == '' ">true</IsEnabledDeveloperCommands>
+    <IsEnabledImGui Condition=" '$(IsEnabledImGui)' == '' ">true</IsEnabledImGui>
   </PropertyGroup>
 
   <Import Project="$(MSBuildThisFileDirectory)../production/DnaEngine/Package/buildTransitive/bottlenoselabs.DnaEngine.targets" />

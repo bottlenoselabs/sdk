@@ -268,7 +268,7 @@ It's also for testing other models, and how fast they are. Click **Open...** in 
 dotnet run --project src/cs/games/Diorama -- --model ~/Downloads/Dog.glb
 ```
 
-The editor's [**Performance** window](docs/game-tools.md#the-performance-tool) has how long frames take, how long each system takes, and how much memory the game used in the last minute in RAM and on the GPU (only on macOS) and when there were garbage collections. The **Model** window below it has how long the model took to load, and how much there is to it, with how many draw calls and triangles the last frame took. **Culling** and **Levels of detail** in the **Diorama** window turn those off, to see what they save. Turn off **Wait for the screen** in the **Performance** window to compare models: with it, all that are fast enough take as long as the screen does. For numbers like those of a published game, run it with `--configuration Release -p:IsEnabledImGui=true` after cooking its assets. F1 hides all windows.
+The editor's [**Performance** window](docs/game-tools.md#the-performance-tool) has how long frames take, how long each system takes, and how much memory the game used in the last minute in RAM and on the GPU (only on macOS) and when there were garbage collections. The **Model** window below it has how long the model took to load, and how much there is to it, with how many draw calls and triangles the last frame took. **Culling** and **Levels of detail** in the **Diorama** window turn those off, to see what they save. Turn off **Wait for the screen** in the **Performance** window to compare models: with it, all that are fast enough take as long as the screen does. For numbers like those of a published game, run it with `--configuration Release` after cooking its assets: the games in `src/cs/games` have the editor in Release builds too, which `src/cs/games/Directory.Build.targets` sets for all of them with `IsEnabledImGui`. To build one as players would get it, without the editor, add `-p:IsEnabledImGui=false`. F1 hides all windows.
 
 Add `--screenshot <file.bmp>` to save one frame and quit, or `--no-hot-reload` to keep the assets it started with.
 
@@ -505,7 +505,7 @@ cd src/cs && dotnet test --project tests/ImGui.Tests
 
 `src/cs/production/DnaEngine/DnaEngine.ImGui` is only for what needs both: it gives ImGui SDL's input, opens its windows, and draws it with SDL's GPU API. [Game tools](docs/game-tools.md) explains how games use it.
 
-The native library is in the DnaEngine package for all six platforms. `buildTransitive/bottlenoselabs.DnaEngine.targets` in that project leaves it out of Release builds.
+The native library is in the DnaEngine package for all six platforms. `buildTransitive/bottlenoselabs.DnaEngine.targets` in that project leaves it out of Release builds, unless the game sets `IsEnabledImGui`, as `src/cs/games/Directory.Build.targets` does for the games here.
 
 Its shader is in C#. Assetyard cooks it, and the cooked file is committed, so it's part of the assembly. After changing it in `Assets/Raw`, or `ImGuiUniforms.cs`, which it includes, cook it again:
 
