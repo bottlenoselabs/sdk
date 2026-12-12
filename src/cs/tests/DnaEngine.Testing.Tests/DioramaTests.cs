@@ -309,7 +309,7 @@ public sealed class DioramaTests
             game.SendCommand("drop", otherPath);
             game.WaitUntil(() => game.SendCommand("model") == otherPath, TimeSpan.FromSeconds(20));
 
-            game.SendCommand("drop", cookedPath);
+            game.SendCommand("drop", Path.Combine(game.SendCommand("assets"), "Models/Diorama.glb"));
             game.WaitUntil(() => game.SendCommand("model") == "Models/Diorama.glb", TimeSpan.FromSeconds(20));
         }
         finally

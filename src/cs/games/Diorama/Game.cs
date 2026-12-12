@@ -56,6 +56,9 @@ internal sealed partial class Game(
     [DeveloperCommand("The path of the model")]
     private string? Model => _model.IsLoaded ? _model.AssetPath : null;
 
+    [DeveloperCommand("The folder that the game loads its assets from", Name = "assets")]
+    private string AssetsDirectory => Assets.Directory;
+
     [DeveloperCommand("How bright the sun is", Name = "sun", Minimum = 0, Maximum = 5, Step = 0.1)]
     private float SunBrightness
     {
