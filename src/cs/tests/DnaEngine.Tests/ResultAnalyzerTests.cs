@@ -17,7 +17,8 @@ public sealed class ResultAnalyzerTests
         .. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
         .Split(Path.PathSeparator)
         .Select(x => MetadataReference.CreateFromFile(x)),
-        MetadataReference.CreateFromFile(typeof(Result).Assembly.Location)
+        MetadataReference.CreateFromFile(typeof(Result).Assembly.Location),
+        MetadataReference.CreateFromFile(typeof(CommandResult).Assembly.Location)
     ];
 
     [Fact]
@@ -90,6 +91,7 @@ public sealed class ResultAnalyzerTests
     {
         const string usings = """
                               using bottlenoselabs.DnaEngine;
+                              using bottlenoselabs.DnaEngine.Results;
 
                               """;
         var compilation = CSharpCompilation.Create(

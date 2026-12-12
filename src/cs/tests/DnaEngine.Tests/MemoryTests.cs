@@ -31,7 +31,7 @@ public sealed unsafe class MemoryTests
     {
         Assert.SkipUnless(OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64, "Only Macs with Apple silicon are known to have unified memory");
         var gpu = GpuMemoryInfo.Current;
-        gpu.OnGpuDeviceMade();
+        GpuMemoryInfo.OnGpuDeviceMade();
 
         Assert.True(gpu.IsKnown);
         Assert.True(gpu.IsUnified);
@@ -72,7 +72,7 @@ public sealed unsafe class MemoryTests
     public void BudgetsAreSplitByWhatTheGameAsksForAndThePlayersSize()
     {
         var options = new MemoryOptions { Size = null, EngineBudget = 8 * Megabyte, EntitiesBudget = 8 * Megabyte, JobsBudget = 8 * Megabyte, FramesBudget = 8 * Megabyte, GpuBudget = 32 * Megabyte, MinimumSize = 8 * Megabyte };
-        options.Budgets.Add(new MemoryBudgetOptions("Level", 32 * Megabyte));
+        options.Budgets = [new MemoryBudgetOptions("Level", 32 * Megabyte)];
         var recommended = 64 * Megabyte + (GpuMemoryInfo.Current.IsUnified ? 32 * Megabyte : 0);
         options.Size = recommended / 2;
 
@@ -382,7 +382,7 @@ public sealed unsafe class MemoryTests
     public void AMemoryStringHoldsUtf8()
     {
         using var memory = CreateMemory();
-        using var text = MemoryString.Create(memory.Heap, 64);
+        using var text = MemoryStringFixedSize.Create(memory.Heap, 64);
 
         Assert.True(text.Append("Héllo"));
         Assert.True(text.Append(", "u8));
@@ -400,7 +400,7 @@ public sealed unsafe class MemoryTests
     public void AMemoryStringFormatsNumbersWithoutGarbage()
     {
         using var memory = CreateMemory();
-        using var text = MemoryString.Create(memory.Heap, 128);
+        using var text = MemoryStringFixedSize.Create(memory.Heap, 128);
         var frame = 0L;
         var milliseconds = 1.25;
         Format(text, frame, milliseconds);
@@ -419,13 +419,63 @@ public sealed unsafe class MemoryTests
     public void MemoryStringsWithTheSameTextAreEqual()
     {
         using var memory = CreateMemory();
-        using var first = MemoryString.Create(memory.Heap, 16);
-        using var second = MemoryString.Create(memory.Frame, 32);
+        using var first = MemoryStringFixedSize.Create(memory.Heap, 16);
+        using var second = MemoryStringFixedSize.Create(memory.Frame, 32);
         _ = first.Append("Level 1");
         _ = second.Append($"Level {1}");
 
         Assert.Equal(first, second);
         Assert.Equal(first.GetHashCode(), second.GetHashCode());
+    }
+
+    [Fact]
+    public void AMemoryStringDynamicSizeGrowsAndKeepsItsText()
+    {
+        using var memory = CreateMemory();
+        using var text = MemoryStringDynamicSize.Create(memory.Heap, 4);
+
+        Assert.True(text.Append("Héllo"));
+        Assert.True(text.Append(", "u8));
+        Assert.True(text.Append(1234567890L));
+        Assert.True(text.Append($" and {0.5f:0.00}"));
+
+        Assert.Equal("Héllo, 1234567890 and 0.50", text.ToString());
+        Assert.InRange(text.Capacity, text.Length, int.MaxValue);
+        text.Clear();
+        Assert.True(text.IsEmpty);
+        Assert.Equal(string.Empty, text.ToString());
+    }
+
+    [Fact]
+    public void AMemoryStringDynamicSizeMakesNoGarbageOnceItHasGrown()
+    {
+        using var memory = CreateMemory();
+        using var text = MemoryStringDynamicSize.Create(memory.Heap);
+        var frame = 0L;
+        Format(text, frame, 1.25);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < RepeatCount; i++)
+        {
+            Format(text, ++frame, 1.25);
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal($"Frame {RepeatCount} took 1.250 ms", text.ToString());
+    }
+
+    [Fact]
+    public void ANameIsAppendedToAndCleared()
+    {
+        var name = new Name("Ship");
+
+        Assert.True(name.Append($" {7}"));
+        Assert.True(name.Append(" of"u8));
+        Assert.Equal("Ship 7 of", name.ToString());
+        Assert.Equal(Name.MaximumLength, name.Capacity);
+        name.Clear();
+        Assert.True(name.IsEmpty);
+        Assert.Equal(default, name);
     }
 
     private static MemoryManager CreateFrom(MemoryOptions options)
@@ -465,7 +515,16 @@ public sealed unsafe class MemoryTests
     }
 
     private static void Format(
-        MemoryString text,
+        MemoryStringFixedSize text,
+        long frame,
+        double milliseconds)
+    {
+        text.Clear();
+        _ = text.Append($"Frame {frame} took {milliseconds:0.000} ms");
+    }
+
+    private static void Format(
+        MemoryStringDynamicSize text,
         long frame,
         double milliseconds)
     {

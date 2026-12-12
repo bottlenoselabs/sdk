@@ -18,11 +18,11 @@ public sealed partial class Jobs : IDisposable
         ILogger logger,
         int? workerThreadCount = null,
         int? backgroundThreadCount = null,
-        MemoryManager? memory = null)
+        MemoryManager memory = default)
     {
         _logger = logger;
-        _isOwningMemory = memory == null;
-        Memory = memory ?? MemoryManager.CreateDefault();
+        _isOwningMemory = !memory.IsAlive;
+        Memory = memory.IsAlive ? memory : MemoryManager.CreateDefault();
         ListHeap = Memory.CreateHeap(Memory.JobsBudget, "Job lists");
         var cpu = CpuInfo.Current;
         WorkerThreadCount = Math.Max(workerThreadCount ?? (cpu.LogicalProcessorCount - 1), 1);

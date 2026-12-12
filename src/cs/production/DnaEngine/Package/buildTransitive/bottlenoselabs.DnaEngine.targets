@@ -1,5 +1,7 @@
 <Project>
 
+  <Import Project="$(MSBuildThisFileDirectory)bottlenoselabs.DnaEngine.Usings.targets" Condition=" '$(_DnaEngineUsingsImported)' != 'true' " />
+
   <PropertyGroup Condition=" '$(IsEnabledImGui)' == '' ">
     <IsEnabledImGui>true</IsEnabledImGui>
     <IsEnabledImGui Condition=" '$(Configuration)' == 'Release' ">false</IsEnabledImGui>

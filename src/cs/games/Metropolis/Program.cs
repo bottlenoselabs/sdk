@@ -8,7 +8,7 @@ using var loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
 using var options = new bottlenoselabs.DnaEngine.ApplicationOptions
 {
     LoggerFactory = loggerFactory,
-    Memory = { EntitiesBudget = 768 * bottlenoselabs.DnaEngine.MemoryOptions.Megabyte }
+    Memory = new MemoryOptions { EntitiesBudget = 768 * MemoryOptions.Megabyte }
 };
 using var game = new Game(options);
 return game.Run().IsError ? 1 : game.ExitCode;

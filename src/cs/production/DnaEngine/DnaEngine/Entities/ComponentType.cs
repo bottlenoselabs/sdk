@@ -78,7 +78,7 @@ internal sealed class ComponentType
         var relationship = type.GetCustomAttribute<RelationshipAttribute>(inherit: false);
         var storage = relationship != null ? ComponentStorage.Relationship
             : type.IsDefined(typeof(SingletonAttribute), inherit: false) ? ComponentStorage.Singleton
-            : type.IsDefined(typeof(DontFragmentAttribute), inherit: false) ? ComponentStorage.Sparse
+            : type == typeof(Name) || type.IsDefined(typeof(DontFragmentAttribute), inherit: false) ? ComponentStorage.Sparse
             : ComponentStorage.Table;
         var companion = type == typeof(Transform3D) ? Of<WorldTransform3D>()
             : type == typeof(Transform2D) ? Of<WorldTransform2D>()

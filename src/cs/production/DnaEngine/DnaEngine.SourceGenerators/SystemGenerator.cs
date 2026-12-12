@@ -19,6 +19,7 @@ public sealed class SystemGenerator : IIncrementalGenerator
     private const string ParentName = Engine + "Parent";
     private const string SingletonAttributeName = Engine + "SingletonAttribute";
     private const string DontFragmentAttributeName = Engine + "DontFragmentAttribute";
+    private const string NameTypeName = Engine + "Memory.Strings.Name";
     private const string RelationshipAttributeName = Engine + "RelationshipAttribute";
     private const string WithAttributeName = Engine + "WithAttribute`1";
     private const string WithoutAttributeName = Engine + "WithoutAttribute`1";
@@ -111,7 +112,7 @@ public sealed class SystemGenerator : IIncrementalGenerator
                 continue;
             }
 
-            var isSparse = HasAttribute(filterType, symbols.DontFragmentAttribute);
+            var isSparse = IsSparse(filterType, symbols);
             if (isChanged && (isSparse || HasAttribute(filterType, symbols.SingletonAttribute) || HasAttribute(filterType, symbols.RelationshipAttribute)))
             {
                 var location = attribute.ApplicationSyntaxReference?.GetSyntax(cancellationToken).GetLocation() ?? typeSyntax.Identifier.GetLocation();
@@ -185,7 +186,7 @@ public sealed class SystemGenerator : IIncrementalGenerator
         }
 
         var kind = HasAttribute(parameterType, symbols.SingletonAttribute) ? SystemParameterKind.Singleton
-            : HasAttribute(parameterType, symbols.DontFragmentAttribute) ? SystemParameterKind.Sparse
+            : IsSparse(parameterType, symbols) ? SystemParameterKind.Sparse
             : SystemParameterKind.Column;
         return new SystemParameterModel(kind, typeName, isWrite, isByReference);
     }
@@ -197,6 +198,11 @@ public sealed class SystemGenerator : IIncrementalGenerator
     {
         reason = parameter.RefKind == RefKind.Ref ? $"take {name} without ref, as the system can't change it" : string.Empty;
         return parameter.RefKind != RefKind.Ref;
+    }
+
+    private static bool IsSparse(ITypeSymbol type, Symbols symbols)
+    {
+        return HasAttribute(type, symbols.DontFragmentAttribute) || SymbolEqualityComparer.Default.Equals(type, symbols.Name);
     }
 
     private static bool HasAttribute(ITypeSymbol type, INamedTypeSymbol? attribute)
@@ -401,6 +407,8 @@ public sealed class SystemGenerator : IIncrementalGenerator
         public INamedTypeSymbol? SingletonAttribute { get; } = compilation.GetTypeByMetadataName(SingletonAttributeName);
 
         public INamedTypeSymbol? DontFragmentAttribute { get; } = compilation.GetTypeByMetadataName(DontFragmentAttributeName);
+
+        public INamedTypeSymbol? Name { get; } = compilation.GetTypeByMetadataName(NameTypeName);
 
         public INamedTypeSymbol? RelationshipAttribute { get; } = compilation.GetTypeByMetadataName(RelationshipAttributeName);
 

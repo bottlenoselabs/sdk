@@ -28,6 +28,7 @@
   </Folder>
   <Folder Name="/production/DnaEngine/">
     <Project Path="production/DnaEngine/DnaEngine/DnaEngine.csproj" />
+    <Project Path="production/DnaEngine/DnaEngine.Core/DnaEngine.Core.csproj" />
     <Project Path="production/DnaEngine/DnaEngine.Editor/DnaEngine.Editor.csproj" />
     <Project Path="production/DnaEngine/DnaEngine.ImGui/DnaEngine.ImGui.csproj" />
     <Project Path="production/DnaEngine/DnaEngine.Models3D.Gltf/DnaEngine.Models3D.Gltf.csproj" />

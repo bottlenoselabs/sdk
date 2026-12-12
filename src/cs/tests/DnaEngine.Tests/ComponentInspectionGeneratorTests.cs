@@ -15,7 +15,8 @@ public sealed class ComponentInspectionGeneratorTests
         .. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
         .Split(Path.PathSeparator)
         .Select(x => MetadataReference.CreateFromFile(x)),
-        MetadataReference.CreateFromFile(typeof(ISystem).Assembly.Location)
+        MetadataReference.CreateFromFile(typeof(ISystem).Assembly.Location),
+        MetadataReference.CreateFromFile(typeof(Name).Assembly.Location)
     ];
 
     [Fact]
@@ -197,6 +198,7 @@ public sealed class ComponentInspectionGeneratorTests
                               using System;
                               using System.Numerics;
                               using bottlenoselabs.DnaEngine;
+                              using bottlenoselabs.DnaEngine.Memory.Strings;
 
                               """;
         var compilation = CSharpCompilation.Create(

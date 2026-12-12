@@ -68,7 +68,8 @@ src/cs/
       SDL.ShaderCross.Native/  bottlenoselabs.SDL.ShaderCross.Native: the native SDL_shadercross library for every platform
       ImGui/               bottlenoselabs.ImGui: Dear ImGui for C#: Gui has controls, and Interop the bindings. In the DnaEngine package
     DnaEngine/           DNA Engine, what games are made of, built on the bindings
-      DnaEngine/           The core: windows, input, audio, 2D rendering, the GPU and assets ("safe" API)
+      DnaEngine.Core/      The core that the rest builds on: memory, results and checks, one type to a file, in a namespace for each folder
+      DnaEngine/           Windows, input, audio, 2D rendering, the GPU, assets, jobs and entities ("safe" API)
       DnaEngine.Text/      Text drawn with the GPU, from fonts that Assetyard cooks, laid out by SDL_ttf
       DnaEngine.UI/        User interfaces for games, such as menus and HUDs, on the screen or in a 3D world, and the developer menu
       DnaEngine.ImGui/     Shows ImGui over a game, for development tools
@@ -427,7 +428,7 @@ dotnet run --project src/cs/games/Diorama -- --screenshot diorama.bmp   # Always
 
 DNA Engine is built on the bindings in `src/cs/production/Bindings`, and is what games are made of. It's two packages, so that there are few to release:
 
-- `src/cs/production/DnaEngine/Package` is the `bottlenoselabs.DnaEngine` package. It has no code: it packs the assemblies of other projects, listed in `Package.props`, which are always released together, and the source generators. They stay separate projects so each only uses what it should: `ImGui` doesn't know SDL, and `DnaEngine.Models3D.Gltf` only uses the engine's public API, for example. To add one, add it to `Package.props`, and to the check in `main.yml`. The core project's package ID is `bottlenoselabs.DnaEngine.Core`, because NuGet tells projects apart by their package IDs, but it's never packed.
+- `src/cs/production/DnaEngine/Package` is the `bottlenoselabs.DnaEngine` package. It has no code: it packs the assemblies of other projects, listed in `Package.props`, which are always released together, and the source generators. They stay separate projects so each only uses what it should: `ImGui` doesn't know SDL, and `DnaEngine.Models3D.Gltf` only uses the engine's public API, for example. To add one, add it to `Package.props`, and to the check in `main.yml`. The `DnaEngine` project's package ID is `bottlenoselabs.DnaEngine.Main`, because NuGet tells projects apart by their package IDs, and `bottlenoselabs.DnaEngine` is the package's. Neither it nor `DnaEngine.Core` is packed on its own. Games have the core's namespaces without a `using`, from `buildTransitive/bottlenoselabs.DnaEngine.Usings.targets`, which the engine's projects and tests import too.
 - `DnaEngine.Editor` is the `bottlenoselabs.DnaEngine.Editor` package, which depends on `bottlenoselabs.DnaEngine`.
 
 The SDK adds both to every game. The bindings, `bottlenoselabs.SDL` and `bottlenoselabs.SDL.Ttf`, are packages of their own, for apps that don't need the engine. They only have what's generated from the C headers, and what loads the native libraries; anything that's easier to use goes in the engine.

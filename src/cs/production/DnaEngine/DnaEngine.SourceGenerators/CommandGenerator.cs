@@ -723,17 +723,16 @@ public sealed class CommandGenerator : IIncrementalGenerator
             return ReturnKind.Void;
         }
 
-        if (method.ReturnType is not INamedTypeSymbol { ContainingNamespace: { } containingNamespace } returnType ||
-            containingNamespace.ToDisplayString() != "bottlenoselabs.DnaEngine")
+        if (method.ReturnType is not INamedTypeSymbol { ContainingNamespace: { } containingNamespace } returnType)
         {
             return ReturnKind.Value;
         }
 
-        return (returnType.Name, returnType.Arity) switch
+        return (containingNamespace.ToDisplayString(), returnType.Name, returnType.Arity) switch
         {
-            ("CommandResult", 0) => ReturnKind.CommandResult,
-            ("Result", 0) => ReturnKind.Result,
-            ("Result", 1) => ReturnKind.ResultWithValue,
+            ("bottlenoselabs.DnaEngine", "CommandResult", 0) => ReturnKind.CommandResult,
+            ("bottlenoselabs.DnaEngine.Results", "Result", 0) => ReturnKind.Result,
+            ("bottlenoselabs.DnaEngine.Results", "Result", 1) => ReturnKind.ResultWithValue,
             _ => ReturnKind.Value
         };
     }

@@ -114,7 +114,7 @@ public sealed unsafe class MemoryCheckTests : IDisposable
     public void AFullMemoryStringKeepsWholeCharacters()
     {
         using var memory = CreateMemory();
-        using var text = MemoryString.Create(memory.Heap, 4);
+        using var text = MemoryStringFixedSize.Create(memory.Heap, 4);
 
         var isWhole = text.Append("abcé");
 

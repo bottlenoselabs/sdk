@@ -5,10 +5,11 @@
     <RootNamespace>bottlenoselabs.DnaEngine</RootNamespace>
     <IsAotCompatible>true</IsAotCompatible>
     <IsPackable>false</IsPackable>
-    <PackageId>bottlenoselabs.DnaEngine.Core</PackageId>
+    <PackageId>bottlenoselabs.DnaEngine.Main</PackageId>
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../DnaEngine.Core/DnaEngine.Core.csproj" />
     <ProjectReference Include="../../Bindings/SDL/SDL.csproj" />
     <PackageReference Include="JetBrains.Annotations" Version="2026.2.0" PrivateAssets="all" />
   </ItemGroup>

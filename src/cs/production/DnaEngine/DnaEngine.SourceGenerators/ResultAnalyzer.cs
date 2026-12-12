@@ -13,8 +13,8 @@ public sealed class ResultAnalyzer : DiagnosticAnalyzer
 {
     private static readonly ImmutableArray<string> ResultTypeNames =
     [
-        "bottlenoselabs.DnaEngine.Result",
-        "bottlenoselabs.DnaEngine.Result`1",
+        "bottlenoselabs.DnaEngine.Results.Result",
+        "bottlenoselabs.DnaEngine.Results.Result`1",
         "bottlenoselabs.DnaEngine.CommandResult"
     ];
 

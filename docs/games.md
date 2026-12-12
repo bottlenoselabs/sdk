@@ -15,6 +15,7 @@ The SDK picks the output type, the target framework (the .NET version of the SDK
 Every game gets DNA Engine, in the `bottlenoselabs.DnaEngine` package. It's built on [SDL 3](https://github.com/libsdl-org/SDL), and has:
 
 - windows, input, audio, 2D rendering, the GPU, [jobs](#jobs) that use all of the CPU's cores, and [entities](#entities) with systems that run as jobs, in the `bottlenoselabs.DnaEngine` namespace;
+- its core, [memory](#memory), [results](#results) and [checks](#checks), in namespaces of their own, such as `bottlenoselabs.DnaEngine.Memory`, which games have without a `using`;
 - [text](../src/cs/production/DnaEngine/DnaEngine.Text/README.md), drawn with the GPU, sharp at any size and angle (`bottlenoselabs.DnaEngine.Text`), and [texts in the player's language](../src/cs/production/DnaEngine/DnaEngine.Text/README.md#texts-in-the-players-language);
 - [user interfaces](../src/cs/production/DnaEngine/DnaEngine.UI/README.md) such as menus and HUDs, on the screen or in the world (`bottlenoselabs.DnaEngine.UI`);
 - [3D models](#3d-models) from `.glb` files (`bottlenoselabs.DnaEngine.Models3D.Gltf`);
@@ -263,7 +264,7 @@ The memory has budgets, each an upper bound that's known when the game starts: `
 ```csharp
 var options = new ApplicationOptions
 {
-    Memory = { EntitiesBudget = 768 * MemoryOptions.Megabyte, Budgets = { new MemoryBudgetOptions("Levels", 128 * MemoryOptions.Megabyte) } },
+    Memory = new MemoryOptions { EntitiesBudget = 768 * MemoryOptions.Megabyte, Budgets = [new MemoryBudgetOptions("Levels", 128 * MemoryOptions.Megabyte)] },
 };
 ```
 
@@ -291,15 +292,17 @@ var tiles = _levels.Allocate<Tile>(width * height);
 var nearby = Memory.Frame.Allocate<int>(64);
 ```
 
-`MemoryString` is text in UTF-8, of a size that's set when it's made, in an allocator's memory: for text that changes, such as a score, without making garbage. Text that doesn't fit is cut short at a whole character, and fails a check:
+`MemoryStringFixedSize` is text in UTF-8, of a size that's set when it's made, in an allocator's memory: for text that changes, such as a score, without making garbage. Text that doesn't fit is cut short at a whole character, and fails a check:
 
 ```csharp
-_score = MemoryString.Create(Memory.Heap, 64);
+_score = MemoryStringFixedSize.Create(Memory.Heap, 64);
 
 // In OnUpdate
 _score.Clear();
 _score.Append($"Score: {score}");
 ```
+
+`MemoryStringDynamicSize` is the same, but grows when text doesn't fit: to twice its size, or more if the text needs it. It's made with `MemoryStringDynamicSize.Create(Memory.Heap)`, and once it's big enough for the game's text, it makes no garbage either.
 
 Dispose of what the game made when it's done with it. In Debug builds, the engine checks how the game uses memory: a block that's freed twice, or by the wrong allocator, a frame's memory that's used after its frame, and blocks that are still lent when their allocator is disposed, with the file and line that each one came from. Freed memory is filled with `0xDD`, so that what still uses it shows.
 
@@ -478,7 +481,7 @@ World.SetSingleton(new SkyLight(new Rgba32F(0.45f, 0.55f, 0.7f, 1), new Rgba32F(
 
 ### Names
 
-A `Name` component names an entity for [the editor's entities tool](game-tools.md#the-entities-tool): `World.Set(player, new Name("Player"))`. It has at most 31 bytes of UTF-8, so it's kept in the entity's memory and makes no garbage, and in Debug builds a longer one fails a [check](#checks) and keeps the characters that fit. It's `[DontFragment]`, so naming an entity doesn't move it between tables. `ToString` gives the text, and `TryFormat` writes it to a span.
+A `Name` component names an entity for [the editor's entities tool](game-tools.md#the-entities-tool): `World.Set(player, new Name("Player"))`. It's text of at most 31 bytes of UTF-8, kept in the entity's memory, so it makes no garbage. It has [`MemoryStringFixedSize`](#memory)'s `Append` and `Clear`, and in Debug builds text that doesn't fit fails a [check](#checks) and keeps the characters that fit. It's stored apart from the entity's other components, as if it were `[DontFragment]`, so naming an entity doesn't move it between tables. `ToString` gives the text, and `TryFormat` writes it to a span.
 
 A system reads other entities, such as the target that it follows, through fields: `ReadOnlyComponents<T>` from `World.GetReadOnlyComponents<T>()`, `Components<T>` to write them, `ReadOnlyRelationships<T>` from `World.GetRelationships<T>()`, and `World.Hierarchy` for parents and children.
 
