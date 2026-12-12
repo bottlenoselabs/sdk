@@ -61,9 +61,11 @@ internal sealed unsafe partial class CrashWatcher
             var crash = CrashEvidence.FindDotNetMessage(lines);
             uint? exitCode = null;
             string? crashReportPath = null;
+            _ = WindowsCrash.TryRead(told, out var windowsCrash);
             if (OperatingSystem.IsWindows())
             {
                 exitCode = WaitForExitCode(gameProcess);
+                crash ??= windowsCrash != null ? CrashEvidence.DescribeWindowsCrash(windowsCrash) : null;
                 crash ??= exitCode is { } code ? CrashEvidence.DescribeWindowsExitCode(code) : null;
             }
             else if (OperatingSystem.IsMacOS())
@@ -72,7 +74,9 @@ internal sealed unsafe partial class CrashWatcher
                 crash ??= crashReport;
             }
 
-            WriteToLogFile(settings, GetEnding(crash, exitCode, CopyCrashReport(settings, crashReportPath), lines), isCrash: crash != null);
+            var stack = windowsCrash?.Frames ?? [];
+            var ending = GetEnding(crash, exitCode, CopyCrashReport(settings, crashReportPath), stack, lines);
+            WriteToLogFile(settings, ending, isCrash: crash != null);
             if (crash != null)
             {
                 ShowDialog(settings, product, crash);
@@ -255,6 +259,7 @@ internal sealed unsafe partial class CrashWatcher
         string? crash,
         uint? exitCode,
         string? crashReportName,
+        ImmutableArray<WindowsCrashFrame> stack,
         IReadOnlyList<string> lines)
     {
         var ending = new StringBuilder();
@@ -274,6 +279,15 @@ internal sealed unsafe partial class CrashWatcher
         if (crashReportName != null)
         {
             ending.Append("\nThe crash report of macOS is next to this file: ").Append(crashReportName);
+        }
+
+        if (stack.Length > 0)
+        {
+            ending.Append("\nThe stack of the thread that crashed:");
+            foreach (var frame in stack)
+            {
+                ending.Append('\n').Append(frame.Describe());
+            }
         }
 
         if (lines.Count > 0)

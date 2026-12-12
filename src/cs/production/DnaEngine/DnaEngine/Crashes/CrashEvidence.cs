@@ -11,6 +11,9 @@ internal static class CrashEvidence
     private const uint WindowsTerminatedExitCode = 0xFFFFFFFF;
     private const uint WindowsBreakpoint = 0x80000003;
     private const uint WindowsControlCExit = 0xC000013A;
+    private const ulong WindowsAccessRead = 0;
+    private const ulong WindowsAccessWrite = 1;
+    private const ulong WindowsAccessExecute = 8;
     private const string ProcessTerminated = "Process terminated.";
 
     private static readonly string[] DotNetMessages = ["Stack overflow.", ProcessTerminated, "Unhandled exception.", "Fatal error."];
@@ -19,7 +22,10 @@ internal static class CrashEvidence
     {
         var name = exitCode switch
         {
-            0xC0000005 => "An access violation",
+            WindowsCrash.AccessViolation => "An access violation",
+            WindowsCrash.InPageError => "A page of memory that couldn't be loaded",
+            0xC0000096 => "A privileged instruction",
+            0xE06D7363 => "A C++ exception",
             0xC00000FD => "A stack overflow",
             0xC0000409 => "A fail fast, or a stack buffer overrun",
             0xC000001D => "An illegal instruction",
@@ -34,6 +40,25 @@ internal static class CrashEvidence
         };
 
         return name == null ? null : string.Create(CultureInfo.InvariantCulture, $"{name} (0x{exitCode:X8}).");
+    }
+
+    public static string DescribeWindowsCrash(WindowsCrash crash)
+    {
+        var description = DescribeWindowsExitCode(crash.Code) ?? string.Create(CultureInfo.InvariantCulture, $"An exception (0x{crash.Code:X8}).");
+        if (crash.AccessKind is not { } accessKind || crash.AccessAddress is not { } accessAddress)
+        {
+            return description;
+        }
+
+        var access = accessKind switch
+        {
+            WindowsAccessRead => "reading",
+            WindowsAccessWrite => "writing",
+            WindowsAccessExecute => "executing",
+            _ => "at"
+        };
+
+        return string.Create(CultureInfo.InvariantCulture, $"{description.AsSpan(0, description.Length - 1)}, {access} address 0x{accessAddress:X16}.");
     }
 
     public static string? DescribeMacOSCrashReport(string text, int processId)

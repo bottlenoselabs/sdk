@@ -46,6 +46,37 @@ public sealed class CrashWatcherTests : IDisposable
     }
 
     [Fact]
+    public void ACrashOnAThreadThatNativeCodeMadeIsInTheLogFileWithItsStackOnWindows()
+    {
+        var (exitCode, standardError) = Run("crash-on-native-thread");
+
+        Assert.NotEqual(0, exitCode);
+        Assert.Contains("This game crashes on a native thread.", standardError, StringComparison.Ordinal);
+        if (OperatingSystem.IsLinux())
+        {
+            WaitForMessage(@"warn DnaEngine: The application ended without saying how\.");
+            return;
+        }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            WaitForMessage(@"crit DnaEngine: The application crashed\. Segmentation fault: 11 \(EXC_BAD_ACCESS, SIGSEGV\)\.");
+            return;
+        }
+
+        var lines = WaitForMessage(
+            @"crit DnaEngine: The application crashed\. An access violation \(0xC0000005\), reading address 0x[0-9A-F]{16}\.");
+        var log = string.Join('\n', lines);
+        var stackStart = Array.IndexOf(lines, "    The stack of the thread that crashed:");
+        Assert.True(stackStart >= 0, log);
+        var stack = lines[(stackStart + 1)..].TakeWhile(static line => line.StartsWith("    ", StringComparison.Ordinal)).ToArray();
+        Assert.True(stack.Length >= 3, log);
+        Assert.Matches(new Regex(@"^    ntdll\.dll\+0x[0-9A-F]+$", RegexOptions.IgnoreCase), stack[0]);
+        Assert.Contains(stack, static line => Regex.IsMatch(line, @"^    kernel32\.dll\+0x[0-9A-F]+$", RegexOptions.IgnoreCase));
+        Assert.DoesNotContain(stack, static line => line.Contains("kernelbase", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public void FailFastIsInTheLogFile()
     {
         var (exitCode, _) = Run("fail-fast");

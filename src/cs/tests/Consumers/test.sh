@@ -166,6 +166,34 @@ release_binary="$(published_binary artifacts/publish/GameApp/release* GameApp)"
 [[ "$(count_text "$release_binary" "Hello from a developer command")" == 0 ]] ||
     { echo "NativeAOT should leave the developer command's code out of the Release game" >&2; exit 1; }
 grep -qE 'Log file: GameApp[/\\]Logs[/\\]GameApp_' <<< "$release_output" || { echo "The Release game didn't write its log file" >&2; exit 1; }
+
+case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*)
+        crash_logs="$(cygpath "$APPDATA")/GameApp/Logs"
+        BOTTLENOSELABS_DNAENGINE_HIDDEN=1 "$(published_executable artifacts/publish/GameApp/release* GameApp)" --crash > /dev/null 2>&1 || true
+        crash_log=""
+        for _ in $(seq 1 60); do
+            crash_log="$(grep -l "The application crashed" "$crash_logs"/*.log 2> /dev/null | head -n 1 || true)"
+            [[ -n "$crash_log" ]] && break
+            sleep 1
+        done
+        if [[ -z "$crash_log" ]]; then
+            echo "The Release game crashed in native code, and no log file in $crash_logs says so:" >&2
+            cat "$crash_logs"/*.log >&2 || true
+            exit 1
+        fi
+        crash_text="$(tr -d '\r' < "$crash_log")"
+        rm -f "$crash_log"
+        rmdir "$crash_logs" "$(dirname "$crash_logs")" 2> /dev/null || true
+        grep -qF "An access violation (0xC0000005), executing address 0x0000000000000008." <<< "$crash_text" ||
+            { echo "The Release game's log file should say how it crashed:" >&2; echo "$crash_text" >&2; exit 1; }
+        grep -A 1 -xF '    0x0000000000000008' <<< "$crash_text" | tail -n 1 | grep -qiE '^    GameApp\.exe\+0x[0-9A-F]+$' ||
+            { echo "The stack in the Release game's log file should start at the bad address, and then have what called it in GameApp.exe:" >&2; echo "$crash_text" >&2; exit 1; }
+        ! grep -qi "kernelbase" <<< "$crash_text" ||
+            { echo "The stack in the Release game's log file should start where it crashed:" >&2; echo "$crash_text" >&2; exit 1; }
+        echo "Crash log: $(grep -c '+0x' <<< "$crash_text") stack lines with a module"
+        ;;
+esac
 for folder in artifacts/publish/GameApp artifacts/bin/GameApp/release*; do
     [[ -z "$(find "$folder" -name "*dcimgui*")" ]] || { echo "$folder should not have the native ImGui library" >&2; exit 1; }
 done
