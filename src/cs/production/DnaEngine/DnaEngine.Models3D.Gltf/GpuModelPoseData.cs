@@ -12,6 +12,7 @@ internal sealed class GpuModelPoseData
     private GpuDataBuffer? _jointBuffer;
     private GpuDataBuffer? _morphBuffer;
     private GpuTransferBuffer? _transferBuffer;
+    private GltfBounds[] _partBounds = [];
 
     public GpuModelPoseData(GpuModel model, GltfRig rig)
     {
@@ -22,6 +23,8 @@ internal sealed class GpuModelPoseData
     public GpuModel Model { get; private set; }
 
     public GltfPose Pose { get; }
+
+    public ReadOnlySpan<GltfBounds> PartBounds => _partBounds;
 
     public void Restart(GpuModel model, GltfRig rig)
     {
@@ -84,6 +87,12 @@ internal sealed class GpuModelPoseData
         pose.GetJoints(MemoryMarshal.Cast<byte, GpuModelJoint>(destination[..jointSize]));
         pose.GetMorphOffsets(MemoryMarshal.Cast<byte, GpuModelMorphOffset>(destination.Slice(jointSize, morphSize)));
         _transferBuffer.Unmap();
+        if (_partBounds.Length != rig.Parts.Length)
+        {
+            _partBounds = new GltfBounds[rig.Parts.Length];
+        }
+
+        pose.GetPartBounds(_partBounds);
         using (var copyPass = commandBuffer.BeginCopyPass())
         {
             copyPass.UploadToDataBuffer(_transferBuffer, 0, _jointBuffer, 0, jointSize, true);

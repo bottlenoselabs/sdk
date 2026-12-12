@@ -51,6 +51,7 @@ internal sealed partial class Game(
     private ModelInfo? _modelInfo;
     private GameEditor? _editor;
     private int _drawnTriangleCount;
+    private int _drawnPartCount;
 
     public int ExitCode { get; private set; }
 
@@ -72,6 +73,16 @@ internal sealed partial class Game(
 
     [DeveloperCommand("How many triangles were drawn in the last frame", Name = "drawn")]
     private int DrawnTriangles => _drawnTriangleCount;
+
+    [DeveloperCommand("How many parts of the model were drawn in the last frame", Name = "drawn-parts")]
+    private int DrawnParts => _drawnPartCount;
+
+    [DeveloperCommand("Whether the parts that the camera can't see are skipped", Name = "culling")]
+    private bool IsCulling
+    {
+        get => _tools.IsCulling;
+        set => _tools.IsCulling = value;
+    }
 
     [DeveloperCommand("How far the animation is, in seconds")]
     private double Time => World.TryGet<Animator>(_modelEntity, out var animator) ? animator.Time.TotalSeconds : 0;
@@ -479,7 +490,7 @@ internal sealed partial class Game(
                 ModelFileDialog.Show(_window);
             }
 
-            if (_tools.ShowPerformance(_frameTimes, _memory, _model, _modelInfo!, _drawnTriangleCount, out var isWaitingForScreen))
+            if (_tools.ShowPerformance(_frameTimes, _memory, _modelInfo!, _drawnPartCount, _drawnTriangleCount, out var isWaitingForScreen))
             {
                 SetWaitingForScreen(isWaitingForScreen);
             }
@@ -511,6 +522,7 @@ internal sealed partial class Game(
     {
         _tools.ApplyMorphTargets(_model, World.Get<GpuModelPose>(_modelEntity));
         _models!.IsUsingLevelsOfDetail = _tools.IsUsingLevelsOfDetail;
+        _models.IsCulling = _tools.IsCulling;
         _models.Add(World);
         if (!TryUpdateDepthTexture(target.Width, target.Height) || _models.Upload(commandBuffer).IsError)
         {
@@ -539,6 +551,7 @@ internal sealed partial class Game(
         _models.Draw(renderPass, target, World.Get<Camera3D>(_camera), World.Get<WorldTransform3D>(_camera).Matrix);
         renderPass.End();
         _drawnTriangleCount = _models.DrawnTriangleCount;
+        _drawnPartCount = _models.DrawnPartCount;
     }
 
     private (Vector3 Center, float Radius) GetModelSphere()

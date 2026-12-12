@@ -25,7 +25,11 @@ public sealed class ModelRenderer : Disposable
 
     public bool IsUsingLevelsOfDetail { get; set; } = true;
 
+    public bool IsCulling { get; set; } = true;
+
     public int DrawnTriangleCount { get; private set; }
+
+    public int DrawnPartCount { get; private set; }
 
     public SkyLight SkyLight { get; set; } = new();
 
@@ -149,6 +153,7 @@ public sealed class ModelRenderer : Disposable
         }
 
         DrawnTriangleCount = 0;
+        DrawnPartCount = 0;
         if (!_isUploaded || _lightBuffer == null)
         {
             return;
@@ -268,9 +273,18 @@ public sealed class ModelRenderer : Disposable
             }
 
             var worldViewProjection = item.World * view.ViewProjection;
-            foreach (ref readonly var part in model.Parts.AsSpan())
+            var frustum = new Frustum(worldViewProjection);
+            var partBounds = pose.PartBounds;
+            var parts = model.Parts;
+            for (var partIndex = 0; partIndex < parts.Length; partIndex++)
             {
+                ref readonly var part = ref parts[partIndex];
                 if (part.Material.AlphaMode == GpuModelAlphaMode.Blend != isBlended)
+                {
+                    continue;
+                }
+
+                if (IsCulling && partIndex < partBounds.Length && !frustum.CanSee(partBounds[partIndex].Min, partBounds[partIndex].Max))
                 {
                     continue;
                 }
@@ -307,6 +321,7 @@ public sealed class ModelRenderer : Disposable
                     : part.GetLevelOfDetail(0);
                 renderPass.DrawModelPart(levelOfDetail);
                 DrawnTriangleCount += levelOfDetail.IndexCount / 3;
+                DrawnPartCount++;
             }
         }
     }

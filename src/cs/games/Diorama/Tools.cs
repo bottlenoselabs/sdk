@@ -23,6 +23,7 @@ internal sealed class Tools
     private bool _isPaused;
     private bool _isMorphing;
     private bool _isUsingLevelsOfDetail = true;
+    private bool _isCulling = true;
     private float _animationSpeed = 1;
     private Vector3 _skyColor = new(0.55f, 0.7f, 0.85f);
     private int _materialIndex;
@@ -33,6 +34,12 @@ internal sealed class Tools
     public Vector3 SkyColor => _skyColor;
 
     public bool IsUsingLevelsOfDetail => _isUsingLevelsOfDetail;
+
+    public bool IsCulling
+    {
+        get => _isCulling;
+        set => _isCulling = value;
+    }
 
     public string? ChosenModelPath { get; set; }
 
@@ -78,12 +85,12 @@ internal sealed class Tools
     public bool ShowPerformance(
         FrameTimes times,
         MemoryHistory memory,
-        GpuModel model,
         ModelInfo modelInfo,
+        int drawnPartCount,
         int drawnTriangleCount,
         out bool isWaitingForScreen)
     {
-        return _performance.Show(times, memory, modelInfo, model.Parts.Length, drawnTriangleCount, out isWaitingForScreen);
+        return _performance.Show(times, memory, modelInfo, drawnPartCount, drawnTriangleCount, out isWaitingForScreen);
     }
 
     private void ShowControls(
@@ -133,6 +140,7 @@ internal sealed class Tools
             Gui.SeparatorText("Look");
             Gui.ColorEdit("Sky", ref _skyColor);
             Gui.Checkbox("Levels of detail", ref _isUsingLevelsOfDetail);
+            Gui.Checkbox("Culling", ref _isCulling);
             ShowMorphTargets(model);
         }
 

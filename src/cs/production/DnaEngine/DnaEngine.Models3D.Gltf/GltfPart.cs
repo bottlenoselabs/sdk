@@ -17,4 +17,8 @@ internal sealed record GltfPart(
     public Vector3 BoundsMin { get; init; }
 
     public Vector3 BoundsMax { get; init; }
+
+    public int FirstJointBox { get; init; }
+
+    public int JointBoxCount { get; init; }
 }

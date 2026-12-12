@@ -10,6 +10,9 @@ internal sealed class GltfPose
     private GltfTransform[] _transforms = [];
     private GltfTransform[] _animated = [];
     private Matrix4x4[] _matrices = [];
+    private Matrix4x4[] _jointMatrices = [];
+    private bool _hasJointMatrices;
+    private bool _isAtRest;
     private float[] _weights = [];
     private float[] _animatedWeights = [];
 
@@ -32,6 +35,11 @@ internal sealed class GltfPose
             _matrices = new Matrix4x4[nodeCount];
         }
 
+        if (_jointMatrices.Length < rig.Joints.Length)
+        {
+            _jointMatrices = new Matrix4x4[rig.Joints.Length];
+        }
+
         var weightCount = rig.RestMorphWeights.Length;
         if (_weights.Length < weightCount)
         {
@@ -45,6 +53,8 @@ internal sealed class GltfPose
     public void Reset()
     {
         SetToRest(Transforms, Weights);
+        _hasJointMatrices = false;
+        _isAtRest = true;
     }
 
     public void Blend(
@@ -87,6 +97,8 @@ internal sealed class GltfPose
         }
 
         weight = Math.Clamp(weight, 0, 1);
+        _hasJointMatrices = false;
+        _isAtRest = false;
         var transforms = Transforms;
         for (var i = 0; i < transforms.Length; i++)
         {
@@ -106,30 +118,48 @@ internal sealed class GltfPose
         var weights = Weights;
         for (var i = 0; i < weights.Length; i++)
         {
-            if (targetOfWeight[i] == morphTarget)
+            if (targetOfWeight[i] == morphTarget && weights[i] != weight)
             {
                 weights[i] = weight;
+                _isAtRest = false;
             }
         }
     }
 
     public void GetJoints(Span<GpuModelJoint> joints)
     {
-        var nodes = Rig.Nodes;
-        var transforms = Transforms;
-        var matrices = _matrices.AsSpan(0, nodes.Length);
-        foreach (var i in Rig.NodeOrder)
+        var jointMatrices = GetJointMatrices();
+        for (var i = 0; i < jointMatrices.Length; i++)
         {
-            ref readonly var node = ref nodes[i];
-            var matrix = node.Matrix ?? transforms[i].ToMatrix();
-            matrices[i] = node.Parent >= 0 ? matrix * matrices[node.Parent] : matrix;
+            joints[i] = new GpuModelJoint(jointMatrices[i]);
+        }
+    }
+
+    public void GetPartBounds(Span<GltfBounds> partBounds)
+    {
+        for (var i = 0; i < Rig.Parts.Length; i++)
+        {
+            partBounds[i] = GetPartBounds(i);
+        }
+    }
+
+    public GltfBounds GetPartBounds(int partIndex)
+    {
+        return _isAtRest ? Rig.Parts[partIndex].RestBounds : GetPartBoundsOfJoints(partIndex);
+    }
+
+    public GltfBounds GetPartBoundsOfJoints(int partIndex)
+    {
+        var jointMatrices = GetJointMatrices();
+        ref readonly var part = ref Rig.Parts[partIndex];
+        var morphOffsets = GetMorphOffsetBounds(part.Morph);
+        var bounds = GltfBounds.Empty;
+        foreach (ref readonly var box in Rig.JointBoxes.AsSpan(part.FirstJointBox, part.JointBoxCount))
+        {
+            bounds = bounds.With(box.Bounds.GrownBy(morphOffsets).MovedBy(jointMatrices[box.Joint]));
         }
 
-        var rigJoints = Rig.Joints;
-        for (var i = 0; i < rigJoints.Length; i++)
-        {
-            joints[i] = new GpuModelJoint(rigJoints[i].InverseBind * matrices[rigJoints[i].Node]);
-        }
+        return bounds.GrownByRoundedWeights();
     }
 
     public void GetMorphOffsets(Span<GpuModelMorphOffset> offsets)
@@ -160,6 +190,55 @@ internal sealed class GltfPose
     }
 
     private Span<GltfTransform> Transforms => _transforms.AsSpan(0, Rig.Nodes.Length);
+
+    private ReadOnlySpan<Matrix4x4> GetJointMatrices()
+    {
+        var rigJoints = Rig.Joints;
+        var jointMatrices = _jointMatrices.AsSpan(0, rigJoints.Length);
+        if (_hasJointMatrices)
+        {
+            return jointMatrices;
+        }
+
+        var nodes = Rig.Nodes;
+        var transforms = Transforms;
+        var matrices = _matrices.AsSpan(0, nodes.Length);
+        foreach (var i in Rig.NodeOrder)
+        {
+            ref readonly var node = ref nodes[i];
+            var matrix = node.Matrix ?? transforms[i].ToMatrix();
+            matrices[i] = node.Parent >= 0 ? matrix * matrices[node.Parent] : matrix;
+        }
+
+        for (var i = 0; i < rigJoints.Length; i++)
+        {
+            jointMatrices[i] = rigJoints[i].InverseBind * matrices[rigJoints[i].Node];
+        }
+
+        _hasJointMatrices = true;
+        return jointMatrices;
+    }
+
+    private GltfBounds GetMorphOffsetBounds(int morphIndex)
+    {
+        var bounds = new GltfBounds(Vector3.Zero, Vector3.Zero);
+        if (morphIndex < 0)
+        {
+            return bounds;
+        }
+
+        ref readonly var morph = ref Rig.Morphs[morphIndex];
+        ref readonly var node = ref Rig.Nodes[morph.Node];
+        var weights = Weights;
+        var targetCount = Math.Min(morph.TargetCount, node.MorphWeightCount);
+        for (var target = 0; target < targetCount; target++)
+        {
+            var targetOffsets = Rig.MorphTargetBounds[morph.FirstTargetBounds + target].ScaledBy(weights[node.FirstMorphWeight + target]);
+            bounds = bounds.GrownBy(targetOffsets);
+        }
+
+        return bounds;
+    }
 
     private Span<float> Weights => _weights.AsSpan(0, Rig.RestMorphWeights.Length);
 

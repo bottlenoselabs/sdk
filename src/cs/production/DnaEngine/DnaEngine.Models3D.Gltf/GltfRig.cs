@@ -11,6 +11,10 @@ internal sealed class GltfRig
 
     public required GltfJoint[] Joints { get; init; }
 
+    public required GltfRigPart[] Parts { get; init; }
+
+    public required GltfJointBox[] JointBoxes { get; init; }
+
     public required float[] RestMorphWeights { get; init; }
 
     public required int[] MorphTargetOfWeight { get; init; }
@@ -20,6 +24,8 @@ internal sealed class GltfRig
     public required GltfRigMorph[] Morphs { get; init; }
 
     public required GpuModelMorphOffset[] MorphTargetOffsets { get; init; }
+
+    public required GltfBounds[] MorphTargetBounds { get; init; }
 
     public required int MorphOffsetCount { get; init; }
 
@@ -58,18 +64,21 @@ internal sealed class GltfRig
             }
         }
 
-        var (morphs, morphTargetOffsets) = CreateMorphs(model);
+        var (morphs, morphTargetOffsets, morphTargetBounds) = CreateMorphs(model);
         var (channels, times, values, animations) = CreateAnimations(model, nodes);
         return new GltfRig
         {
             Nodes = nodes,
             NodeOrder = model.NodeOrder,
             Joints = model.Joints,
+            Parts = CreateParts(model),
+            JointBoxes = [.. model.JointBoxes],
             RestMorphWeights = restWeights,
             MorphTargetOfWeight = targetOfWeight,
             MorphTargets = [.. morphTargets],
             Morphs = morphs,
             MorphTargetOffsets = morphTargetOffsets,
+            MorphTargetBounds = morphTargetBounds,
             MorphOffsetCount = model.MorphOffsetCount,
             Channels = channels,
             KeyframeTimes = times,
@@ -101,24 +110,67 @@ internal sealed class GltfRig
         return names.Count - 1;
     }
 
-    private static (GltfRigMorph[] Morphs, GpuModelMorphOffset[] Offsets) CreateMorphs(GltfModel model)
+    private static GltfRigPart[] CreateParts(GltfModel model)
+    {
+        var parts = new GltfRigPart[model.Parts.Length];
+        for (var i = 0; i < parts.Length; i++)
+        {
+            var part = model.Parts[i];
+            var morph = -1;
+            for (var j = 0; j < model.Morphs.Length && part.FirstMorphVertex > 0; j++)
+            {
+                if (model.Morphs[j].FirstVertex == part.FirstMorphVertex)
+                {
+                    morph = j;
+                    break;
+                }
+            }
+
+            parts[i] = new GltfRigPart(
+                part.FirstJointBox,
+                part.JointBoxCount,
+                morph,
+                new GltfBounds(part.BoundsMin, part.BoundsMax));
+        }
+
+        return parts;
+    }
+
+    private static (GltfRigMorph[] Morphs, GpuModelMorphOffset[] Offsets, GltfBounds[] TargetBounds) CreateMorphs(GltfModel model)
     {
         var morphs = new GltfRigMorph[model.Morphs.Length];
         var offsetCount = model.Morphs.Sum(morph => (long)morph.Targets.Length * morph.VertexCount);
         var offsets = new GpuModelMorphOffset[checked((int)offsetCount)];
+        var targetBounds = new GltfBounds[model.Morphs.Sum(morph => morph.Targets.Length)];
         var firstOffset = 0;
+        var firstTargetBounds = 0;
         for (var i = 0; i < morphs.Length; i++)
         {
             var morph = model.Morphs[i];
-            morphs[i] = new GltfRigMorph(morph.Node, morph.FirstVertex, morph.VertexCount, firstOffset, morph.Targets.Length);
+            morphs[i] = new GltfRigMorph(
+                morph.Node,
+                morph.FirstVertex,
+                morph.VertexCount,
+                firstOffset,
+                morph.Targets.Length,
+                firstTargetBounds);
             foreach (var target in morph.Targets)
             {
-                target.AsSpan(0, Math.Min(target.Length, morph.VertexCount)).CopyTo(offsets.AsSpan(firstOffset));
+                var targetOffsets = target.AsSpan(0, Math.Min(target.Length, morph.VertexCount));
+                targetOffsets.CopyTo(offsets.AsSpan(firstOffset));
                 firstOffset += morph.VertexCount;
+
+                var bounds = new GltfBounds(Vector3.Zero, Vector3.Zero);
+                foreach (ref readonly var offset in targetOffsets)
+                {
+                    bounds = bounds.With(offset.Position);
+                }
+
+                targetBounds[firstTargetBounds++] = bounds;
             }
         }
 
-        return (morphs, offsets);
+        return (morphs, offsets, targetBounds);
     }
 
     private static (GltfRigChannel[] Channels, float[] Times, Vector4[] Values, GltfRigAnimation[] Animations) CreateAnimations(
