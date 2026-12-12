@@ -118,7 +118,8 @@ internal sealed partial class Game(
         {
             SettingsPath = GetEditorSettingsPath(),
             IsModelViewerCollapsed = true,
-            IsEntitiesCollapsed = true
+            IsEntitiesCollapsed = true,
+            IsFrameCaptureCollapsed = true
         };
         if (GameEditor.Create(_device, _window, editorOptions).TryGetValue(out _editor))
         {

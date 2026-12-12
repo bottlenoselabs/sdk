@@ -30,6 +30,8 @@ internal static class LogEventId
     public const int TextureReloadFailed = 29;
     public const int TextureDecompressed = 30;
     public const int GpuUploadFailed = 31;
+    public const int GpuFrameCaptured = 32;
+    public const int GpuFrameCaptureFailed = 33;
 
     public const int TextsLanguage = 50;
     public const int TextsLoadFailed = 51;

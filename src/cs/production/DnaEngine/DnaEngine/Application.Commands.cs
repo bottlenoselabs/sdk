@@ -54,6 +54,7 @@ public abstract partial class Application
         if (Commands.IsEnabledDeveloperCommands)
         {
             _commands.Add(Translations.CreateCommand());
+            _commands.Add(CreateCaptureFrameCommand());
         }
 
         if (this is ICommandProvider provider)

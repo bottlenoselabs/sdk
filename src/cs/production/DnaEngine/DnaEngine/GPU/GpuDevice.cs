@@ -34,6 +34,7 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
         Handle = (IntPtr)handle;
         Driver = driver;
         Allocator = allocator;
+        _isLowPowerMode = options.IsLowPowerMode;
         _poolCommandBuffer = new Pool<GpuCommandBuffer>(
             _logger, () => new GpuCommandBuffer(this), "GpuCommandBuffers", isEnabledTrackLeaks: isEnabledPoolLeakTracking);
         PoolRenderPass = new Pool<GpuRenderPass>(
@@ -576,6 +577,7 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
 
     protected override void Dispose(bool isDisposing)
     {
+        EndFrameCaptures();
         Uploads.Dispose();
         PoolRenderPass.Dispose();
         PoolComputePass.Dispose();

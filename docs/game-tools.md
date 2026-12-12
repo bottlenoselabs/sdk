@@ -6,11 +6,12 @@ They work with a game that draws with the engine's GPU API, and with one that dr
 
 ## The editor
 
-`bottlenoselabs.DnaEngine.Editor` has three tools so far:
+`bottlenoselabs.DnaEngine.Editor` has four tools so far:
 
 - **Assets:** which are cooking, the errors of those that can't be cooked, and a button to cook one again.
 - **Models:** any of the game's cooked models, to turn with the mouse and zoom with its wheel, with its animations and shape keys. It has its own copy of the model and its own shaders, so it doesn't change the game.
 - **Entities:** the [entities](games.md#entities) in the game's `World`, with their children under them, and the components of the one you choose, to change while the game runs. See [below](#the-entities-tool).
+- **Frame capture:** a button that [captures the next frame for a GPU debugger](games.md#capturing-a-frame-for-a-gpu-debugger), and buttons that open the capture and show its folder. It's there when the GPU device can capture frames, which is on macOS for now.
 
 ```csharp
 using bottlenoselabs.DnaEngine.Editor;

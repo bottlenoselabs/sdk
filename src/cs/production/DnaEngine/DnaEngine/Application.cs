@@ -186,6 +186,10 @@ public abstract unsafe partial class Application : Disposable
         }
 
         _ = SDL_SetHint(SDL_HINT_MOUSE_DPI_SCALE_CURSORS, (CString)"1"u8);
+        if (Commands.IsEnabledDeveloperCommands && OperatingSystem.IsMacOS())
+        {
+            MetalFrameCapture.Allow();
+        }
 
         if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD))
         {
@@ -340,6 +344,38 @@ public abstract unsafe partial class Application : Disposable
         }
     }
 
+    private void StartFrameCaptures(bool isDrawing)
+    {
+        if (!Commands.IsEnabledDeveloperCommands || !isDrawing || _isInBackground)
+        {
+            return;
+        }
+
+        foreach (var device in _gpuDevices)
+        {
+            if (!device.IsDisposed && device.IsFrameCaptureRequested && IsAnyWindowVisible())
+            {
+                device.StartFrameCapture();
+            }
+        }
+    }
+
+    private void StopFrameCaptures()
+    {
+        if (!Commands.IsEnabledDeveloperCommands)
+        {
+            return;
+        }
+
+        foreach (var device in _gpuDevices)
+        {
+            if (!device.IsDisposed)
+            {
+                device.StopFrameCapture();
+            }
+        }
+    }
+
     private void ReloadChangedAssets()
     {
         if (!Assets.IsHotReloadEnabled)
@@ -419,6 +455,7 @@ public abstract unsafe partial class Application : Disposable
         Translations.BeginFrame();
         BeginJobsFrame();
         World.BeginFrame(deltaTime);
+        StartFrameCaptures(isDrawing);
         UploadToGpus();
         ReloadChangedAssets();
         OnUpdate(deltaTime);
@@ -433,6 +470,7 @@ public abstract unsafe partial class Application : Disposable
             _renderedFramesCount++;
         }
 
+        StopFrameCaptures();
         CalculateFramesPerSecond(deltaTime);
         return isDrawn;
     }

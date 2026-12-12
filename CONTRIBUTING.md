@@ -425,6 +425,14 @@ On Windows, the game also tells the watcher [where a crash in native code happen
 - **The filter allocates nothing,** and it doesn't flush the pipe, which would wait until the watcher has read it. `TellWindowsCrashes` runs all of it once when the watcher starts, on a made-up stack of two frames, so that nothing in it is compiled or loaded for the first time during a crash.
 - **With JIT, .NET ends the game before the filter** when the exception passes a C# frame, in `ProcessCLRException` of the runtime. So `CrashWatcherTests` crash on a thread that native code made, in `strlen` of `ntdll.dll`, and `tests/Consumers/test.sh` crashes the published game, which NativeAOT compiled, with `--crash`. Both only check the stack on Windows.
 
+[Frame captures](docs/games.md#capturing-a-frame-for-a-gpu-debugger) are in `DnaEngine/GPU`. `MetalFrameCapture.cs` calls Metal's `MTLCaptureManager` through the Objective-C runtime, with `objc_msgSend` from `libobjc`, since the engine has no native code of its own.
+
+- **SDL doesn't give its Metal device,** so the capture is of the device that SDL chose, found the way SDL finds it: `MTLCreateSystemDefaultDevice`, which gives the same object each time, or the first low-power device of `MTLCopyAllDevices` for a GPU device with `IsLowPowerMode`. No test runs the low-power path, which needs a Mac with two GPUs.
+- **Metal only allows captures in a process with `MTL_CAPTURE_ENABLED`,** or with `MetalCaptureEnabled` in its `Info.plist`. It reads the variable when the process first uses Metal, which a game's first window does, before its GPU device. So `Application.Run` sets it before `SDL_Init`. Processes that the game starts afterwards, such as Assetyard from the editor, get it too.
+- **Metal captures the command buffers that are made after the capture starts and committed before it stops.** `Application.Update` starts it before the frame's uploads and stops it after `OnDraw`.
+- **All of it is behind `Commands.IsEnabledDeveloperCommands`,** so NativeAOT leaves it out of players' builds. To check, publish a game that uses the GPU API with `-p:IsEnabledDeveloperCommands=false`, and look for `MTLCaptureManager` in the executable. The games here keep developer commands in Release, so without the property it's there.
+- **`FrameCaptureTests` in `DnaEngine.Testing.Tests` capture frames of the test game.** They need a GPU, so CI skips them. They check that Metal writes the capture, not what's in it: only Xcode reads one.
+
 ## Testing games
 
 [Testing games](docs/testing-games.md) explains `src/cs/production/DnaEngine/DnaEngine.Testing`, and how to write tests that always go the same way. This repository's are in `tests/DnaEngine.Testing.Tests`; `PaddlesTests` and `DioramaTests` are examples. A script outside of `src/cs` can use it from source:
