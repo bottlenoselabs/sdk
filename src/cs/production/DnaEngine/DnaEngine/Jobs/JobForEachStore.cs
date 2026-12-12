@@ -29,6 +29,11 @@ internal sealed class JobForEachStore<TJob> : JobStore<TJob>
 
                 var start = batch * slot.BatchSize;
                 var end = (int)Math.Min((long)start + slot.BatchSize, slot.Count);
+                if (slot.ListCount != 0)
+                {
+                    jobs.BeginBatch(slot, participant);
+                }
+
                 try
                 {
                     for (var index = start; index < end; index++)
@@ -38,6 +43,11 @@ internal sealed class JobForEachStore<TJob> : JobStore<TJob>
                 }
                 catch (Exception exception) when (jobs.Fail(slot, exception))
                 {
+                }
+
+                if (slot.ListCount != 0)
+                {
+                    jobs.EndBatch(slot, participant, batch);
                 }
 
                 if (Interlocked.Decrement(ref slot.RemainingBatches) == 0)

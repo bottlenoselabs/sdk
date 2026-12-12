@@ -47,7 +47,7 @@ public sealed partial class Jobs
         use.FailedCheckFrame = _frame;
         Checks.Fail(
             _logger,
-            $"The main thread {(isWrite ? "writes" : "reads")} the JobData '{use.Name}' while a job that {runningUse} it may still run. Wait for the job with its handle's Wait first, or check that it's done with its IsDone.");
+            $"The main thread {(isWrite ? "writes" : "reads")} the {use.Kind} '{use.Name}' while a job that {runningUse} it may still run. Wait for the job with its handle's Wait first, or check that it's done with its IsDone.");
     }
 
     private bool CheckMainThread(string function)

@@ -150,6 +150,11 @@ internal sealed class SystemStore<TSystem> : JobStore<SystemRun<TSystem>>
                     measureStart = Stopwatch.GetTimestamp();
                 }
 
+                if (slot.ListCount != 0)
+                {
+                    jobs.BeginBatch(slot, participant);
+                }
+
                 try
                 {
                     system.ExecuteChunk(new SystemChunk(
@@ -162,6 +167,11 @@ internal sealed class SystemStore<TSystem> : JobStore<SystemRun<TSystem>>
                 }
                 catch (Exception exception) when (jobs.Fail(slot, exception))
                 {
+                }
+
+                if (slot.ListCount != 0)
+                {
+                    jobs.EndBatch(slot, participant, batch);
                 }
 
                 var isAmongTheLast = Volatile.Read(ref slot.RemainingBatches) <= participantCount;

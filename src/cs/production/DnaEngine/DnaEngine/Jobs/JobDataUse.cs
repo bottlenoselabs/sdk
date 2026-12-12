@@ -5,12 +5,15 @@ namespace bottlenoselabs.DnaEngine;
 
 internal sealed class JobDataUse
 {
-    public JobDataUse(string name)
+    public JobDataUse(string name, string kind = "JobData")
     {
         Name = name;
+        Kind = kind;
     }
 
     public string Name { get; }
+
+    public string Kind { get; }
 
     public Jobs? Jobs { get; set; }
 

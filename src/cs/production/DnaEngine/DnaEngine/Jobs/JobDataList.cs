@@ -33,6 +33,16 @@ public ref struct JobDataList
         }
     }
 
+    public readonly void Write<T>(JobList<T>? list)
+        where T : unmanaged
+    {
+        if (list != null)
+        {
+            _jobs.UseList(_slot, list);
+            _jobs.UseData(_slot, list.Use, isWrite: true);
+        }
+    }
+
     public readonly void Read<T>(ReadOnlyComponents<T> components)
         where T : unmanaged
     {

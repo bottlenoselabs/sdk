@@ -12,12 +12,22 @@ internal sealed class JobOnceStore<TJob> : JobStore<TJob>
         int participant)
     {
         var job = Items[slot.StoreIndex];
+        if (slot.ListCount != 0)
+        {
+            jobs.BeginBatch(slot, participant);
+        }
+
         try
         {
             job.Execute();
         }
         catch (Exception exception) when (jobs.Fail(slot, exception))
         {
+        }
+
+        if (slot.ListCount != 0)
+        {
+            jobs.EndBatch(slot, participant, batch: 0);
         }
 
         jobs.Complete(slot);

@@ -43,7 +43,9 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
     private Window _window = null!;
     private GpuDevice? _device;
     private BoxRenderer? _boxes;
-    private BoxBatch _batch = new(1);
+    private readonly JobList<BoxInstance> _visibleBoxes = new("Visible boxes");
+    private int _drawnCount;
+    private int _leftOutCount;
     private GameEditor? _editor;
     private GpuTexture? _depthTexture;
     private Entity _camera;
@@ -236,8 +238,10 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         var cameraPlacement = World.Get<WorldTransform3D>(_camera).Matrix;
         var viewProjection = World.Get<Camera3D>(_camera).GetViewProjection(cameraPlacement, (float)windowSize.Width / windowSize.Height);
 
-        _batch.Clear();
-        World.Run(new DrawBoxesSystem { Batch = _batch, Frustum = new Frustum(viewProjection), Eye = cameraPlacement.Translation });
+        _visibleBoxes.Clear();
+        World.Schedule(new DrawBoxesSystem { Visible = _visibleBoxes, Frustum = new Frustum(viewProjection), Eye = cameraPlacement.Translation }).Wait();
+        _drawnCount = Math.Min(_visibleBoxes.Count, _boxes.Capacity);
+        _leftOutCount = _visibleBoxes.Count - _drawnCount;
         _times.End(Step.Cull);
 
         _editor?.BeginFrame(deltaTime);
@@ -251,7 +255,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         _times.End(Step.WaitForDisplay);
         if (isTextureAcquired && TryUpdateDepthTexture(texture!.Width, texture.Height))
         {
-            _boxes.Upload(commandBuffer, _batch.Instances);
+            _boxes.Upload(commandBuffer, _visibleBoxes);
             Draw(commandBuffer, texture, viewProjection, cameraPlacement.Translation);
             drawnTexture = texture;
         }
@@ -296,8 +300,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         var city = new City(blocksPerSide);
         World.SetSingleton(city);
         _counts = CityBuilder.Build(World, city, World.GetSingleton<Daylight>());
-        _batch = new BoxBatch(_counts.Boxes);
-        if (_boxes?.TryReserve(_batch.Capacity) == false)
+        if (_boxes?.TryReserve(_counts.Boxes) == false)
         {
             ExitWithError("The GPU has no memory for the city's boxes.");
         }
@@ -512,7 +515,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
             $"Metropolis: {blocks} by {blocks} blocks, {World.EntityCount:N0} entities, {GetActiveShare():P0} of vehicles and pedestrians moving"));
         Console.WriteLine(string.Create(
             CultureInfo.InvariantCulture,
-            $"Metropolis: {placedCount:N0} of {_counts.Boxes:N0} boxes are in chunks that the last frame placed again, and it drew {_batch.Count:N0}"));
+            $"Metropolis: {placedCount:N0} of {_counts.Boxes:N0} boxes are in chunks that the last frame placed again, and it drew {_drawnCount:N0}"));
         Console.WriteLine($"Metropolis: milliseconds a frame: {_times.Take()}");
         Exit();
     }
@@ -573,7 +576,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
     [DeveloperCommand("How many boxes the last frame drew, and how many it left out because there were too many", Name = "drawn")]
     private string DrawnCount()
     {
-        return string.Create(CultureInfo.InvariantCulture, $"{_batch.Count} {_batch.LeftOutCount}");
+        return string.Create(CultureInfo.InvariantCulture, $"{_drawnCount} {_leftOutCount}");
     }
 
     [DeveloperCommand("How many milliseconds each step of a frame took, on average since this was last asked", Name = "times")]

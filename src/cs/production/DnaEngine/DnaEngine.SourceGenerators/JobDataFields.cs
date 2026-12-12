@@ -11,6 +11,7 @@ internal static class JobDataFields
     private static readonly string[] WriteTypeNames =
     [
         "bottlenoselabs.DnaEngine.JobData`1",
+        "bottlenoselabs.DnaEngine.JobList`1",
         "bottlenoselabs.DnaEngine.Components`1"
     ];
 

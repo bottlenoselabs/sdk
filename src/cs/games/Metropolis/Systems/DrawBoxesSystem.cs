@@ -8,7 +8,7 @@ namespace Metropolis;
 
 internal partial struct DrawBoxesSystem : ISystem
 {
-    public BoxBatch Batch;
+    public JobList<BoxInstance> Visible;
     public Frustum Frustum;
     public Vector3 Eye;
 
@@ -28,7 +28,7 @@ internal partial struct DrawBoxesSystem : ISystem
         var reach = acrossX + acrossY + acrossZ;
         if (Frustum.CanSee(center - reach, center + reach))
         {
-            Batch.Add(Matrix4x4.CreateScale(box.Size) * world, box.Color);
+            Visible.Add(new BoxInstance(Matrix4x4.CreateScale(box.Size) * world, new Vector4(box.Color, 1)));
         }
     }
 }
