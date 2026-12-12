@@ -378,7 +378,7 @@ A system reads other entities, such as the target that it follows, through field
 
 Frames with systems make no garbage: chunks come from blocks of memory that the world keeps, and the world reuses what it keeps the changes in. Each of those grows to the most that the game had at once. In Debug builds, the engine [checks](#checks) how the game uses the world, such as that a system's singletons are set, and that a system that `World.Run` runs makes its changes with `WorldChanges`, not with the world's own `Create`, `Destroy`, `Add` or `Remove`, which would change the tables that it goes through.
 
-`src/cs/games/Fireworks` has thousands of entities, made and destroyed by systems. In `src/cs/games/Outpost`, the camera is on the player's head, a child of the player, and the terminal's screen and the markers are where entities are.
+`src/cs/games/Fireworks` has thousands of entities, made and destroyed by systems. `src/cs/games/Metropolis` is a city of up to a million entities, most of which stand still: a vehicle that parks gets a component that the systems that move vehicles leave out, with `[Without<T>]`. In `src/cs/games/Outpost`, the camera is on the player's head, a child of the player, and the terminal's screen and the markers are where entities are.
 
 ## Assets
 
@@ -511,7 +511,7 @@ pipelineOptions.SetVertexBufferDescription<Vertex>();
 
 Fields can be `float`, `int`, `uint`, `Vector2`, `Vector3`, `Vector4`, `Rgba8U` or `Rgba32F`. Other field types, auto-properties and structs that aren't `partial` are compile errors (`BLDNA0001` to `BLDNA0005`).
 
-`src/cs/games/Lava` (a shader), `src/cs/games/Diorama` (a 3D model) and `src/cs/games/Outpost` (user interfaces, with `bottlenoselabs.DnaEngine.UI`) in this repository are small games to try it with.
+`src/cs/games/Lava` (a shader), `src/cs/games/Metropolis` (a shader that draws many boxes in one draw call), `src/cs/games/Diorama` (a 3D model) and `src/cs/games/Outpost` (user interfaces, with `bottlenoselabs.DnaEngine.UI`) in this repository are small games to try it with.
 
 To see how to use SDL's GPU API, from a triangle to compute shaders, look at the [SDL GPU examples](../src/cs/examples/SDL.Gpu/README.md).
 
