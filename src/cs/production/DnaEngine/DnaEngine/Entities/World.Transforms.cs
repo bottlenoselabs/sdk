@@ -3,7 +3,7 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-public sealed partial class World
+public sealed unsafe partial class World
 {
     private int _placedTransformCount;
 
@@ -34,7 +34,7 @@ public sealed partial class World
             if (!parents.IsEmpty)
             {
                 ref var parentRecord = ref _records[parents[row].Value.Index];
-                var parentTable = parentRecord.Table!;
+                var parentTable = TableOf(parentRecord);
                 var parentWorldColumn = parentTable.FindColumn(worldId);
                 if (parentWorldColumn >= 0)
                 {
@@ -121,7 +121,7 @@ public sealed partial class World
 
             var parent = (Parent*)table.GetComponent(chunk, row - (chunk * table.RowsPerChunk), parentColumn);
             ref var record = ref _records[parent->Value.Index];
-            table = record.Table!;
+            table = TableOf(record);
             var localColumn = table.FindColumn(update.LocalId);
             if (localColumn < 0 || !table.Has(update.WorldId))
             {
@@ -153,7 +153,7 @@ public sealed partial class World
         {
             ref var record = ref _records[child];
             child = record.NextSibling;
-            var table = record.Table!;
+            var table = TableOf(record);
             var localColumn = table.FindColumn(localId);
             var worldColumn = table.FindColumn(worldId);
             if (localColumn < 0 || worldColumn < 0)

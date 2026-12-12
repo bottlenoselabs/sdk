@@ -22,15 +22,17 @@ internal sealed unsafe partial class CpuInfo
             PerformanceCoreCount = (int)GetSysctlNumber("hw.perflevel0.physicalcpu");
             L1DataCacheSize = GetSysctlNumber("hw.perflevel0.l1dcachesize");
             L2CacheSize = GetSysctlNumber("hw.perflevel0.l2cachesize");
+            L3CacheSize = GetSysctlNumber("hw.perflevel0.l3cachesize");
         }
         else
         {
             L1DataCacheSize = GetSysctlNumber("hw.l1dcachesize");
             L2CacheSize = GetSysctlNumber("hw.l2cachesize");
+            L3CacheSize = GetSysctlNumber("hw.l3cachesize");
         }
     }
 
-    private static long GetSysctlNumber(string name)
+    internal static long GetSysctlNumber(string name)
     {
         long value = 0;
         var size = (nuint)sizeof(long);

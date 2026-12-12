@@ -7,7 +7,7 @@ internal sealed unsafe class Table
 {
     private const int ColumnAlignment = 16;
 
-    private readonly ChunkMemory _memory;
+    private readonly MemoryChunk _memory;
     private readonly int[] _columnByComponentId;
     private readonly Dictionary<int, Table> _withEdges = [];
     private readonly Dictionary<int, Table> _withoutEdges = [];
@@ -18,7 +18,7 @@ internal sealed unsafe class Table
     public Table(
         int index,
         int[] componentIds,
-        ChunkMemory memory)
+        MemoryChunk memory)
     {
         Index = index;
         ComponentIds = componentIds;
@@ -45,7 +45,7 @@ internal sealed unsafe class Table
         }
 
         ColumnOffsets = new int[componentIds.Length];
-        var rowsPerChunk = ChunkMemory.ChunkSize / rowSize;
+        var rowsPerChunk = MemoryChunk.Size / rowSize;
         while (rowsPerChunk > 0 && !TryLayOut(rowsPerChunk))
         {
             rowsPerChunk--;
@@ -269,6 +269,6 @@ internal sealed unsafe class Table
             offset += ColumnSizes[column] * rowsPerChunk;
         }
 
-        return offset <= ChunkMemory.ChunkSize;
+        return offset <= MemoryChunk.Size;
     }
 }

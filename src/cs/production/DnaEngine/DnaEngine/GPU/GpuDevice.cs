@@ -172,6 +172,7 @@ public sealed unsafe partial class GpuDevice : NativeHandleTyped<SDL_GPUDevice>
             return driver.Error;
         }
 
+        GpuMemoryInfo.Current.OnGpuDeviceMade();
         return new GpuDevice(logger, handle, driver.Value, allocator, options, isEnabledPoolLeakTracking);
     }
 

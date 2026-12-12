@@ -11,7 +11,8 @@ public sealed class MemoryHistoryTests
     [Fact]
     public void MeasuringMakesNoGarbage()
     {
-        using var history = new MemoryHistory(device: null);
+        using var memory = MemoryManager.CreateDefault();
+        using var history = new MemoryHistory(device: null, memory);
         var sizes = new List<long>(MeasurementCount);
         do
         {
@@ -31,12 +32,26 @@ public sealed class MemoryHistoryTests
     [Fact]
     public void TheRamIsWhatTheProcessUses()
     {
-        using var history = new MemoryHistory(device: null);
+        using var memory = MemoryManager.CreateDefault();
+        using var history = new MemoryHistory(device: null, memory);
 
         history.Update(TimeSpan.FromSeconds(1));
 
         var megabytes = history.Total.Span[history.LastIndex];
         Assert.InRange(megabytes, 1, Environment.WorkingSet / 1_000_000f * 2);
+    }
+
+    [Fact]
+    public void TheEnginesOwnMemoryIsWhatItsBudgetsHaveInUse()
+    {
+        using var memory = MemoryManager.CreateDefault();
+        using var history = new MemoryHistory(device: null, memory);
+        var block = memory.Heap.Allocate(10_000_000);
+
+        history.Update(TimeSpan.FromSeconds(1));
+
+        Assert.InRange(history.Budgeted.Span[history.LastIndex], 10, 20);
+        memory.Heap.Free(block);
     }
 
     [Theory]

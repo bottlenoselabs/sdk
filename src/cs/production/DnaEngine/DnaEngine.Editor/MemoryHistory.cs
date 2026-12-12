@@ -10,21 +10,24 @@ internal sealed class MemoryHistory : IDisposable
     private static readonly TimeSpan AllocationInterval = TimeSpan.FromSeconds(1);
 
     private readonly GpuDevice? _device;
+    private readonly MemoryManager _memory;
     private readonly WorkingSet _workingSet = new();
     private readonly float[] _total = new float[Capacity];
     private readonly float[] _objects = new float[Capacity];
     private readonly float[] _native = new float[Capacity];
     private readonly float[] _gpu = new float[Capacity];
     private readonly float[] _collections = new float[Capacity];
+    private readonly float[] _budgeted = new float[Capacity];
     private TimeSpan _sinceLast;
     private TimeSpan _sinceAllocationsCounted;
     private long _allocatedBytes;
     private long _committed;
     private bool _isCountingAllocations;
 
-    public MemoryHistory(GpuDevice? device)
+    public MemoryHistory(GpuDevice? device, MemoryManager memory)
     {
         _device = device;
+        _memory = memory;
     }
 
     public ReadOnlyMemory<float> Total => _total;
@@ -36,6 +39,8 @@ internal sealed class MemoryHistory : IDisposable
     public ReadOnlyMemory<float> Gpu => _gpu;
 
     public ReadOnlyMemory<float> Collections => _collections;
+
+    public ReadOnlyMemory<float> Budgeted => _budgeted;
 
     public bool IsGpuMeasured => _device is { CanMeasureMemory: true };
 
@@ -98,10 +103,22 @@ internal sealed class MemoryHistory : IDisposable
         _objects[FirstIndex] = ToMegabytes(objects);
         _native[FirstIndex] = ToMegabytes(Math.Max(total - kept, 0));
         _gpu[FirstIndex] = ToMegabytes(_device?.MeasureMemory() ?? 0);
+        _budgeted[FirstIndex] = ToMegabytes(GetBudgeted());
 
         _collections[FirstIndex] = collectionCount > CollectionCount ? float.MaxValue : 0;
         CollectionCount = collectionCount;
         FirstIndex = (FirstIndex + 1) % Capacity;
+    }
+
+    private long GetBudgeted()
+    {
+        long committed = 0;
+        foreach (var budget in _memory.Budgets)
+        {
+            committed += budget.IsMeasured ? 0 : budget.Committed;
+        }
+
+        return committed;
     }
 
     private static float ToMegabytes(long bytes)

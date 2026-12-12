@@ -83,6 +83,10 @@ internal sealed unsafe partial class CpuInfo
                     {
                         L2CacheSize = Math.Max(L2CacheSize, cacheSize);
                     }
+                    else if (level == 3 && type is CacheData or CacheUnified)
+                    {
+                        L3CacheSize = Math.Max(L3CacheSize, cacheSize);
+                    }
 
                     break;
             }

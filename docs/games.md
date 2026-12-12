@@ -224,7 +224,7 @@ partial struct FindFastParticles : IJobForEach
 }
 
 // Once, such as in OnStart
-_fast = new JobList<int>("Fast particles");
+_fast = new JobList<int>(Jobs, "Fast particles");
 
 // In OnUpdate
 _fast.Clear();
@@ -238,7 +238,7 @@ foreach (ref readonly var index in _fast)
 - **`Count` and `CopyTo`** are for the main thread too, once the job is done: `CopyTo` copies as many items as fit, such as into a GPU buffer, and returns how many.
 - **A job that adds to a list waits for those scheduled before it that add to the same one,** so their items come one job after the other. The main thread can add between jobs, with `Add`.
 - **The list is a field of the job,** not of an object that the job has, as that's how a batch's items are told apart from another's. Adding to one that isn't fails a check, and leaves the item out.
-- **`Clear` keeps the list's memory,** so a list that's filled each frame makes no garbage once it has grown.
+- **`Clear` keeps the list's memory,** so a list that's filled each frame makes no garbage once it has grown. The memory is the engine's own, from the [Jobs budget](#memory), so dispose of the list when the game is done with it, such as in `OnExit`.
 
 What a job does:
 
@@ -253,6 +253,57 @@ The threads start with the first job, and sleep when there are none, so that the
 In Debug builds, the engine [checks](#checks) how the game uses jobs, such as that the main thread doesn't write `JobData<T>` that a job may still read, and that a job doesn't schedule another one.
 
 A job struct that isn't `partial` is a compile error (`BLDNA0014`): the package's source generator adds what lists its `JobData<T>` to it.
+
+## Memory
+
+The engine keeps its own memory, not the .NET garbage collector's: entities, the lists of jobs and what a frame needs come from memory that it reserves from the operating system, so that it doesn't move and nothing has to collect it. `Application.Memory` has it, and the game can use it too, for unmanaged structs.
+
+The memory has budgets, each an upper bound that's known when the game starts: `Engine`, `Entities`, `Jobs`, `Frames` and, where the GPU shares the computer's memory, as on Apple silicon, `Gpu`. Together they're the game's size, which is the player's to choose: `--memory <MB>` on the command line sets it, and each budget grows or shrinks with it. Without it, the size is what the budgets add up to. A size below `MemoryOptions.MinimumSize` is raised to it, and one above the computer's memory is lowered to that, and the [log file](#log-files) says so. To change the budgets, or to add the game's own, set `ApplicationOptions.Memory`:
+
+```csharp
+var options = new ApplicationOptions
+{
+    Memory = { EntitiesBudget = 768 * MemoryOptions.Megabyte, Budgets = { new MemoryBudgetOptions("Levels", 128 * MemoryOptions.Megabyte) } },
+};
+```
+
+When a budget runs out, `Memory.IsStruggling` becomes true and the log says which one, so the game can tell the player that it needs more. In Debug builds, it fails a [check](#checks) too. Memory is reserved for each budget, and only what's used is taken from the computer, in pages.
+
+What lends memory is an allocator, made from a budget:
+
+- **`MemoryStack`** lends from one end, or both, and takes back everything after a `Mark` at once: for what's made and dropped together, such as a level.
+- **`MemoryPool`** lends blocks of one size, and takes each one back: for many things of the same kind. Its blocks start at a cache line.
+- **`MemoryHeap`** lends any size, from pools of sizes from 16 bytes to 64 KB, and bigger ones from the budget. `Memory.Heap` is the engine's own.
+- **`Memory.Frame`** lends for this frame, or this one and the next, and takes it all back by itself, so there's nothing to free: for what a frame works out, such as the text it draws. Each thread has its own.
+- **`MemoryAllocator`** is any of those, for code that doesn't mind which.
+
+What they lend is a `MemoryBlock`, or a `Span<T>` of unmanaged structs, so the game never has a pointer:
+
+```csharp
+// Once, such as in OnStart
+_levels = Memory.CreateStack(Memory.FindBudget("Levels"), "Levels", 128 * MemoryOptions.Megabyte);
+
+// When the player starts a level
+_levels.Clear();
+var tiles = _levels.Allocate<Tile>(width * height);
+
+// In OnUpdate
+var nearby = Memory.Frame.Allocate<int>(64);
+```
+
+`MemoryString` is text in UTF-8, of a size that's set when it's made, in an allocator's memory: for text that changes, such as a score, without making garbage. Text that doesn't fit is cut short at a whole character, and fails a check:
+
+```csharp
+_score = MemoryString.Create(Memory.Heap, 64);
+
+// In OnUpdate
+_score.Clear();
+_score.Append($"Score: {score}");
+```
+
+Dispose of what the game made when it's done with it. In Debug builds, the engine checks how the game uses memory: a block that's freed twice, or by the wrong allocator, a frame's memory that's used after its frame, and blocks that are still lent when their allocator is disposed, with the file and line that each one came from. Freed memory is filled with `0xDD`, so that what still uses it shows.
+
+To see the memory, the [developer commands](#commands-and-the-developer-menu) `memory` and `memory-trace <path>` write it as JSON: the CPU's caches, the computer's and the GPU's memory, each budget, and each allocator with what it lends and where from, and the latest allocations and frees of each thread. The editor's [performance tool](game-tools.md#the-performance-tool) shows the budgets. The log file starts with the hardware and the budgets.
 
 ## Entities
 

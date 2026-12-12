@@ -43,7 +43,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
     private Window _window = null!;
     private GpuDevice? _device;
     private BoxRenderer? _boxes;
-    private readonly JobList<BoxInstance> _visibleBoxes = new("Visible boxes");
+    private JobList<BoxInstance> _visibleBoxes = null!;
     private int _drawnCount;
     private int _leftOutCount;
     private GameEditor? _editor;
@@ -95,6 +95,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
 
     protected override void OnStart()
     {
+        _visibleBoxes = new JobList<BoxInstance>(Jobs, "Visible boxes");
         using var windowOptions = new WindowOptions { Title = "Metropolis", Width = 1280, Height = 720 };
         var windowResult = CreateWindow(windowOptions);
         if (!windowResult.TryGetValue(out var window))
@@ -271,6 +272,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
     protected override void OnExit()
     {
         _editor?.Dispose();
+        _visibleBoxes.Dispose();
         _depthTexture?.Dispose();
         _boxes?.Dispose();
         _device?.ReleaseWindow(_window);

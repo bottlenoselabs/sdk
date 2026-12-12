@@ -3,7 +3,7 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-public sealed partial class World
+public sealed unsafe partial class World
 {
     public void Add<T>(Entity entity)
         where T : unmanaged
@@ -34,12 +34,12 @@ public sealed partial class World
         }
 
         ref var record = ref _records[entity.Index];
-        var column = record.Table!.FindColumn(type.Id);
+        var column = TableOf(record).FindColumn(type.Id);
         if (column >= 0 && !type.IsParent)
         {
             WaitToWrite(GetUse(type));
-            Unsafe.Write(record.Table.GetComponent(record.Row, column), component);
-            record.Table.SetChangeTickOfRow(record.Row, column, NextChangeTick());
+            Unsafe.Write(TableOf(record).GetComponent(record.Row, column), component);
+            TableOf(record).SetChangeTickOfRow(record.Row, column, NextChangeTick());
             return;
         }
 
@@ -138,7 +138,7 @@ public sealed partial class World
         var type = ComponentType.Of<T>();
         return type.Storage switch
         {
-            ComponentStorage.Table => _records[entity.Index].Table!.Has(type.Id),
+            ComponentStorage.Table => TableOf(_records[entity.Index]).Has(type.Id),
             ComponentStorage.Sparse => GetSparseStore(type).Has(entity.Index),
             ComponentStorage.Singleton or ComponentStorage.Relationship => CheckComponent(type, "World.Has"),
             _ => false
@@ -167,7 +167,7 @@ public sealed partial class World
             return;
         }
 
-        if (_records[entity.Index].Table!.Has(type.Id) && BeginStructuralChange("World.Remove"))
+        if (TableOf(_records[entity.Index]).Has(type.Id) && BeginStructuralChange("World.Remove"))
         {
             RemoveNow(entity, type);
         }
@@ -203,11 +203,11 @@ public sealed partial class World
                 SetParentNow(entity, ((Parent*)component)->Value);
                 return;
             case ComponentStorage.Table:
-                MoveTo(entity, GetTableWith(_records[entity.Index].Table!, type.Id));
+                MoveTo(entity, GetTableWith(TableOf(_records[entity.Index]), type.Id));
                 ref var record = ref _records[entity.Index];
-                var column = record.Table!.FindColumn(type.Id);
-                new Span<byte>(component, type.Size).CopyTo(new Span<byte>(record.Table.GetComponent(record.Row, column), type.Size));
-                record.Table.SetChangeTickOfRow(record.Row, column, NextChangeTick());
+                var column = TableOf(record).FindColumn(type.Id);
+                new Span<byte>(component, type.Size).CopyTo(new Span<byte>(TableOf(record).GetComponent(record.Row, column), type.Size));
+                TableOf(record).SetChangeTickOfRow(record.Row, column, NextChangeTick());
                 return;
             case ComponentStorage.Sparse:
                 GetSparseStore(type).SetRaw(entity, component);
@@ -227,7 +227,7 @@ public sealed partial class World
                 RemoveParentNow(entity);
                 return;
             case ComponentStorage.Table:
-                MoveTo(entity, GetTableWithout(_records[entity.Index].Table!, type.Id));
+                MoveTo(entity, GetTableWithout(TableOf(_records[entity.Index]), type.Id));
                 return;
             case ComponentStorage.Sparse:
                 _ = GetSparseStore(type).Remove(entity.Index);

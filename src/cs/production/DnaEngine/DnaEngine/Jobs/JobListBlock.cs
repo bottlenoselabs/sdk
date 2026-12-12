@@ -3,10 +3,17 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-internal sealed class JobListBlock<T>(int itemCount)
+internal sealed class JobListBlock<T>(MemoryHeap heap, int itemCount)
     where T : unmanaged
 {
-    public T[] Items { get; } = new T[itemCount];
+    private readonly MemoryBlock _block = heap.Allocate<T>(itemCount);
+
+    public Span<T> Items => _block.AsSpan<T>();
 
     public int Next { get; set; }
+
+    public void Free(MemoryHeap heap)
+    {
+        heap.Free(_block);
+    }
 }

@@ -4,7 +4,7 @@
 namespace bottlenoselabs.DnaEngine;
 
 [PublicAPI]
-public sealed class JobList<T> : IJobList
+public sealed class JobList<T> : IJobList, IDisposable
     where T : unmanaged
 {
     private const int SegmentBlockSize = 1024;
@@ -16,6 +16,7 @@ public sealed class JobList<T> : IJobList
     private static readonly int BlockItemCount = Math.Max(BlockSizeInBytes / Unsafe.SizeOf<T>(), SmallestBlockItemCount);
 
     private readonly Lock _blocksLock = new();
+    private readonly MemoryHeap _heap;
     private JobListThread[] _threads = new JobListThread[1];
     private JobListBlock<T>[] _blocks = [];
     private int _usedBlockCount;
@@ -23,8 +24,9 @@ public sealed class JobList<T> : IJobList
     private int _segmentCount;
     private int _mainThreadSegment = NoSegment;
 
-    public JobList(string? name = null)
+    public JobList(Jobs jobs, string? name = null)
     {
+        _heap = jobs.ListHeap;
         Use = new JobDataUse(name ?? typeof(T).Name, "JobList");
     }
 
@@ -107,6 +109,22 @@ public sealed class JobList<T> : IJobList
         return copiedCount;
     }
 
+    public void Dispose()
+    {
+        lock (_blocksLock)
+        {
+            foreach (var block in _blocks)
+            {
+                block.Free(_heap);
+            }
+
+            _blocks = [];
+            _usedBlockCount = 0;
+            _threads.AsSpan().Clear();
+            _segmentCount = 0;
+        }
+    }
+
     public JobListEnumerator<T> GetEnumerator()
     {
         if (Checks.IsEnabled)
@@ -152,7 +170,7 @@ public sealed class JobList<T> : IJobList
     {
         var block = _blocks[rest.Block];
         var count = Math.Min(rest.Count, BlockItemCount - rest.Start);
-        var items = block.Items.AsSpan(rest.Start, count);
+        ReadOnlySpan<T> items = block.Items.Slice(rest.Start, count);
         rest = new JobListSegment(block.Next, 0, rest.Count - count);
         return items;
     }
@@ -248,7 +266,7 @@ public sealed class JobList<T> : IJobList
             blocks.CopyTo(grown, 0);
             for (var i = blocks.Length; i < grown.Length; i++)
             {
-                grown[i] = new JobListBlock<T>(BlockItemCount);
+                grown[i] = new JobListBlock<T>(_heap, BlockItemCount);
             }
 
             Volatile.Write(ref _blocks, grown);

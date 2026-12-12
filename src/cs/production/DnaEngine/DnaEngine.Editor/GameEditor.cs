@@ -66,7 +66,7 @@ public sealed class GameEditor : Disposable
             new ModelsPanel(device, application.Assets, options.IsModelViewerCollapsed),
             new EntitiesPanel(application.World, options.IsEntitiesCollapsed),
             device.CanCaptureFrames ? new FrameCapturePanel(device, options.IsFrameCaptureCollapsed) : null,
-            new PerformancePanel(application.World, device, window, options.IsPerformanceCollapsed));
+            new PerformancePanel(application.World, application.Memory, device, window, options.IsPerformanceCollapsed));
     }
 
     public static Result<GameEditor> Create(Window window, GameEditorOptions? options = null)
@@ -90,7 +90,7 @@ public sealed class GameEditor : Disposable
             null,
             new EntitiesPanel(application.World, options.IsEntitiesCollapsed),
             null,
-            new PerformancePanel(application.World, null, null, options.IsPerformanceCollapsed));
+            new PerformancePanel(application.World, application.Memory, null, null, options.IsPerformanceCollapsed));
     }
 
     public bool HandleEvent(in Interop.SDL_Event e)

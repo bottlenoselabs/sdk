@@ -3,7 +3,7 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-public sealed partial class World
+public sealed unsafe partial class World
 {
     internal int EntitySlotCount => _recordCount;
 
@@ -21,7 +21,7 @@ public sealed partial class World
     internal Entity FindEntityInSlot(int index)
     {
         ref var record = ref _records[index];
-        return record.Table != null ? new Entity(index, record.Version) : default;
+        return record.TableId != 0 ? new Entity(index, record.Version) : default;
     }
 
     internal void GetComponentTypes(Entity entity, List<ComponentType> types)
@@ -32,7 +32,7 @@ public sealed partial class World
             return;
         }
 
-        foreach (var componentId in _records[entity.Index].Table!.ComponentIds)
+        foreach (var componentId in TableOf(_records[entity.Index]).ComponentIds)
         {
             types.Add(ComponentType.Get(componentId));
         }
@@ -66,14 +66,14 @@ public sealed partial class World
         }
 
         ref var record = ref _records[entity.Index];
-        var column = record.Table!.FindColumn(type.Id);
+        var column = TableOf(record).FindColumn(type.Id);
         if (column < 0)
         {
             return ref Unsafe.NullRef<byte>();
         }
 
-        record.Table.SetChangeTickOfRow(record.Row, column, NextChangeTick());
-        return ref Unsafe.AsRef<byte>(record.Table.GetComponent(record.Row, column));
+        TableOf(record).SetChangeTickOfRow(record.Row, column, NextChangeTick());
+        return ref Unsafe.AsRef<byte>(TableOf(record).GetComponent(record.Row, column));
     }
 
     internal void GetSingletonTypes(List<ComponentType> types)

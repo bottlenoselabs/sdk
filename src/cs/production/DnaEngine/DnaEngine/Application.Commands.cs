@@ -55,6 +55,8 @@ public abstract partial class Application
         {
             _commands.Add(Translations.CreateCommand());
             _commands.Add(CreateCaptureFrameCommand());
+            _commands.Add(CreateMemoryCommand());
+            _commands.Add(CreateMemoryTraceCommand());
         }
 
         if (this is ICommandProvider provider)

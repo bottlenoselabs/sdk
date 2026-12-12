@@ -23,7 +23,7 @@ public sealed partial class JobListTests
     public void ASystemOnAllThreadsAddsItemsInTheOrderOfItsEntities(int workerThreadCount)
     {
         using var test = CreateTest(workerThreadCount);
-        var even = new JobList<int>();
+        using var even = new JobList<int>(test.Jobs);
 
         test.World.Schedule(new FindEvenSystem { Even = even }).Wait();
 
@@ -36,7 +36,7 @@ public sealed partial class JobListTests
     public void ASystemThatTheMainThreadRunsAddsToo()
     {
         using var test = CreateTest();
-        var even = new JobList<int>();
+        using var even = new JobList<int>(test.Jobs);
 
         test.World.Run(new FindEvenSystem { Even = even });
 
@@ -48,7 +48,7 @@ public sealed partial class JobListTests
     public void TwoSystemsAddOneAfterTheOther()
     {
         using var test = CreateTest(workerThreadCount: 4);
-        var even = new JobList<int>();
+        using var even = new JobList<int>(test.Jobs);
 
         var first = test.World.Schedule(new FindEvenSystem { Even = even });
         var second = test.World.Schedule(new FindEvenSystem { Even = even, Offset = SecondSystemOffset });
@@ -63,7 +63,7 @@ public sealed partial class JobListTests
     public void TheMainThreadAddsBeforeAndAfterASystem()
     {
         using var test = CreateTest(workerThreadCount: 4);
-        var even = new JobList<int>();
+        using var even = new JobList<int>(test.Jobs);
 
         even.Add(-1);
         even.Add(-2);
@@ -78,7 +78,7 @@ public sealed partial class JobListTests
     public void CopyToCopiesWhatFits()
     {
         using var test = CreateTest();
-        var even = new JobList<int>();
+        using var even = new JobList<int>(test.Jobs);
         test.World.Schedule(new FindEvenSystem { Even = even }).Wait();
         var all = new int[even.Count + 3];
         var some = new int[100];
@@ -95,7 +95,7 @@ public sealed partial class JobListTests
     public void ClearEmptiesTheListAndFramesMakeNoGarbage()
     {
         using var test = CreateTest(workerThreadCount: 4);
-        var even = new JobList<int>();
+        using var even = new JobList<int>(test.Jobs);
         var copy = new int[EntityCount];
         RunFrames(test, even, copy, WarmUpFrameCount);
 
@@ -121,7 +121,7 @@ public sealed partial class JobListTests
     {
         var logger = new ProblemLogger();
         using var jobs = new Jobs(logger, workerThreadCount, backgroundThreadCount: 1);
-        var even = new JobList<int>("Even");
+        using var even = new JobList<int>(jobs, "Even");
 
         jobs.ScheduleForEach(new FindEvenJob { Even = even }, EntityCount, batchSize: 16).Wait();
 
@@ -137,7 +137,7 @@ public sealed partial class JobListTests
     {
         var logger = new ProblemLogger();
         using var jobs = new Jobs(logger, workerThreadCount, backgroundThreadCount: 1);
-        var numbers = new JobList<int>();
+        using var numbers = new JobList<int>(jobs);
         int[] expected =
         [
             .. Enumerable.Range(0, LargeCount / 2).Select(static x => x * 2),
@@ -170,7 +170,7 @@ public sealed partial class JobListTests
     {
         var logger = new ProblemLogger();
         using var jobs = new Jobs(logger, workerThreadCount: 2, backgroundThreadCount: 2);
-        var numbers = new JobList<int>();
+        using var numbers = new JobList<int>(jobs);
 
         var first = jobs.Background.Schedule(new AddThreeJob { Numbers = numbers, First = 1 });
         var second = jobs.Background.Schedule(new AddThreeJob { Numbers = numbers, First = 4 });
@@ -185,7 +185,7 @@ public sealed partial class JobListTests
     public void TheMainThreadCantReadAListThatASystemMayStillAddTo()
     {
         using var test = CreateTest(workerThreadCount: 1);
-        var even = new JobList<int>("Even");
+        using var even = new JobList<int>(test.Jobs, "Even");
         using var gate = new ManualResetEventSlim();
 
         var handle = test.World.Schedule(new FindEvenSystem { Even = even, Gate = gate });

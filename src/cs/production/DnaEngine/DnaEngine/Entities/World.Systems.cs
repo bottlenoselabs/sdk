@@ -5,7 +5,7 @@ using System.Diagnostics;
 
 namespace bottlenoselabs.DnaEngine;
 
-public sealed partial class World
+public sealed unsafe partial class World
 {
     private readonly List<SystemQuery> _queries = [];
     private readonly List<SystemEntry>[] _phases = [[], []];

@@ -96,6 +96,10 @@ internal sealed partial class CpuInfo
             {
                 L2CacheSize = size;
             }
+            else if (level == "3" && type is "Data" or "Unified")
+            {
+                L3CacheSize = size;
+            }
         }
     }
 

@@ -18,5 +18,6 @@ public enum ErrorCode
     NotParsed,
     OutOfRange,
     Disposed,
-    NotFound
+    NotFound,
+    OutOfMemory
 }

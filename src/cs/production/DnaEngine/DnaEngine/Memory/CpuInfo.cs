@@ -24,6 +24,8 @@ internal sealed partial class CpuInfo
 
     public long L2CacheSize { get; private set; }
 
+    public long L3CacheSize { get; private set; }
+
     public override string ToString()
     {
         var text = new StringBuilder();
@@ -44,6 +46,10 @@ internal sealed partial class CpuInfo
         {
             text.Append(PerformanceCoreCount > 0 ? "; a performance core's caches: " : "; a core's caches: ");
             text.Append(invariant, $"{ToKilobytes(L1DataCacheSize)} KB of L1 data and {ToKilobytes(L2CacheSize)} KB of L2");
+            if (L3CacheSize > 0)
+            {
+                text.Append(invariant, $", and {ToKilobytes(L3CacheSize)} KB of L3");
+            }
         }
 
         return text.ToString();

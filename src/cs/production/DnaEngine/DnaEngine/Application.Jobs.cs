@@ -12,13 +12,15 @@ public abstract unsafe partial class Application
 
     private long _recordedScheduledJobCount;
 
+    public MemoryManager Memory { get; }
+
     public Jobs Jobs { get; }
 
     public World World { get; }
 
     private Jobs CreateJobs(ApplicationOptions options)
     {
-        var jobs = new Jobs(_loggerFactory.CreateLogger<Jobs>(), options.JobWorkerThreadCount, options.BackgroundJobThreadCount)
+        var jobs = new Jobs(_loggerFactory.CreateLogger<Jobs>(), options.JobWorkerThreadCount, options.BackgroundJobThreadCount, Memory)
         {
             JobFailed = OnJobFailed
         };
@@ -27,6 +29,22 @@ public abstract unsafe partial class Application
             CultureInfo.InvariantCulture,
             $"Jobs: {jobs.WorkerThreadCount} threads for the frames' jobs, which the main thread helps with while it waits, and {jobs.BackgroundThreadCount} for background jobs"));
         return jobs;
+    }
+
+    private MemoryManager CreateMemory(ApplicationOptions options)
+    {
+        var logger = _loggerFactory.CreateLogger<MemoryManager>();
+        var result = MemoryManager.Create(options.Memory, logger);
+        if (!result.TryGetValue(out var memory))
+        {
+            Checks.Fail(logger, result.Error.Message);
+            memory = MemoryManager.CreateDefault();
+        }
+
+        WriteToLogFile(memory.ToString());
+        WriteToLogFile(memory.Cpu.ToString());
+        WriteToLogFile(memory.Gpu.ToString());
+        return memory;
     }
 
     private void BeginJobsFrame()

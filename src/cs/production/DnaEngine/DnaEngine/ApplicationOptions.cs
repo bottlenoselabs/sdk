@@ -51,6 +51,8 @@ public sealed class ApplicationOptions : BaseOptions
 
     public bool IsEnabledPoolLeakTracking { get; set; }
 
+    public MemoryOptions Memory { get; set; } = new();
+
     public bool IsHidden { get; set; } = Environment.GetEnvironmentVariable("BOTTLENOSELABS_DNAENGINE_HIDDEN") == "1";
 
     public IReadOnlyList<string> StartCommands { get; set; } = GetStartCommands(Environment.GetCommandLineArgs());
