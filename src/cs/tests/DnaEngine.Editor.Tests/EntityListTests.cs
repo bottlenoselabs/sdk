@@ -73,6 +73,20 @@ public sealed class EntityListTests : IDisposable
     }
 
     [Fact]
+    public void TheTitleHasHowManyEntitiesThereAreAndNamesTheSameWindow()
+    {
+        Span<char> text = stackalloc char[EntityList.TitleSize];
+
+        var none = text[..EntityList.FormatTitle(0, text)].ToString();
+        var many = text[..EntityList.FormatTitle(995_331, text)].ToString();
+        var most = text[..EntityList.FormatTitle(int.MaxValue, text)].ToString();
+
+        Assert.Equal("Entities (0)###Entities", none);
+        Assert.Equal("Entities (995,331)###Entities", many);
+        Assert.Equal("Entities (2,147,483,647)###Entities", most);
+    }
+
+    [Fact]
     public void ComponentNamesThatDontFitAreLeftOut()
     {
         var entity = _world.Create(new Transform3D());

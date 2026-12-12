@@ -30,7 +30,7 @@ F1 shows and hides the editor; set `IsShown` for how it starts. `HandleEvent` re
 
 ### The entities tool
 
-An entity is listed by its [name](games.md#names), or by its number, such as `#12`, with its components after it. Type in the filter to find entities by name or component, at any depth. Choose one to see its components below the list, each with its fields:
+The window's title has how many entities the world has, such as **Entities (1,204)**, also when the window is collapsed. An entity is listed by its [name](games.md#names), or by its number, such as `#12`, with its components after it. Type in the filter to find entities by name or component, at any depth. Choose one to see its components below the list, each with its fields:
 
 - numbers, `bool`s, vectors, `TimeSpan`s (in seconds), enums, colors and `Name`s, to change;
 - a `Transform3D` as a position, a rotation in degrees and a scale, and a `Transform2D` as a position, an angle and a scale;
