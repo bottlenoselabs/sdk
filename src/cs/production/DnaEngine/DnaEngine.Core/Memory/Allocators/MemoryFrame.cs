@@ -40,37 +40,33 @@ public readonly unsafe struct MemoryFrame : IEquatable<MemoryFrame>
     public MemoryBlock Allocate(
         int size,
         int alignment = DefaultAlignment,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0)
+        MemoryCallSite callSite = default)
     {
-        return Allocate(size, alignment, isForNextFrame: false, callerFile, callerLine);
+        return Allocate(size, alignment, isForNextFrame: false, callSite);
     }
 
     public MemoryBlock AllocateForNextFrame(
         int size,
         int alignment = DefaultAlignment,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0)
+        MemoryCallSite callSite = default)
     {
-        return Allocate(size, alignment, isForNextFrame: true, callerFile, callerLine);
+        return Allocate(size, alignment, isForNextFrame: true, callSite);
     }
 
     public Span<T> Allocate<T>(
         int count,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0)
+        MemoryCallSite callSite = default)
         where T : unmanaged
     {
-        return Allocate(MemoryAllocators.GetSize<T>(count), DefaultAlignment, isForNextFrame: false, callerFile, callerLine).AsSpan<T>();
+        return Allocate(MemoryAllocators.GetSize<T>(count), DefaultAlignment, isForNextFrame: false, callSite).AsSpan<T>();
     }
 
     public Span<T> AllocateForNextFrame<T>(
         int count,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0)
+        MemoryCallSite callSite = default)
         where T : unmanaged
     {
-        return Allocate(MemoryAllocators.GetSize<T>(count), DefaultAlignment, isForNextFrame: true, callerFile, callerLine).AsSpan<T>();
+        return Allocate(MemoryAllocators.GetSize<T>(count), DefaultAlignment, isForNextFrame: true, callSite).AsSpan<T>();
     }
 
     public bool Equals(MemoryFrame other)
@@ -91,7 +87,7 @@ public readonly unsafe struct MemoryFrame : IEquatable<MemoryFrame>
     internal static MemoryFrame Create(
         int memoryId,
         MemoryBudget budget,
-        ReadOnlySpan<char> name)
+        Name name)
     {
         var id = MemoryAllocators.Create(memoryId, budget, MemoryAllocatorKind.Frame, name, 0);
         return id == 0 ? default : new MemoryFrame(id);
@@ -109,8 +105,7 @@ public readonly unsafe struct MemoryFrame : IEquatable<MemoryFrame>
         int size,
         int alignment,
         bool isForNextFrame,
-        string callerFile,
-        int callerLine)
+        MemoryCallSite callSite)
     {
         if (!IsAlive)
         {
@@ -126,7 +121,7 @@ public readonly unsafe struct MemoryFrame : IEquatable<MemoryFrame>
         {
             if (Checks.IsEnabled)
             {
-                Checks.Fail($"Frame memory was asked for {size} bytes aligned to {alignment} at {callerFile}:{callerLine}: sizes can't be negative, and alignments are powers of two up to a page.");
+                Checks.Fail($"Frame memory was asked for {size} bytes aligned to {alignment} at {callSite}: sizes can't be negative, and alignments are powers of two up to a page.");
             }
 
             return default;
@@ -153,12 +148,12 @@ public readonly unsafe struct MemoryFrame : IEquatable<MemoryFrame>
         var address = stackId == 0 ? null : MemoryStackOperations.Allocate(ref stack, (nuint)size, (nuint)alignment, isUpper: false);
         if (address == null)
         {
-            Checks.Fail($"Frame memory on this thread ran out: {size} more bytes were asked for at {callerFile}:{callerLine}.");
+            Checks.Fail($"Frame memory on this thread ran out: {size} more bytes were asked for at {callSite}.");
             return default;
         }
 
         NativeMemory.Clear(address, (nuint)size);
-        MemoryAllocators.Record(ref state, _id, MemoryEventKind.Allocate, size, MemoryAllocators.GetCallSite(ref state, callerFile, callerLine));
+        MemoryAllocators.Record(ref state, _id, MemoryEventKind.Allocate, size, callSite.Id);
         return new MemoryBlock(address, size, stackId, frame + (isForNextFrame ? 2 : 1));
     }
 }

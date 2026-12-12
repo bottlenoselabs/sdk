@@ -1,8 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Text.Unicode;
-
 namespace bottlenoselabs.DnaEngine.Memory.Tracking;
 
 internal unsafe struct MemoryCallSites
@@ -33,11 +31,9 @@ internal unsafe struct MemoryCallSites
         _count = 1;
     }
 
-    public int Get(string file, int line)
+    public int Get(ReadOnlySpan<byte> file, int line)
     {
-        Span<byte> utf8 = stackalloc byte[MaximumFileLength];
-        _ = Utf8.FromUtf16(file, utf8, out _, out var length);
-        var path = utf8[..length];
+        var path = file[..Math.Min(file.Length, MaximumFileLength)];
         var hash = HashCode.Combine(MemoryUtf8.GetHashCode(path), line);
         var id = Find(path, line, hash);
         if (id != 0)
@@ -56,15 +52,22 @@ internal unsafe struct MemoryCallSites
         return id;
     }
 
-    public readonly MemoryCallSite Find(int id)
+    public readonly bool TryFind(
+        int id,
+        out ReadOnlySpan<byte> file,
+        out int line)
     {
         if (id <= 0 || id >= Volatile.Read(ref Unsafe.AsRef(in _count)))
         {
-            return default;
+            file = default;
+            line = 0;
+            return false;
         }
 
         var entry = _entries + _entryIndexes[id];
-        return new MemoryCallSite(MemoryUtf8.ToString(new ReadOnlySpan<byte>(_files + entry->FileOffset, entry->FileLength)), entry->Line);
+        file = new ReadOnlySpan<byte>(_files + entry->FileOffset, entry->FileLength);
+        line = entry->Line;
+        return true;
     }
 
     private readonly int Find(

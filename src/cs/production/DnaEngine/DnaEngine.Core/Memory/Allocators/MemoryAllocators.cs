@@ -13,7 +13,7 @@ internal static unsafe class MemoryAllocators
         int memoryId,
         MemoryBudget budget,
         MemoryAllocatorKind kind,
-        ReadOnlySpan<char> name,
+        Name name,
         int parentId)
     {
         var id = MemoryRegistry.AddAllocator();
@@ -28,26 +28,13 @@ internal static unsafe class MemoryAllocators
         state.MemoryId = memoryId;
         state.BudgetId = budget.Id;
         state.ParentId = parentId;
-        state.Name = new Name(name);
+        state.Name = name;
         return id;
     }
 
     public static MemoryBudget GetBudget(ref MemoryAllocatorState state)
     {
         return new MemoryBudget(state.BudgetId);
-    }
-
-    public static int GetCallSite(
-        ref MemoryAllocatorState state,
-        string file,
-        int line)
-    {
-        if (!Checks.IsEnabled && MemoryRegistry.GetInstance(state.MemoryId).IsRecordingEvents == 0)
-        {
-            return 0;
-        }
-
-        return MemoryRegistry.GetCallSite(file, line);
     }
 
     public static void AddAllocated(ref MemoryAllocatorState state, long size)
@@ -142,8 +129,7 @@ internal static unsafe class MemoryAllocators
         var text = new System.Text.StringBuilder();
         foreach (var (callSite, blockCount) in callSites.OrderByDescending(static pair => pair.Value))
         {
-            var site = MemoryRegistry.FindCallSite(callSite);
-            _ = text.Append(System.Globalization.CultureInfo.InvariantCulture, $"\n  {blockCount} from {(site.File.Length == 0 ? "an unknown place" : $"{site.File}:{site.Line}")}");
+            _ = text.Append(System.Globalization.CultureInfo.InvariantCulture, $"\n  {blockCount} from {new MemoryCallSite(callSite)}");
         }
 
         Checks.Fail($"The allocator '{state.Name}' was disposed of with {count} blocks that were never given back:{text}");

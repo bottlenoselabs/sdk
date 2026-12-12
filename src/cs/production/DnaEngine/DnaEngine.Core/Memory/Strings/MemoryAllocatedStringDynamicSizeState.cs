@@ -3,7 +3,7 @@
 
 namespace bottlenoselabs.DnaEngine.Memory.Strings;
 
-internal struct MemoryStringDynamicSizeState
+internal struct MemoryAllocatedStringDynamicSizeState
 {
     public MemoryBlock Data;
     public int Length;

@@ -1,19 +1,17 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Text;
-
 namespace bottlenoselabs.DnaEngine.Memory.Strings;
 
 [PublicAPI]
-public readonly unsafe struct MemoryStringDynamicSize : IEquatable<MemoryStringDynamicSize>, ISpanFormattable, IUtf8SpanFormattable, IDisposable
+public readonly unsafe struct MemoryAllocatedStringDynamicSize : IEquatable<MemoryAllocatedStringDynamicSize>, ISpanFormattable, IUtf8SpanFormattable, IDisposable
 {
     public const int DefaultCapacity = 32;
 
     private readonly MemoryAllocator _allocator;
     private readonly MemoryBlock _header;
 
-    private MemoryStringDynamicSize(MemoryAllocator allocator, MemoryBlock header)
+    private MemoryAllocatedStringDynamicSize(MemoryAllocator allocator, MemoryBlock header)
     {
         _allocator = allocator;
         _header = header;
@@ -27,47 +25,46 @@ public readonly unsafe struct MemoryStringDynamicSize : IEquatable<MemoryStringD
 
     public bool IsAlive => !_header.IsEmpty && _allocator.IsAlive;
 
-    private ref MemoryStringDynamicSizeState State => ref Unsafe.AsRef<MemoryStringDynamicSizeState>(_header.Address);
+    private ref MemoryAllocatedStringDynamicSizeState State => ref Unsafe.AsRef<MemoryAllocatedStringDynamicSizeState>(_header.Address);
 
-    public static bool operator ==(MemoryStringDynamicSize left, MemoryStringDynamicSize right)
+    public static bool operator ==(MemoryAllocatedStringDynamicSize left, MemoryAllocatedStringDynamicSize right)
     {
         return left.Equals(right);
     }
 
-    public static bool operator !=(MemoryStringDynamicSize left, MemoryStringDynamicSize right)
+    public static bool operator !=(MemoryAllocatedStringDynamicSize left, MemoryAllocatedStringDynamicSize right)
     {
         return !left.Equals(right);
     }
 
-    public static MemoryStringDynamicSize Create(
+    public static MemoryAllocatedStringDynamicSize Create(
         MemoryAllocator allocator,
         int capacity = DefaultCapacity,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0)
+        MemoryCallSite callSite = default)
     {
         if (capacity < 0)
         {
-            Checks.Fail($"A MemoryStringDynamicSize was asked for a capacity of {capacity} bytes at {callerFile}:{callerLine}.");
+            Checks.Fail($"A MemoryAllocatedStringDynamicSize was asked for a capacity of {capacity} bytes at {callSite}.");
             return default;
         }
 
-        var header = allocator.Allocate(sizeof(MemoryStringDynamicSizeState), MemoryAllocator.DefaultAlignment, callerFile, callerLine);
+        var header = allocator.Allocate(sizeof(MemoryAllocatedStringDynamicSizeState), MemoryAllocator.DefaultAlignment, callSite);
         if (header.IsEmpty)
         {
             return default;
         }
 
-        var data = allocator.Allocate(Math.Max(capacity, 1), 1, callerFile, callerLine);
+        var data = allocator.Allocate(Math.Max(capacity, 1), 1, callSite);
         if (data.IsEmpty)
         {
-            allocator.Free(header, callerFile, callerLine);
+            allocator.Free(header, callSite);
             return default;
         }
 
-        ref var state = ref Unsafe.AsRef<MemoryStringDynamicSizeState>(header.Address);
+        ref var state = ref Unsafe.AsRef<MemoryAllocatedStringDynamicSizeState>(header.Address);
         state.Data = data;
         state.Length = 0;
-        return new MemoryStringDynamicSize(allocator, header);
+        return new MemoryAllocatedStringDynamicSize(allocator, header);
     }
 
     public ReadOnlySpan<byte> AsUtf8()
@@ -90,13 +87,6 @@ public readonly unsafe struct MemoryStringDynamicSize : IEquatable<MemoryStringD
         return Advance(length, isWhole);
     }
 
-    public bool Append(ReadOnlySpan<char> text)
-    {
-        _ = Reserve(Encoding.UTF8.GetByteCount(text));
-        var length = MemoryUtf8.Write(text, GetFree(), out var isWhole);
-        return Advance(length, isWhole);
-    }
-
     public bool Append<T>(T value, ReadOnlySpan<char> format = default)
         where T : IUtf8SpanFormattable
     {
@@ -109,19 +99,59 @@ public readonly unsafe struct MemoryStringDynamicSize : IEquatable<MemoryStringD
         return Advance(length, isWhole);
     }
 
-    public bool Append([InterpolatedStringHandlerArgument("")] ref MemoryStringDynamicSizeHandler text)
+    public bool AppendFormat<T0>(
+        ReadOnlySpan<byte> template,
+        T0 value0)
+        where T0 : IUtf8SpanFormattable
     {
-        return text.IsWhole;
+        return AppendFormat(template, 1, value0, default(MemoryUtf8NoValue), default(MemoryUtf8NoValue), default(MemoryUtf8NoValue));
     }
 
-    public bool Equals(MemoryStringDynamicSize other)
+    public bool AppendFormat<T0, T1>(
+        ReadOnlySpan<byte> template,
+        T0 value0,
+        T1 value1)
+        where T0 : IUtf8SpanFormattable
+        where T1 : IUtf8SpanFormattable
+    {
+        return AppendFormat(template, 2, value0, value1, default(MemoryUtf8NoValue), default(MemoryUtf8NoValue));
+    }
+
+    public bool AppendFormat<T0, T1, T2>(
+        ReadOnlySpan<byte> template,
+        T0 value0,
+        T1 value1,
+        T2 value2)
+        where T0 : IUtf8SpanFormattable
+        where T1 : IUtf8SpanFormattable
+        where T2 : IUtf8SpanFormattable
+    {
+        return AppendFormat(template, 3, value0, value1, value2, default(MemoryUtf8NoValue));
+    }
+
+    public bool AppendFormat<T0, T1, T2, T3>(
+        ReadOnlySpan<byte> template,
+        T0 value0,
+        T1 value1,
+        T2 value2,
+        T3 value3)
+        where T0 : IUtf8SpanFormattable
+        where T1 : IUtf8SpanFormattable
+        where T2 : IUtf8SpanFormattable
+        where T3 : IUtf8SpanFormattable
+    {
+        return AppendFormat(template, 4, value0, value1, value2, value3);
+    }
+
+
+    public bool Equals(MemoryAllocatedStringDynamicSize other)
     {
         return AsUtf8().SequenceEqual(other.AsUtf8());
     }
 
     public override bool Equals(object? obj)
     {
-        return obj is MemoryStringDynamicSize other && Equals(other);
+        return obj is MemoryAllocatedStringDynamicSize other && Equals(other);
     }
 
     public override int GetHashCode()
@@ -193,6 +223,28 @@ public readonly unsafe struct MemoryStringDynamicSize : IEquatable<MemoryStringD
         return true;
     }
 
+    private bool AppendFormat<T0, T1, T2, T3>(
+        ReadOnlySpan<byte> template,
+        int valueCount,
+        T0 value0,
+        T1 value1,
+        T2 value2,
+        T3 value3)
+        where T0 : IUtf8SpanFormattable
+        where T1 : IUtf8SpanFormattable
+        where T2 : IUtf8SpanFormattable
+        where T3 : IUtf8SpanFormattable
+    {
+        _ = Reserve(template.Length);
+        var length = MemoryUtf8.Format(GetFree(), template, valueCount, value0, value1, value2, value3, out var isWhole);
+        while (!isWhole && Reserve(Math.Max(Capacity, DefaultCapacity)))
+        {
+            length = MemoryUtf8.Format(GetFree(), template, valueCount, value0, value1, value2, value3, out isWhole);
+        }
+
+        return Advance(length, isWhole);
+    }
+
     private Span<byte> GetFree()
     {
         return _header.IsEmpty ? default : new Span<byte>(State.Data.Address + State.Length, State.Data.Length - State.Length);
@@ -207,7 +259,7 @@ public readonly unsafe struct MemoryStringDynamicSize : IEquatable<MemoryStringD
 
         if (!isWhole && Checks.IsEnabled)
         {
-            Checks.Fail($"A MemoryStringDynamicSize of {Capacity} bytes couldn't grow, as its allocator had no more memory, so the end of what was added to it is left out.");
+            Checks.Fail($"A MemoryAllocatedStringDynamicSize of {Capacity} bytes couldn't grow, as its allocator had no more memory, so the end of what was added to it is left out.");
         }
 
         return isWhole;

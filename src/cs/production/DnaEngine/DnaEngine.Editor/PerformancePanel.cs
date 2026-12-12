@@ -25,7 +25,7 @@ internal sealed class PerformancePanel : IDisposable
 
     private readonly World _world;
     private readonly MemoryManager _memoryManager;
-    private readonly MemoryStringFixedSize[] _budgetLines;
+    private readonly MemoryAllocatedStringFixedSize[] _budgetLines;
     private readonly Window? _window;
     private readonly bool _isCollapsedAtFirst;
     private readonly FrameHistory _frames = new();
@@ -46,10 +46,10 @@ internal sealed class PerformancePanel : IDisposable
         _window = window;
         _isCollapsedAtFirst = isCollapsedAtFirst;
         _memory = new MemoryHistory(device, memory);
-        _budgetLines = new MemoryStringFixedSize[memory.Budgets.Length];
+        _budgetLines = new MemoryAllocatedStringFixedSize[memory.Budgets.Length];
         for (var i = 0; i < _budgetLines.Length; i++)
         {
-            _budgetLines[i] = MemoryStringFixedSize.Create(memory.Heap, BudgetLineCapacity);
+            _budgetLines[i] = MemoryAllocatedStringFixedSize.Create(memory.Heap, BudgetLineCapacity);
         }
 
         _ramLines =
@@ -209,7 +209,7 @@ internal sealed class PerformancePanel : IDisposable
             var budget = budgets[i];
             var line = _budgetLines[i];
             line.Clear();
-            _ = line.Append($"{budget.Name}: {budget.Committed / BudgetMegabyte:N1} of {budget.Limit / BudgetMegabyte:N0} MB, at most {budget.Peak / BudgetMegabyte:N1}");
+            _ = line.AppendFormat("{0}: {1:N1} of {2:N0} MB, at most {3:N1}"u8, budget.Name, budget.Committed / BudgetMegabyte, budget.Limit / BudgetMegabyte, budget.Peak / BudgetMegabyte);
             Gui.Text(line.AsUtf8(), budget.IsOver ? OverBudgetColor : BudgetedColor);
         }
     }

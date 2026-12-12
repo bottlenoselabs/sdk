@@ -46,37 +46,33 @@ public readonly unsafe struct MemoryStack : IEquatable<MemoryStack>, IDisposable
     public MemoryBlock Allocate(
         int size,
         int alignment = DefaultAlignment,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0)
+        MemoryCallSite callSite = default)
     {
-        return Allocate(size, alignment, isUpper: false, callerFile, callerLine);
+        return Allocate(size, alignment, isUpper: false, callSite);
     }
 
     public MemoryBlock AllocateUpper(
         int size,
         int alignment = DefaultAlignment,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0)
+        MemoryCallSite callSite = default)
     {
-        return Allocate(size, alignment, isUpper: true, callerFile, callerLine);
+        return Allocate(size, alignment, isUpper: true, callSite);
     }
 
     public Span<T> Allocate<T>(
         int count,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0)
+        MemoryCallSite callSite = default)
         where T : unmanaged
     {
-        return Allocate(MemoryAllocators.GetSize<T>(count), DefaultAlignment, isUpper: false, callerFile, callerLine).AsSpan<T>();
+        return Allocate(MemoryAllocators.GetSize<T>(count), DefaultAlignment, isUpper: false, callSite).AsSpan<T>();
     }
 
     public Span<T> AllocateUpper<T>(
         int count,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0)
+        MemoryCallSite callSite = default)
         where T : unmanaged
     {
-        return Allocate(MemoryAllocators.GetSize<T>(count), DefaultAlignment, isUpper: true, callerFile, callerLine).AsSpan<T>();
+        return Allocate(MemoryAllocators.GetSize<T>(count), DefaultAlignment, isUpper: true, callSite).AsSpan<T>();
     }
 
     public void FreeToMark(MemoryStackMark mark)
@@ -136,7 +132,7 @@ public readonly unsafe struct MemoryStack : IEquatable<MemoryStack>, IDisposable
     internal static MemoryStack Create(
         int memoryId,
         MemoryBudget budget,
-        ReadOnlySpan<char> name,
+        Name name,
         long capacity,
         int parentId)
     {
@@ -160,8 +156,7 @@ public readonly unsafe struct MemoryStack : IEquatable<MemoryStack>, IDisposable
         int size,
         int alignment,
         bool isUpper,
-        string callerFile,
-        int callerLine)
+        MemoryCallSite callSite)
     {
         if (!CheckAlive() || !CheckSize(size, alignment))
         {
@@ -172,12 +167,12 @@ public readonly unsafe struct MemoryStack : IEquatable<MemoryStack>, IDisposable
         var address = MemoryStackOperations.Allocate(ref state, (nuint)size, (nuint)alignment, isUpper);
         if (address == null)
         {
-            Checks.Fail($"The stack '{state.Name}' has {(long)(state.Capacity - state.Lower - state.Upper)} bytes left of {(long)state.Capacity}, and {size} more were asked for at {callerFile}:{callerLine}.");
+            Checks.Fail($"The stack '{state.Name}' has {(long)(state.Capacity - state.Lower - state.Upper)} bytes left of {(long)state.Capacity}, and {size} more were asked for at {callSite}.");
             return default;
         }
 
         NativeMemory.Clear(address, (nuint)size);
-        MemoryAllocators.Record(ref state, _id, MemoryEventKind.Allocate, size, MemoryAllocators.GetCallSite(ref state, callerFile, callerLine));
+        MemoryAllocators.Record(ref state, _id, MemoryEventKind.Allocate, size, callSite.Id);
         return new MemoryBlock(address, size, _id, 0);
     }
 

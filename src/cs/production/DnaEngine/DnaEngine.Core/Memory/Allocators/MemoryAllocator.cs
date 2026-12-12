@@ -78,21 +78,20 @@ public readonly unsafe struct MemoryAllocator : IEquatable<MemoryAllocator>
     public MemoryBlock Allocate(
         int size,
         int alignment = DefaultAlignment,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0)
+        MemoryCallSite callSite = default)
     {
         switch (Kind)
         {
             case MemoryAllocatorKind.Stack:
-                return new MemoryStack(_id).Allocate(size, alignment, callerFile, callerLine);
+                return new MemoryStack(_id).Allocate(size, alignment, callSite);
             case MemoryAllocatorKind.Heap:
-                return new MemoryHeap(_id).Allocate(size, alignment, callerFile, callerLine);
+                return new MemoryHeap(_id).Allocate(size, alignment, callSite);
             case MemoryAllocatorKind.Frame:
-                return new MemoryFrame(_id).Allocate(size, alignment, callerFile, callerLine);
+                return new MemoryFrame(_id).Allocate(size, alignment, callSite);
             case MemoryAllocatorKind.Pool when size <= State.BlockSize && alignment <= State.Alignment:
-                return new MemoryPool(_id).Allocate(callerFile, callerLine);
+                return new MemoryPool(_id).Allocate(callSite);
             case MemoryAllocatorKind.Pool:
-                Checks.Fail($"The pool '{State.Name}' lends blocks of {State.BlockSize} bytes aligned to {State.Alignment}, and {size} bytes aligned to {alignment} were asked for at {callerFile}:{callerLine}.");
+                Checks.Fail($"The pool '{State.Name}' lends blocks of {State.BlockSize} bytes aligned to {State.Alignment}, and {size} bytes aligned to {alignment} were asked for at {callSite}.");
                 return default;
             default:
                 Checks.Fail("A memory allocator was used after it was disposed of, or before it was made.");
@@ -102,8 +101,7 @@ public readonly unsafe struct MemoryAllocator : IEquatable<MemoryAllocator>
 
     public void Free(
         in MemoryBlock block,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0)
+        MemoryCallSite callSite = default)
     {
         if (block.IsEmpty)
         {
@@ -116,10 +114,10 @@ public readonly unsafe struct MemoryAllocator : IEquatable<MemoryAllocator>
                 FreeFromStack(block);
                 break;
             case MemoryAllocatorKind.Pool:
-                new MemoryPool(_id).Free(block, callerFile, callerLine);
+                new MemoryPool(_id).Free(block, callSite);
                 break;
             case MemoryAllocatorKind.Heap:
-                new MemoryHeap(_id).Free(block, callerFile, callerLine);
+                new MemoryHeap(_id).Free(block, callSite);
                 break;
             case MemoryAllocatorKind.Frame:
                 break;

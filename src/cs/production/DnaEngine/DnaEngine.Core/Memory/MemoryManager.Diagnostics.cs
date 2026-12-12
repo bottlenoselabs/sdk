@@ -153,7 +153,7 @@ public readonly unsafe partial struct MemoryManager
         foreach (ref readonly var e in events.AsSpan(0, count))
         {
             ref var allocator = ref MemoryRegistry.GetAllocator(e.AllocatorId);
-            var site = MemoryRegistry.FindCallSite(e.CallSite);
+            var isKnown = MemoryRegistry.TryFindCallSite(e.CallSite, out var file, out var line);
             writer.WriteStartObject();
             writer.WriteNumber("timestamp"u8, e.Timestamp);
             writer.WriteNumber("frame"u8, e.Frame);
@@ -162,10 +162,10 @@ public readonly unsafe partial struct MemoryManager
             writer.WriteString("allocatorName"u8, allocator.Name.AsUtf8());
             writer.WriteNumber("size"u8, e.Size);
             writer.WriteNumber("thread"u8, e.ThreadIndex);
-            if (site.File.Length > 0)
+            if (isKnown)
             {
-                writer.WriteString("file"u8, site.File);
-                writer.WriteNumber("line"u8, site.Line);
+                writer.WriteString("file"u8, file);
+                writer.WriteNumber("line"u8, line);
             }
 
             writer.WriteEndObject();
@@ -262,10 +262,10 @@ public readonly unsafe partial struct MemoryManager
         writer.WriteStartArray("liveBlocksFrom"u8);
         foreach (var (callSite, count) in counts.OrderByDescending(static pair => pair.Value).Take(MostUsedCallSiteCount))
         {
-            var site = MemoryRegistry.FindCallSite(callSite);
+            _ = MemoryRegistry.TryFindCallSite(callSite, out var file, out var line);
             writer.WriteStartObject();
-            writer.WriteString("file"u8, site.File);
-            writer.WriteNumber("line"u8, site.Line);
+            writer.WriteString("file"u8, file);
+            writer.WriteNumber("line"u8, line);
             writer.WriteNumber("blocks"u8, count);
             writer.WriteEndObject();
         }

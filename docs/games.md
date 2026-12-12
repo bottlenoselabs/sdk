@@ -111,19 +111,21 @@ On macOS, a game run from a terminal (`dotnet run`) is brought to the front when
 
 ## Results
 
-What can go wrong as a game runs, such as a file that's missing or a GPU that can't do something, gives a `Result<T>`: what was made, or an `Error` that says why. A method that makes nothing gives a `Result`. The engine never throws an exception for it, and never gives null. `TryGetValue` gives what was made, and `IsError` and `Error` say whether it failed and why, with an `ErrorCode` and a message:
+What can go wrong as a game runs, such as a file that's missing or a GPU that can't do something, gives a `Result<T>`: what was made, or an `Error` that says why. A method that makes nothing gives a `Result`. The engine never throws an exception for it, and never gives null. `TryGetValue` gives what was made, and `IsError` and `Error` say whether it failed and why, with an `ErrorCode` and text in UTF-8:
 
 ```csharp
 var modelResult = device.LoadModel("Models/Crate.glb");
 if (!modelResult.TryGetValue(out var model))
 {
-    _status = $"The crate isn't there: {modelResult.Error.Message}";
+    _status.Clear();
+    _ = _status.AppendFormat("The crate isn't there: {0}"u8, modelResult.Error);
     return;
 }
 ```
 
 - **`Value` is what was made,** once `IsError` says it isn't an error. Reading it from an error fails a [check](#checks).
 - **A method of the game that gives a result returns what it made or an `Error`,** as both become one. To pass on an error that it got, it returns `result.Error`.
+- **The game makes an error with its text in UTF-8:** `new Error(ErrorCode.NotFound, "There's no level 9."u8)`, or, with values, `Error.Create(ErrorCode.OutOfRange, "{0} players, at most {1}."u8, count, maximum)`, a [template](#memory) like the strings'. An error's text is kept for the thread that made it, without allocating: the 8 newest errors of a thread keep their whole text, and an older one says what its code means. `TryFormat` writes the text, and an error can be a value of a template.
 - **A result that isn't read is a warning (`BLDNA0015`),** so that no error goes unnoticed. To ignore one on purpose, such as when the game goes on without a sound, write `_ =` before the call.
 - **What looks something up still starts with `Try` and gives a `bool`,** such as `Commands.TryGet` and `TryGetSwapchainTexture`: that it isn't there isn't an error.
 - **A mistake in the game's code fails a [check](#checks).** A method that gives a result gives an error then too.
@@ -292,19 +294,21 @@ var tiles = _levels.Allocate<Tile>(width * height);
 var nearby = Memory.Frame.Allocate<int>(64);
 ```
 
-`MemoryStringFixedSize` is text in UTF-8, of a size that's set when it's made, in an allocator's memory: for text that changes, such as a score, without making garbage. Text that doesn't fit is cut short at a whole character, and fails a check:
+`MemoryAllocatedStringFixedSize` is text in UTF-8, of a size that's set when it's made, in an allocator's memory: for text that changes, such as a score, without making garbage. Text that doesn't fit is cut short at a whole character, and fails a check:
 
 ```csharp
-_score = MemoryStringFixedSize.Create(Memory.Heap, 64);
+_score = MemoryAllocatedStringFixedSize.Create(Memory.Heap, 64);
 
 // In OnUpdate
 _score.Clear();
-_score.Append($"Score: {score}");
+_score.AppendFormat("Score: {0}"u8, score);
 ```
 
-`MemoryStringDynamicSize` is the same, but grows when text doesn't fit: to twice its size, or more if the text needs it. It's made with `MemoryStringDynamicSize.Create(Memory.Heap)`, and once it's big enough for the game's text, it makes no garbage either.
+`AppendFormat` takes a template in UTF-8 and up to four values, as C#'s strings aren't used. `{0}` to `{3}` are the values, in any order, a format can follow a colon, as in `{1:N1}`, and `{{` and `}}` are braces. A value is anything that writes itself as UTF-8 (`IUtf8SpanFormattable`): numbers, a `Name`, these strings and an `Error`. `Append` adds UTF-8 text or one value.
 
-Dispose of what the game made when it's done with it. In Debug builds, the engine checks how the game uses memory: a block that's freed twice, or by the wrong allocator, a frame's memory that's used after its frame, and blocks that are still lent when their allocator is disposed, with the file and line that each one came from. Freed memory is filled with `0xDD`, so that what still uses it shows.
+`MemoryAllocatedStringDynamicSize` is the same, but grows when text doesn't fit: to twice its size, or more if the text needs it. It's made with `MemoryAllocatedStringDynamicSize.Create(Memory.Heap)`, and once it's big enough for the game's text, it makes no garbage either.
+
+Dispose of what the game made when it's done with it. In Debug builds, the engine checks how the game uses memory: a block that's freed twice, or by the wrong allocator, a frame's memory that's used after its frame, and blocks that are still lent when their allocator is disposed, with the file and line that each one came from. A source generator gives each call that allocates or frees the file, relative to the project, and the line that it's in, when checks are on. Release builds have none, so a published game has no paths in it. A method of the game that allocates for its callers can take `MemoryCallSite callSite = default` last, and pass it on: its own callers then get theirs. Freed memory is filled with `0xDD`, so that what still uses it shows.
 
 To see the memory, the [developer commands](#commands-and-the-developer-menu) `memory` and `memory-trace <path>` write it as JSON: the CPU's caches, the computer's and the GPU's memory, each budget, and each allocator with what it lends and where from, and the latest allocations and frees of each thread. The editor's [performance tool](game-tools.md#the-performance-tool) shows the budgets. The log file starts with the hardware and the budgets.
 
@@ -481,7 +485,7 @@ World.SetSingleton(new SkyLight(new Rgba32F(0.45f, 0.55f, 0.7f, 1), new Rgba32F(
 
 ### Names
 
-A `Name` component names an entity for [the editor's entities tool](game-tools.md#the-entities-tool): `World.Set(player, new Name("Player"))`. It's text of at most 31 bytes of UTF-8, kept in the entity's memory, so it makes no garbage. It has [`MemoryStringFixedSize`](#memory)'s `Append` and `Clear`, and in Debug builds text that doesn't fit fails a [check](#checks) and keeps the characters that fit. It's stored apart from the entity's other components, as if it were `[DontFragment]`, so naming an entity doesn't move it between tables. `ToString` gives the text, and `TryFormat` writes it to a span.
+A `Name` component names an entity for [the editor's entities tool](game-tools.md#the-entities-tool): `World.Set(player, new Name("Player"u8))`, and a UTF-8 literal is a `Name` too: `Name name = "Player"u8;`. It's text of at most 31 bytes of UTF-8, kept in the entity's memory, so it makes no garbage. It has [`MemoryAllocatedStringFixedSize`](#memory)'s `Append`, `AppendFormat` and `Clear`, and in Debug builds text that doesn't fit fails a [check](#checks) and keeps the characters that fit. It's stored apart from the entity's other components, as if it were `[DontFragment]`, so naming an entity doesn't move it between tables. `ToString` gives the text, and `TryFormat` writes it to a span.
 
 A system reads other entities, such as the target that it follows, through fields: `ReadOnlyComponents<T>` from `World.GetReadOnlyComponents<T>()`, `Components<T>` to write them, `ReadOnlyRelationships<T>` from `World.GetRelationships<T>()`, and `World.Hierarchy` for parents and children.
 

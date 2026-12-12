@@ -469,8 +469,8 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
             new Health(64),
             new Ammo(Loaded: 30, Reserve: 120));
         World.Set(_player, new RadiationExposure(_reactor, RadiationExposure.Interval));
-        World.Set(_player, new Name("Player"));
-        _head = World.Create(new Transform3D(), new Head(Head.StartPitch), new Camera3D(MathF.PI / 3, 0.05f, 100), new Name("Head"));
+        World.Set(_player, new Name("Player"u8));
+        _head = World.Create(new Transform3D(), new Head(Head.StartPitch), new Camera3D(MathF.PI / 3, 0.05f, 100), new Name("Head"u8));
         World.SetParent(_head, _player);
 
         World.AddSystem(new MovePlayerSystem());

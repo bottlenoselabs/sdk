@@ -83,7 +83,7 @@ internal static class CityBuilder
         _ = world.Create(
             new Transform3D(Matrix4x4.CreateTranslation(0, -0.5f, 0)),
             new Box(new Vector3(groundSize, 1, groundSize), StreetColor, AlwaysDrawn),
-            new Name("Ground"));
+            new Name("Ground"u8));
 
         for (var blockZ = 0; blockZ < city.BlocksPerSide; blockZ++)
         {

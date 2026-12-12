@@ -9,18 +9,16 @@ internal sealed unsafe class MemoryChunk(MemoryPool pool) : IDisposable
     public const int Alignment = 128;
 
     public byte* Rent(
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0)
+        MemoryCallSite callSite = default)
     {
-        return pool.AllocateUninitialized(callerFile, callerLine);
+        return pool.AllocateUninitialized(callSite);
     }
 
     public void Return(
         byte* chunk,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0)
+        MemoryCallSite callSite = default)
     {
-        pool.Free(chunk, callerFile, callerLine);
+        pool.Free(chunk, callSite);
     }
 
     public void Dispose()

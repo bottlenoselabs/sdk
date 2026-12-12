@@ -38,15 +38,14 @@ public readonly unsafe struct MemoryPool : IEquatable<MemoryPool>, IDisposable
     }
 
     public MemoryBlock Allocate(
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0)
+        MemoryCallSite callSite = default)
     {
         if (!CheckAlive())
         {
             return default;
         }
 
-        var address = AllocateUninitialized(callerFile, callerLine);
+        var address = AllocateUninitialized(callSite);
         if (address == null)
         {
             return default;
@@ -59,8 +58,7 @@ public readonly unsafe struct MemoryPool : IEquatable<MemoryPool>, IDisposable
 
     public void Free(
         in MemoryBlock block,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0)
+        MemoryCallSite callSite = default)
     {
         if (block.IsEmpty || !CheckAlive())
         {
@@ -69,11 +67,11 @@ public readonly unsafe struct MemoryPool : IEquatable<MemoryPool>, IDisposable
 
         if (Checks.IsEnabled && block.AllocatorId != _id)
         {
-            Checks.Fail($"A block of another allocator was given back to the pool '{State.Name}' at {callerFile}:{callerLine}.");
+            Checks.Fail($"A block of another allocator was given back to the pool '{State.Name}' at {callSite}.");
             return;
         }
 
-        Free(block.Address, callerFile, callerLine);
+        Free(block.Address, callSite);
     }
 
     public void Dispose()
@@ -106,7 +104,7 @@ public readonly unsafe struct MemoryPool : IEquatable<MemoryPool>, IDisposable
     internal static MemoryPool Create(
         int memoryId,
         MemoryBudget budget,
-        ReadOnlySpan<char> name,
+        Name name,
         int blockSize,
         int alignment,
         int parentId)
@@ -128,8 +126,7 @@ public readonly unsafe struct MemoryPool : IEquatable<MemoryPool>, IDisposable
     }
 
     internal byte* AllocateUninitialized(
-        string callerFile,
-        int callerLine,
+        MemoryCallSite callSite,
         int eventAllocatorId = 0,
         int eventSize = 0)
     {
@@ -137,36 +134,34 @@ public readonly unsafe struct MemoryPool : IEquatable<MemoryPool>, IDisposable
         var address = MemoryPoolOperations.Allocate(ref state);
         if (address == null)
         {
-            Checks.Fail($"The pool '{state.Name}' couldn't get memory for a block of {state.BlockSize} bytes at {callerFile}:{callerLine}.");
+            Checks.Fail($"The pool '{state.Name}' couldn't get memory for a block of {state.BlockSize} bytes at {callSite}.");
             return null;
         }
 
-        var callSite = MemoryAllocators.GetCallSite(ref state, callerFile, callerLine);
         if (Checks.IsEnabled)
         {
-            MemoryAllocators.Track(_id, address, callSite);
+            MemoryAllocators.Track(_id, address, callSite.Id);
         }
 
-        MemoryAllocators.Record(ref state, eventAllocatorId == 0 ? _id : eventAllocatorId, MemoryEventKind.Allocate, eventAllocatorId == 0 ? state.BlockSize : eventSize, callSite);
+        MemoryAllocators.Record(ref state, eventAllocatorId == 0 ? _id : eventAllocatorId, MemoryEventKind.Allocate, eventAllocatorId == 0 ? state.BlockSize : eventSize, callSite.Id);
         return address;
     }
 
     internal void Free(
         byte* address,
-        string callerFile,
-        int callerLine,
+        MemoryCallSite callSite,
         int eventAllocatorId = 0,
         int eventSize = 0)
     {
         ref var state = ref State;
         if (Checks.IsEnabled && !MemoryAllocators.Untrack(_id, address))
         {
-            Checks.Fail($"A block was given back to the pool '{state.Name}' at {callerFile}:{callerLine} that it isn't lending: it was given back already, or it's from another allocator.");
+            Checks.Fail($"A block was given back to the pool '{state.Name}' at {callSite} that it isn't lending: it was given back already, or it's from another allocator.");
             return;
         }
 
         MemoryPoolOperations.Free(ref state, address);
-        MemoryAllocators.Record(ref state, eventAllocatorId == 0 ? _id : eventAllocatorId, MemoryEventKind.Free, eventAllocatorId == 0 ? state.BlockSize : eventSize, MemoryAllocators.GetCallSite(ref state, callerFile, callerLine));
+        MemoryAllocators.Record(ref state, eventAllocatorId == 0 ? _id : eventAllocatorId, MemoryEventKind.Free, eventAllocatorId == 0 ? state.BlockSize : eventSize, callSite.Id);
     }
 
     private bool CheckAlive()

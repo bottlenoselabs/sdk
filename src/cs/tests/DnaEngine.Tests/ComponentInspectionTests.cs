@@ -47,7 +47,7 @@ public sealed class ComponentInspectionTests
         var world = test.World;
         var entity = world.Create(new WorldTests.Position(1, 2), new WorldTests.Health(3));
         world.Set(entity, new WorldTests.Burning(4));
-        world.Set(entity, new Name("Torch"));
+        world.Set(entity, new Name("Torch"u8));
         var types = new List<ComponentType>();
 
         world.GetComponentTypes(entity, types);
@@ -95,34 +95,32 @@ public sealed class ComponentInspectionTests
     [Fact]
     public void ANameKeepsItsTextAsUtf8()
     {
-        var name = new Name("Player");
+        var name = new Name("Player"u8);
 
         Assert.Equal("Player", name.ToString());
         Assert.Equal(6, name.Length);
         Assert.True(name.AsUtf8().SequenceEqual("Player"u8));
         Assert.Equal(new Name("Player"u8), name);
-        Assert.NotEqual(new Name("Players"), name);
-        Assert.True(new Name(string.Empty).IsEmpty);
+        Assert.NotEqual(new Name("Players"u8), name);
+        Assert.True(new Name(""u8).IsEmpty);
         Assert.True(default(Name).IsEmpty);
     }
 
     [Fact]
     public void ANameThatIsTooLongKeepsWholeCharacters()
     {
-        var text = new string('é', 20);
+        var text = System.Text.Encoding.UTF8.GetBytes(new string('é', 20));
 
-        var fromText = new Name(text);
-        var fromUtf8 = new Name(System.Text.Encoding.UTF8.GetBytes(text));
+        var name = new Name(text);
 
-        Assert.Equal(new string('é', 15), fromText.ToString());
-        Assert.Equal(30, fromText.Length);
-        Assert.Equal(fromText, fromUtf8);
+        Assert.Equal(new string('é', 15), name.ToString());
+        Assert.Equal(30, name.Length);
     }
 
     [Fact]
     public void ANameIsFormattedWithoutMakingAString()
     {
-        var name = new Name("Crate");
+        var name = new Name("Crate"u8);
         Span<char> chars = stackalloc char[8];
         Span<byte> bytes = stackalloc byte[8];
 
@@ -142,7 +140,7 @@ public sealed class ComponentInspectionTests
         var entity = world.Create(new WorldTests.Position(1, 2));
         var tableCount = world.TableCount;
 
-        world.Set(entity, new Name("Crate"));
+        world.Set(entity, new Name("Crate"u8));
 
         Assert.Equal(tableCount, world.TableCount);
         Assert.Equal("Crate", world.Get<Name>(entity).ToString());

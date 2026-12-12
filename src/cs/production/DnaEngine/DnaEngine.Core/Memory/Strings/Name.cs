@@ -13,11 +13,6 @@ public struct Name : IEquatable<Name>, ISpanFormattable, IUtf8SpanFormattable
     private NameBytes _bytes;
     private byte _length;
 
-    public Name(ReadOnlySpan<char> text)
-    {
-        _ = Append(text);
-    }
-
     public Name(ReadOnlySpan<byte> utf8)
     {
         _ = Append(utf8);
@@ -28,6 +23,16 @@ public struct Name : IEquatable<Name>, ISpanFormattable, IUtf8SpanFormattable
     public readonly int Length => _length;
 
     public readonly bool IsEmpty => _length == 0;
+
+    public static implicit operator Name(ReadOnlySpan<byte> utf8)
+    {
+        return new Name(utf8);
+    }
+
+    public static Name FromReadOnlySpan(ReadOnlySpan<byte> utf8)
+    {
+        return new Name(utf8);
+    }
 
     public static bool operator ==(Name left, Name right)
     {
@@ -56,12 +61,6 @@ public struct Name : IEquatable<Name>, ISpanFormattable, IUtf8SpanFormattable
         return Advance(length, isWhole);
     }
 
-    public bool Append(ReadOnlySpan<char> text)
-    {
-        var length = MemoryUtf8.Write(text, GetFree(), out var isWhole);
-        return Advance(length, isWhole);
-    }
-
     public bool Append<T>(T value, ReadOnlySpan<char> format = default)
         where T : IUtf8SpanFormattable
     {
@@ -69,12 +68,50 @@ public struct Name : IEquatable<Name>, ISpanFormattable, IUtf8SpanFormattable
         return Advance(length, isWhole);
     }
 
-    public bool Append(ref NameHandler text)
+    public bool AppendFormat<T0>(
+        ReadOnlySpan<byte> template,
+        T0 value0)
+        where T0 : IUtf8SpanFormattable
     {
-        var isWhole = text.IsWhole;
-        var length = MemoryUtf8.Write(text.AsUtf8(), GetFree(), out var isCopied);
-        return Advance(length, isWhole && isCopied);
+        return AppendFormat(template, 1, value0, default(MemoryUtf8NoValue), default(MemoryUtf8NoValue), default(MemoryUtf8NoValue));
     }
+
+    public bool AppendFormat<T0, T1>(
+        ReadOnlySpan<byte> template,
+        T0 value0,
+        T1 value1)
+        where T0 : IUtf8SpanFormattable
+        where T1 : IUtf8SpanFormattable
+    {
+        return AppendFormat(template, 2, value0, value1, default(MemoryUtf8NoValue), default(MemoryUtf8NoValue));
+    }
+
+    public bool AppendFormat<T0, T1, T2>(
+        ReadOnlySpan<byte> template,
+        T0 value0,
+        T1 value1,
+        T2 value2)
+        where T0 : IUtf8SpanFormattable
+        where T1 : IUtf8SpanFormattable
+        where T2 : IUtf8SpanFormattable
+    {
+        return AppendFormat(template, 3, value0, value1, value2, default(MemoryUtf8NoValue));
+    }
+
+    public bool AppendFormat<T0, T1, T2, T3>(
+        ReadOnlySpan<byte> template,
+        T0 value0,
+        T1 value1,
+        T2 value2,
+        T3 value3)
+        where T0 : IUtf8SpanFormattable
+        where T1 : IUtf8SpanFormattable
+        where T2 : IUtf8SpanFormattable
+        where T3 : IUtf8SpanFormattable
+    {
+        return AppendFormat(template, 4, value0, value1, value2, value3);
+    }
+
 
     public readonly bool Equals(Name other)
     {
@@ -117,6 +154,22 @@ public struct Name : IEquatable<Name>, ISpanFormattable, IUtf8SpanFormattable
         IFormatProvider? provider)
     {
         return MemoryUtf8.TryFormat(AsUtf8(), utf8Destination, out bytesWritten);
+    }
+
+    private bool AppendFormat<T0, T1, T2, T3>(
+        ReadOnlySpan<byte> template,
+        int valueCount,
+        T0 value0,
+        T1 value1,
+        T2 value2,
+        T3 value3)
+        where T0 : IUtf8SpanFormattable
+        where T1 : IUtf8SpanFormattable
+        where T2 : IUtf8SpanFormattable
+        where T3 : IUtf8SpanFormattable
+    {
+        var length = MemoryUtf8.Format(GetFree(), template, valueCount, value0, value1, value2, value3, out var isWhole);
+        return Advance(length, isWhole);
     }
 
     [UnscopedRef]

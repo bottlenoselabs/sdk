@@ -1,6 +1,7 @@
 <Project>
 
   <Import Project="$(MSBuildThisFileDirectory)production/DnaEngine/Package/buildTransitive/bottlenoselabs.DnaEngine.Usings.targets" Condition=" '$(_DnaEngineUsingsImported)' != 'true' AND $(MSBuildProjectName.StartsWith('DnaEngine')) AND '$(MSBuildProjectName)' != 'DnaEngine.SourceGenerators' " />
+  <Import Project="$(MSBuildThisFileDirectory)production/DnaEngine/Package/buildTransitive/bottlenoselabs.DnaEngine.CallSites.targets" Condition=" '$(_DnaEngineCallSitesImported)' != 'true' AND $(MSBuildProjectName.StartsWith('DnaEngine')) AND '$(MSBuildProjectName)' != 'DnaEngine.SourceGenerators' " />
 
   <Import Project="$(MSBuildThisFileDirectory)production/Sdks/Content/Sdk.targets" />
   <Import Project="$(MSBuildThisFileDirectory)production/Sdks/Sdk.Analyzers/FromSource.targets" Condition=" '$(_HasSdkAnalyzersFromSource)' != 'true' " />

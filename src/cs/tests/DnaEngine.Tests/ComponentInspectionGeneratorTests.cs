@@ -180,7 +180,7 @@ public sealed class ComponentInspectionGeneratorTests
                 {
                     world.Set(entity, new Secret(1));
                     world.Add<T>(entity);
-                    world.Set(entity, new Name("Spawner"));
+                    world.Set(entity, new Name("Spawner"u8));
                     world.SetParent(entity, entity);
                 }
 

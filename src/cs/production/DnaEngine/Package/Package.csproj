@@ -48,6 +48,7 @@
     <None Include="README.md" Pack="true" PackagePath="README.md" />
     <None Include="buildTransitive/bottlenoselabs.DnaEngine.targets" Pack="true" PackagePath="buildTransitive/" />
     <None Include="buildTransitive/bottlenoselabs.DnaEngine.Usings.targets" Pack="true" PackagePath="buildTransitive/" />
+    <None Include="buildTransitive/bottlenoselabs.DnaEngine.CallSites.targets" Pack="true" PackagePath="buildTransitive/" />
     <None Include="../../../../../ext/dcimgui/LICENSE.txt" Pack="true" PackagePath="ImGui-LICENSE.txt" Visible="false" />
     <None Include="../../../../../ext/cldr/LICENSE.txt" Pack="true" PackagePath="Unicode-LICENSE.txt" Visible="false" />
   </ItemGroup>

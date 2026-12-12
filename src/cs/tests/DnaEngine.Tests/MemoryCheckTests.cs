@@ -29,7 +29,7 @@ public sealed unsafe class MemoryCheckTests : IDisposable
     public void ABlockGivenBackTwiceIsAProblem()
     {
         using var memory = CreateMemory();
-        using var pool = memory.CreatePool(memory.EngineBudget, "Bullets", 32);
+        using var pool = memory.CreatePool(memory.EngineBudget, "Bullets"u8, 32);
         var block = pool.Allocate();
         pool.Free(block);
 
@@ -42,7 +42,7 @@ public sealed unsafe class MemoryCheckTests : IDisposable
     public void BlocksThatAreNeverGivenBackAreListedWithWhereTheyCameFrom()
     {
         using var memory = CreateMemory();
-        var heap = memory.CreateHeap(memory.EngineBudget, "Game");
+        var heap = memory.CreateHeap(memory.EngineBudget, "Game"u8);
         _ = heap.Allocate(10);
         _ = heap.Allocate(10);
 
@@ -69,7 +69,7 @@ public sealed unsafe class MemoryCheckTests : IDisposable
     public void AStackThatIsFullGivesNothing()
     {
         using var memory = CreateMemory();
-        using var stack = memory.CreateStack(memory.EngineBudget, "Small", MemoryPages.PageSize);
+        using var stack = memory.CreateStack(memory.EngineBudget, "Small"u8, MemoryPages.PageSize);
         _ = stack.Allocate(MemoryPages.PageSize / 2);
         _ = stack.AllocateUpper(MemoryPages.PageSize / 2);
 
@@ -84,7 +84,7 @@ public sealed unsafe class MemoryCheckTests : IDisposable
     {
         var options = new MemoryOptions { Size = null, EngineBudget = 4 * Megabyte, EntitiesBudget = Megabyte, JobsBudget = Megabyte, FramesBudget = Megabyte };
         using var memory = CreateFrom(options);
-        using var heap = memory.CreateHeap(memory.EngineBudget, "Game");
+        using var heap = memory.CreateHeap(memory.EngineBudget, "Game"u8);
 
         var block = heap.Allocate((int)(5 * Megabyte));
 
@@ -101,7 +101,7 @@ public sealed unsafe class MemoryCheckTests : IDisposable
     public void AnAllocatorUsedAfterItsDisposedOfIsAProblem()
     {
         using var memory = CreateMemory();
-        var pool = memory.CreatePool(memory.EngineBudget, "Bullets", 32);
+        var pool = memory.CreatePool(memory.EngineBudget, "Bullets"u8, 32);
         pool.Dispose();
 
         var block = pool.Allocate();
@@ -114,13 +114,24 @@ public sealed unsafe class MemoryCheckTests : IDisposable
     public void AFullMemoryStringKeepsWholeCharacters()
     {
         using var memory = CreateMemory();
-        using var text = MemoryStringFixedSize.Create(memory.Heap, 4);
+        using var text = MemoryAllocatedStringFixedSize.Create(memory.Heap, 4);
 
-        var isWhole = text.Append("abcé");
+        var isWhole = text.Append("abcé"u8);
 
         Assert.False(isWhole);
         Assert.Equal("abc", text.ToString());
         Assert.Contains("is full", Assert.Single(_failures.Messages), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ATemplateThatAsksForAValueItWasNotGivenFailsACheck()
+    {
+        var name = default(Name);
+
+        _ = name.AppendFormat("{0} and {1}"u8, 7);
+
+        Assert.Equal("7 and ", name.ToString());
+        Assert.Contains("it was given 1 values", Assert.Single(_failures.Messages), StringComparison.Ordinal);
     }
 
     private static MemoryManager CreateFrom(MemoryOptions options)

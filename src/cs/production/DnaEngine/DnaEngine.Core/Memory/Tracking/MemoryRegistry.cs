@@ -158,14 +158,17 @@ internal unsafe struct MemoryRegistry
         return Volatile.Read(ref Instance->_allocatorIds.Next) - 1;
     }
 
-    public static int GetCallSite(string file, int line)
+    public static int GetCallSite(ReadOnlySpan<byte> file, int line)
     {
         return Instance->_callSites.Get(file, line);
     }
 
-    public static MemoryCallSite FindCallSite(int id)
+    public static bool TryFindCallSite(
+        int id,
+        out ReadOnlySpan<byte> file,
+        out int line)
     {
-        return Instance->_callSites.Find(id);
+        return Instance->_callSites.TryFind(id, out file, out line);
     }
 
     public static void Track(

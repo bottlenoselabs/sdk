@@ -4,4 +4,4 @@
 namespace bottlenoselabs.DnaEngine.Memory.Budgets;
 
 [PublicAPI]
-public readonly record struct MemoryBudgetOptions(string Name, long Size);
+public readonly record struct MemoryBudgetOptions(Name Name, long Size);

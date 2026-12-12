@@ -125,9 +125,9 @@ internal sealed partial class Game(
             return;
         }
 
-        _camera = World.Create(new Transform3D(), new Camera3D(), new Name("Camera"));
+        _camera = World.Create(new Transform3D(), new Camera3D(), new Name("Camera"u8));
         var sunWorld = Matrix4x4.CreateWorld(Vector3.Zero, -DirectionToSun, Vector3.UnitY);
-        _sun = World.Create(new Transform3D(sunWorld), new DirectionalLight(SunColor, SunIntensity), new Name("Sun"));
+        _sun = World.Create(new Transform3D(sunWorld), new DirectionalLight(SunColor, SunIntensity), new Name("Sun"u8));
         World.AddSystem(new AnimateSystem());
         if (!TryLoadModel(modelPath))
         {

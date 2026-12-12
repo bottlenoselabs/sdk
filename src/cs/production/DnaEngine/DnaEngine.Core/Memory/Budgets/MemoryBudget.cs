@@ -69,7 +69,7 @@ public readonly unsafe struct MemoryBudget : IEquatable<MemoryBudget>
 
     internal static MemoryBudget Create(
         int memoryId,
-        ReadOnlySpan<char> name,
+        Name name,
         long limit,
         bool isMeasured)
     {
@@ -81,7 +81,7 @@ public readonly unsafe struct MemoryBudget : IEquatable<MemoryBudget>
 
         ref var state = ref MemoryRegistry.GetBudget(id);
         state.MemoryId = memoryId;
-        state.Name = new Name(name);
+        state.Name = name;
         state.Limit = limit;
         state.IsMeasured = isMeasured ? 1 : 0;
         state.RegionSize = MemoryPages.RoundUp(Math.Max((nuint)limit, MinimumRegionSize));

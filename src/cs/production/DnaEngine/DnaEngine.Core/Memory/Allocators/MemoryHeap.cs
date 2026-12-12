@@ -1,8 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Globalization;
-
 namespace bottlenoselabs.DnaEngine.Memory.Allocators;
 
 [PublicAPI]
@@ -44,10 +42,9 @@ public readonly unsafe struct MemoryHeap : IEquatable<MemoryHeap>, IDisposable
     public MemoryBlock Allocate(
         int size,
         int alignment = DefaultAlignment,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0)
+        MemoryCallSite callSite = default)
     {
-        var block = AllocateUninitialized(size, alignment, callerFile, callerLine);
+        var block = AllocateUninitialized(size, alignment, callSite);
         if (!block.IsEmpty)
         {
             NativeMemory.Clear(block.Address, (nuint)size);
@@ -58,17 +55,15 @@ public readonly unsafe struct MemoryHeap : IEquatable<MemoryHeap>, IDisposable
 
     public MemoryBlock Allocate<T>(
         int count,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0)
+        MemoryCallSite callSite = default)
         where T : unmanaged
     {
-        return Allocate(MemoryAllocators.GetSize<T>(count), DefaultAlignment, callerFile, callerLine);
+        return Allocate(MemoryAllocators.GetSize<T>(count), DefaultAlignment, callSite);
     }
 
     public void Free(
         in MemoryBlock block,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0)
+        MemoryCallSite callSite = default)
     {
         if (block.IsEmpty || !CheckAlive())
         {
@@ -77,7 +72,7 @@ public readonly unsafe struct MemoryHeap : IEquatable<MemoryHeap>, IDisposable
 
         if (block.AllocatorId == _id)
         {
-            FreeLarge(block, callerFile, callerLine);
+            FreeLarge(block, callSite);
             return;
         }
 
@@ -86,13 +81,13 @@ public readonly unsafe struct MemoryHeap : IEquatable<MemoryHeap>, IDisposable
         {
             if (Checks.IsEnabled)
             {
-                Checks.Fail($"A block of another allocator was given back to the heap '{State.Name}' at {callerFile}:{callerLine}.");
+                Checks.Fail($"A block of another allocator was given back to the heap '{State.Name}' at {callSite}.");
             }
 
             return;
         }
 
-        new MemoryPool(block.AllocatorId).Free(block.Address, callerFile, callerLine, _id, block.Length);
+        new MemoryPool(block.AllocatorId).Free(block.Address, callSite, _id, block.Length);
     }
 
     public void Dispose()
@@ -132,7 +127,7 @@ public readonly unsafe struct MemoryHeap : IEquatable<MemoryHeap>, IDisposable
     internal static MemoryHeap Create(
         int memoryId,
         MemoryBudget budget,
-        ReadOnlySpan<char> name,
+        Name name,
         int cacheLineSize)
     {
         var id = MemoryAllocators.Create(memoryId, budget, MemoryAllocatorKind.Heap, name, 0);
@@ -141,13 +136,13 @@ public readonly unsafe struct MemoryHeap : IEquatable<MemoryHeap>, IDisposable
             return default;
         }
 
-        Span<char> className = stackalloc char[Name.MaximumLength];
         ref var state = ref MemoryRegistry.GetAllocator(id);
         for (var i = 0; i < ClassCount; i++)
         {
             var classSize = SmallestClassSize << i;
-            _ = classSize.TryFormat(className, out var length, provider: CultureInfo.InvariantCulture);
-            state.ChildIds[i] = MemoryPool.Create(memoryId, budget, className[..length], classSize, Math.Min(classSize, cacheLineSize), id).Id;
+            var className = default(Name);
+            _ = className.Append(classSize);
+            state.ChildIds[i] = MemoryPool.Create(memoryId, budget, className, classSize, Math.Min(classSize, cacheLineSize), id).Id;
         }
 
         state.ChildCount = ClassCount;
@@ -157,8 +152,7 @@ public readonly unsafe struct MemoryHeap : IEquatable<MemoryHeap>, IDisposable
     internal MemoryBlock AllocateUninitialized(
         int size,
         int alignment,
-        string callerFile,
-        int callerLine)
+        MemoryCallSite callSite)
     {
         if (!CheckAlive())
         {
@@ -169,7 +163,7 @@ public readonly unsafe struct MemoryHeap : IEquatable<MemoryHeap>, IDisposable
         {
             if (Checks.IsEnabled)
             {
-                Checks.Fail($"The heap '{State.Name}' was asked for {size} bytes aligned to {alignment} at {callerFile}:{callerLine}: sizes can't be negative, and alignments are powers of two up to a page.");
+                Checks.Fail($"The heap '{State.Name}' was asked for {size} bytes aligned to {alignment} at {callSite}: sizes can't be negative, and alignments are powers of two up to a page.");
             }
 
             return default;
@@ -179,16 +173,16 @@ public readonly unsafe struct MemoryHeap : IEquatable<MemoryHeap>, IDisposable
         var classIndex = GetClassIndex(size, alignment);
         if (classIndex < 0)
         {
-            return AllocateLarge(size, callerFile, callerLine);
+            return AllocateLarge(size, callSite);
         }
 
         var pool = new MemoryPool(state.ChildIds[classIndex]);
         if (MemoryRegistry.GetAllocator(pool.Id).Alignment < alignment)
         {
-            return AllocateLarge(size, callerFile, callerLine);
+            return AllocateLarge(size, callSite);
         }
 
-        var address = pool.AllocateUninitialized(callerFile, callerLine, _id, size);
+        var address = pool.AllocateUninitialized(callSite, _id, size);
         return address == null ? default : new MemoryBlock(address, size, pool.Id, 0);
     }
 
@@ -205,8 +199,7 @@ public readonly unsafe struct MemoryHeap : IEquatable<MemoryHeap>, IDisposable
 
     private MemoryBlock AllocateLarge(
         int size,
-        string callerFile,
-        int callerLine)
+        MemoryCallSite callSite)
     {
         ref var state = ref State;
         var budget = MemoryAllocators.GetBudget(ref state);
@@ -219,31 +212,29 @@ public readonly unsafe struct MemoryHeap : IEquatable<MemoryHeap>, IDisposable
                 budget.ReturnSpan(address, spanSize);
             }
 
-            Checks.Fail($"The heap '{state.Name}' couldn't get {size} bytes at {callerFile}:{callerLine}.");
+            Checks.Fail($"The heap '{state.Name}' couldn't get {size} bytes at {callSite}.");
             return default;
         }
 
         _ = Interlocked.Add(ref state.CommittedBytes, (long)spanSize);
         MemoryAllocators.AddAllocated(ref state, size);
-        var callSite = MemoryAllocators.GetCallSite(ref state, callerFile, callerLine);
         if (Checks.IsEnabled)
         {
-            MemoryAllocators.Track(_id, address, callSite);
+            MemoryAllocators.Track(_id, address, callSite.Id);
         }
 
-        MemoryAllocators.Record(ref state, _id, MemoryEventKind.Allocate, size, callSite);
+        MemoryAllocators.Record(ref state, _id, MemoryEventKind.Allocate, size, callSite.Id);
         return new MemoryBlock(address, size, _id, 0);
     }
 
     private void FreeLarge(
         in MemoryBlock block,
-        string callerFile,
-        int callerLine)
+        MemoryCallSite callSite)
     {
         ref var state = ref State;
         if (Checks.IsEnabled && !MemoryAllocators.Untrack(_id, block.Address))
         {
-            Checks.Fail($"A block was given back to the heap '{state.Name}' at {callerFile}:{callerLine} that it isn't lending: it was given back already, or it's from another allocator.");
+            Checks.Fail($"A block was given back to the heap '{state.Name}' at {callSite} that it isn't lending: it was given back already, or it's from another allocator.");
             return;
         }
 
@@ -253,7 +244,7 @@ public readonly unsafe struct MemoryHeap : IEquatable<MemoryHeap>, IDisposable
         budget.ReturnSpan(block.Address, spanSize);
         _ = Interlocked.Add(ref state.CommittedBytes, -(long)spanSize);
         MemoryAllocators.AddFreed(ref state, block.Length);
-        MemoryAllocators.Record(ref state, _id, MemoryEventKind.Free, block.Length, MemoryAllocators.GetCallSite(ref state, callerFile, callerLine));
+        MemoryAllocators.Record(ref state, _id, MemoryEventKind.Free, block.Length, callSite.Id);
     }
 
     private bool CheckAlive()

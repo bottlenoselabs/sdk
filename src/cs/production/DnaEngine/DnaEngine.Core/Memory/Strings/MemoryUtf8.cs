@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Buffers;
+using System.Buffers.Text;
 using System.Globalization;
 using System.Text;
 using System.Text.Unicode;
@@ -10,6 +11,8 @@ namespace bottlenoselabs.DnaEngine.Memory.Strings;
 
 internal static class MemoryUtf8
 {
+    private const int MaximumFormatLength = 32;
+
     public static int Write(
         ReadOnlySpan<byte> utf8,
         Span<byte> destination,
@@ -47,6 +50,73 @@ internal static class MemoryUtf8
         return isWhole ? length : 0;
     }
 
+    public static int Format<T0, T1, T2, T3>(
+        Span<byte> destination,
+        ReadOnlySpan<byte> template,
+        int valueCount,
+        T0 value0,
+        T1 value1,
+        T2 value2,
+        T3 value3,
+        out bool isWhole)
+        where T0 : IUtf8SpanFormattable
+        where T1 : IUtf8SpanFormattable
+        where T2 : IUtf8SpanFormattable
+        where T3 : IUtf8SpanFormattable
+    {
+        Span<char> format = stackalloc char[MaximumFormatLength];
+        var written = 0;
+        var index = 0;
+        isWhole = true;
+        while (index < template.Length && isWhole)
+        {
+            var rest = template[index..];
+            var isEscaped = rest.Length > 1 && rest[0] == rest[1] && rest[0] is (byte)'{' or (byte)'}';
+            if (isEscaped)
+            {
+                written += Write(rest[..1], destination[written..], out isWhole);
+                index += 2;
+                continue;
+            }
+
+            if (rest[0] != '{')
+            {
+                var literalLength = rest[1..].IndexOfAny((byte)'{', (byte)'}') + 1;
+                var literal = literalLength == 0 ? rest : rest[..literalLength];
+                written += Write(literal, destination[written..], out isWhole);
+                index += literal.Length;
+                continue;
+            }
+
+            var end = rest.IndexOf((byte)'}');
+            if (end < 0)
+            {
+                Checks.Fail($"The template '{ToString(template)}' has a '{{' without a '}}'.");
+                break;
+            }
+
+            index += end + 1;
+            var placeholder = rest[1..end];
+            if (!TryReadPlaceholder(placeholder, valueCount, format, out var valueIndex, out var formatLength))
+            {
+                Checks.Fail($"The template '{ToString(template)}' has '{{{ToString(placeholder)}}}', but it was given {valueCount} values.");
+                continue;
+            }
+
+            var valueFormat = format[..formatLength];
+            var free = destination[written..];
+            written += valueIndex switch
+            {
+                0 => Write(value0, valueFormat, free, out isWhole),
+                1 => Write(value1, valueFormat, free, out isWhole),
+                2 => Write(value2, valueFormat, free, out isWhole),
+                _ => Write(value3, valueFormat, free, out isWhole),
+            };
+        }
+
+        return written;
+    }
+
     public static int GetHashCode(ReadOnlySpan<byte> utf8)
     {
         var hash = default(HashCode);
@@ -57,6 +127,31 @@ internal static class MemoryUtf8
     public static string ToString(ReadOnlySpan<byte> utf8)
     {
         return Encoding.UTF8.GetString(utf8);
+    }
+
+    private static bool TryReadPlaceholder(
+        ReadOnlySpan<byte> placeholder,
+        int valueCount,
+        Span<char> format,
+        out int valueIndex,
+        out int formatLength)
+    {
+        var colon = placeholder.IndexOf((byte)':');
+        var digits = colon < 0 ? placeholder : placeholder[..colon];
+        var formatBytes = colon < 0 ? default : placeholder[(colon + 1)..];
+        formatLength = formatBytes.Length;
+        var isIndex = Utf8Parser.TryParse(digits, out valueIndex, out var consumed) && consumed == digits.Length;
+        if (!isIndex || valueIndex < 0 || valueIndex >= valueCount || formatLength > format.Length)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < formatLength; i++)
+        {
+            format[i] = (char)formatBytes[i];
+        }
+
+        return true;
     }
 
     public static bool TryFormat(

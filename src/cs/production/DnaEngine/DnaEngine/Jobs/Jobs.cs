@@ -23,7 +23,7 @@ public sealed partial class Jobs : IDisposable
         _logger = logger;
         _isOwningMemory = !memory.IsAlive;
         Memory = memory.IsAlive ? memory : MemoryManager.CreateDefault();
-        ListHeap = Memory.CreateHeap(Memory.JobsBudget, "Job lists");
+        ListHeap = Memory.CreateHeap(Memory.JobsBudget, "Job lists"u8);
         var cpu = CpuInfo.Current;
         WorkerThreadCount = Math.Max(workerThreadCount ?? (cpu.LogicalProcessorCount - 1), 1);
         BackgroundThreadCount = Math.Max(backgroundThreadCount ?? Math.Clamp(cpu.CoreCount / 4, 1, 4), 1);

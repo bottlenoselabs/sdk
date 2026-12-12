@@ -39,8 +39,8 @@ public sealed unsafe partial class World : IDisposable
         _jobs = jobs;
         _logger = logger;
         var memory = jobs.Memory;
-        _memory = new MemoryChunk(memory.CreatePool(memory.EntitiesBudget, "Entity chunks", MemoryChunk.Size, MemoryChunk.Alignment));
-        _recordMemory = memory.CreateStack(memory.EntitiesBudget, "Entity records", MaximumRecordCount * sizeof(EntityRecord));
+        _memory = new MemoryChunk(memory.CreatePool(memory.EntitiesBudget, "Entity chunks"u8, MemoryChunk.Size, MemoryChunk.Alignment));
+        _recordMemory = memory.CreateStack(memory.EntitiesBudget, "Entity records"u8, MaximumRecordCount * sizeof(EntityRecord));
         _records = (EntityRecord*)_recordMemory.Allocate(InitialRecordCount * sizeof(EntityRecord), sizeof(long)).Address;
         _recordCapacity = InitialRecordCount;
         _emptyTable = AddTable([]);

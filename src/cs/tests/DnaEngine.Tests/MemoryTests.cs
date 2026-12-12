@@ -72,7 +72,7 @@ public sealed unsafe class MemoryTests
     public void BudgetsAreSplitByWhatTheGameAsksForAndThePlayersSize()
     {
         var options = new MemoryOptions { Size = null, EngineBudget = 8 * Megabyte, EntitiesBudget = 8 * Megabyte, JobsBudget = 8 * Megabyte, FramesBudget = 8 * Megabyte, GpuBudget = 32 * Megabyte, MinimumSize = 8 * Megabyte };
-        options.Budgets = [new MemoryBudgetOptions("Level", 32 * Megabyte)];
+        options.Budgets = [new MemoryBudgetOptions("Level"u8, 32 * Megabyte)];
         var recommended = 64 * Megabyte + (GpuMemoryInfo.Current.IsUnified ? 32 * Megabyte : 0);
         options.Size = recommended / 2;
 
@@ -81,8 +81,8 @@ public sealed unsafe class MemoryTests
         Assert.Equal(recommended, memory.RecommendedSize);
         Assert.Equal(recommended / 2, memory.Size);
         Assert.Equal(4 * Megabyte, memory.EntitiesBudget.Limit);
-        Assert.Equal(16 * Megabyte, memory.FindBudget("Level").Limit);
-        Assert.Equal(default, memory.FindBudget("Nothing"));
+        Assert.Equal(16 * Megabyte, memory.FindBudget("Level"u8).Limit);
+        Assert.Equal(default, memory.FindBudget("Nothing"u8));
         Assert.Equal(6, memory.Budgets.Length);
         Assert.False(memory.IsStruggling);
     }
@@ -126,7 +126,7 @@ public sealed unsafe class MemoryTests
     public void AStackGivesZeroedAlignedMemoryAndTakesItBackToAMark()
     {
         using var memory = CreateMemory();
-        using var stack = memory.CreateStack(memory.EngineBudget, "Level", Megabyte);
+        using var stack = memory.CreateStack(memory.EngineBudget, "Level"u8, Megabyte);
 
         var first = stack.Allocate<long>(4);
         first.Fill(-1);
@@ -146,7 +146,7 @@ public sealed unsafe class MemoryTests
     public void AStackHasTwoEndsThatMeet()
     {
         using var memory = CreateMemory();
-        using var stack = memory.CreateStack(memory.EngineBudget, "Level", MemoryPages.PageSize);
+        using var stack = memory.CreateStack(memory.EngineBudget, "Level"u8, MemoryPages.PageSize);
         var half = MemoryPages.PageSize / 2;
 
         var lower = stack.Allocate(half);
@@ -164,7 +164,7 @@ public sealed unsafe class MemoryTests
     public void APoolLendsTheBlockItWasGivenBack()
     {
         using var memory = CreateMemory();
-        using var pool = memory.CreatePool(memory.EngineBudget, "Matrices", sizeof(Matrix4x4));
+        using var pool = memory.CreatePool(memory.EngineBudget, "Matrices"u8, sizeof(Matrix4x4));
 
         var first = pool.Allocate();
         pool.Free(first);
@@ -185,7 +185,7 @@ public sealed unsafe class MemoryTests
     public void AHeapLendsAnySize(int size)
     {
         using var memory = CreateMemory();
-        using var heap = memory.CreateHeap(memory.EngineBudget, "Game");
+        using var heap = memory.CreateHeap(memory.EngineBudget, "Game"u8);
 
         var block = heap.Allocate(size);
         block.Bytes.Fill(7);
@@ -240,9 +240,9 @@ public sealed unsafe class MemoryTests
     public void EveryKindIsAMemoryAllocator()
     {
         using var memory = CreateMemory();
-        using var stack = memory.CreateStack(memory.EngineBudget, "Stack", Megabyte);
-        using var pool = memory.CreatePool(memory.EngineBudget, "Pool", 64);
-        using var heap = memory.CreateHeap(memory.EngineBudget, "Heap");
+        using var stack = memory.CreateStack(memory.EngineBudget, "Stack"u8, Megabyte);
+        using var pool = memory.CreatePool(memory.EngineBudget, "Pool"u8, 64);
+        using var heap = memory.CreateHeap(memory.EngineBudget, "Heap"u8);
         MemoryAllocator[] allocators = [stack, pool, heap, memory.Frame];
 
         foreach (var allocator in allocators)
@@ -261,9 +261,9 @@ public sealed unsafe class MemoryTests
     public void AllocatingAndFreeingMakesNoGarbage()
     {
         using var memory = CreateMemory();
-        using var stack = memory.CreateStack(memory.EngineBudget, "Stack", Megabyte);
-        using var pool = memory.CreatePool(memory.EngineBudget, "Pool", 64);
-        using var heap = memory.CreateHeap(memory.EngineBudget, "Heap");
+        using var stack = memory.CreateStack(memory.EngineBudget, "Stack"u8, Megabyte);
+        using var pool = memory.CreatePool(memory.EngineBudget, "Pool"u8, 64);
+        using var heap = memory.CreateHeap(memory.EngineBudget, "Heap"u8);
         AllocateAndFree(memory, stack, pool, heap);
 
         var before = GC.GetAllocatedBytesForCurrentThread();
@@ -280,13 +280,13 @@ public sealed unsafe class MemoryTests
     {
         using var memory = CreateMemory();
         memory.IsRecordingEvents = true;
-        using var heap = memory.CreateHeap(memory.EngineBudget, "Game");
+        using var heap = memory.CreateHeap(memory.EngineBudget, "Game"u8);
         var block = heap.Allocate(100);
         heap.Free(block);
 
         var statistics = new MemoryAllocatorStatistics[memory.AllocatorCount];
         var count = memory.GetStatistics(statistics);
-        var game = statistics.Take(count).Single(static allocator => allocator.Name == new Name("Game"));
+        var game = statistics.Take(count).Single(static allocator => allocator.Name == new Name("Game"u8));
         var events = new MemoryEvent[64];
         var eventCount = memory.ReadEvents(events);
         var allocated = events.Take(eventCount).Last(e => e.Kind == MemoryEventKind.Allocate && e.Size == 100);
@@ -294,8 +294,10 @@ public sealed unsafe class MemoryTests
         Assert.Equal(1, game.AllocationCount);
         Assert.Equal(1, game.FreeCount);
         Assert.Equal(0, game.LiveCount);
-        Assert.Equal(new Name("Engine"), game.Budget);
-        Assert.EndsWith(nameof(MemoryTests) + ".cs", memory.FindCallSite(allocated.CallSite).File, StringComparison.Ordinal);
+        Assert.Equal(new Name("Engine"u8), game.Budget);
+        var callSite = memory.FindCallSite(allocated.CallSite);
+        Assert.Equal(nameof(MemoryTests) + ".cs", System.Text.Encoding.UTF8.GetString(callSite.File));
+        Assert.True(callSite.Line > 0);
         Assert.Equal(MemoryEventKind.Free, events[eventCount - 1].Kind);
     }
 
@@ -303,7 +305,7 @@ public sealed unsafe class MemoryTests
     public void TheMemoryWritesItselfAsJson()
     {
         using var memory = CreateMemory();
-        using var heap = memory.CreateHeap(memory.EngineBudget, "Game");
+        using var heap = memory.CreateHeap(memory.EngineBudget, "Game"u8);
         var block = heap.Allocate(100);
         using var stream = new MemoryStream();
         using (var writer = new Utf8JsonWriter(stream))
@@ -328,7 +330,7 @@ public sealed unsafe class MemoryTests
     {
         using var memory = CreateMemory();
         memory.IsRecordingEvents = true;
-        using var pool = memory.CreatePool(memory.EngineBudget, "Bullets", 32);
+        using var pool = memory.CreatePool(memory.EngineBudget, "Bullets"u8, 32);
         pool.Free(pool.Allocate());
         using var stream = new MemoryStream();
         using (var writer = new Utf8JsonWriter(stream))
@@ -347,12 +349,12 @@ public sealed unsafe class MemoryTests
     public void AnAllocatorIsGoneWhenItsDisposedOf()
     {
         using var memory = CreateMemory();
-        var pool = memory.CreatePool(memory.EngineBudget, "Pool", 64);
-        var stack = memory.CreateStack(memory.EngineBudget, "Stack", Megabyte);
+        var pool = memory.CreatePool(memory.EngineBudget, "Pool"u8, 64);
+        var stack = memory.CreateStack(memory.EngineBudget, "Stack"u8, Megabyte);
 
         pool.Dispose();
         stack.Dispose();
-        var reused = memory.CreatePool(memory.EngineBudget, "Reused", 64);
+        var reused = memory.CreatePool(memory.EngineBudget, "Reused"u8, 64);
 
         Assert.False(pool.IsAlive);
         Assert.False(stack.IsAlive);
@@ -382,9 +384,9 @@ public sealed unsafe class MemoryTests
     public void AMemoryStringHoldsUtf8()
     {
         using var memory = CreateMemory();
-        using var text = MemoryStringFixedSize.Create(memory.Heap, 64);
+        using var text = MemoryAllocatedStringFixedSize.Create(memory.Heap, 64);
 
-        Assert.True(text.Append("Héllo"));
+        Assert.True(text.Append("Héllo"u8));
         Assert.True(text.Append(", "u8));
         Assert.True(text.Append(42));
         Assert.True(text.Append(0.5f, "0.00"));
@@ -400,7 +402,7 @@ public sealed unsafe class MemoryTests
     public void AMemoryStringFormatsNumbersWithoutGarbage()
     {
         using var memory = CreateMemory();
-        using var text = MemoryStringFixedSize.Create(memory.Heap, 128);
+        using var text = MemoryAllocatedStringFixedSize.Create(memory.Heap, 128);
         var frame = 0L;
         var milliseconds = 1.25;
         Format(text, frame, milliseconds);
@@ -419,25 +421,25 @@ public sealed unsafe class MemoryTests
     public void MemoryStringsWithTheSameTextAreEqual()
     {
         using var memory = CreateMemory();
-        using var first = MemoryStringFixedSize.Create(memory.Heap, 16);
-        using var second = MemoryStringFixedSize.Create(memory.Frame, 32);
-        _ = first.Append("Level 1");
-        _ = second.Append($"Level {1}");
+        using var first = MemoryAllocatedStringFixedSize.Create(memory.Heap, 16);
+        using var second = MemoryAllocatedStringFixedSize.Create(memory.Frame, 32);
+        _ = first.Append("Level 1"u8);
+        _ = second.AppendFormat("Level {0}"u8, 1);
 
         Assert.Equal(first, second);
         Assert.Equal(first.GetHashCode(), second.GetHashCode());
     }
 
     [Fact]
-    public void AMemoryStringDynamicSizeGrowsAndKeepsItsText()
+    public void AMemoryAllocatedStringDynamicSizeGrowsAndKeepsItsText()
     {
         using var memory = CreateMemory();
-        using var text = MemoryStringDynamicSize.Create(memory.Heap, 4);
+        using var text = MemoryAllocatedStringDynamicSize.Create(memory.Heap, 4);
 
-        Assert.True(text.Append("Héllo"));
+        Assert.True(text.Append("Héllo"u8));
         Assert.True(text.Append(", "u8));
         Assert.True(text.Append(1234567890L));
-        Assert.True(text.Append($" and {0.5f:0.00}"));
+        Assert.True(text.AppendFormat(" and {0:0.00}"u8, 0.5f));
 
         Assert.Equal("Héllo, 1234567890 and 0.50", text.ToString());
         Assert.InRange(text.Capacity, text.Length, int.MaxValue);
@@ -447,10 +449,10 @@ public sealed unsafe class MemoryTests
     }
 
     [Fact]
-    public void AMemoryStringDynamicSizeMakesNoGarbageOnceItHasGrown()
+    public void AMemoryAllocatedStringDynamicSizeMakesNoGarbageOnceItHasGrown()
     {
         using var memory = CreateMemory();
-        using var text = MemoryStringDynamicSize.Create(memory.Heap);
+        using var text = MemoryAllocatedStringDynamicSize.Create(memory.Heap);
         var frame = 0L;
         Format(text, frame, 1.25);
 
@@ -465,11 +467,42 @@ public sealed unsafe class MemoryTests
     }
 
     [Fact]
+    public void ATemplateWritesItsValuesInAnyOrderWithTheirFormats()
+    {
+        using var memory = CreateMemory();
+        using var text = MemoryAllocatedStringFixedSize.Create(memory.Heap, 64);
+
+        Assert.True(text.AppendFormat("{3}-{2}-{1:0.0}-{0:X2} {{x}}"u8, 255, 1.25, new Name("ship"u8), 'z'));
+
+        Assert.Equal("z-ship-1.3-FF {x}", text.ToString());
+    }
+
+    [Fact]
+    public void ADynamicSizeStringGrowsForATemplate()
+    {
+        using var memory = CreateMemory();
+        using var text = MemoryAllocatedStringDynamicSize.Create(memory.Heap, 4);
+
+        Assert.True(text.AppendFormat("Frame {0} of {1}"u8, 123456789, 987654321));
+
+        Assert.Equal("Frame 123456789 of 987654321", text.ToString());
+    }
+
+    [Fact]
+    public void AU8LiteralIsAName()
+    {
+        Name name = "Ship"u8;
+
+        Assert.Equal(new Name("Ship"u8), name);
+        Assert.Equal(name, Name.FromReadOnlySpan("Ship"u8));
+    }
+
+    [Fact]
     public void ANameIsAppendedToAndCleared()
     {
-        var name = new Name("Ship");
+        var name = new Name("Ship"u8);
 
-        Assert.True(name.Append($" {7}"));
+        Assert.True(name.AppendFormat(" {0}"u8, 7));
         Assert.True(name.Append(" of"u8));
         Assert.Equal("Ship 7 of", name.ToString());
         Assert.Equal(Name.MaximumLength, name.Capacity);
@@ -515,20 +548,20 @@ public sealed unsafe class MemoryTests
     }
 
     private static void Format(
-        MemoryStringFixedSize text,
+        MemoryAllocatedStringFixedSize text,
         long frame,
         double milliseconds)
     {
         text.Clear();
-        _ = text.Append($"Frame {frame} took {milliseconds:0.000} ms");
+        _ = text.AppendFormat("Frame {0} took {1:0.000} ms"u8, frame, milliseconds);
     }
 
     private static void Format(
-        MemoryStringDynamicSize text,
+        MemoryAllocatedStringDynamicSize text,
         long frame,
         double milliseconds)
     {
         text.Clear();
-        _ = text.Append($"Frame {frame} took {milliseconds:0.000} ms");
+        _ = text.AppendFormat("Frame {0} took {1:0.000} ms"u8, frame, milliseconds);
     }
 }

@@ -96,17 +96,17 @@ public readonly unsafe partial struct MemoryManager : IEquatable<MemoryManager>,
 
         if (recommended <= 0 || options.MinimumSize < 0)
         {
-            return new Error(ErrorCode.OutOfRange, $"The memory budgets add up to {recommended} bytes and the minimum is {options.MinimumSize}: both need to be more than nothing.");
+            return Error.Create(ErrorCode.OutOfRange, "The memory budgets add up to {0} bytes and the minimum is {1}: both need to be more than nothing."u8, recommended, options.MinimumSize);
         }
 
         if (DefaultBudgetCount + options.Budgets.Length > MemoryInstanceBudgets.MaximumCount)
         {
-            return new Error(ErrorCode.OutOfRange, $"A game has at most {MemoryInstanceBudgets.MaximumCount - DefaultBudgetCount} memory budgets of its own, and {options.Budgets.Length} were asked for.");
+            return Error.Create(ErrorCode.OutOfRange, "A game has at most {0} memory budgets of its own, and {1} were asked for."u8, MemoryInstanceBudgets.MaximumCount - DefaultBudgetCount, options.Budgets.Length);
         }
 
         if (options.MinimumSize > totalRam)
         {
-            return new Error(ErrorCode.OutOfMemory, $"The game needs at least {options.MinimumSize / Megabyte} MB of memory, and this computer has {totalRam / Megabyte} MB.");
+            return Error.Create(ErrorCode.OutOfMemory, "The game needs at least {0} MB of memory, and this computer has {1} MB."u8, options.MinimumSize / Megabyte, totalRam / Megabyte);
         }
 
         var size = options.Size ?? recommended;
@@ -124,12 +124,11 @@ public readonly unsafe partial struct MemoryManager : IEquatable<MemoryManager>,
         return Create(options, size, recommended, logger);
     }
 
-    public MemoryBudget FindBudget(ReadOnlySpan<char> name)
+    public MemoryBudget FindBudget(Name name)
     {
-        var wanted = new Name(name);
         foreach (var budget in Budgets)
         {
-            if (budget.Name == wanted)
+            if (budget.Name == name)
             {
                 return budget;
             }
@@ -140,7 +139,7 @@ public readonly unsafe partial struct MemoryManager : IEquatable<MemoryManager>,
 
     public MemoryStack CreateStack(
         MemoryBudget budget,
-        ReadOnlySpan<char> name,
+        Name name,
         long capacity)
     {
         return CheckBudget(budget) ? MemoryStack.Create(_id, budget, name, capacity, 0) : default;
@@ -148,21 +147,21 @@ public readonly unsafe partial struct MemoryManager : IEquatable<MemoryManager>,
 
     public MemoryPool CreatePool(
         MemoryBudget budget,
-        ReadOnlySpan<char> name,
+        Name name,
         int blockSize,
         int alignment = 0)
     {
         return CheckBudget(budget) ? MemoryPool.Create(_id, budget, name, blockSize, alignment == 0 ? Cpu.CacheLineSize : alignment, 0) : default;
     }
 
-    public MemoryHeap CreateHeap(MemoryBudget budget, ReadOnlySpan<char> name)
+    public MemoryHeap CreateHeap(MemoryBudget budget, Name name)
     {
         return CheckBudget(budget) ? MemoryHeap.Create(_id, budget, name, Cpu.CacheLineSize) : default;
     }
 
     public MemoryCallSite FindCallSite(int callSite)
     {
-        return MemoryRegistry.FindCallSite(callSite);
+        return new MemoryCallSite(callSite);
     }
 
     public bool Equals(MemoryManager other)
@@ -280,10 +279,9 @@ public readonly unsafe partial struct MemoryManager : IEquatable<MemoryManager>,
         {
             var index = thread.Index;
             var capacity = Math.Max(FramesBudget.Limit, MemoryPages.PageSize);
-            Span<char> name = stackalloc char[Name.MaximumLength];
-            thread.SingleFrameStackId = AddFrameStack(FormatName(name, "Thread ", index, string.Empty), capacity);
-            thread.EvenFrameStackId = AddFrameStack(FormatName(name, "Thread ", index, " even"), capacity);
-            thread.OddFrameStackId = AddFrameStack(FormatName(name, "Thread ", index, " odd"), capacity);
+            thread.SingleFrameStackId = AddFrameStack(FormatName("Thread {0}"u8, index), capacity);
+            thread.EvenFrameStackId = AddFrameStack(FormatName("Thread {0} even"u8, index), capacity);
+            thread.OddFrameStackId = AddFrameStack(FormatName("Thread {0} odd"u8, index), capacity);
         }
 
         instance.ThreadsLock.Exit();
@@ -348,18 +346,18 @@ public readonly unsafe partial struct MemoryManager : IEquatable<MemoryManager>,
 
         var scale = (double)size / recommendedSize;
         var isUnified = GpuMemoryInfo.Current.IsUnified;
-        memory.AddBudget(CreateBudget(id, "Engine", options.EngineBudget, scale));
-        memory.AddBudget(CreateBudget(id, "Entities", options.EntitiesBudget, scale));
-        memory.AddBudget(CreateBudget(id, "Jobs", options.JobsBudget, scale));
-        memory.AddBudget(CreateBudget(id, "Frames", options.FramesBudget, scale));
-        memory.AddBudget(MemoryBudget.Create(id, "GPU", (long)(options.GpuBudget * (isUnified ? scale : 1)), isMeasured: true));
+        memory.AddBudget(CreateBudget(id, "Engine"u8, options.EngineBudget, scale));
+        memory.AddBudget(CreateBudget(id, "Entities"u8, options.EntitiesBudget, scale));
+        memory.AddBudget(CreateBudget(id, "Jobs"u8, options.JobsBudget, scale));
+        memory.AddBudget(CreateBudget(id, "Frames"u8, options.FramesBudget, scale));
+        memory.AddBudget(MemoryBudget.Create(id, "GPU"u8, (long)(options.GpuBudget * (isUnified ? scale : 1)), isMeasured: true));
         foreach (var budget in options.Budgets)
         {
             memory.AddBudget(CreateBudget(id, budget.Name, budget.Size, scale));
         }
 
-        instance.Heap = memory.CreateHeap(memory.EngineBudget, "Engine");
-        instance.FrameAllocator = MemoryFrame.Create(id, memory.FramesBudget, "Frames");
+        instance.Heap = memory.CreateHeap(memory.EngineBudget, "Engine"u8);
+        instance.FrameAllocator = MemoryFrame.Create(id, memory.FramesBudget, "Frames"u8);
         instance.ThreadsBlock = instance.Heap.Allocate<MemoryThreadState>(MemoryInstanceState.MaximumThreadCount);
         instance.Threads = (MemoryThreadState*)instance.ThreadsBlock.Address;
         return memory;
@@ -367,7 +365,7 @@ public readonly unsafe partial struct MemoryManager : IEquatable<MemoryManager>,
 
     private static MemoryBudget CreateBudget(
         int memoryId,
-        string name,
+        Name name,
         long size,
         double scale)
     {
@@ -375,14 +373,11 @@ public readonly unsafe partial struct MemoryManager : IEquatable<MemoryManager>,
         return MemoryBudget.Create(memoryId, name, limit, isMeasured: false);
     }
 
-    private static ReadOnlySpan<char> FormatName(
-        Span<char> destination,
-        string prefix,
-        int index,
-        string suffix)
+    private static Name FormatName(ReadOnlySpan<byte> template, int index)
     {
-        _ = destination.TryWrite(CultureInfo.InvariantCulture, $"{prefix}{index}{suffix}", out var length);
-        return destination[..length];
+        var name = default(Name);
+        _ = name.AppendFormat(template, index);
+        return name;
     }
 
     private static void DestroyQuietly(int id)
@@ -428,7 +423,7 @@ public readonly unsafe partial struct MemoryManager : IEquatable<MemoryManager>,
         return IsAlive && index < Instance.BudgetCount ? Instance.Budgets[index] : default;
     }
 
-    private int AddFrameStack(ReadOnlySpan<char> name, long capacity)
+    private int AddFrameStack(Name name, long capacity)
     {
         return MemoryStack.Create(_id, FramesBudget, name, capacity, Frame.Id).Id;
     }

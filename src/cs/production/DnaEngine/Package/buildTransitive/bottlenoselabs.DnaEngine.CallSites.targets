@@ -1,0 +1,21 @@
+<Project>
+
+  <PropertyGroup>
+    <_DnaEngineCallSitesImported>true</_DnaEngineCallSitesImported>
+  </PropertyGroup>
+
+  <PropertyGroup Condition=" '$(IsEnabledChecks)' == '' ">
+    <IsEnabledChecks>true</IsEnabledChecks>
+    <IsEnabledChecks Condition=" '$(Configuration)' == 'Release' ">false</IsEnabledChecks>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <InterceptorsNamespaces>$(InterceptorsNamespaces);bottlenoselabs.DnaEngine.Generated</InterceptorsNamespaces>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <CompilerVisibleProperty Include="IsEnabledChecks" />
+    <CompilerVisibleProperty Include="ProjectDir" />
+  </ItemGroup>
+
+</Project>

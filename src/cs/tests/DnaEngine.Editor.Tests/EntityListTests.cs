@@ -18,7 +18,7 @@ public sealed class EntityListTests : IDisposable
     [Fact]
     public void ChildrenAreListedUnderTheirParentOnceItsOpen()
     {
-        var room = _world.Create(new Name("Room"));
+        var room = _world.Create(new Name("Room"u8));
         var lamp = _world.Create(new Transform3D());
         var crate = _world.Create(new Transform3D());
         var bulb = _world.Create();
@@ -39,9 +39,9 @@ public sealed class EntityListTests : IDisposable
     [Fact]
     public void TheFilterFindsEntitiesByNameOrComponentAtAnyDepth()
     {
-        var room = _world.Create(new Name("Room"));
-        var lamp = _world.Create(new Name("Lamp"), new Transform3D());
-        _ = _world.Create(new Name("Crate"));
+        var room = _world.Create(new Name("Room"u8));
+        var lamp = _world.Create(new Name("Lamp"u8), new Transform3D());
+        _ = _world.Create(new Name("Crate"u8));
         _world.SetParent(lamp, room);
         var list = new EntityList();
 
@@ -57,7 +57,7 @@ public sealed class EntityListTests : IDisposable
     [Fact]
     public void AnEntityIsLabelledByItsNameOrItsNumber()
     {
-        var named = _world.Create(new Name("Player"));
+        var named = _world.Create(new Name("Player"u8));
         var unnamed = _world.Create(new Transform3D());
         _world.SetParent(unnamed, named);
         var list = new EntityList();
