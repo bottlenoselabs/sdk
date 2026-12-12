@@ -295,6 +295,29 @@ var cameraWorld = World.Get<WorldTransform3D>(camera).Matrix;
 var viewProjection = World.Get<Camera3D>(camera).GetViewProjection(cameraWorld, aspectRatio);
 ```
 
+### Lights
+
+A light is an entity too, placed by its `Transform3D`. A `DirectionalLight` shines everywhere along -Z of its transform, as a camera looks, such as a sun. A `PointLight` shines to all sides from where its entity is, and a `SpotLight` from there along -Z, in a cone. `SkyLight` is a [singleton](#entities) for the light from all around: the color of the sky from above, and the color of the ground from below.
+
+```csharp
+var towardsGround = Vector3.Normalize(new Vector3(-0.5f, -0.8f, -0.6f));
+var sun = World.Create(
+    new Transform3D(Matrix4x4.CreateWorld(Vector3.Zero, towardsGround, Vector3.UnitY)),
+    new DirectionalLight(Rgba32F.White, Intensity: 1.5f));
+var lamp = World.Create(
+    new Transform3D(Matrix4x4.CreateTranslation(0, 3, 0)),
+    new PointLight(new Rgba32F(1, 0.8f, 0.6f, 1), Intensity: 4, Range: 10));
+World.SetParent(lamp, ship);                             // It moves with the ship
+World.SetSingleton(new SkyLight(new Rgba32F(0.45f, 0.55f, 0.7f, 1), new Rgba32F(0.2f, 0.18f, 0.15f, 1), Intensity: 1));
+```
+
+- **`Color` and `Intensity`:** a light gives its color times its intensity. A white surface that faces a `DirectionalLight` of intensity 1 is white. For a `PointLight` and a `SpotLight`, that's at a distance of 1: their light gets weaker with the square of the distance, so 4 times weaker at twice as far. Colors are linear, as in a glTF material.
+- **`Range`:** how far a `PointLight` or a `SpotLight` shines. Its light fades to nothing there.
+- **`InnerAngle` and `OuterAngle`:** how wide a `SpotLight`'s cone is, in radians from its middle. The light is whole inside the inner angle, and fades to nothing at the outer one.
+- `new DirectionalLight()`, `new PointLight()` and `new SpotLight()` are white lights of intensity 1, with a range of 10 and a cone of 45 degrees to each side. `new SkyLight()` is a blue sky over brown ground.
+
+[`ModelRenderer`](#3d-models) lights models with every light of the world, and a game that draws with its own shaders can take them with a system. A light without a transform lights nothing, and neither does one without intensity or range. Lights have no shadows yet, so they shine through walls, and every pixel of a model works out every light, so many lights make drawing slower.
+
 ### Names
 
 A `Name` component names an entity for [the editor's entities tool](game-tools.md#the-entities-tool): `World.Set(player, new Name("Player"))`. It has at most 31 bytes of UTF-8, so it's kept in the entity's memory and makes no garbage, and in Debug builds a longer one fails a [check](#checks) and keeps the characters that fit. It's `[DontFragment]`, so naming an entity doesn't move it between tables. `ToString` gives the text, and `TryFormat` writes it to a span.
@@ -353,7 +376,7 @@ var modelResult = device.LoadModel("Models/Crate.glb");
 
 It loads meshes and their [levels of detail](../src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/README.md#levels-of-detail), objects, materials, textures, skeletons, morph targets (Blender's shape keys) and animations.
 
-A `GpuModel` and a `GpuModelPose` are handles, like an [`Entity`](#entities), so components can hold them, and [systems can pose models](../src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/README.md#skeletons-and-animations) on all cores. `model.Unload()` frees a model and its poses. `ModelRenderer` draws every entity that has a [transform](#entities) and a model or a pose, from a `Camera3D`, with a shader that lights it with a sun and the sky; a game can draw models with its own shaders too.
+A `GpuModel` and a `GpuModelPose` are handles, like an [`Entity`](#entities), so components can hold them, and [systems can pose models](../src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/README.md#skeletons-and-animations) on all cores. `model.Unload()` frees a model and its poses. `ModelRenderer` draws every entity that has a [transform](#entities) and a model or a pose, from a `Camera3D`, with a shader that lights it with the world's [lights](#lights); a game can draw models with its own shaders too.
 
 ### Loading as a job
 

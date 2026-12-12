@@ -253,7 +253,7 @@ dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- watch src/cs/
 dotnet run --project src/cs/games/Lava                                  # In another terminal; then edit Assets/Raw/Shaders/
 ```
 
-`src/cs/games/Diorama` draws an animated 3D model made by a C# script, as an entity, for trying `DnaEngine.Models3D.Gltf` and models' hot reload. It needs a GPU, and [Blender](https://www.blender.org) to cook the model, so CI only builds it:
+`src/cs/games/Diorama` draws an animated 3D model made by a C# script, as an entity, lit by a sun that's an entity too, for trying `DnaEngine.Models3D.Gltf` and models' hot reload. It needs a GPU, and [Blender](https://www.blender.org) to cook the model, so CI only builds it:
 
 ```bash
 dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- watch src/cs/games/Diorama

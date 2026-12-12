@@ -2,7 +2,7 @@
 
 Load 3D models from `.glb` files (binary glTF), and draw and animate them with DNA Engine's GPU API, in the `bottlenoselabs.DnaEngine.Models3D.Gltf` namespace. It's in the [bottlenoselabs.DnaEngine](https://www.nuget.org/packages/bottlenoselabs.DnaEngine) package, which games that use `bottlenoselabs.Sdk.GameApp` already have. The files can come from any tool that exports glTF. [Assetyard](https://www.nuget.org/packages/bottlenoselabs.Assetyard) cooks them from Blender files, or from C# scripts that use [bottlenoselabs.Assetyard.Models3D.Blender](https://www.nuget.org/packages/bottlenoselabs.Assetyard.Models3D.Blender).
 
-Load a model by its path in the cooked assets, and give it to an [entity](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#entities) with a transform. `ModelRenderer` draws every such entity, from a camera that's an entity too:
+Load a model by its path in the cooked assets, and give it to an [entity](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#entities) with a transform. `ModelRenderer` draws every such entity, from a camera that's an entity too, lit by the lights that are entities:
 
 ```csharp
 using bottlenoselabs.DnaEngine;
@@ -18,9 +18,11 @@ if (!modelsResult.TryGetValue(out _models) || !device.LoadModel("Models/Crate.gl
 _ = World.Create(new Transform3D(Matrix4x4.CreateTranslation(2, 0, 0)), crate);
 var cameraWorld = Matrix4x4.CreateWorld(new Vector3(0, 2, 8), -Vector3.UnitZ, Vector3.UnitY);
 _camera = World.Create(new Transform3D(cameraWorld), new Camera3D());
+var sunWorld = Matrix4x4.CreateWorld(Vector3.Zero, Vector3.Normalize(new Vector3(-0.5f, -0.8f, -0.6f)), Vector3.UnitY);
+_ = World.Create(new Transform3D(sunWorld), new DirectionalLight(Rgba32F.White, Intensity: 1.5f));
 
 // In OnDraw
-_models.Add(World);                                       // Every entity with a model and a transform
+_models.Add(World);                                       // Every entity with a transform and a model or a light
 _ = _models.Upload(commandBuffer);                        // Before the render pass
 // In a render pass that clears a depth texture
 _models.Draw(renderPass, target, World.Get<Camera3D>(_camera), World.Get<WorldTransform3D>(_camera).Matrix);
@@ -28,8 +30,9 @@ _models.Draw(renderPass, target, World.Get<Camera3D>(_camera), World.Get<WorldTr
 
 - An entity shows a model when it has a `Transform3D` and a `GpuModel`, or a `GpuModelPose` to show it posed (see below). Its children move with it.
 - `Camera3D` has the camera's vertical field of view in radians, and how near and far it sees. It looks along -Z of its transform, as `Matrix4x4.CreateWorld` places it.
-- The renderer lights models with a sun and the sky around them, draws see-through parts after the others, and draws each part at its [level of detail](#levels-of-detail), unless `IsUsingLevelsOfDetail` is false. `DrawnTriangleCount` says how many triangles the last `Draw` drew. Its shader is [`Model.shader.cs`](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/Assets/Raw/Shaders/Model.shader.cs), and uses all of a material's textures.
-- Without entities, add each model with where it is: `_models.Add(model, world)`, or `_models.Add(pose, world)`.
+- The renderer lights models with the world's [lights](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#lights): every `DirectionalLight`, `PointLight` and `SpotLight` that has a transform, and the `SkyLight` singleton for the light from all around. A world without a `SkyLight` has a blue sky over brown ground, and that's all of the light when there are no lights. Lights have no shadows yet.
+- It draws see-through parts after the others, and draws each part at its [level of detail](#levels-of-detail), unless `IsUsingLevelsOfDetail` is false. `DrawnTriangleCount` says how many triangles the last `Draw` drew. Its shader is [`Model.shader.cs`](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/Assets/Raw/Shaders/Model.shader.cs), and uses all of a material's textures.
+- Without entities, add each model with where it is: `_models.Add(model, world)`, or `_models.Add(pose, world)`. Lights too: `_models.Add(new PointLight(), world)`, and set `_models.SkyLight` for the light from all around.
 - Drawing makes no garbage. Dispose the renderer before the device.
 
 `LoadModel` gives a [result](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#results): the model, or an error that says why when the file is missing or damaged. To load it without holding up frames, use `LoadModelAsJob`, as [Loading as a job](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#loading-as-a-job) shows.

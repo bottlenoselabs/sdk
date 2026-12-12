@@ -13,6 +13,7 @@ public sealed class DioramaTests
     private static readonly Vector2 OpenViewer = new(523, 190);
     private static readonly Vector2 PlayInViewer = new(529, 263);
     private static readonly Vector2 OpenEntities = new(523, 220);
+    private static readonly (int X, int Y) Grass = (520, 420);
 
     [Fact]
     public void PauseStopsTheAnimation()
@@ -118,6 +119,34 @@ public sealed class DioramaTests
         game.Scroll(1);
         game.Step(2);
         Assert.Equal(start.Length() * 0.9f, GetCamera(game).Length(), 0.01f);
+    }
+
+    [Fact]
+    public void TheSunIsAnEntityThatLightsTheModel()
+    {
+        using var game = Start();
+        Click(game, Pause);
+        game.Press(KeyboardKey.F1);
+        game.Step(2);
+        var lit = game.TakeScreenshot();
+        var brightness = game.SendCommand("sun");
+        Assert.Equal(1.6f, float.Parse(brightness, CultureInfo.InvariantCulture), 0.001f);
+
+        game.SendCommand("sun", "0");
+        game.Step(2);
+        var unlit = game.TakeScreenshot();
+        Assert.Equal(lit.GetPixel(0, 0), unlit.GetPixel(0, 0));
+        var litGrass = lit.GetPixel(Grass.X, Grass.Y);
+        var unlitGrass = unlit.GetPixel(Grass.X, Grass.Y);
+        Assert.NotEqual(lit.GetPixel(0, 0), litGrass);
+        Assert.True(unlitGrass.R > 0 && unlitGrass.G > 0 && unlitGrass.B > 0, $"Without the sun, the sky still lights the grass, and it's {unlitGrass}");
+        Assert.True(
+            unlitGrass.R < litGrass.R - 20 && unlitGrass.G < litGrass.G - 20,
+            $"The grass is {litGrass} with the sun and {unlitGrass} without it");
+
+        game.SendCommand("sun", brightness);
+        game.Step(2);
+        Assert.Equal(0, game.TakeScreenshot().CountDifferentPixels(lit));
     }
 
     [Fact]

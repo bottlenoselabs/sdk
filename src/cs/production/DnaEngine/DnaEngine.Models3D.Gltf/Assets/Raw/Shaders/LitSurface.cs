@@ -12,11 +12,6 @@ internal record struct LitSurface(
     Vector3 MirroredColor,
     float Roughness)
 {
-    private static readonly Vector3 DirectionToSun = Vector3.Normalize(new Vector3(0.5f, 0.8f, 0.6f));
-    private static readonly Vector3 SunColor = new(1.6f, 1.5f, 1.3f);
-    private static readonly Vector3 SkyColor = new(0.45f, 0.55f, 0.7f);
-    private static readonly Vector3 GroundColor = new(0.2f, 0.18f, 0.15f);
-
     public static LitSurface Create(
         Vector3 normal,
         Vector3 baseColor,
@@ -29,31 +24,37 @@ internal record struct LitSurface(
         return new LitSurface(normal, scatteredColor, mirroredColor, visibleRoughness);
     }
 
-    public readonly Vector3 GetSunLight(Vector3 directionToCamera)
+    public readonly Vector3 GetLight(ArrivingLight light, Vector3 directionToCamera)
     {
-        var sunLight = SunColor * Saturate(Dot(Normal, DirectionToSun));
-        var reflectedColor = ScatteredColor + GetSunReflection(directionToCamera);
-        return sunLight * reflectedColor;
+        var lightOnSurface = light.Color * Saturate(Dot(Normal, light.DirectionToLight));
+        var reflectedColor = ScatteredColor + GetReflection(light.DirectionToLight, directionToCamera);
+        return lightOnSurface * reflectedColor;
     }
 
-    public readonly Vector3 GetSurroundingLight(Vector3 directionToCamera)
+    public readonly Vector3 GetSurroundingLight(
+        Vector3 directionToCamera,
+        Vector3 skyColor,
+        Vector3 groundColor)
     {
         var mirroredDirection = Reflect(-directionToCamera, Normal);
         var averageDirection = Lerp(mirroredDirection, Normal, Roughness);
-        var scatteredLight = ScatteredColor * GetSurroundings(Normal);
-        var mirroredLight = MirroredColor * GetSurroundings(averageDirection);
+        var scatteredLight = ScatteredColor * GetSurroundings(Normal, skyColor, groundColor);
+        var mirroredLight = MirroredColor * GetSurroundings(averageDirection, skyColor, groundColor);
         return scatteredLight + mirroredLight;
     }
 
-    private static Vector3 GetSurroundings(Vector3 direction)
+    private static Vector3 GetSurroundings(
+        Vector3 direction,
+        Vector3 skyColor,
+        Vector3 groundColor)
     {
         var skyAmount = (direction.Y * 0.5f) + 0.5f;
-        return Lerp(GroundColor, SkyColor, skyAmount);
+        return Lerp(groundColor, skyColor, skyAmount);
     }
 
-    private readonly Vector3 GetSunReflection(Vector3 directionToCamera)
+    private readonly Vector3 GetReflection(Vector3 directionToLight, Vector3 directionToCamera)
     {
-        var halfwayDirection = Normalize(DirectionToSun + directionToCamera);
+        var halfwayDirection = Normalize(directionToLight + directionToCamera);
         var alpha = Roughness * Roughness;
         var alphaSquared = alpha * alpha;
 
@@ -61,7 +62,7 @@ internal record struct LitSurface(
         var spread = Lerp(1, alphaSquared, halfwayCosine * halfwayCosine);
         var mirrorAmount = alphaSquared / (spread * spread);
 
-        var shadowing = GetShadowing(DirectionToSun, alpha) * GetShadowing(directionToCamera, alpha);
+        var shadowing = GetShadowing(directionToLight, alpha) * GetShadowing(directionToCamera, alpha);
 
         var cameraCosine = Saturate(Dot(directionToCamera, halfwayDirection));
         var sideAmount = Pow(1 - cameraCosine, 5);

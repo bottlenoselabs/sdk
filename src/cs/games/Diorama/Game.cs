@@ -26,6 +26,10 @@ internal sealed partial class Game(
     private const int Height = 720;
 
     private const float FieldOfView = 0.8f;
+    private const float SunIntensity = 1.6f;
+
+    private static readonly Rgba32F SunColor = new(1, 0.9375f, 0.8125f, 1);
+    private static readonly Vector3 DirectionToSun = Vector3.Normalize(new Vector3(0.5f, 0.8f, 0.6f));
 
     private readonly Tools _tools = new();
     private readonly FrameTimes _frameTimes = new();
@@ -40,6 +44,7 @@ internal sealed partial class Game(
     private GpuModel _model;
     private Entity _modelEntity;
     private Entity _camera;
+    private Entity _sun;
     private LoadJob<GpuModel> _loadModelJob;
     private string? _loadModelPath;
     private long _loadModelStart;
@@ -51,6 +56,13 @@ internal sealed partial class Game(
 
     [DeveloperCommand("The path of the model")]
     private string? Model => _model.IsLoaded ? _model.AssetPath : null;
+
+    [DeveloperCommand("How bright the sun is", Name = "sun", Minimum = 0, Maximum = 5, Step = 0.1)]
+    private float SunBrightness
+    {
+        get => World.Get<DirectionalLight>(_sun).Intensity;
+        set => World.Set(_sun, World.Get<DirectionalLight>(_sun) with { Intensity = value });
+    }
 
     [DeveloperCommand("How many vertices the model has")]
     private int? Vertices => _modelInfo?.VertexCount;
@@ -102,6 +114,8 @@ internal sealed partial class Game(
         }
 
         _camera = World.Create(new Transform3D(), new Camera3D(), new Name("Camera"));
+        var sunWorld = Matrix4x4.CreateWorld(Vector3.Zero, -DirectionToSun, Vector3.UnitY);
+        _sun = World.Create(new Transform3D(sunWorld), new DirectionalLight(SunColor, SunIntensity), new Name("Sun"));
         World.AddSystem(new AnimateSystem());
         if (!TryLoadModel(modelPath))
         {

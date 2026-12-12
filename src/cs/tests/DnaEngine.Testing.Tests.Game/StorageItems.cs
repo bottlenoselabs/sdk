@@ -17,6 +17,11 @@ internal static class StorageItems
         return Enumerable.Range(0, 8).Select(i => new Vector3(0.1f + (i * 0.1f), 0.9f - (i * 0.1f), 0.05f + (i * 0.07f))).ToArray();
     }
 
+    public static Vector3[] CreateTints()
+    {
+        return Enumerable.Range(0, 8).Select(i => new Vector3(0.9f - (i * 0.1f), 0.2f + (i * 0.05f), 0.3f + (i * 0.08f))).ToArray();
+    }
+
     private static StorageItem CreateItem(int index)
     {
         var step = index * 0.11f;

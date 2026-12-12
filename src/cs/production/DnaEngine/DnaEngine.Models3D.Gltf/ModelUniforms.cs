@@ -20,3 +20,22 @@ internal readonly record struct ModelFragmentUniforms(
     float Roughness,
     float OcclusionStrength,
     float MinimumOpacity);
+
+internal readonly record struct ModelLightingUniforms(
+    System.Numerics.Vector3 SkyColor,
+    uint LightCount,
+    System.Numerics.Vector3 GroundColor);
+
+internal readonly record struct ModelLight(
+    System.Numerics.Vector3 Color,
+    uint Kind,
+    System.Numerics.Vector3 Position,
+    float Range,
+    System.Numerics.Vector3 Direction,
+    float ConeScale,
+    float ConeOffset)
+{
+    public const uint Directional = 0;
+    public const uint Point = 1;
+    public const uint Spot = 2;
+}

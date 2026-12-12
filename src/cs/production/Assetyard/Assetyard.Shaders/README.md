@@ -170,13 +170,15 @@ public sealed class CrowdShader(StorageBuffer<Person> people) : Shader
 }
 ```
 
-The first storage buffer is in slot 0, the next one in slot 1, and so on. Uniforms and textures don't count. Create the buffer with `GpuDataBufferUsages.GraphicsStorageRead`, and bind it:
+A storage buffer belongs to the stage that uses it: `VertexMain` and the functions it calls, or `FragmentMain` and its functions, such as for the lights of a scene. Each stage counts its own: its first storage buffer is in slot 0, its next one in slot 1, and so on. Uniforms and textures don't count. Create the buffer with `GpuDataBufferUsages.GraphicsStorageRead`, and bind it for its stage:
 
 ```csharp
-renderPass.BindVertexStorageBuffer(buffer, slotIndex: 0);
+renderPass.BindVertexStorageBuffer(people, slotIndex: 0);
+renderPass.BindFragmentStorageBuffer(lights, slotIndex: 0);
 ```
 
-- `FragmentMain` and the functions it calls can't use storage buffers. Only [compute shaders](#compute-shaders) can change them.
+- A storage buffer is for one stage. For both stages to read the same list, give the shader two parameters, and bind the buffer for each stage.
+- Only [compute shaders](#compute-shaders) can change them.
 - Items are numbers, vectors, matrices, or structs of those, also with structs in them. They have the same bytes as in C#, so unlike uniforms, they need no `float` to fill a gap.
 - Functions can have `StorageBuffer<T>` parameters. As with textures, one can't be in a variable or a struct.
 - An index outside of the buffer isn't checked on the GPU.
@@ -231,7 +233,7 @@ computePass.End();
 ```
 
 - Those that the shader only reads, and those that it changes, each have their own slots, from 0.
-- Create a `WritableStorageBuffer<T>` with `GpuDataBufferUsages.ComputeStorageWrite`, and a `StorageBuffer<T>` with `ComputeStorageRead`. Add `GraphicsStorageRead` to draw with the same buffer in a vertex shader.
+- Create a `WritableStorageBuffer<T>` with `GpuDataBufferUsages.ComputeStorageWrite`, and a `StorageBuffer<T>` with `ComputeStorageRead`. Add `GraphicsStorageRead` to draw with the same buffer.
 - Threads run in any order. Each should only change items of its own, and not read those that others change. There's no way yet to add up a total with all threads, or to have them wait for each other.
 - Change an item as a whole: get it, change the copy, and set it.
 - Use all of the uniforms, textures and storage buffers, or put the unused ones last of their kind. Metal can't have others, and Assetyard says so. Only a `WritableStorageBuffer<T>` can be unused anywhere.
@@ -372,7 +374,7 @@ The package has analyzers, so your editor shows these while you write. `assetyar
 | `BLSHADER0025` | A shader can't use this struct | Structs need fields and no `[StructLayout]`, and only those of a `record struct` are made with a constructor |
 | `BLSHADER0026` | A method of a struct changes it | Change a copy and return that: `var moved = this; moved.Position += offset; return moved;` |
 | `BLSHADER0027` | A stage uses a function that only the fragment stage has | `Discard`, `Ddx` and `Ddy` are for pixels. Instead of a texture's `Sample`, use `SampleLevel` |
-| `BLSHADER0031` | A stage uses a texture or storage buffer that it can't have | The vertex stage can't use textures, and the fragment stage can't use storage buffers. Only the compute stage can change them |
+| `BLSHADER0031` | A stage uses a texture or storage buffer that it can't have | The vertex stage can't use textures, and a storage buffer is for the vertex stage or the fragment stage, not both. Only the compute stage can change them |
 | `BLSHADER0032` | A texture or storage buffer is used as a value | A shader can only use what's in it, or give it to a function. It can't be in a variable or a struct |
 | `BLSHADER0033` | A type can't be in a storage buffer | Use a `uint` instead of a `bool` |
 

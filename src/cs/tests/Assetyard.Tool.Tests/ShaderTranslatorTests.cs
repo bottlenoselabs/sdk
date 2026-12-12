@@ -231,6 +231,42 @@ public sealed partial class ShaderTranslatorTests : IDisposable
     }
 
     [Fact]
+    public void AStorageBufferIsOfTheStageThatUsesIt()
+    {
+        var hlsl = Translate(
+            """
+            public sealed class Test(StorageBuffer<Vector3> offsets, Texture2D image, StorageTexture2D pixels, StorageBuffer<Vector4> lights, StorageBuffer<float> weights, StorageBuffer<Vector4> colors, StorageBuffer<float> unused) : Shader
+            {
+                public Vector4 VertexMain([VertexId] uint id) => new(offsets[id] * weights[id], 1);
+                public Vector4 FragmentMain() => image.Sample(Vector2.Zero) + pixels.Read(default) + Get(lights) + colors[1];
+                private static Vector4 Get(StorageBuffer<Vector4> buffer) => buffer[0];
+            }
+            """);
+        Assert.Contains("ByteAddressBuffer offsets : register(t0, space0);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("ByteAddressBuffer weights : register(t1, space0);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("ByteAddressBuffer unused : register(t2, space0);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("Texture2D<float4> image : register(t0, space2);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("Texture2D<float4> pixels : register(t1, space2);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("ByteAddressBuffer lights : register(t2, space2);", hlsl, StringComparison.Ordinal);
+        Assert.Contains("ByteAddressBuffer colors : register(t3, space2);", hlsl, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AStorageBufferIsForOneStage()
+    {
+        var exception = Assert.Throws<InvalidDataException>(() => Translate(
+            """
+            public sealed class Test(StorageBuffer<float> values) : Shader
+            {
+                public Vector4 VertexMain([VertexId] uint id) => new(values[id]);
+                public Vector4 FragmentMain() => new(Get());
+                private float Get() => values[0];
+            }
+            """));
+        Assert.Contains("values is a storage buffer that the Vertex stage uses, and this is used in the Fragment stage: give each stage a storage buffer of its own", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ComputeShadersChangeStorageBuffers()
     {
         var hlsl = Translate(

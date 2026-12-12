@@ -5,6 +5,7 @@
 #:property OutputType=Library
 #:include ../../../ModelUniforms.cs
 #:include Joint.cs
+#:include ArrivingLight.cs
 #:include LitSurface.cs
 
 using System.Numerics;
@@ -15,8 +16,10 @@ namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 internal sealed class ModelShader(
     [VertexUniforms] ModelVertexUniforms part,
     [FragmentUniforms] ModelFragmentUniforms material,
+    [FragmentUniforms] ModelLightingUniforms lighting,
     StorageBuffer<Joint> joints,
     StorageBuffer<ModelShader.MorphOffset> morphOffsets,
+    StorageBuffer<ModelLight> lights,
     Texture2D baseColorTexture,
     Texture2D emissiveTexture,
     Texture2D normalTexture,
@@ -63,17 +66,32 @@ internal sealed class ModelShader(
             roughness);
 
         var directionToCamera = Normalize(material.CameraPosition - input.WorldPosition);
-        var sunLight = surface.GetSunLight(directionToCamera);
-        var surroundingLight = surface.GetSurroundingLight(directionToCamera);
+        var directLight = GetDirectLight(surface, input.WorldPosition, directionToCamera);
+        var surroundingLight = surface.GetSurroundingLight(directionToCamera, lighting.SkyColor, lighting.GroundColor);
 
         var occlusionSample = occlusionTexture.Sample(input.TexCoord).X;
         var occlusion = Lerp(1, occlusionSample, material.OcclusionStrength);
         var emissive = material.Emissive.XYZ * emissiveTexture.Sample(input.TexCoord).XYZ;
-        var light = sunLight + (surroundingLight * occlusion) + emissive;
+        var light = directLight + (surroundingLight * occlusion) + emissive;
 
         var color = Pow(Saturate(light), new Vector3(1 / 2.2f));
         var opacity = Max(baseColor.W, material.MinimumOpacity);
         return new Vector4(color, opacity);
+    }
+
+    internal Vector3 GetDirectLight(
+        LitSurface surface,
+        Vector3 surfacePosition,
+        Vector3 directionToCamera)
+    {
+        var directLight = Vector3.Zero;
+        for (var i = 0u; i < lighting.LightCount; i++)
+        {
+            var arrivingLight = ArrivingLight.Create(lights[i], surfacePosition);
+            directLight += surface.GetLight(arrivingLight, directionToCamera);
+        }
+
+        return directLight;
     }
 
     private Joint GetJoint(Vertex vertex)

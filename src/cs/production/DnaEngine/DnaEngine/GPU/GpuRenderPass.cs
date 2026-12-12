@@ -66,6 +66,12 @@ public sealed unsafe class GpuRenderPass : Poolable<GpuRenderPass>
         SDL_BindGPUVertexStorageBuffers(Handle, (uint)slotIndex, &handle, 1);
     }
 
+    public void BindFragmentStorageBuffer(GpuDataBuffer buffer, int slotIndex = 0)
+    {
+        var handle = (SDL_GPUBuffer*)buffer.Handle;
+        SDL_BindGPUFragmentStorageBuffers(Handle, (uint)slotIndex, &handle, 1);
+    }
+
     public void BindFragmentSampler(
         GpuTexture texture,
         GpuSampler sampler,
