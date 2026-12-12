@@ -289,6 +289,12 @@ Fly with W, A, S and D or the arrow keys, and E and Q for up and down. Drag to l
 dotnet run --project src/cs/games/Metropolis --configuration Release -- --command "day-length 0" --command "hour 12" --command "blocks 144" --command "measure 300"
 ```
 
+A Debug build is several times slower. To have the editor in a Release build too, for its **Performance** window at the game's real speed, [set `IsEnabledImGui`](docs/game-tools.md#release-builds):
+
+```bash
+dotnet run --project src/cs/games/Metropolis --configuration Release -p:IsEnabledImGui=true -- --command "blocks 144"
+```
+
 `blocks`, `hour`, `day-length`, `planet` and `measure` are [commands](docs/games.md#commands-and-the-developer-menu) in every build. A Debug build also has `entities`, `active`, `placed`, `drawn`, `times`, `garbage` and `fly-to`, and its tests, `MetropolisTests` in `tests/DnaEngine.Testing.Tests`, go by the numbers that those give. To time each system, the game schedules them one after the other, with `World.Schedule(...).Wait()`. A game that doesn't need that adds them with `World.AddSystem`, and those that don't use the same components run at the same time. Vehicles turn at random at crossings and don't avoid each other, and there are no traffic lights.
 
 [`src/cs/examples/SDL.Gpu`](src/cs/examples/SDL.Gpu/README.md) has small examples of SDL's GPU API, such as a triangle, textures and compute shaders. `GpuExamplesTests` in `DnaEngine.Testing.Tests` checks what each of them draws. It needs a GPU, so CI only builds them and cooks their shaders. To add an example, put it in `Examples/` and in the list in `Game.cs`, with its number in SDL_gpu_examples, and add a test and a line in the README. Each has to be easy to read from top to bottom, because people copy from them.

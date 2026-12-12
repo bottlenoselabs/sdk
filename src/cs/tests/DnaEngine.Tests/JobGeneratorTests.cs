@@ -29,6 +29,7 @@ public sealed class JobGeneratorTests
             {
                 public JobData<Vector3> Positions;
                 public ReadOnlyJobData<Vector3> Velocities;
+                public JobList<int> Fast;
                 public float DeltaTime;
 
                 public void Execute(int index)
@@ -46,6 +47,7 @@ public sealed class JobGeneratorTests
             generatedSource,
             StringComparison.Ordinal);
         Assert.Contains("__list.Write(this.Positions);", generatedSource, StringComparison.Ordinal);
+        Assert.Contains("__list.Write(this.Fast);", generatedSource, StringComparison.Ordinal);
         Assert.Contains("__list.Read(this.Velocities);", generatedSource, StringComparison.Ordinal);
         Assert.DoesNotContain("DeltaTime", generatedSource, StringComparison.Ordinal);
     }

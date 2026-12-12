@@ -12,6 +12,7 @@ namespace Metropolis;
 internal sealed class BoxRenderer : IDisposable
 {
     private const int VertexCount = 36;
+    private const int LargestCapacity = 1 << 19;
 
     private readonly GpuDevice _device;
     private readonly GpuDataBuffer _vertexBuffer;
@@ -58,8 +59,11 @@ internal sealed class BoxRenderer : IDisposable
         }
     }
 
-    public bool TryReserve(int capacity)
+    public int Capacity => _capacity;
+
+    public bool TryReserve(int boxCount)
     {
+        var capacity = Math.Clamp(boxCount, 1, LargestCapacity);
         if (capacity <= _capacity)
         {
             return true;
@@ -78,22 +82,22 @@ internal sealed class BoxRenderer : IDisposable
         return true;
     }
 
-    public void Upload(GpuCommandBuffer commandBuffer, ReadOnlySpan<BoxInstance> boxes)
+    public void Upload(GpuCommandBuffer commandBuffer, JobList<BoxInstance> boxes)
     {
         _count = 0;
-        if (boxes.IsEmpty || boxes.Length > _capacity || _transferBuffer == null)
+        if (boxes.Count == 0 || _transferBuffer == null)
         {
             return;
         }
 
-        var bytes = MemoryMarshal.AsBytes(boxes);
-        bytes.CopyTo(_transferBuffer.MapAsSpan(isCycled: true));
+        var room = MemoryMarshal.Cast<byte, BoxInstance>(_transferBuffer.MapAsSpan(isCycled: true));
+        var count = boxes.CopyTo(room[..Math.Min(room.Length, _capacity)]);
         _transferBuffer.Unmap();
 
         var copyPass = commandBuffer.BeginCopyPass();
-        copyPass.UploadToDataBuffer(_transferBuffer, 0, _instanceBuffer, 0, bytes.Length, isCycled: true);
+        copyPass.UploadToDataBuffer(_transferBuffer, 0, _instanceBuffer, 0, count * Unsafe.SizeOf<BoxInstance>(), isCycled: true);
         copyPass.End();
-        _count = boxes.Length;
+        _count = count;
     }
 
     public void Draw(

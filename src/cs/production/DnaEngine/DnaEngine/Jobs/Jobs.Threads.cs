@@ -20,6 +20,12 @@ public sealed partial class Jobs
 
     private int _isMainThreadSleeping;
 
+    [ThreadStatic]
+    private static int _currentThreadIndex;
+
+    [ThreadStatic]
+    private static int _currentThreadJobDepth;
+
     private int _mainThreadRunningJobCount;
 
     private int _helpingJobCount;
@@ -36,6 +42,10 @@ public sealed partial class Jobs
             }
         }
     }
+
+    internal static int CurrentThreadIndex => _currentThreadIndex;
+
+    internal static bool IsCurrentThreadInJob => _currentThreadJobDepth > 0;
 
     private void StartThreads()
     {
@@ -55,7 +65,7 @@ public sealed partial class Jobs
                 string.Create(CultureInfo.InvariantCulture, $"Background jobs {participant}"),
                 isBackground: true,
                 _backgroundQueue,
-                participant);
+                WorkerThreadCount + participant);
         }
 
         LogThreadsStarted(_logger, WorkerThreadCount, BackgroundThreadCount);
@@ -77,6 +87,7 @@ public sealed partial class Jobs
 
     private void RunThread(JobQueue queue, int participant)
     {
+        _currentThreadIndex = participant;
         while (true)
         {
             var index = queue.Dequeue();
@@ -100,7 +111,9 @@ public sealed partial class Jobs
     private void Run(JobSlot slot, int participant)
     {
         _ = Interlocked.CompareExchange(ref slot.State, JobState.Running, JobState.Queued);
+        _currentThreadJobDepth++;
         slot.Store!.Run(this, slot, participant);
+        _currentThreadJobDepth--;
         _ = Interlocked.Decrement(ref slot.Users);
     }
 
@@ -261,7 +274,9 @@ public sealed partial class Jobs
         }
         else
         {
+            _currentThreadJobDepth++;
             slot.Store!.Run(this, slot, participant: 0);
+            _currentThreadJobDepth--;
         }
 
         _mainThreadRunningJobCount--;

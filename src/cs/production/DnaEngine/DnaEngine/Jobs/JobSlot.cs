@@ -61,6 +61,39 @@ internal sealed class JobSlot
 
     public long Visit { get; set; }
 
+    public IJobList?[] Lists { get; private set; } = new IJobList?[1];
+
+    public int[] ListSegments { get; private set; } = new int[1];
+
+    public int ListCount { get; private set; }
+
+    public void AddList(IJobList list, int firstSegment)
+    {
+        if (ListCount == Lists.Length)
+        {
+            var lists = Lists;
+            var segments = ListSegments;
+            Array.Resize(ref lists, lists.Length * 2);
+            Array.Resize(ref segments, segments.Length * 2);
+            Lists = lists;
+            ListSegments = segments;
+        }
+
+        Lists[ListCount] = list;
+        ListSegments[ListCount++] = firstSegment;
+    }
+
+    public bool HasList(IJobList list)
+    {
+        return Lists.AsSpan(0, ListCount).Contains(list);
+    }
+
+    public void ClearLists()
+    {
+        Lists.AsSpan(0, ListCount).Clear();
+        ListCount = 0;
+    }
+
     public bool HasDependency(JobHandle handle)
     {
         return Dependencies.AsSpan(0, DependencyCount).Contains(handle);

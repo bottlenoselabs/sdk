@@ -206,10 +206,44 @@ if (_makeLevelJob.IsDone)
 
 `TakeResult` waits for the job if it isn't done. Take each result once, as the engine reuses where it kept it, so that scheduling makes no garbage: taking it again fails a check, as below. Set the handle to `default` after taking its result, so that `IsDone` stops being true.
 
+A job that finds things, and can't know how many, adds them to a `JobList<T>`. All the batches add to the one list, on whichever threads they run, and the list has the items in the order of the batches. So they're in the same order each time, as if one thread had found them:
+
+```csharp
+partial struct FindFastParticles : IJobForEach
+{
+    public ReadOnlyJobData<Vector3> Velocities;
+    public JobList<int> Fast;
+
+    public void Execute(int index)
+    {
+        if (Velocities[index].LengthSquared() > 100)
+        {
+            Fast.Add(index);
+        }
+    }
+}
+
+// Once, such as in OnStart
+_fast = new JobList<int>("Fast particles");
+
+// In OnUpdate
+_fast.Clear();
+Jobs.ScheduleForEach(new FindFastParticles { Velocities = _velocities, Fast = _fast }, _velocities.Length, batchSize: 1024).Wait();
+foreach (ref readonly var index in _fast)
+{
+    // ...
+}
+```
+
+- **`Count` and `CopyTo`** are for the main thread too, once the job is done: `CopyTo` copies as many items as fit, such as into a GPU buffer, and returns how many.
+- **A job that adds to a list waits for those scheduled before it that add to the same one,** so their items come one job after the other. The main thread can add between jobs, with `Add`.
+- **The list is a field of the job,** not of an object that the job has, as that's how a batch's items are told apart from another's. Adding to one that isn't fails a check, and leaves the item out.
+- **`Clear` keeps the list's memory,** so a list that's filled each frame makes no garbage once it has grown.
+
 What a job does:
 
 - **It uses only what it has:** its own fields, and the `JobData<T>` in them. Not `Application.Random` (give it a seed instead), the time, or the game's objects that the main thread changes. Only the main thread schedules and waits for jobs.
-- **An `IJobForEach` writes only its own item,** at its index, as batches run at the same time. To add items up, such as for a total, add up those of each batch, at the batch's index, and those after the job, in order, so that the total is the same each time.
+- **An `IJobForEach` writes only its own item,** at its index, as batches run at the same time, or adds to a `JobList<T>`. To add items up, such as for a total, add up those of each batch, at the batch's index, and those after the job, in order, so that the total is the same each time.
 - **An exception in a job ends the game,** as one on the main thread does, when the main thread waits for the job or a frame starts. The log file has which job threw it.
 
 Scheduling makes no garbage: the engine keeps jobs in arrays that grow to the most that there were at once, and reuses them. `JobData<T>` starts at a cache line, so that cores don't share one. Make it once and keep it, as it's garbage when it goes. Its items can be written, so to read them on the main thread while a job reads them too, use it as a `ReadOnlyJobData<T>`.
@@ -282,6 +316,27 @@ partial struct BurstSystem : ISystem
         }
     }
 }
+```
+
+A system adds what it finds to a [`JobList<T>`](#jobs) in one of its fields, such as the entities that the camera sees. The list has them in the order of the entities, whichever threads found them:
+
+```csharp
+partial struct FindVisibleSystem : ISystem
+{
+    public JobList<Sprite> Visible;
+    public RectangleF View;
+
+    public void Execute(in Position position, in Sprite sprite)
+    {
+        if (View.Contains(position.Value))
+        {
+            Visible.Add(sprite);
+        }
+    }
+}
+
+_visible.Clear();
+World.Schedule(new FindVisibleSystem { Visible = _visible, View = view }).Wait();
 ```
 
 `[Changed<T>]` on a system makes it skip what wasn't written since it last ran, so that a world that's mostly still costs little:

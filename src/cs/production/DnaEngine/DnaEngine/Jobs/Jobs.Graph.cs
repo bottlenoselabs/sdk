@@ -94,6 +94,33 @@ public sealed partial class Jobs
         use.AddReader(handle);
     }
 
+    internal void UseList(JobSlot slot, IJobList list)
+    {
+        if (!slot.HasList(list))
+        {
+            slot.AddList(list, list.Reserve(WorkerThreadCount + BackgroundThreadCount + 1, Math.Max(slot.BatchCount, 1)));
+        }
+    }
+
+    internal void BeginBatch(JobSlot slot, int thread)
+    {
+        for (var i = 0; i < slot.ListCount; i++)
+        {
+            slot.Lists[i]!.BeginBatch(thread);
+        }
+    }
+
+    internal void EndBatch(
+        JobSlot slot,
+        int thread,
+        int batch)
+    {
+        for (var i = 0; i < slot.ListCount; i++)
+        {
+            slot.Lists[i]!.EndBatch(thread, slot.ListSegments[i] + batch);
+        }
+    }
+
     private TStore GetStore<TStore>()
         where TStore : JobStore, new()
     {
@@ -158,6 +185,7 @@ public sealed partial class Jobs
         slot.DependencyCount = 0;
         slot.DependentCount = 0;
         slot.Users = 0;
+        slot.ClearLists();
 
         slot.PendingDependencies = 1;
         Volatile.Write(ref slot.State, JobState.Waiting);

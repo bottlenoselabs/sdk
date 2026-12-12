@@ -8,7 +8,7 @@ namespace bottlenoselabs.DnaEngine.Tests;
 
 [Collection(nameof(CheckTests))]
 [CollectionDefinition(nameof(CheckTests), DisableParallelization = true)]
-public sealed class CheckTests : IDisposable
+public sealed partial class CheckTests : IDisposable
 {
     private readonly ILogger _logger = Checks.Logger;
     private readonly ListLoggerFactory _failures = new();
@@ -102,6 +102,22 @@ public sealed class CheckTests : IDisposable
     }
 
     [Fact]
+    public void AJobCantAddToAListThatIsntItsField()
+    {
+        var logger = new ProblemLogger();
+        using var jobs = new Jobs(logger, workerThreadCount: 2, backgroundThreadCount: 1);
+        var numbers = new JobList<int>("Numbers");
+
+        jobs.Schedule(new AddToHiddenListJob { Holder = new ListHolder(numbers) }).Wait();
+
+        Assert.Equal(0, numbers.Count);
+        Assert.Equal(
+            "The JobList 'Numbers' is added to by a job or a system that doesn't have it as a field, so its items would have no order. Make the list a field of the job or the system. The item is left out.",
+            Assert.Single(_failures.Messages));
+        Assert.Empty(logger.Messages);
+    }
+
+    [Fact]
     public void AQueryDoesntFollowTheChangesOfComponentsThatArentInTables()
     {
         var query = new SystemQuery("BurnSystem");
@@ -121,5 +137,17 @@ public sealed class CheckTests : IDisposable
         Assert.Equal(new SystemTerm(ComponentType.Of<Position>(), SystemTermKind.Changed), Assert.Single(query.Terms));
         Assert.True(query.HasChangedTerms);
         Assert.Equal(3, _failures.Messages.Count);
+    }
+
+    private sealed record ListHolder(JobList<int> List);
+
+    private partial struct AddToHiddenListJob : IJob
+    {
+        public ListHolder Holder;
+
+        public void Execute()
+        {
+            Holder.List.Add(1);
+        }
     }
 }
