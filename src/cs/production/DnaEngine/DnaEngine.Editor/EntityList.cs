@@ -9,6 +9,7 @@ namespace bottlenoselabs.DnaEngine.Editor;
 internal sealed class EntityList
 {
     public const int LabelSize = 64;
+    public const int TitleSize = 48;
 
     private readonly HashSet<Entity> _openEntities = [];
     private readonly List<EntityRow> _rows = [];
@@ -28,6 +29,11 @@ internal sealed class EntityList
 
         destination[0] = '#';
         return entity.Index.TryFormat(destination[1..], out var indexLength, default, CultureInfo.InvariantCulture) ? indexLength + 1 : 1;
+    }
+
+    public static int FormatTitle(int entityCount, Span<char> destination)
+    {
+        return destination.TryWrite(CultureInfo.InvariantCulture, $"Entities ({entityCount:N0})###Entities", out var length) ? length : 0;
     }
 
     public bool IsOpen(Entity entity)
