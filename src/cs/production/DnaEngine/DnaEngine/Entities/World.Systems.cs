@@ -1,6 +1,8 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Diagnostics;
+
 namespace bottlenoselabs.DnaEngine;
 
 public sealed partial class World
@@ -51,6 +53,11 @@ public sealed partial class World
         }
 
         query.LastRunTick = data.ChangeTick;
+        if (IsMeasuringSystems)
+        {
+            query.MeasuredChunkCount += data.BatchCount;
+        }
+
         data.Handle = handle;
         _pendingRuns.Add(data);
         return handle;
@@ -82,6 +89,8 @@ public sealed partial class World
         var copy = system;
         var changeTick = NextChangeTick();
         var changedSince = query.LastRunTick;
+        var measureStart = IsMeasuringSystems ? Stopwatch.GetTimestamp() : 0;
+        var measuredChunkCount = 0;
         _iterationDepth++;
         try
         {
@@ -104,6 +113,7 @@ public sealed partial class World
                         query.MarkWritten(queryTable, chunk, changeTick);
                     }
 
+                    measuredChunkCount++;
                     copy.ExecuteChunk(new SystemChunk(
                         this,
                         queryTable,
@@ -118,6 +128,11 @@ public sealed partial class World
         {
             _iterationDepth--;
             query.LastRunTick = changeTick;
+            if (measureStart != 0)
+            {
+                query.AddExecuteTime(Stopwatch.GetTimestamp() - measureStart);
+                query.MeasuredChunkCount += measuredChunkCount;
+            }
         }
 
         if (buffer == null)
@@ -126,7 +141,13 @@ public sealed partial class World
         }
 
         Sync();
+        var applyStart = IsMeasuringSystems ? Stopwatch.GetTimestamp() : 0;
         Apply(buffer);
+        if (applyStart != 0)
+        {
+            query.AddApplyTime(Stopwatch.GetTimestamp() - applyStart);
+        }
+
         ReturnBuffer(buffer);
     }
 
@@ -134,6 +155,14 @@ public sealed partial class World
     {
         ApplyFinishedRuns();
         RemoveDoneJobs();
+        if (IsMeasuringSystems)
+        {
+            foreach (var query in _queries)
+            {
+                query.EndMeasuredFrame();
+            }
+        }
+
         SetSingleton(new FrameTime(deltaTime));
     }
 
@@ -216,12 +245,18 @@ public sealed partial class World
 
     private void ApplyRun(SystemRunData data)
     {
+        var measureStart = IsMeasuringSystems && data.Query.HasChanges ? Stopwatch.GetTimestamp() : 0;
         for (var batch = 0; batch < data.BatchCount; batch++)
         {
             if (data.GetBuffer(batch) is { } buffer)
             {
                 Apply(buffer);
             }
+        }
+
+        if (measureStart != 0)
+        {
+            data.Query.AddApplyTime(Stopwatch.GetTimestamp() - measureStart);
         }
 
         EndRun(data);
@@ -325,7 +360,7 @@ public sealed partial class World
             return query;
         }
 
-        query = new SystemQuery(typeof(TSystem).Name);
+        query = new SystemQuery(GetSystemName(typeof(TSystem)));
         var builder = new SystemQueryBuilder(query);
         var copy = system;
         copy.DescribeQuery(ref builder);
@@ -342,6 +377,15 @@ public sealed partial class World
         _queriesByIndex[index] = query;
         _queries.Add(query);
         return query;
+    }
+
+    private static string GetSystemName(Type type)
+    {
+        var name = type.Name;
+        var genericMark = name.IndexOf('`', StringComparison.Ordinal);
+        return type.IsGenericType && genericMark > 0
+            ? $"{name[..genericMark]}<{type.GetGenericArguments()[0].Name}>"
+            : name;
     }
 
     private void MatchQueries(Table table)

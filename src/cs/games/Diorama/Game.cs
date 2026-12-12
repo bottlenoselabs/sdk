@@ -32,8 +32,6 @@ internal sealed partial class Game(
     private static readonly Vector3 DirectionToSun = Vector3.Normalize(new Vector3(0.5f, 0.8f, 0.6f));
 
     private readonly Tools _tools = new();
-    private readonly FrameTimes _frameTimes = new();
-    private readonly MemoryHistory _memory = new();
     private readonly ArcballCamera _arcball = new();
     private readonly List<string> _outsideModelPaths = [];
     private string[] _modelPaths = [];
@@ -88,7 +86,7 @@ internal sealed partial class Game(
     private double Time => World.TryGet<Animator>(_modelEntity, out var animator) ? animator.Time.TotalSeconds : 0;
 
     [DeveloperCommand("How much of the GPU's memory is used, in MB", Name = "vram")]
-    private float UsedGpuMemory => _memory.Gpu.Span[_memory.LastIndex];
+    private float UsedGpuMemory => (_device?.MeasureMemory() ?? 0) / 1_000_000f;
 
     [DeveloperCommand("Whether the model that was chosen is loading, failed to load, or loaded", Name = "loading")]
     private string LoadingState => _tools.IsLoadingModel || _tools.ChosenModelPath != null ? "loading" : _tools.HasLoadFailed ? "failed" : "loaded";
@@ -217,7 +215,6 @@ internal sealed partial class Game(
             _modelInfo = ModelInfo.Create(_model, Assets.GetFullPath(path), loadTime: null);
             SetAnimator();
             CollectGarbage();
-            _frameTimes.Reset();
         }
     }
 
@@ -235,7 +232,6 @@ internal sealed partial class Game(
             LoadModelAsJob(path);
         }
 
-        _memory.Update(deltaTime);
         if (World.Has<Animator>(_modelEntity))
         {
             World.GetRef<Animator>(_modelEntity).Speed = _tools.AnimationSpeed;
@@ -251,7 +247,6 @@ internal sealed partial class Game(
             return;
         }
 
-        _frameTimes.BeginFrame();
         ShowTools(deltaTime);
         if (screenshotPath != null)
         {
@@ -270,9 +265,7 @@ internal sealed partial class Game(
             return;
         }
 
-        _frameTimes.BeginWait();
         var hasTexture = commandBuffer.TryGetSwapchainTexture(_window, out var swapchainTexture);
-        _frameTimes.EndWait();
         if (hasTexture && swapchainTexture != null)
         {
             DrawModel(commandBuffer, swapchainTexture);
@@ -281,7 +274,6 @@ internal sealed partial class Game(
         _editor?.Draw(commandBuffer, swapchainTexture);
 
         commandBuffer.Submit();
-        _frameTimes.EndDrawing();
     }
 
     protected override void OnExit()
@@ -384,7 +376,6 @@ internal sealed partial class Game(
         _modelPaths = FindModels();
         CollectGarbage();
         _tools.ResetModel();
-        _frameTimes.Reset();
     }
 
     private static Name GetModelName(string path)
@@ -394,11 +385,9 @@ internal sealed partial class Game(
         return new Name(name[..length]);
     }
 
-    private void CollectGarbage()
+    private static void CollectGarbage()
     {
-        _memory.Measure();
         GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
-        _memory.Measure();
     }
 
     private static GpuModelAnimation? GetAnimation(GpuModel model)
@@ -490,26 +479,8 @@ internal sealed partial class Game(
                 ModelFileDialog.Show(_window);
             }
 
-            if (_tools.ShowPerformance(_frameTimes, _memory, _modelInfo!, _drawnPartCount, _drawnTriangleCount, out var isWaitingForScreen))
-            {
-                SetWaitingForScreen(isWaitingForScreen);
-            }
+            ModelWindow.Show(_modelInfo!, _drawnPartCount, _drawnTriangleCount);
         }
-    }
-
-    private unsafe void SetWaitingForScreen(bool isWaiting)
-    {
-        var mode = isWaiting ? Interop.SDL_GPUPresentMode.SDL_GPU_PRESENTMODE_VSYNC : Interop.SDL_GPUPresentMode.SDL_GPU_PRESENTMODE_IMMEDIATE;
-        if (!Interop.SDL_SetGPUSwapchainParameters(
-                _device!.HandleTyped,
-                _window.HandleTyped,
-                Interop.SDL_GPUSwapchainComposition.SDL_GPU_SWAPCHAINCOMPOSITION_SDR,
-                mode))
-        {
-            LogError(Logger, "The GPU driver can't change whether it waits for the screen.");
-        }
-
-        _frameTimes.Reset();
     }
 
     private void Draw(GpuCommandBuffer commandBuffer, GpuTexture target)

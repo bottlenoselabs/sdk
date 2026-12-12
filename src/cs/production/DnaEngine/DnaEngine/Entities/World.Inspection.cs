@@ -9,6 +9,15 @@ public sealed partial class World
 
     internal int RelationshipTypeCount => _relationshipStoreList.Count;
 
+    internal bool IsMeasuringSystems { get; set; }
+
+    internal int SystemCount => _queries.Count;
+
+    internal SystemMeasurement GetSystemMeasurement(int index)
+    {
+        return _queries[index].LastFrame;
+    }
+
     internal Entity FindEntityInSlot(int index)
     {
         ref var record = ref _records[index];

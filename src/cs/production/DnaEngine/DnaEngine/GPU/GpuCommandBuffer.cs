@@ -1,6 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 
 namespace bottlenoselabs.DnaEngine;
@@ -58,12 +59,15 @@ public sealed unsafe class GpuCommandBuffer : Poolable<GpuCommandBuffer>
         uint width;
         uint height;
 
-        if (!SDL_WaitAndAcquireGPUSwapchainTexture(
-                HandleTyped,
-                (SDL_Window*)window.Handle,
-                &textureSwapchainHandle,
-                &width,
-                &height))
+        var waitStart = Stopwatch.GetTimestamp();
+        var isAcquired = SDL_WaitAndAcquireGPUSwapchainTexture(
+            HandleTyped,
+            (SDL_Window*)window.Handle,
+            &textureSwapchainHandle,
+            &width,
+            &height);
+        window.Swapchain?.AddWait(Stopwatch.GetTimestamp() - waitStart);
+        if (!isAcquired)
         {
             Error.NativeFunctionFailed(nameof(SDL_WaitAndAcquireGPUSwapchainTexture));
             swapchainTexture = null;
