@@ -629,7 +629,7 @@ Its log file has what happened:
 
 How the watcher finds out how the game crashed:
 
-- **On Windows,** from the game's exit code, such as `An access violation (0xC0000005).`
+- **On Windows,** from the game, which tells the watcher about a crash in native code before Windows ends it: what it was, such as `An access violation (0xC0000005), reading address 0x0000000000000008.`, and [where it happened](#where-a-crash-in-native-code-happened-on-windows). When the game can't, the watcher only has the game's exit code, such as `An access violation (0xC0000005).`
 - **On macOS,** from the crash report that macOS writes, such as `Segmentation fault: 11 (EXC_BAD_ACCESS, SIGSEGV).` It's usually there after a few seconds, but the watcher waits for it for up to a minute, as it takes longer on a busy computer. It copies it next to the log file, with the same name and `.ips`. For a game in a `.app`, macOS can also show its own dialog that the game quit unexpectedly.
 - **On Linux,** only from what .NET wrote to stderr before the game ended: that's `Environment.FailFast`, and a stack overflow in a game that runs with JIT, not in a published one, which NativeAOT compiled. For a crash in native code, the log file says that the game ended without saying how, and there's no dialog.
 
@@ -642,6 +642,33 @@ On macOS and Linux, what the game writes to stderr goes through the watcher, whi
 - **There's never a dialog while the game is hidden,** as when a test runs it, or with SDL's dummy video driver.
 
 To have no watcher, set `ApplicationOptions.IsEnabledCrashWatcher` to `false`. To have no dialog, set `IsEnabledCrashDialog` to `false`.
+
+### Where a crash in native code happened, on Windows
+
+On Windows, the log file of a crash in native code also has the stack of the thread that crashed:
+
+```text
+00:04:12.139 crit DnaEngine: The application crashed. An access violation (0xC0000005), reading address 0x0000000000000008.
+    The stack of the thread that crashed:
+    SDL3.dll+0x1A2B3C
+    MyGame.exe+0x4F210
+    MyGame.exe+0x4E9D8
+    kernel32.dll+0x1259D
+    ntdll.dll+0x5AF38
+```
+
+Each line is a file, and how far into that file the code is. The first line is where the game crashed, and each next line is what called the line before it, for up to 64 lines. A line that's only an address, such as `0x0000000000000008`, is in no file: the game called a function through a pointer that doesn't point to one.
+
+To turn `MyGame.exe+0x4F210` into a function and a line of your code, a debugger needs the `.pdb` file of that exact build. It isn't in the published game: it [stays in `artifacts/bin/`](#making-the-game-hard-to-reverse-engineer), so keep it for each build that you give to players.
+
+The log file has no stack, and only what the exit code says, when the game couldn't tell the watcher:
+
+- **The game runs with JIT, and the crash is on a thread that runs C#,** such as in a native function that your C# code called. .NET then ends the game itself, before Windows asks the game. A published game, which NativeAOT compiled, doesn't have this limit.
+- **The crash is in the game's own executable,** which in a published game is your C# code and .NET's. .NET deals with those itself: as an exception, or by ending the game.
+- **It's a stack overflow,** as the game then has no stack left to find it out with.
+- **Windows ends the game without asking it,** as it does for `Environment.FailFast`, for `abort()` in native code, and when it finds that the heap is corrupt.
+
+On Windows on Arm64, the game asks Windows for the stack instead of reading it itself, and after a call through a bad pointer it may have only the first line.
 
 ## Recording what the player does
 

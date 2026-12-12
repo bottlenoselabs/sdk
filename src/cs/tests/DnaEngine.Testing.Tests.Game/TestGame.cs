@@ -4,6 +4,7 @@
 using System.Globalization;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using bottlenoselabs.Bindings.Runtime;
 using Microsoft.Extensions.Logging;
 using static bottlenoselabs.SDL.Interop;
@@ -461,6 +462,24 @@ internal sealed unsafe partial class TestGame(
         ((delegate* unmanaged<void>)NativeCrashAddress)();
     }
 
+    [DeveloperCommand("Crashes in native code, on a thread that native code made", Name = "crash-on-native-thread")]
+    private static void CrashOnNativeThread()
+    {
+        Console.Error.WriteLine("This game crashes on a native thread.");
+        if (OperatingSystem.IsWindows())
+        {
+            var measureString = NativeLibrary.GetExport(NativeLibrary.Load("ntdll.dll"), "strlen");
+            _ = CreateThread(0, 0, measureString, NativeCrashAddress, 0, null);
+        }
+        else
+        {
+            nint thread;
+            _ = PthreadCreate(&thread, 0, NativeCrashAddress, 0);
+        }
+
+        Thread.Sleep(Timeout.Infinite);
+    }
+
     [DeveloperCommand("Ends the process with Environment.FailFast", Name = "fail-fast")]
     private static void FailFast()
     {
@@ -833,4 +852,22 @@ internal sealed unsafe partial class TestGame(
         Both,
         Triggers
     }
+
+    [LibraryImport("kernel32.dll", EntryPoint = "CreateThread")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
+    private static partial nint CreateThread(
+        nint attributes,
+        nuint stackSize,
+        nint start,
+        nint parameter,
+        uint flags,
+        uint* threadId);
+
+    [LibraryImport("libc", EntryPoint = "pthread_create")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
+    private static partial int PthreadCreate(
+        nint* thread,
+        nint attributes,
+        nint start,
+        nint argument);
 }

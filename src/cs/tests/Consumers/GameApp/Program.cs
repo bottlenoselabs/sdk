@@ -38,7 +38,7 @@ if (!bottlenoselabs.SDL.Ttf.Interop.TryInitialize() || !bottlenoselabs.SDL.Ttf.I
 Console.WriteLine($"SDL_ttf: {bottlenoselabs.SDL.Ttf.Interop.TTF_Version()}");
 bottlenoselabs.SDL.Ttf.Interop.TTF_Quit();
 
-using var game = new TestGame();
+using var game = new TestGame { IsCrashing = args.Contains("--crash") };
 Console.WriteLine($"Entities: {Entities.Check(game.World)}");
 
 var greeting = game.Commands.Run("greet");
@@ -116,9 +116,13 @@ internal sealed partial class TestGame : Application
 {
     public const int FramesToDraw = 10;
 
+    private const nint NativeCrashAddress = 8;
+
     private Window _window = null!;
 
     public int FramesDrawn { get; private set; }
+
+    public bool IsCrashing { get; init; }
 
     [GameCommand("How many frames the game drew", Name = "frames")]
     private int Frames => FramesDrawn;
@@ -140,6 +144,16 @@ internal sealed partial class TestGame : Application
         var videoDriver = CString.ToString(SDL_GetCurrentVideoDriver());
         Console.WriteLine(
             $"SDL {version / 1000000}.{version / 1000 % 1000}.{version % 1000}, video driver '{videoDriver}'.");
+
+        if (IsCrashing)
+        {
+            CrashNatively();
+        }
+    }
+
+    private static unsafe void CrashNatively()
+    {
+        ((delegate* unmanaged<void>)NativeCrashAddress)();
     }
 
     protected override void OnDraw(TimeSpan deltaTime)

@@ -63,18 +63,21 @@ internal sealed unsafe partial class CrashWatcher : IDisposable
         _control?.Dispose();
         if (_process != null)
         {
+            _ = Interlocked.CompareExchange(ref _windowsCrashWatcher, null, this);
             SDL_DestroyProcess(_process);
         }
     }
 
     private void Tell(string message)
     {
-        if (Interlocked.Exchange(ref _hasTold, 1) != 0)
+        if (Interlocked.Exchange(ref _hasTold, 1) == 0)
         {
-            return;
+            Send(Encoding.UTF8.GetBytes(message));
         }
+    }
 
-        var bytes = Encoding.UTF8.GetBytes(message);
+    private void Send(ReadOnlySpan<byte> bytes)
+    {
         if (_control != null)
         {
             try
@@ -98,7 +101,6 @@ internal sealed unsafe partial class CrashWatcher : IDisposable
         fixed (byte* pointer = bytes)
         {
             _ = SDL_WriteIO(input, pointer, (ulong)bytes.Length);
-            _ = SDL_FlushIO(input);
         }
     }
 
@@ -114,55 +116,6 @@ internal sealed unsafe partial class CrashWatcher : IDisposable
         var isDotNet = Path.GetFileNameWithoutExtension(processPath).Equals("dotnet", StringComparison.OrdinalIgnoreCase);
         string[] arguments = isDotNet ? [processPath, .. commandLine] : [processPath, .. commandLine.AsSpan(1)];
         return arguments;
-    }
-
-    private static Result<CrashWatcher> StartOnWindows(string[] arguments, string settings)
-    {
-        var strings = new List<nint>();
-        var properties = SDL_CreateProperties();
-        var environment = SDL_CreateEnvironment(true);
-        try
-        {
-            if (properties == 0)
-            {
-                return Error.NativeFunctionFailed(nameof(SDL_CreateProperties));
-            }
-
-            if (environment == null)
-            {
-                return Error.NativeFunctionFailed(nameof(SDL_CreateEnvironment));
-            }
-
-            var name = AllocateString(CrashWatcherSettings.Variable, strings);
-            var value = AllocateString(settings, strings);
-            if (!SDL_SetEnvironmentVariable(environment, new CString(name), new CString(value), true))
-            {
-                return Error.NativeFunctionFailed(nameof(SDL_SetEnvironmentVariable));
-            }
-
-            _ = SDL_SetPointerProperty(properties, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, AllocateStrings(arguments, strings));
-            _ = SDL_SetPointerProperty(properties, SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER, environment);
-            _ = SDL_SetNumberProperty(properties, SDL_PROP_PROCESS_CREATE_STDIN_NUMBER, (long)SDL_ProcessIO.SDL_PROCESS_STDIO_APP);
-            _ = SDL_SetBooleanProperty(properties, SDL_PROP_PROCESS_CREATE_BACKGROUND_BOOLEAN, true);
-            var process = SDL_CreateProcessWithProperties(properties);
-            return process == null
-                ? Error.NativeFunctionFailed(nameof(SDL_CreateProcessWithProperties))
-                : new CrashWatcher(process);
-        }
-        finally
-        {
-            if (properties != 0)
-            {
-                SDL_DestroyProperties(properties);
-            }
-
-            if (environment != null)
-            {
-                SDL_DestroyEnvironment(environment);
-            }
-
-            FreeStrings(strings);
-        }
     }
 
     private static string[] GetEnvironment(string settings)
