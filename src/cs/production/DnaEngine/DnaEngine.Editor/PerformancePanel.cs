@@ -7,7 +7,7 @@ using bottlenoselabs.ImGui;
 
 namespace bottlenoselabs.DnaEngine.Editor;
 
-internal sealed class PerformancePanel
+internal sealed class PerformancePanel : IDisposable
 {
     private const float PlotHeight = 48;
     private const float SixtyFramesASecond = 1000f / 60;
@@ -72,6 +72,11 @@ internal sealed class PerformancePanel
         _frames.Pause();
         _memory.Pause();
         _world.IsMeasuringSystems = false;
+    }
+
+    public void Dispose()
+    {
+        _memory.Dispose();
     }
 
     private void ShowFrames()

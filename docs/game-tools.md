@@ -100,6 +100,8 @@ To have the tools in Release too, set `IsEnabledImGui`:
 
 Such a build, as for a play test, has the [developer commands and the developer menu](games.md#builds-with-developer-commands) too.
 
+To set it for several games at once, put it in a `Directory.Build.props` file in a folder above them. This repository's own games, in `src/cs/games`, have the tools in Release builds, because they're examples and games to measure the engine with, and not games that players download.
+
 ## The developer menu
 
 The [developer menu](games.md#the-developer-menu), in `bottlenoselabs.DnaEngine.UI`, changes the game while it runs, also in a play test: it has the game's commands on pages, for the keyboard or a gamepad, and a console with what the game logged. It doesn't need ImGui.

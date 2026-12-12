@@ -8,7 +8,6 @@ namespace bottlenoselabs.DnaEngine.Testing.Tests;
 public sealed class FireworksTests
 {
     private const double HalfAFrameInMilliseconds = 1000.0 / 60 / 2;
-    private const int MeasurementCount = 5;
 
     [Fact]
     public void ThousandsOfSparksTakeLessThanHalfAFrame()
@@ -32,17 +31,8 @@ public sealed class FireworksTests
         game.Press(KeyboardKey.Space);
         game.Step(TimeSpan.FromSeconds(8));
         game.Click(480, 200);
-        _ = game.SendCommand("garbage");
 
-        var sizes = new List<string>(MeasurementCount);
-        do
-        {
-            game.Step(120);
-            sizes.Add(game.SendCommand("garbage"));
-        }
-        while (sizes[^1] != "0" && sizes.Count < MeasurementCount);
-
-        Assert.True(sizes[^1] == "0", $"Bytes for each 120 frames: {string.Join(", ", sizes)}");
+        Garbage.AssertFramesMakeNone(game, framesPerMeasurement: 120);
     }
 
     [Fact]

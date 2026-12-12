@@ -3,13 +3,14 @@
 
 namespace bottlenoselabs.DnaEngine.Editor;
 
-internal sealed class MemoryHistory
+internal sealed class MemoryHistory : IDisposable
 {
     private const int Capacity = 240;
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(0.25);
     private static readonly TimeSpan AllocationInterval = TimeSpan.FromSeconds(1);
 
     private readonly GpuDevice? _device;
+    private readonly WorkingSet _workingSet = new();
     private readonly float[] _total = new float[Capacity];
     private readonly float[] _objects = new float[Capacity];
     private readonly float[] _native = new float[Capacity];
@@ -51,6 +52,11 @@ internal sealed class MemoryHistory
         _isCountingAllocations = false;
     }
 
+    public void Dispose()
+    {
+        _workingSet.Dispose();
+    }
+
     public void Update(TimeSpan deltaTime)
     {
         if (!_isCountingAllocations)
@@ -79,7 +85,7 @@ internal sealed class MemoryHistory
     private void Measure()
     {
         _sinceLast = TimeSpan.Zero;
-        var total = Environment.WorkingSet;
+        var total = _workingSet.Measure();
         var objects = GC.GetTotalMemory(false);
         var collectionCount = GC.CollectionCount(0);
         if (collectionCount > CollectionCount)

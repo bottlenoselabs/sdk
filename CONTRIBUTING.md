@@ -268,7 +268,7 @@ It's also for testing other models, and how fast they are. Click **Open...** in 
 dotnet run --project src/cs/games/Diorama -- --model ~/Downloads/Dog.glb
 ```
 
-The editor's [**Performance** window](docs/game-tools.md#the-performance-tool) has how long frames take, how long each system takes, and how much memory the game used in the last minute in RAM and on the GPU (only on macOS) and when there were garbage collections. The **Model** window below it has how long the model took to load, and how much there is to it, with how many draw calls and triangles the last frame took. **Culling** and **Levels of detail** in the **Diorama** window turn those off, to see what they save. Turn off **Wait for the screen** in the **Performance** window to compare models: with it, all that are fast enough take as long as the screen does. For numbers like those of a published game, run it with `--configuration Release -p:IsEnabledImGui=true` after cooking its assets. F1 hides all windows.
+The editor's [**Performance** window](docs/game-tools.md#the-performance-tool) has how long frames take, how long each system takes, and how much memory the game used in the last minute in RAM and on the GPU (only on macOS) and when there were garbage collections. The **Model** window below it has how long the model took to load, and how much there is to it, with how many draw calls and triangles the last frame took. **Culling** and **Levels of detail** in the **Diorama** window turn those off, to see what they save. Turn off **Wait for the screen** in the **Performance** window to compare models: with it, all that are fast enough take as long as the screen does. For numbers like those of a published game, run it with `--configuration Release` after cooking its assets: the games in `src/cs/games` have the editor in Release builds too, which `src/cs/games/Directory.Build.targets` sets for all of them with `IsEnabledImGui`. To build one as players would get it, without the editor, add `-p:IsEnabledImGui=false`. F1 hides all windows.
 
 Add `--screenshot <file.bmp>` to save one frame and quit, or `--no-hot-reload` to keep the assets it started with.
 
@@ -491,6 +491,8 @@ dotnet test --project tests/DnaEngine.Testing.Tests
 SDL_VIDEODRIVER=dummy dotnet test --project tests/DnaEngine.Testing.Tests     # As in CI, without a GPU
 ```
 
+A test that a game's frames make no garbage measures with `Garbage.AssertFramesMakeNone`, as `FireworksTests` and `MetropolisTests` do, and the game gives the bytes with a developer command, `garbage`. .NET's JIT makes garbage in the first seconds: while it profiles code, before it optimizes it, the editor's text allocates 24 bytes for each number in it. A test's frames go many times faster than a player's, so a number of frames can end before the JIT does. The function measures until a group of frames makes none, for up to 30 seconds.
+
 The test and the game talk over a named pipe, whose name is in the environment variable `BOTTLENOSELABS_DNAENGINE_TEST_PIPE`. The game's side is `src/cs/production/DnaEngine/DnaEngine/Testing`. When the commands change, change `TestProtocol.Version`.
 
 Games commit recordings of input (`.dnainput`) for their tests, and replay them with later versions of the engine. `InputRecordingFormat.cs` has their format: when it changes, change `Version` in it, so that a recording of the old format isn't replayed as one of the new. A change to one of SDL's structs of events changes it too. `InputRecordingTests` in `DnaEngine.Tests` checks the format against `Recordings/EachKindOfRecord.dnainput`, and says where to copy the recording of a new version. Before you do, rename the old one after its version, such as `EachKindOfRecordVersion2.dnainput`, and add that version to `ARecordingOfAVersionBeforeIsReadAsItWasRecorded`, so that recordings of every version that's still replayed are read as they were. A recording has the player's languages, from `SDL_GetPreferredLocales`, each time the game asks for them, as it has the clipboard's text, and a replay gives the game those: so `SDL_EVENT_LOCALE_CHANGED` is recorded with the player's input, and the computer's is ignored during a replay.
@@ -511,7 +513,7 @@ cd src/cs && dotnet test --project tests/ImGui.Tests
 
 `src/cs/production/DnaEngine/DnaEngine.ImGui` is only for what needs both: it gives ImGui SDL's input, opens its windows, and draws it with SDL's GPU API. [Game tools](docs/game-tools.md) explains how games use it.
 
-The native library is in the DnaEngine package for all six platforms. `buildTransitive/bottlenoselabs.DnaEngine.targets` in that project leaves it out of Release builds.
+The native library is in the DnaEngine package for all six platforms. `buildTransitive/bottlenoselabs.DnaEngine.targets` in that project leaves it out of Release builds, unless the game sets `IsEnabledImGui`, as `src/cs/games/Directory.Build.targets` does for the games here.
 
 Its shader is in C#. Assetyard cooks it, and the cooked file is committed, so it's part of the assembly. After changing it in `Assets/Raw`, or `ImGuiUniforms.cs`, which it includes, cook it again:
 

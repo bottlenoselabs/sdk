@@ -9,7 +9,6 @@ public sealed class MetropolisTests
 {
     private const int EntitiesPerBlock = 48;
     private const int EntitiesBesidesBlocks = 3;
-    private const int MeasurementCount = 12;
     private const int FramesPerMeasurement = 120;
     private const int WarmUpCount = 5;
     private const int SecondsOfMidnight = 40;
@@ -141,17 +140,7 @@ public sealed class MetropolisTests
             game.Step(FramesPerMeasurement);
         }
 
-        _ = game.SendCommand("garbage");
-
-        var sizes = new List<string>(MeasurementCount);
-        do
-        {
-            game.Step(FramesPerMeasurement);
-            sizes.Add(game.SendCommand("garbage"));
-        }
-        while (sizes[^1] != "0" && sizes.Count < MeasurementCount);
-
-        Assert.True(sizes[^1] == "0", $"Bytes for each {FramesPerMeasurement} frames: {string.Join(", ", sizes)}");
+        Garbage.AssertFramesMakeNone(game, FramesPerMeasurement);
     }
 
     [Fact]
