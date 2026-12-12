@@ -40,6 +40,7 @@ jobs:
 
         dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook ./src/cs/games/Lava
         dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook ./src/cs/games/Outpost
+        dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook ./src/cs/games/Metropolis
         dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook ./src/cs/examples/SDL.Gpu
         dotnet run --project ./src/cs/production/Assetyard/Assetyard.Tool -- cook ./src/cs/tests/DnaEngine.Testing.Tests.Game
 
