@@ -10,6 +10,10 @@ internal sealed class ModelImage : IDisposable
 {
     private const GpuTextureFormat ColorFormat = GpuTextureFormat.R8G8B8A8_UNORM;
 
+    private static readonly DirectionalLight Sun = new(new Rgba32F(1, 0.9375f, 0.8125f, 1), 1.6f);
+    private static readonly Vector3 DirectionToSun = Vector3.Normalize(new Vector3(0.5f, 0.8f, 0.6f));
+    private static readonly Matrix4x4 SunWorld = Matrix4x4.CreateWorld(Vector3.Zero, -DirectionToSun, Vector3.UnitY);
+
     private readonly GpuDevice _device;
     private readonly ModelRenderer _renderer;
     private GpuTexture? _texture;
@@ -61,6 +65,7 @@ internal sealed class ModelImage : IDisposable
             return;
         }
 
+        _renderer.Add(Sun, SunWorld);
         _renderer.Add(pose, Matrix4x4.Identity);
         if (_renderer.Upload(commandBuffer).IsError)
         {

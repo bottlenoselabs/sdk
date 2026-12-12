@@ -16,6 +16,37 @@ public sealed class StorageTests
     }
 
     [Fact]
+    public void TheFragmentStageReadsTheSameAsTheCpu()
+    {
+        Games.SkipWithoutGpu();
+        var path = Games.GetPath("DnaEngine.Testing.Tests.Game");
+        using var game = GameDriver.Start(path, new GameDriverOptions { Arguments = ["fragment-storage", Games.CookTestShader("FragmentStorage")] });
+        game.Step(2);
+        var screenshot = game.TakeScreenshot();
+
+        var shader = new FragmentStorageShader(
+            new StorageBuffer<Vector3>(StorageItems.CreateTints()),
+            new StorageBuffer<StorageItem>(StorageItems.CreateItems()),
+            new StorageBuffer<Vector3>(StorageItems.CreateColors()));
+        var wrong = new List<string>();
+        for (var column = 0; column < FragmentStorageShader.ColumnCount; column++)
+        {
+            var color = shader.FragmentMain(shader.VertexMain((uint)(column * FragmentStorageShader.VerticesPerColumn))) * 255;
+            Assert.True(Vector4.GreaterThanOrEqualAll(color, Vector4.Zero) && Vector4.LessThanOrEqualAll(color, new Vector4(255)), $"Column {column}: {color}");
+
+            var x = (int)((column + 0.5f) * screenshot.Width / FragmentStorageShader.ColumnCount);
+            var pixel = screenshot.GetPixel(x, screenshot.Height / 2);
+            var difference = Vector4.Abs(color - new Vector4(pixel.R, pixel.G, pixel.B, pixel.A));
+            if (!Vector4.LessThanOrEqualAll(difference, new Vector4(2)))
+            {
+                wrong.Add($"Column {column}: {pixel} on the GPU, and {color} on the CPU");
+            }
+        }
+
+        Assert.True(wrong.Count == 0, string.Join(Environment.NewLine, wrong));
+    }
+
+    [Fact]
     public void AComputeShaderWritesTheSameAsTheCpu()
     {
         var items = StorageItems.CreateItems();

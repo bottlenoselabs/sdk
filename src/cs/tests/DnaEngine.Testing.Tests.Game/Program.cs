@@ -11,13 +11,14 @@ if (args is ["text", var assetsDirectory])
     return textGame.Run().IsError ? 1 : 0;
 }
 
-if (args is ["matrices" or "textures" or "storage" or "fragments" or "compute" or "compute-textures", var shaderPath])
+if (args is ["matrices" or "textures" or "storage" or "fragment-storage" or "fragments" or "compute" or "compute-textures", var shaderPath])
 {
     using ShaderGame shaderGame = args[0] switch
     {
         "matrices" => new MatrixGame(shaderPath),
         "textures" => new TextureGame(shaderPath),
         "storage" => new StorageGame(shaderPath),
+        "fragment-storage" => new FragmentStorageGame(shaderPath),
         "compute" => new ComputeGame(shaderPath),
         "compute-textures" => new ComputeTextureGame(shaderPath),
         _ => new FragmentGame(shaderPath)

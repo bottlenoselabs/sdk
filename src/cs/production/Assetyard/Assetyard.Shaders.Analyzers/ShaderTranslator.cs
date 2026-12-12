@@ -44,6 +44,7 @@ internal sealed partial class ShaderTranslator
 
     private readonly Dictionary<ISymbol, ShaderStage> _resourceStages = new(SymbolEqualityComparer.Default);
     private readonly HashSet<ISymbol> _usedResources = new(SymbolEqualityComparer.Default);
+    private readonly HashSet<ISymbol> _buffersOfAnyStage = new(SymbolEqualityComparer.Default);
 
     private readonly HashSet<string> _storageFunctions = new(StringComparer.Ordinal);
     private readonly HashSet<ISymbol> _structsWithSemantics = new(SymbolEqualityComparer.Default);
@@ -218,7 +219,13 @@ internal sealed partial class ShaderTranslator
 
     private void AddResource(IParameterSymbol parameter)
     {
-        _resourceStages.Add(parameter, GetResourceStage(parameter.Type));
+        var stage = GetResourceStage(parameter.Type);
+        _resourceStages.Add(parameter, stage);
+        if (stage != ShaderStage.Compute && IsStorageBuffer(parameter.Type))
+        {
+            _buffersOfAnyStage.Add(parameter);
+        }
+
         var name = GetGlobalName(parameter, parameter.Name);
         if (IsTexture(parameter.Type))
         {
@@ -248,7 +255,7 @@ internal sealed partial class ShaderTranslator
 
             var type = parameter.Type;
             var name = _globalNames[parameter];
-            var slot = GetResources(type).IndexOf(parameter);
+            var slot = GetSlot(parameter);
             var space = _resourceStages[parameter] == ShaderStage.Fragment ? 2 : 0;
             if (IsWritableTexture(type))
             {
@@ -266,7 +273,7 @@ internal sealed partial class ShaderTranslator
             else
             {
                 var register = GetFirstRegister(parameter) + slot;
-                _resources.Append($"{GetBufferType(type)} {name} : register({(IsWritable(type) ? $"u{register}, space1" : $"t{register}, space0")});\n");
+                _resources.Append($"{GetBufferType(type)} {name} : register({(IsWritable(type) ? $"u{register}, space1" : $"t{register}, space{space}")});\n");
             }
         }
     }
@@ -280,7 +287,7 @@ internal sealed partial class ShaderTranslator
             .Where(parameter => GetRegisterOrder(parameter.Type) < GetRegisterOrder(resource.Type))
             .Where(parameter => stage != ShaderStage.Compute || _usedResources.Contains(parameter))
             .GroupBy(parameter => GetRegisterOrder(parameter.Type))
-            .Sum(kind => kind.Max(parameter => GetResources(parameter.Type).IndexOf(parameter) + 1));
+            .Sum(kind => kind.Max(parameter => GetSlot(parameter) + 1));
     }
 
     private static int GetRegisterOrder(ITypeSymbol type)
@@ -293,9 +300,15 @@ internal sealed partial class ShaderTranslator
         return IsStorageTexture(type) ? 1 : 0;
     }
 
-    private List<IParameterSymbol> GetResources(ITypeSymbol type)
+    private int GetSlot(IParameterSymbol resource)
     {
-        return _shader.InstanceConstructors[0].Parameters.Where(parameter => IsResource(parameter.Type) && (parameter.Type.Name == type.Name || (IsTexture(parameter.Type) && IsTexture(type)))).ToList();
+        var type = resource.Type;
+        var stage = _resourceStages[resource];
+        return _shader.InstanceConstructors[0].Parameters
+            .Where(parameter => _resourceStages.TryGetValue(parameter, out var parameterStage) && parameterStage == stage)
+            .Where(parameter => parameter.Type.Name == type.Name || (IsTexture(parameter.Type) && IsTexture(type)))
+            .ToList()
+            .IndexOf(resource);
     }
 
     private void AddUniforms(
@@ -588,10 +601,18 @@ internal sealed partial class ShaderTranslator
                 throw new ShaderException(Diagnostics.UniformOfOtherStage, location, $"{symbol.Name} has the uniforms of the {uniformStage} stage, and this is used in the {stage} stage");
             }
 
+            if (_buffersOfAnyStage.Remove(symbol))
+            {
+                _resourceStages[symbol] = stage;
+            }
+
             if (_resourceStages.TryGetValue(symbol, out var resourceStage) && resourceStage != stage)
             {
-                var kind = GetResourceKind(((IParameterSymbol)symbol).Type);
-                throw new ShaderException(Diagnostics.ResourceOfOtherStage, location, $"{symbol.Name} is a {kind}, which only the {resourceStage} stage can use, and this is used in the {stage} stage");
+                var type = ((IParameterSymbol)symbol).Type;
+                var message = IsStorageBuffer(type) && !IsWritable(type)
+                    ? $"{symbol.Name} is a storage buffer that the {resourceStage} stage uses, and this is used in the {stage} stage: give each stage a storage buffer of its own"
+                    : $"{symbol.Name} is a {GetResourceKind(type)}, which only the {resourceStage} stage can use, and this is used in the {stage} stage";
+                throw new ShaderException(Diagnostics.ResourceOfOtherStage, location, message);
             }
 
             if (_resourceStages.ContainsKey(symbol))

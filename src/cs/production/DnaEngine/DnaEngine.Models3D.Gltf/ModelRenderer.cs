@@ -1,6 +1,8 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf;
 
 [PublicAPI]
@@ -8,8 +10,12 @@ public sealed class ModelRenderer : Disposable
 {
     private readonly GpuDevice _device;
     private readonly GpuGraphicsPipeline?[] _pipelines = new GpuGraphicsPipeline?[4];
+    private readonly ModelLightList _lights = new();
     private Item[] _items = new Item[16];
     private int _itemCount;
+    private GpuDataBuffer? _lightBuffer;
+    private GpuTransferBuffer? _lightTransferBuffer;
+    private int _lightBufferCapacity;
     private bool _isUploaded;
 
     private ModelRenderer(GpuDevice device)
@@ -20,6 +26,8 @@ public sealed class ModelRenderer : Disposable
     public bool IsUsingLevelsOfDetail { get; set; } = true;
 
     public int DrawnTriangleCount { get; private set; }
+
+    public SkyLight SkyLight { get; set; } = new();
 
     public static Result<ModelRenderer> Create(
         GpuDevice device,
@@ -53,6 +61,33 @@ public sealed class ModelRenderer : Disposable
         }
     }
 
+    public void Add(in DirectionalLight light, Matrix4x4 world)
+    {
+        if (CheckNotDisposed("ModelRenderer.Add"))
+        {
+            StartAdding();
+            _lights.Add(light, world);
+        }
+    }
+
+    public void Add(in PointLight light, Matrix4x4 world)
+    {
+        if (CheckNotDisposed("ModelRenderer.Add"))
+        {
+            StartAdding();
+            _lights.Add(light, world);
+        }
+    }
+
+    public void Add(in SpotLight light, Matrix4x4 world)
+    {
+        if (CheckNotDisposed("ModelRenderer.Add"))
+        {
+            StartAdding();
+            _lights.Add(light, world);
+        }
+    }
+
     public void Add(World world)
     {
         if (!CheckNotDisposed("ModelRenderer.Add"))
@@ -60,6 +95,15 @@ public sealed class ModelRenderer : Disposable
             return;
         }
 
+        StartAdding();
+        if (world.HasSingleton<SkyLight>())
+        {
+            SkyLight = world.GetSingleton<SkyLight>();
+        }
+
+        world.Run(new AddDirectionalLightsSystem { Lights = _lights });
+        world.Run(new AddPointLightsSystem { Lights = _lights });
+        world.Run(new AddSpotLightsSystem { Lights = _lights });
         world.Run(new AddModelsSystem { Renderer = this });
         world.Run(new AddPosedModelsSystem { Renderer = this });
     }
@@ -77,7 +121,7 @@ public sealed class ModelRenderer : Disposable
         }
 
         _isUploaded = true;
-        var result = Result.Success;
+        var result = UploadLights(commandBuffer);
         for (var i = 0; i < _itemCount; i++)
         {
             ref var item = ref _items[i];
@@ -105,15 +149,20 @@ public sealed class ModelRenderer : Disposable
         }
 
         DrawnTriangleCount = 0;
-        if (!_isUploaded)
+        if (!_isUploaded || _lightBuffer == null)
         {
             return;
         }
 
+        var skyLight = SkyLight;
+        var skyColor = ModelLightList.GetColor(skyLight.SkyColor, skyLight.Intensity);
+        var groundColor = ModelLightList.GetColor(skyLight.GroundColor, skyLight.Intensity);
+        renderPass.CommandBuffer.PushFragmentShaderUniformData(new ModelLightingUniforms(skyColor, (uint)_lights.Count, groundColor), 1);
+
         var aspectRatio = (float)target.Width / Math.Max(target.Height, 1);
         var view = new View(camera.GetViewProjection(cameraWorld, aspectRatio), cameraWorld.Translation, camera.FieldOfView, target.Height);
-        DrawItems(renderPass, view, isBlended: false);
-        DrawItems(renderPass, view, isBlended: true);
+        DrawItems(renderPass, view, _lightBuffer, isBlended: false);
+        DrawItems(renderPass, view, _lightBuffer, isBlended: true);
     }
 
     internal void AddItem(
@@ -121,12 +170,7 @@ public sealed class ModelRenderer : Disposable
         GpuModelPose pose,
         Matrix4x4 world)
     {
-        if (_isUploaded)
-        {
-            _itemCount = 0;
-            _isUploaded = false;
-        }
-
+        StartAdding();
         if (_itemCount == _items.Length)
         {
             Array.Resize(ref _items, _items.Length * 2);
@@ -147,6 +191,8 @@ public sealed class ModelRenderer : Disposable
         {
             pipeline?.Dispose();
         }
+
+        DisposeLightBuffers();
     }
 
     private static Result UploadPose(GpuCommandBuffer commandBuffer, ref Item item)
@@ -205,6 +251,7 @@ public sealed class ModelRenderer : Disposable
     private void DrawItems(
         GpuRenderPass renderPass,
         in View view,
+        GpuDataBuffer lights,
         bool isBlended)
     {
         GpuGraphicsPipeline? boundPipeline = null;
@@ -232,6 +279,7 @@ public sealed class ModelRenderer : Disposable
                 if (pipeline != boundPipeline)
                 {
                     renderPass.BindPipeline(pipeline);
+                    renderPass.BindFragmentStorageBuffer(lights);
                     boundPipeline = pipeline;
                     boundModel = null;
                     boundPose = null;
@@ -261,6 +309,69 @@ public sealed class ModelRenderer : Disposable
                 DrawnTriangleCount += levelOfDetail.IndexCount / 3;
             }
         }
+    }
+
+    private void StartAdding()
+    {
+        if (!_isUploaded)
+        {
+            return;
+        }
+
+        _itemCount = 0;
+        _lights.Clear();
+        _isUploaded = false;
+    }
+
+    private Result UploadLights(GpuCommandBuffer commandBuffer)
+    {
+        if (_lightBuffer == null || _lightTransferBuffer == null || _lightBufferCapacity != _lights.Capacity)
+        {
+            DisposeLightBuffers();
+            var bufferResult = _device.CreateDataBuffer<ModelLight>(_lights.Capacity, "Model lights", GpuDataBufferUsages.GraphicsStorageRead);
+            if (!bufferResult.TryGetValue(out _lightBuffer))
+            {
+                return bufferResult.Error;
+            }
+
+            var transferBufferResult = _device.CreateUploadTransferBuffer(checked(_lights.Capacity * Unsafe.SizeOf<ModelLight>()));
+            if (!transferBufferResult.TryGetValue(out _lightTransferBuffer))
+            {
+                return transferBufferResult.Error;
+            }
+
+            _lightBufferCapacity = _lights.Capacity;
+        }
+
+        var lights = MemoryMarshal.AsBytes(_lights.AsSpan());
+        if (lights.IsEmpty)
+        {
+            return Result.Success;
+        }
+
+        var destination = _lightTransferBuffer.MapAsSpan(true);
+        if (destination.IsEmpty)
+        {
+            return new Error(ErrorCode.NativeFunctionFailed, "The lights' transfer buffer can't be mapped.");
+        }
+
+        lights.CopyTo(destination);
+        _lightTransferBuffer.Unmap();
+        using (var copyPass = commandBuffer.BeginCopyPass())
+        {
+            copyPass.UploadToDataBuffer(_lightTransferBuffer, 0, _lightBuffer, 0, lights.Length, true);
+            copyPass.End();
+        }
+
+        return Result.Success;
+    }
+
+    private void DisposeLightBuffers()
+    {
+        _lightBuffer?.Dispose();
+        _lightTransferBuffer?.Dispose();
+        _lightBuffer = null;
+        _lightTransferBuffer = null;
     }
 
     private bool CheckNotDisposed(string function)
