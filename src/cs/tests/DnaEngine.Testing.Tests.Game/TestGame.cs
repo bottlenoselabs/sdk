@@ -435,6 +435,25 @@ internal sealed unsafe partial class TestGame(
         GC.WaitForPendingFinalizers();
     }
 
+    [DeveloperCommand("Asks another GPU device to capture a frame, disposes it, and says how the capture ended", Name = "capture-frame-of-disposed-device")]
+    private string CaptureFrameOfDisposedDevice(string path)
+    {
+        if (!CreateGpuDevice().TryGetValue(out var device))
+        {
+            return "no device";
+        }
+
+        var requested = device.CaptureNextFrame(path);
+        device.Dispose();
+        if (!requested.TryGetValue(out var capture))
+        {
+            return requested.Error.Message;
+        }
+
+        var result = capture.Result.IsError ? capture.Result.Error.Message : "captured";
+        return capture.IsDone ? $"done: {result}" : "not done";
+    }
+
     [DeveloperCommand("Exits, with an exit code", Name = "exit")]
     private void ExitWith(int code)
     {

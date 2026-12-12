@@ -12,5 +12,7 @@ public sealed class GameEditorOptions
 
     public bool IsEntitiesCollapsed { get; set; }
 
+    public bool IsFrameCaptureCollapsed { get; set; }
+
     public IReadOnlyList<string>? AssetyardCommand { get; set; }
 }

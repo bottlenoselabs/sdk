@@ -486,6 +486,26 @@ if (Checks.IsEnabled && health < 0)
 }
 ```
 
+### Capturing a frame for a GPU debugger
+
+When a frame looks wrong, a GPU debugger shows how it was drawn: each draw call in order, with its textures, buffers, shaders and pipeline, and the picture after it. It needs a capture of the frame, and the engine makes one of the next frame that the game draws:
+
+```bash
+dotnet run --project ./src/cs/MyGame -- --command "capture-frame"
+```
+
+- **`capture-frame` is a [developer command](#commands-and-the-developer-menu),** so the developer menu's console and a test run it too. With a path, such as `capture-frame /tmp/Lava.gputrace`, the capture goes there. The path ends with `.gputrace`, and a capture doesn't replace what's there already.
+- **[The editor](game-tools.md#the-editor) has a Frame capture tool,** with a button that captures the next frame, and buttons that open the capture and show its folder.
+- **The game can ask too,** with `CaptureNextFrame(device)`, or with `device.CaptureNextFrame(path)` for a path of its own. Both give a `GpuFrameCapture`: its `Path`, whether it `IsDone`, and its `Result` once it is.
+
+**For now, frames are only captured on macOS 14 and later, with Metal,** for Xcode's Metal debugger: open the `.gputrace` in Xcode. `device.CanCaptureFrames` says whether a device can, and where it can't, `CaptureNextFrame` gives an error.
+
+A capture has one frame: what the GPU device does from the frame's uploads to the end of `OnDraw`, in every window. One frame is captured at a time. A game that isn't drawing, such as one whose window is minimized, captures the next frame that it does draw. The log says where the capture went, or why there's none.
+
+Without a path, captures go in the `FrameCaptures` folder of the game's folder for the player, where its [`Logs` folder](#log-files) is too. One is named after the game and the time, in UTC, such as `MyGame_2026-12-11_19-40-02Z.gputrace`. The engine never deletes them, and one has a copy of each texture and buffer that the frame used, so delete those you're done with.
+
+Only [builds with developer commands](#builds-with-developer-commands) capture frames: builds for players have none of this code. In a build with developer commands, on macOS, the engine sets the environment variable `MTL_CAPTURE_ENABLED` to 1 for the game's process before SDL starts, which is what makes Metal allow captures. Apple says that this costs a tiny bit of processor time. Metal reads the variable when the process first uses Metal, so a game that does before `Application.Run` has to set it itself, or have `MetalCaptureEnabled` in its `Info.plist`.
+
 ## Commands and the developer menu
 
 Commands change the game while it runs, and say what's going on in it: to start at a level, to try values until one feels right, or to see one that isn't on the screen. A method or a property becomes one with an attribute, in a `partial` class:

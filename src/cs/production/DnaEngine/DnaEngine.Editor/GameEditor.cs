@@ -13,17 +13,20 @@ public sealed class GameEditor : Disposable
     private readonly AssetsPanel? _assetsPanel;
     private readonly ModelsPanel? _modelsPanel;
     private readonly EntitiesPanel _entitiesPanel;
+    private readonly FrameCapturePanel? _frameCapturePanel;
 
     private GameEditor(
         ImGuiOverlay overlay,
         AssetsPanel? assetsPanel,
         ModelsPanel? modelsPanel,
-        EntitiesPanel entitiesPanel)
+        EntitiesPanel entitiesPanel,
+        FrameCapturePanel? frameCapturePanel)
     {
         Overlay = overlay;
         _assetsPanel = assetsPanel;
         _modelsPanel = modelsPanel;
         _entitiesPanel = entitiesPanel;
+        _frameCapturePanel = frameCapturePanel;
     }
 
     public ImGuiOverlay Overlay { get; }
@@ -58,7 +61,8 @@ public sealed class GameEditor : Disposable
             overlay,
             CreateAssetsPanel(application.Assets, options),
             new ModelsPanel(device, application.Assets, options.IsModelViewerCollapsed),
-            new EntitiesPanel(application.World, options.IsEntitiesCollapsed));
+            new EntitiesPanel(application.World, options.IsEntitiesCollapsed),
+            device.CanCaptureFrames ? new FrameCapturePanel(device, options.IsFrameCaptureCollapsed) : null);
     }
 
     public static Result<GameEditor> Create(Window window, GameEditorOptions? options = null)
@@ -80,7 +84,8 @@ public sealed class GameEditor : Disposable
             overlay,
             CreateAssetsPanel(application.Assets, options),
             null,
-            new EntitiesPanel(application.World, options.IsEntitiesCollapsed));
+            new EntitiesPanel(application.World, options.IsEntitiesCollapsed),
+            null);
     }
 
     public bool HandleEvent(in Interop.SDL_Event e)
@@ -118,6 +123,7 @@ public sealed class GameEditor : Disposable
             _assetsPanel?.Show();
             _modelsPanel?.Show(Overlay, deltaTime);
             _entitiesPanel.Show();
+            _frameCapturePanel?.Show();
         }
     }
 
