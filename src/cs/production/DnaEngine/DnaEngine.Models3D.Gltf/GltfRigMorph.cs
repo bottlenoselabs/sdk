@@ -8,4 +8,5 @@ internal readonly record struct GltfRigMorph(
     int FirstVertex,
     int VertexCount,
     int FirstTargetOffset,
-    int TargetCount);
+    int TargetCount,
+    int FirstTargetBounds);

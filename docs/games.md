@@ -295,6 +295,18 @@ var cameraWorld = World.Get<WorldTransform3D>(camera).Matrix;
 var viewProjection = World.Get<Camera3D>(camera).GetViewProjection(cameraWorld, aspectRatio);
 ```
 
+A `Frustum` is what a camera sees, from its view-projection matrix. `CanSee` says whether a box is in it, also when only a corner of the box is, so a game can skip what the camera can't see (culling). The box has its sides along the axes, and is given by its lowest and highest corner:
+
+```csharp
+var frustum = new Frustum(viewProjection);
+var isCrateSeen = frustum.CanSee(crateMin, crateMax);                 // A box in the world
+
+// With where a model is in the world first, it takes boxes of the model, as the model was made
+var shipFrustum = new Frustum(World.Get<WorldTransform3D>(ship).Matrix * viewProjection);
+```
+
+It never says that it can't see a box that the camera does see. It can say that it sees one that's just outside, next to an edge or a corner of the view.
+
 ### Lights
 
 A light is an entity too, placed by its `Transform3D`. A `DirectionalLight` shines everywhere along -Z of its transform, as a camera looks, such as a sun. A `PointLight` shines to all sides from where its entity is, and a `SpotLight` from there along -Z, in a cone. `SkyLight` is a [singleton](#entities) for the light from all around: the color of the sky from above, and the color of the ground from below.
@@ -376,7 +388,7 @@ var modelResult = device.LoadModel("Models/Crate.glb");
 
 It loads meshes and their [levels of detail](../src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/README.md#levels-of-detail), objects, materials, textures, skeletons, morph targets (Blender's shape keys) and animations.
 
-A `GpuModel` and a `GpuModelPose` are handles, like an [`Entity`](#entities), so components can hold them, and [systems can pose models](../src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/README.md#skeletons-and-animations) on all cores. `model.Unload()` frees a model and its poses. `ModelRenderer` draws every entity that has a [transform](#entities) and a model or a pose, from a `Camera3D`, with a shader that lights it with the world's [lights](#lights); a game can draw models with its own shaders too.
+A `GpuModel` and a `GpuModelPose` are handles, like an [`Entity`](#entities), so components can hold them, and [systems can pose models](../src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/README.md#skeletons-and-animations) on all cores. `model.Unload()` frees a model and its poses. `ModelRenderer` draws every entity that has a [transform](#entities) and a model or a pose, from a `Camera3D`, with a shader that lights it with the world's [lights](#lights), and skips the [parts that the camera can't see](../src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/README.md#culling); a game can draw models with its own shaders too.
 
 ### Loading as a job
 

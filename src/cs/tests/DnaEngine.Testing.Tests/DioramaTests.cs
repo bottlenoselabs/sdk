@@ -10,6 +10,7 @@ public sealed class DioramaTests
 {
     private static readonly Vector2 Pause = new(34, 99);
     private static readonly Vector2 LevelsOfDetail = new(34, 253);
+    private static readonly Vector2 Culling = new(34, 276);
     private static readonly Vector2 OpenViewer = new(523, 190);
     private static readonly Vector2 PlayInViewer = new(529, 263);
     private static readonly Vector2 OpenEntities = new(523, 220);
@@ -176,6 +177,35 @@ public sealed class DioramaTests
         Click(game, LevelsOfDetail);
         game.Step(2);
         Assert.Equal(all, GetCount(game, "drawn"));
+    }
+
+    [Fact]
+    public void ItOnlyDrawsThePartsThatTheCameraSees()
+    {
+        using var game = Start();
+        Click(game, Pause);
+        var all = GetCount(game, "drawn-parts");
+        Assert.True(all > 10, $"{all} parts are drawn from where the camera starts");
+
+        game.MoveMouse(640, 640);
+        game.Step(2);
+        game.Scroll(24);
+        game.Step(2);
+        var near = GetCount(game, "drawn-parts");
+        Assert.InRange(near, 1, all / 2);
+
+        Click(game, Culling);
+        game.Step(2);
+        Assert.Equal("false", game.SendCommand("culling"));
+        Assert.Equal(all, GetCount(game, "drawn-parts"));
+
+        game.Press(KeyboardKey.F1);
+        game.Step(2);
+        var whole = game.TakeScreenshot();
+        game.SendCommand("culling", "true");
+        game.Step(2);
+        Assert.Equal(near, GetCount(game, "drawn-parts"));
+        Assert.Equal(0, game.TakeScreenshot().CountDifferentPixels(whole));
     }
 
     [Fact]

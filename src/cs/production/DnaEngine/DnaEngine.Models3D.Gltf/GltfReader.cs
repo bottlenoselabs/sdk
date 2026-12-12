@@ -44,6 +44,7 @@ internal sealed class GltfReader
     private readonly Dictionary<(int Skin, int Node), int> _firstJoints = [];
     private readonly Dictionary<int, ReadOnlyMemory<byte>> _decompressedViews = [];
     private readonly List<GltfJoint> _joints = [];
+    private readonly List<GltfJointBox> _jointBoxes = [];
     private readonly List<GltfMorph> _morphs = [];
     private readonly HashSet<string> _ignored = [];
     private int _vertexCount;
@@ -294,7 +295,10 @@ internal sealed class GltfReader
             [.. _joints],
             [.. _morphs],
             animations,
-            [.. _ignored.Order(StringComparer.Ordinal)]);
+            [.. _ignored.Order(StringComparer.Ordinal)])
+        {
+            JointBoxes = [.. _jointBoxes]
+        };
     }
 
     private JsonElement[] GetItems(string name)
@@ -543,9 +547,12 @@ internal sealed class GltfReader
 
             var partMin = new Vector3(float.PositiveInfinity);
             var partMax = new Vector3(float.NegativeInfinity);
+            var jointBounds = new GltfBounds[Math.Max(jointCount, 1)];
+            jointBounds.AsSpan().Fill(GltfBounds.Empty);
             foreach (var index in range.Indices)
             {
                 var vertex = range.Vertices[index - range.FirstVertex];
+                AddToJointBounds(vertex, jointBounds);
                 vertex.Position += morph?[vertex.MorphVertex].Position ?? Vector3.Zero;
                 var position = isSkinned ? GetPositionAtRest(vertex, firstJoint) : Vector3.Transform(vertex.Position, transform);
                 partMin = Vector3.Min(partMin, position);
@@ -554,6 +561,15 @@ internal sealed class GltfReader
 
             _min = Vector3.Min(_min, partMin);
             _max = Vector3.Max(_max, partMax);
+
+            var firstJointBox = _jointBoxes.Count;
+            for (var i = 0; i < jointBounds.Length; i++)
+            {
+                if (!jointBounds[i].IsEmpty)
+                {
+                    _jointBoxes.Add(new GltfJointBox(firstJoint + i, jointBounds[i]));
+                }
+            }
 
             var scale = GpuModelPart.GetLargestScale(transform);
             var material = GetInt(primitive, "material", -1);
@@ -572,8 +588,30 @@ internal sealed class GltfReader
                     .. range.Levels.Select(level => level with { Error = level.Error * scale })
                 ],
                 BoundsMin = partMin,
-                BoundsMax = partMax
+                BoundsMax = partMax,
+                FirstJointBox = firstJointBox,
+                JointBoxCount = _jointBoxes.Count - firstJointBox
             });
+        }
+    }
+
+    private static void AddToJointBounds(in GpuModelVertex vertex, GltfBounds[] jointBounds)
+    {
+        var (joints, weights) = (vertex.Joints, vertex.Weights);
+        Add(joints.X, weights.X, vertex.Position);
+        Add(joints.Y, weights.Y, vertex.Position);
+        Add(joints.Z, weights.Z, vertex.Position);
+        Add(joints.W, weights.W, vertex.Position);
+
+        void Add(
+            ushort joint,
+            ushort weight,
+            Vector3 position)
+        {
+            if (weight > 0 && joint < jointBounds.Length)
+            {
+                jointBounds[joint] = jointBounds[joint].With(position);
+            }
         }
     }
 

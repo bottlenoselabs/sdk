@@ -18,5 +18,7 @@ internal sealed record GltfModel(
     ImmutableArray<GltfAnimation> Animations,
     ImmutableArray<string> Ignored)
 {
+    public ImmutableArray<GltfJointBox> JointBoxes { get; init; } = [];
+
     public int MorphOffsetCount => Morphs.IsEmpty ? 1 : checked(Morphs[^1].FirstVertex + Morphs[^1].VertexCount);
 }

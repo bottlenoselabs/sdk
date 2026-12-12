@@ -79,6 +79,33 @@ public readonly struct GpuModelPose : IEquatable<GpuModelPose>
         data.Update(model).SetMorphTarget(morphTarget, weight);
     }
 
+    public void GetPartBounds(
+        int partIndex,
+        out Vector3 boundsMin,
+        out Vector3 boundsMax)
+    {
+        boundsMin = default;
+        boundsMax = default;
+        if (!GpuModelStore.TryGetPose(this, "GpuModelPose.GetPartBounds", out var data, out var model))
+        {
+            return;
+        }
+
+        if ((uint)partIndex >= (uint)model.Rig.Parts.Length)
+        {
+            if (Checks.IsEnabled)
+            {
+                Checks.Fail($"GpuModelPose.GetPartBounds takes one of the model's parts, from 0 to {model.Rig.Parts.Length - 1}, not {partIndex}.");
+            }
+
+            return;
+        }
+
+        var bounds = data.Update(model).GetPartBounds(partIndex);
+        boundsMin = bounds.Min;
+        boundsMax = bounds.Max;
+    }
+
     public Result Upload(GpuCommandBuffer commandBuffer)
     {
         if (!GpuModelStore.TryGetPose(this, "GpuModelPose.Upload", out var data, out var model))

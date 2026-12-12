@@ -1,6 +1,7 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Numerics;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace bottlenoselabs.DnaEngine.Models3D.Gltf.Tests;
@@ -97,6 +98,35 @@ public sealed partial class GpuModelHandleTests
     }
 
     [Fact]
+    public void APoseSaysWhereItsPartsAre()
+    {
+        var source = TestModels.Read("Worm.glb");
+        var model = Add("Worm.glb");
+        Assert.True(model.TryGetAnimation("Wiggle", out var wiggle));
+        var pose = model.CreatePose();
+        pose.GetPartBounds(0, out var restMin, out var restMax);
+        Assert.Equal(source.Parts[0].BoundsMin, restMin);
+        Assert.Equal(source.Parts[0].BoundsMax, restMax);
+
+        pose.SetAnimation(wiggle, TimeSpan.FromSeconds(0.25));
+        pose.GetPartBounds(0, out var bentMin, out var bentMax);
+        var expected = source.CreatePose();
+        Assert.True(expected.TryBlend("Wiggle", TimeSpan.FromSeconds(0.25), 1, true));
+        Assert.Equal(expected.GetPartBounds(0), new GltfBounds(bentMin, bentMax));
+        Assert.NotEqual(restMax, bentMax);
+
+        pose.Reset();
+        pose.GetPartBounds(0, out var resetMin, out var resetMax);
+        Assert.Equal((restMin, restMax), (resetMin, resetMax));
+
+        pose.GetPartBounds(source.Parts.Length, out var missingMin, out var missingMax);
+        Assert.Equal((Vector3.Zero, Vector3.Zero), (missingMin, missingMax));
+        model.Unload();
+        pose.GetPartBounds(0, out var unloadedMin, out var unloadedMax);
+        Assert.Equal((Vector3.Zero, Vector3.Zero), (unloadedMin, unloadedMax));
+    }
+
+    [Fact]
     public void PosingMakesNoGarbage()
     {
         var model = Add("Worm.glb");
@@ -121,6 +151,7 @@ public sealed partial class GpuModelHandleTests
             pose.BlendAnimation(stretch, TimeSpan.FromMilliseconds(i), 0.5f);
             _ = GpuModelStore.TryGetPose(pose, out var data);
             data!.Pose.GetJoints(joints);
+            pose.GetPartBounds(0, out _, out _);
         }
     }
 

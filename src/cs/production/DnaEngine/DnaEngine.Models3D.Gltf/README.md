@@ -31,7 +31,7 @@ _models.Draw(renderPass, target, World.Get<Camera3D>(_camera), World.Get<WorldTr
 - An entity shows a model when it has a `Transform3D` and a `GpuModel`, or a `GpuModelPose` to show it posed (see below). Its children move with it.
 - `Camera3D` has the camera's vertical field of view in radians, and how near and far it sees. It looks along -Z of its transform, as `Matrix4x4.CreateWorld` places it.
 - The renderer lights models with the world's [lights](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#lights): every `DirectionalLight`, `PointLight` and `SpotLight` that has a transform, and the `SkyLight` singleton for the light from all around. A world without a `SkyLight` has a blue sky over brown ground, and that's all of the light when there are no lights. Lights have no shadows yet.
-- It draws see-through parts after the others, and draws each part at its [level of detail](#levels-of-detail), unless `IsUsingLevelsOfDetail` is false. `DrawnTriangleCount` says how many triangles the last `Draw` drew. Its shader is [`Model.shader.cs`](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/Assets/Raw/Shaders/Model.shader.cs), and uses all of a material's textures.
+- It draws see-through parts after the others, skips the [parts that the camera can't see](#culling), unless `IsCulling` is false, and draws each part at its [level of detail](#levels-of-detail), unless `IsUsingLevelsOfDetail` is false. `DrawnPartCount` and `DrawnTriangleCount` say how many parts and triangles the last `Draw` drew. Its shader is [`Model.shader.cs`](https://github.com/bottlenoselabs/sdk/blob/main/src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/Assets/Raw/Shaders/Model.shader.cs), and uses all of a material's textures.
 - Without entities, add each model with where it is: `_models.Add(model, world)`, or `_models.Add(pose, world)`. Lights too: `_models.Add(new PointLight(), world)`, and set `_models.SkyLight` for the light from all around.
 - Drawing makes no garbage. Dispose the renderer before the device.
 
@@ -188,6 +188,30 @@ renderPass.DrawModelPart(levelOfDetail);
 ```
 
 It looks the same, with fewer triangles. The uniforms, the pose and the morph targets are the part's, as without levels of detail. A part that has none, such as one with few triangles, only has its own triangles, so the same code draws every part. For another kind of camera, give `GetLevelOfDetail` the largest error that doesn't show, in the units of the model; `GpuModelLevelOfDetail.GetPixelSize` is the size of a pixel at a distance from a perspective camera.
+
+## Culling
+
+`ModelRenderer` doesn't draw the parts that the camera can't see: those whose box is outside of the camera's [`Frustum`](https://github.com/bottlenoselabs/sdk/blob/main/docs/games.md#entities). It looks the same, with fewer draw calls. With your own shaders, ask a frustum about each part:
+
+```csharp
+var frustum = new Frustum(world * viewProjection);                    // Where the model is in the world, then the camera
+for (var i = 0; i < model.Parts.Length; i++)
+{
+    pose.GetPartBounds(i, out var boundsMin, out var boundsMax);      // Without a pose: the part's BoundsMin and BoundsMax
+    if (frustum.CanSee(boundsMin, boundsMax))
+    {
+        // Draw model.Parts[i]
+    }
+}
+```
+
+`part.BoundsMin` and `part.BoundsMax` are the box around a part as the model was made, in the model's space, and a pose at rest gives the same. A pose that an animation or a morph target changed gives a box that follows it. When a model loads, each bone of a part gets a box around the vertices that it moves. The part's box is around those boxes, each where its bone is now, and larger by how far the morph targets move vertices at their weights. A part is always in its box, whatever the pose: one from an animation, a blend of some, or weights below 0 and above 1. The box can be a little larger than the part, so a part just outside of the view may still be drawn.
+
+What it doesn't do yet:
+
+- It skips draw calls, not poses: `Upload` works out and uploads the pose of a model that the camera doesn't see.
+- A part behind another part is drawn.
+- A part's level of detail is from its box at rest, also when its pose moved it.
 
 ## Hot reload
 
