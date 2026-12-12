@@ -581,6 +581,12 @@ Without a path, captures go in the `FrameCaptures` folder of the game's folder f
 
 Only [builds with developer commands](#builds-with-developer-commands) capture frames: builds for players have none of this code. In a build with developer commands, on macOS, the engine sets the environment variable `MTL_CAPTURE_ENABLED` to 1 for the game's process before SDL starts, which is what makes Metal allow captures. Apple says that this costs a tiny bit of processor time. Metal reads the variable when the process first uses Metal, so a game that does before `Application.Run` has to set it itself, or have `MetalCaptureEnabled` in its `Info.plist`.
 
+### How much GPU memory the game uses
+
+`device.MeasureMemory()` gives how many bytes the GPU device has allocated, for the game's textures and buffers. [The editor's performance tool](game-tools.md#the-performance-tool) plots it.
+
+**For now, it's only measured on macOS, with Metal.** `device.CanMeasureMemory` says whether a device can, and where it can't, `MeasureMemory` gives 0.
+
 ## Commands and the developer menu
 
 Commands change the game while it runs, and say what's going on in it: to start at a level, to try values until one feels right, or to see one that isn't on the screen. A method or a property becomes one with an attribute, in a `partial` class:

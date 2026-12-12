@@ -1,0 +1,181 @@
+// Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
+
+using System.Diagnostics;
+using System.Numerics;
+using bottlenoselabs.ImGui;
+
+namespace bottlenoselabs.DnaEngine.Editor;
+
+internal sealed class PerformancePanel
+{
+    private const float PlotHeight = 48;
+    private const float SixtyFramesASecond = 1000f / 60;
+
+    private static readonly Vector4 TotalColor = new(0.4f, 0.65f, 1, 1);
+    private static readonly Vector4 ObjectsColor = new(0.4f, 0.9f, 0.4f, 1);
+    private static readonly Vector4 NativeColor = new(1, 0.4f, 0.4f, 1);
+    private static readonly Vector4 CollectionsColor = new(1, 0.85f, 0.2f, 1);
+    private static readonly string[] SystemHeaders = ["System", "ms", "Changes", "Chunks"];
+
+    private readonly World _world;
+    private readonly Window? _window;
+    private readonly bool _isCollapsedAtFirst;
+    private readonly FrameHistory _frames = new();
+    private readonly MemoryHistory _memory;
+    private readonly SystemList _systems = new();
+    private readonly GuiPlotLine[] _ramLines;
+    private readonly GuiPlotLine[] _vramLines;
+
+    public PerformancePanel(
+        World world,
+        GpuDevice? device,
+        Window? window,
+        bool isCollapsedAtFirst)
+    {
+        _world = world;
+        _window = window;
+        _isCollapsedAtFirst = isCollapsedAtFirst;
+        _memory = new MemoryHistory(device);
+        _ramLines =
+        [
+            new GuiPlotLine(_memory.Total, TotalColor),
+            new GuiPlotLine(_memory.Collections, CollectionsColor with { W = 0.5f }, IsBars: true),
+            new GuiPlotLine(_memory.Native, NativeColor),
+            new GuiPlotLine(_memory.Objects, ObjectsColor)
+        ];
+        _vramLines = [new GuiPlotLine(_memory.Gpu, TotalColor)];
+    }
+
+    public void Show(TimeSpan deltaTime)
+    {
+        _frames.BeginFrame(Stopwatch.GetTimestamp(), _window?.Swapchain?.TakeWaitTime() ?? TimeSpan.Zero);
+        _memory.Update(deltaTime);
+
+        Gui.SetNextWindowPosition(new Vector2(956, 16));
+        Gui.SetNextWindowSize(new Vector2(308, 538));
+        Gui.SetNextWindowCollapsed(_isCollapsedAtFirst);
+        var isOpen = Gui.Begin("Performance");
+        _world.IsMeasuringSystems = isOpen;
+        if (isOpen)
+        {
+            ShowFrames();
+            ShowSystems();
+            ShowMemory();
+        }
+
+        Gui.End();
+    }
+
+    public void Pause()
+    {
+        _frames.Pause();
+        _memory.Pause();
+        _world.IsMeasuringSystems = false;
+    }
+
+    private void ShowFrames()
+    {
+        Gui.SeparatorText("Frames");
+        var average = _frames.Average;
+        var slowest = _frames.Slowest;
+        Gui.Text($"{average:F2} ms, {(average > 0 ? 1000 / average : 0):F0} a second");
+        Gui.Text($"Slowest: {slowest:F2} ms");
+        if (_window?.Swapchain is not { } swapchain)
+        {
+            Gui.PlotLines("##Frames", _frames.Frames, 0, Math.Max(slowest, SixtyFramesASecond), new Vector2(Gui.AvailableSize.X, PlotHeight), _frames.FirstIndex);
+            return;
+        }
+
+        Gui.Text($"Without waiting for the screen: {_frames.AverageWithoutWait:F2} ms");
+        Gui.PlotLines("##Frames", _frames.Frames, 0, Math.Max(slowest, SixtyFramesASecond), new Vector2(Gui.AvailableSize.X, PlotHeight), _frames.FirstIndex);
+        var isWaitingForScreen = swapchain.PresentMode == GpuPresentMode.VSync;
+        if (Gui.Checkbox("Wait for the screen (vsync)", ref isWaitingForScreen))
+        {
+            var presentMode = isWaitingForScreen ? GpuPresentMode.VSync : GpuPresentMode.Immediate;
+            if (!swapchain.SetParameters(swapchain.Composition, presentMode).IsError)
+            {
+                _frames.Clear();
+            }
+        }
+    }
+
+    private void ShowSystems()
+    {
+        Gui.SeparatorText("Systems");
+        _systems.Update(_world);
+        if (_systems.ListedCount == 0)
+        {
+            Gui.TextDisabled("No system ran in the last frames.");
+            return;
+        }
+
+        if (!Gui.BeginTable("Systems", SystemHeaders))
+        {
+            return;
+        }
+
+        foreach (var row in _systems.Rows)
+        {
+            if (row.IsListed)
+            {
+                ShowSystem(row.ShortName, row.Name, row.ExecuteMilliseconds, row.ApplyMilliseconds, row.ChunkCount);
+            }
+        }
+
+        ShowSystem("All", "All the systems in this list", _systems.ExecuteMilliseconds, _systems.ApplyMilliseconds, _systems.ChunkCount);
+        Gui.EndTable();
+    }
+
+    private static void ShowSystem(
+        string shortName,
+        string name,
+        float executeMilliseconds,
+        float applyMilliseconds,
+        int chunkCount)
+    {
+        Gui.NextColumn();
+        Gui.Text(shortName);
+        Gui.Tooltip(name);
+        Gui.NextColumn();
+        Gui.Text($"{executeMilliseconds:F2}");
+        Gui.Tooltip("Milliseconds a frame that the system took, on all threads together");
+        Gui.NextColumn();
+        Gui.Text($"{applyMilliseconds:F2}");
+        Gui.Tooltip("Milliseconds a frame that applying the system's changes took, on the main thread");
+        Gui.NextColumn();
+        Gui.Text($"{chunkCount:N0}");
+        Gui.Tooltip("Chunks of entities that the system went through in a frame");
+    }
+
+    private void ShowMemory()
+    {
+        Gui.SeparatorText("Memory");
+        var last = _memory.LastIndex;
+        Gui.Text($"RAM: {_memory.Total.Span[last]:N1} MB", TotalColor);
+        Gui.Text($"C# (Managed): {_memory.Objects.Span[last]:N1} MB", ObjectsColor);
+        Gui.Text($"Native (Unmanaged): {_memory.Native.Span[last]:N1} MB", NativeColor);
+        Gui.Text($"Garbage collections: {_memory.CollectionCount:N0}", CollectionsColor);
+        Gui.Text($"Allocated: {_memory.AllocatedBytesPerSecond / 1000:N1} KB a second");
+        ShowMemoryPlot("##RAM", _ramLines);
+        if (!_memory.IsGpuMeasured)
+        {
+            Gui.Text("VRAM: only measured on macOS");
+            return;
+        }
+
+        Gui.Text($"VRAM: {_memory.Gpu.Span[last]:N1} MB", TotalColor);
+        ShowMemoryPlot("##VRAM", _vramLines);
+    }
+
+    private void ShowMemoryPlot(string label, ReadOnlySpan<GuiPlotLine> lines)
+    {
+        var highest = 0f;
+        foreach (var value in lines[0].Values.Span)
+        {
+            highest = Math.Max(highest, value);
+        }
+
+        Gui.PlotLines(label, lines, 0, Math.Max(highest, 1) * 1.1f, new Vector2(Gui.AvailableSize.X, PlotHeight), _memory.FirstIndex);
+    }
+}

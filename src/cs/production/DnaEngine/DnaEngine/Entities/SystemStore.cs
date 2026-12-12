@@ -1,6 +1,8 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using System.Diagnostics;
+
 namespace bottlenoselabs.DnaEngine;
 
 internal readonly record struct SystemRun<TSystem>(TSystem System, SystemRunData Data)
@@ -125,6 +127,10 @@ internal sealed class SystemStore<TSystem> : JobStore<SystemRun<TSystem>>
         var data = run.Data;
         var runs = slot.Runs;
         var runCount = slot.RunCount;
+        var isMeasuring = data.World.IsMeasuringSystems;
+        var participantCount = jobs.WorkerThreadCount + jobs.BackgroundThreadCount + 1;
+        SystemQuery? measuredQuery = null;
+        long measureStart = 0;
 
         var firstRun = participant % runCount;
         for (var i = 0; i < runCount; i++)
@@ -136,6 +142,12 @@ internal sealed class SystemStore<TSystem> : JobStore<SystemRun<TSystem>>
                 if (batch >= batchRun.End)
                 {
                     break;
+                }
+
+                if (isMeasuring && measureStart == 0)
+                {
+                    measuredQuery = data.Query;
+                    measureStart = Stopwatch.GetTimestamp();
                 }
 
                 try
@@ -152,11 +164,23 @@ internal sealed class SystemStore<TSystem> : JobStore<SystemRun<TSystem>>
                 {
                 }
 
+                var isAmongTheLast = Volatile.Read(ref slot.RemainingBatches) <= participantCount;
+                if (measureStart != 0 && isAmongTheLast)
+                {
+                    measuredQuery!.AddExecuteTime(Stopwatch.GetTimestamp() - measureStart);
+                    measureStart = 0;
+                }
+
                 if (Interlocked.Decrement(ref slot.RemainingBatches) == 0)
                 {
                     jobs.Complete(slot);
                 }
             }
+        }
+
+        if (measureStart != 0)
+        {
+            measuredQuery!.AddExecuteTime(Stopwatch.GetTimestamp() - measureStart);
         }
     }
 
