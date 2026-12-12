@@ -63,11 +63,16 @@ internal static class CrashEvidence
 
     public static string? DescribeMacOSCrashReport(string text, int processId)
     {
-        if (FindNumber(text, "\"pid\"") != processId)
-        {
-            return null;
-        }
+        return FindNumber(text, "\"pid\"") == processId ? DescribeMacOSCrashReport(text) : null;
+    }
 
+    public static string? DescribeMacOSCrashReport(string text, string processName)
+    {
+        return FindValue(text, "\"procName\"", "\"procName\"") == processName ? DescribeMacOSCrashReport(text) : null;
+    }
+
+    private static string DescribeMacOSCrashReport(string text)
+    {
         var indicator = FindValue(text, "\"termination\"", "\"indicator\"");
         var type = FindValue(text, "\"exception\"", "\"type\"");
         var signal = FindValue(text, "\"exception\"", "\"signal\"");

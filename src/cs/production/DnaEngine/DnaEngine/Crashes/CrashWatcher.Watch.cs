@@ -1,7 +1,6 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
@@ -18,12 +17,9 @@ internal sealed unsafe partial class CrashWatcher
     private const uint WindowsSynchronize = 0x00100000;
     private const uint WindowsQueryLimitedInformation = 0x1000;
     private const uint WindowsStillActive = 259;
-    private const string CrashReportExtension = ".ips";
 
     private static readonly TimeSpan PassOnTime = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan ExitTime = TimeSpan.FromSeconds(10);
-    private static readonly TimeSpan CrashReportTime = TimeSpan.FromMinutes(1);
-    private static readonly TimeSpan CrashReportPollTime = TimeSpan.FromMilliseconds(250);
 
     public static int Watch(string settingsText, string product)
     {
@@ -45,6 +41,7 @@ internal sealed unsafe partial class CrashWatcher
             var tail = new TextTail(MaximumTailLineCount, MaximumTailLineLength);
             var passingOn = OperatingSystem.IsWindows() ? null : StartPassingOnStandardError(tail);
             var told = ReadStandardInput();
+            var endTime = DateTime.UtcNow;
             _ = passingOn?.Join(PassOnTime);
             if (told == ExitedMessage)
             {
@@ -60,7 +57,7 @@ internal sealed unsafe partial class CrashWatcher
             var lines = tail.GetLines();
             var crash = CrashEvidence.FindDotNetMessage(lines);
             uint? exitCode = null;
-            string? crashReportPath = null;
+            MacOSCrashReport? crashReport = null;
             _ = WindowsCrash.TryRead(told, out var windowsCrash);
             if (OperatingSystem.IsWindows())
             {
@@ -70,12 +67,19 @@ internal sealed unsafe partial class CrashWatcher
             }
             else if (OperatingSystem.IsMacOS())
             {
-                var crashReport = FindMacOSCrashReport(settings.ProcessId, startTime, out crashReportPath);
-                crash ??= crashReport;
+                crashReport = new MacOSCrashReportSearch
+                {
+                    ReportsDirectory = MacOSCrashReportSearch.UserReportsDirectory,
+                    ProcessId = settings.ProcessId,
+                    ProcessName = Path.GetFileName(Environment.ProcessPath),
+                    StartTime = startTime,
+                    EndTime = endTime
+                }.Find();
+                crash ??= crashReport?.Crash;
             }
 
             var stack = windowsCrash?.Frames ?? [];
-            var ending = GetEnding(crash, exitCode, CopyCrashReport(settings, crashReportPath), stack, lines);
+            var ending = GetEnding(crash, exitCode, DescribeCrashReport(settings, crashReport), stack, lines);
             WriteToLogFile(settings, ending, isCrash: crash != null);
             if (crash != null)
             {
@@ -155,95 +159,31 @@ internal sealed unsafe partial class CrashWatcher
         return GetExitCodeProcess(gameProcess, &exitCode) && exitCode != WindowsStillActive ? exitCode : null;
     }
 
-    private static string? FindMacOSCrashReport(
-        int processId,
-        DateTime startTime,
-        out string? path)
+    private static string? DescribeCrashReport(CrashWatcherSettings settings, MacOSCrashReport? crashReport)
     {
-        var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Logs", "DiagnosticReports");
-        var lengths = new Dictionary<string, long>();
-        var others = new HashSet<string>();
-        var searchStart = Stopwatch.GetTimestamp();
-        while (Stopwatch.GetElapsedTime(searchStart) < CrashReportTime)
-        {
-            Thread.Sleep(CrashReportPollTime);
-            foreach (var reportPath in GetNewCrashReports(directory, startTime))
-            {
-                if (others.Contains(reportPath))
-                {
-                    continue;
-                }
-
-                var length = GetLength(reportPath);
-                var isWritten = length > 0 && lengths.TryGetValue(reportPath, out var previousLength) && previousLength == length;
-                lengths[reportPath] = length;
-                if (!isWritten)
-                {
-                    continue;
-                }
-
-                var text = ReadAllText(reportPath);
-                var crash = text == null ? null : CrashEvidence.DescribeMacOSCrashReport(text, processId);
-                if (crash != null)
-                {
-                    path = reportPath;
-                    return crash;
-                }
-
-                _ = others.Add(reportPath);
-            }
-        }
-
-        path = null;
-        return null;
-    }
-
-    private static string[] GetNewCrashReports(string directory, DateTime startTime)
-    {
-        try
-        {
-            return Directory.GetFiles(directory, "*" + CrashReportExtension)
-                .Where(path => File.GetLastWriteTimeUtc(path) >= startTime)
-                .ToArray();
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return [];
-        }
-    }
-
-    private static long GetLength(string path)
-    {
-        try
-        {
-            return new FileInfo(path).Length;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return 0;
-        }
-    }
-
-    private static string? ReadAllText(string path)
-    {
-        try
-        {
-            return File.ReadAllText(path);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
-    }
-
-    private static string? CopyCrashReport(CrashWatcherSettings settings, string? crashReportPath)
-    {
-        if (crashReportPath == null || settings.LogFilePath == null)
+        if (crashReport == null)
         {
             return null;
         }
 
-        var copyPath = Path.ChangeExtension(settings.LogFilePath, CrashReportExtension);
+        var copyName = CopyCrashReport(settings, crashReport.Path);
+        if (!crashReport.IsOfEarlierCrash)
+        {
+            return copyName == null ? null : $"The crash report of macOS is next to this file: {copyName}";
+        }
+
+        const string counted = "macOS kept no report of this crash, because it has as many of this application as it keeps. It counted the crash on its report of an earlier one";
+        return copyName == null ? $"{counted}." : $"{counted}, which is next to this file: {copyName}";
+    }
+
+    private static string? CopyCrashReport(CrashWatcherSettings settings, string crashReportPath)
+    {
+        if (settings.LogFilePath == null)
+        {
+            return null;
+        }
+
+        var copyPath = Path.ChangeExtension(settings.LogFilePath, MacOSCrashReportSearch.Extension);
         try
         {
             File.Copy(crashReportPath, copyPath, overwrite: true);
@@ -258,7 +198,7 @@ internal sealed unsafe partial class CrashWatcher
     private static string GetEnding(
         string? crash,
         uint? exitCode,
-        string? crashReportName,
+        string? crashReport,
         ImmutableArray<WindowsCrashFrame> stack,
         IReadOnlyList<string> lines)
     {
@@ -276,9 +216,9 @@ internal sealed unsafe partial class CrashWatcher
             ending.Append("The application ended without saying how.");
         }
 
-        if (crashReportName != null)
+        if (crashReport != null)
         {
-            ending.Append("\nThe crash report of macOS is next to this file: ").Append(crashReportName);
+            ending.Append('\n').Append(crashReport);
         }
 
         if (stack.Length > 0)

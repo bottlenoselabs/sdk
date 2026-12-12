@@ -59,6 +59,22 @@ public sealed class CrashEvidenceTests
     }
 
     [Fact]
+    public void AMacOSCrashReportOfAnApplicationSaysHowItsProcessEnded()
+    {
+        Assert.Equal("Segmentation fault: 11 (EXC_BAD_ACCESS, SIGSEGV).", CrashEvidence.DescribeMacOSCrashReport(MacOSCrashReport, "Game"));
+    }
+
+    [Theory]
+    [InlineData("Gam")]
+    [InlineData("Game2")]
+    [InlineData("game")]
+    [InlineData("dotnet")]
+    public void AMacOSCrashReportOfAnotherApplicationIsNotUsed(string processName)
+    {
+        Assert.Null(CrashEvidence.DescribeMacOSCrashReport(MacOSCrashReport, processName));
+    }
+
+    [Fact]
     public void AMacOSCrashReportWithoutHowItEndedStillSaysItCrashed()
     {
         Assert.Equal("It crashed.", CrashEvidence.DescribeMacOSCrashReport("{\n  \"pid\" : 7,\n}", 7));
