@@ -289,10 +289,10 @@ Fly with W, A, S and D or the arrow keys, and E and Q for up and down. Drag to l
 dotnet run --project src/cs/games/Metropolis --configuration Release -- --command "day-length 0" --command "hour 12" --command "blocks 144" --command "measure 300"
 ```
 
-A Debug build is several times slower. To have the editor in a Release build too, for its **Performance** window at the game's real speed, [set `IsEnabledImGui`](docs/game-tools.md#release-builds):
+A Debug build is several times slower. The games here have the editor in Release builds too, so its **Performance** window shows the game at its real speed:
 
 ```bash
-dotnet run --project src/cs/games/Metropolis --configuration Release -p:IsEnabledImGui=true -- --command "blocks 144"
+dotnet run --project src/cs/games/Metropolis --configuration Release -- --command "blocks 144"
 ```
 
 `blocks`, `hour`, `day-length`, `planet` and `measure` are [commands](docs/games.md#commands-and-the-developer-menu) in every build. A Debug build also has `entities`, `active`, `placed`, `drawn`, `times`, `garbage` and `fly-to`, and its tests, `MetropolisTests` in `tests/DnaEngine.Testing.Tests`, go by the numbers that those give. To time each system, the game schedules them one after the other, with `World.Schedule(...).Wait()`. A game that doesn't need that adds them with `World.AddSystem`, and those that don't use the same components run at the same time. Vehicles turn at random at crossings and don't avoid each other, and there are no traffic lights.
