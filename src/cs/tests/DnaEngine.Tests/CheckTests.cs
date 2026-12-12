@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using Microsoft.Extensions.Logging;
+using static bottlenoselabs.DnaEngine.Tests.WorldTests;
 
 namespace bottlenoselabs.DnaEngine.Tests;
 
@@ -98,5 +99,27 @@ public sealed class CheckTests : IDisposable
         Assert.Equal(0, random.Next(-1));
         Assert.Equal(2, random.Next(2, 1));
         Assert.Equal(2, _failures.Messages.Count);
+    }
+
+    [Fact]
+    public void AQueryDoesntFollowTheChangesOfComponentsThatArentInTables()
+    {
+        var query = new SystemQuery("BurnSystem");
+        var builder = new SystemQueryBuilder(query);
+
+        builder.Changed<Burning>();
+        builder.Changed<Gravity>();
+        builder.Changed<Likes>();
+        Assert.Empty(query.Terms);
+        Assert.False(query.HasChangedTerms);
+        Assert.Equal(3, _failures.Messages.Count);
+        Assert.Contains(
+            _failures.Messages,
+            static message => message.StartsWith("SystemQueryBuilder.Changed<Likes> is for components that entities have in tables", StringComparison.Ordinal));
+
+        builder.Changed<Position>();
+        Assert.Equal(new SystemTerm(ComponentType.Of<Position>(), SystemTermKind.Changed), Assert.Single(query.Terms));
+        Assert.True(query.HasChangedTerms);
+        Assert.Equal(3, _failures.Messages.Count);
     }
 }

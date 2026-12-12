@@ -360,23 +360,6 @@ public sealed partial class ChangeDetectionTests
         Assert.Empty(test.Problems);
     }
 
-    [Fact]
-    public void AQueryDoesntFollowTheChangesOfComponentsThatArentInTables()
-    {
-        var query = new SystemQuery("BurnSystem");
-        var builder = new SystemQueryBuilder(query);
-
-        builder.Changed<Burning>();
-        builder.Changed<Gravity>();
-        builder.Changed<Likes>();
-        Assert.Empty(query.Terms);
-        Assert.False(query.HasChangedTerms);
-
-        builder.Changed<Position>();
-        Assert.Equal(new SystemTerm(ComponentType.Of<Position>(), SystemTermKind.Changed), Assert.Single(query.Terms));
-        Assert.True(query.HasChangedTerms);
-    }
-
     private static void RunOrSchedule<TSystem>(
         World world,
         in TSystem system,
