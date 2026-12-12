@@ -14,6 +14,7 @@ internal static class Games
     private static readonly Lazy<string> CookedExamples = new(() => Cook("src/cs/examples/SDL.Gpu"));
     private static readonly Lazy<string> CookedFont = new(CookFontProject);
     private static readonly Lazy<string> CookedOutpost = new(() => Cook("src/cs/games/Outpost"));
+    private static readonly Lazy<string> CookedMetropolis = new(() => Cook("src/cs/games/Metropolis"));
 
     private static bool HasDummyDriver => Environment.GetEnvironmentVariable("SDL_VIDEODRIVER") == "dummy";
 
@@ -71,6 +72,12 @@ internal static class Games
         SkipWithoutShaderCross();
         _ = CookFont();
         _ = CookedOutpost.Value;
+    }
+
+    public static void CookMetropolis()
+    {
+        SkipWithoutShaderCross();
+        _ = CookedMetropolis.Value;
     }
 
     private static string CookFontProject()

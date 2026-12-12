@@ -85,7 +85,7 @@ src/cs/
   examples/SDL.Gpu/      Small examples of SDL's GPU API, with their shaders in C#. Its README has what each shows
   examples/SDL/          SDL's official examples in C#. Its README has what each shows
   examples/Shared/       What both have in common: the base class of an example, and the game that goes from one to the next
-  games/                 Small games for trying out the GameApp SDK and the engine from source: Paddles, Fireworks for entities, Lava for shader hot reload, Diorama for 3D models, and Outpost for user interfaces and the developer menu
+  games/                 Small games for trying out the GameApp SDK and the engine from source: Paddles, Fireworks for entities, Metropolis for up to a million of them, Lava for shader hot reload, Diorama for 3D models, and Outpost for user interfaces and the developer menu
   tests/DnaEngine.Tests/  Unit tests for the engine's core and its source generators, from source: `dotnet test` in src/cs
   tests/DnaEngine.Text.Tests/  Unit tests for the engine's text layout; skipped without the native libraries in lib/
   tests/DnaEngine.UI.Tests/  Unit tests for DnaEngine.UI's placements; DnaEngine.Testing.Tests plays Outpost for the rest
@@ -271,6 +271,25 @@ dotnet run --project src/cs/games/Diorama -- --model ~/Downloads/Dog.glb
 The editor's [**Performance** window](docs/game-tools.md#the-performance-tool) has how long frames take, how long each system takes, and how much memory the game used in the last minute in RAM and on the GPU (only on macOS) and when there were garbage collections. The **Model** window below it has how long the model took to load, and how much there is to it, with how many draw calls and triangles the last frame took. **Culling** and **Levels of detail** in the **Diorama** window turn those off, to see what they save. Turn off **Wait for the screen** in the **Performance** window to compare models: with it, all that are fast enough take as long as the screen does. For numbers like those of a published game, run it with `--configuration Release -p:IsEnabledImGui=true` after cooking its assets. F1 hides all windows.
 
 Add `--screenshot <file.bmp>` to save one frame and quit, or `--no-hot-reload` to keep the assets it started with.
+
+`src/cs/games/Metropolis` is a city of boxes, for trying the engine with many [entities](docs/games.md#entities), most of which stand still: buildings, trees, pedestrians, and vehicles whose wheels are their children. It starts with 110,595 entities, and `blocks` sets how many blocks the city has along each side: 16 for 12,291 entities, and 144 for 995,331. Its shader is in C#. It needs a GPU, so CI only builds it and cooks its shader:
+
+```bash
+ext/build-shadercross.sh                                                # Once: SDL_shadercross, in lib/
+dotnet run --project src/cs/production/Assetyard/Assetyard.Tool -- cook src/cs/games/Metropolis
+dotnet run --project src/cs/games/Metropolis
+dotnet run --project src/cs/games/Metropolis -- --command "blocks 144"  # About a million entities
+```
+
+Fly with W, A, S and D or the arrow keys, and E and Q for up and down. Drag to look around, and scroll to move along the view. F1 shows the editor, whose [**Performance** window](docs/game-tools.md#the-performance-tool) has how long each of the city's systems takes. N switches between noon and midnight: at noon, more than 90% of the vehicles and pedestrians move, and at midnight fewer than 20%, because those that arrive park or rest for a while. What stands still isn't written, so the engine doesn't work out its transforms again. P makes the whole city the child of one entity that turns, as on a planet, so that everything is placed again each frame. Escape quits.
+
+`measure` runs that many frames, prints how many milliseconds each step of a frame took on average, and quits:
+
+```bash
+dotnet run --project src/cs/games/Metropolis --configuration Release -- --command "day-length 0" --command "hour 12" --command "blocks 144" --command "measure 300"
+```
+
+`blocks`, `hour`, `day-length`, `planet` and `measure` are [commands](docs/games.md#commands-and-the-developer-menu) in every build. A Debug build also has `entities`, `active`, `placed`, `drawn`, `times`, `garbage` and `fly-to`, and its tests, `MetropolisTests` in `tests/DnaEngine.Testing.Tests`, go by the numbers that those give. To time each system, the game schedules them one after the other, with `World.Schedule(...).Wait()`. A game that doesn't need that adds them with `World.AddSystem`, and those that don't use the same components run at the same time. Vehicles turn at random at crossings and don't avoid each other, and there are no traffic lights.
 
 [`src/cs/examples/SDL.Gpu`](src/cs/examples/SDL.Gpu/README.md) has small examples of SDL's GPU API, such as a triangle, textures and compute shaders. `GpuExamplesTests` in `DnaEngine.Testing.Tests` checks what each of them draws. It needs a GPU, so CI only builds them and cooks their shaders. To add an example, put it in `Examples/` and in the list in `Game.cs`, with its number in SDL_gpu_examples, and add a test and a line in the README. Each has to be easy to read from top to bottom, because people copy from them.
 
@@ -506,6 +525,12 @@ In Debug, once its Assets window is open, it runs `assetyard watch --json` for t
 
 The model viewer draws with `ModelRenderer` from `DnaEngine.Models3D.Gltf`, as Diorama does (see [The engine](#the-engine)).
 
+The [performance tool](docs/game-tools.md#the-performance-tool) is `PerformancePanel`, with `FrameHistory`, `SystemList` and `MemoryHistory`, which have no ImGui in them, so `DnaEngine.Editor.Tests` tests them. What it shows comes from the engine:
+
+- **Systems:** while `World.IsMeasuringSystems` is set, which the panel does while it's open, each thread that runs a system's chunks adds its time to the system's `SystemQuery`, and the main thread adds the time that applying the system's changes took. `World.BeginFrame` makes those the `SystemMeasurement` of the last frame. A thread adds its time before it marks one of a run's last chunks as done, as many of them as there are threads, so all of a run's time is in before the main thread goes on, and a frame's numbers are exact. `SystemMeasurementTests` in `DnaEngine.Tests` checks them.
+- **The wait for the screen:** `GpuCommandBuffer.TryGetSwapchainTexture` times SDL's wait, and the panel takes it from the window's `GpuSwapchain` each frame.
+- **The GPU's memory:** `GpuDevice.MeasureMemory`.
+
 ## Assetyard
 
 `src/cs/production/Assetyard/Assetyard.Tool` is a .NET tool that cooks a game's assets, from `Assets/Raw` into `Assets/Cooked` with the same folders and names: `assetyard cook` once, or `assetyard watch` while the game runs. It compiles shaders with SDL_shadercross (see below), and cooks models by running `Blender/cook_model.py` in the computer's Blender, which isn't in the packages. A C# model script runs first: `Model.Save` writes the model as JSON, and `Blender/model.py` makes it in Blender. When that JSON changes, change `Format` in `Model.cs`, `FORMAT` in `model.py`, and the check in `test.sh`. Files with nothing to cook are copied as they are.
@@ -525,12 +550,6 @@ Shaders in C# are an experiment. `ShaderSource` compiles one with Roslyn, agains
 Assetyard's README explains how games use it.
 
 It's packed as one package per platform, plus a small one that points to them, so `dotnet tool install` downloads only the user's platform. Each platform package carries that platform's SDL_shadercross, msdf-atlas-gen, bc7enc and meshoptimizer from `lib/<runtime identifier>/`, in `shadercross/`, `msdf-atlas-gen/`, `bc7enc/` and `meshoptimizer/` next to the tool. The packages are framework-dependent, so all six pack on any computer: a local pack only has the tools for the platforms in `lib/`, and releases set `RequireShaderCrossTools`, `RequireMsdfAtlasGenTools`, `RequireBc7EncTools` and `RequireMeshOptimizerLibrary` to fail unless every package has its own.
-The [performance tool](docs/game-tools.md#the-performance-tool) is `PerformancePanel`, with `FrameHistory`, `SystemList` and `MemoryHistory`, which have no ImGui in them, so `DnaEngine.Editor.Tests` tests them. What it shows comes from the engine:
-
-- **Systems:** while `World.IsMeasuringSystems` is set, which the panel does while it's open, each thread that runs a system's chunks adds its time to the system's `SystemQuery`, and the main thread adds the time that applying the system's changes took. `World.BeginFrame` makes those the `SystemMeasurement` of the last frame. A thread adds its time before it marks one of a run's last chunks as done, as many of them as there are threads, so all of a run's time is in before the main thread goes on, and a frame's numbers are exact. `SystemMeasurementTests` in `DnaEngine.Tests` checks them.
-- **The wait for the screen:** `GpuCommandBuffer.TryGetSwapchainTexture` times SDL's wait, and the panel takes it from the window's `GpuSwapchain` each frame.
-- **The GPU's memory:** `GpuDevice.MeasureMemory`.
-
 
 To try it from source, build it and run `dotnet artifacts/bin/Assetyard.Tool/debug/Assetyard.dll cook <folder>`. To try it as users install it, pack it and run `src/cs/tests/Assetyard/test.sh`, which CI also runs on each operating system. CI has no Blender, so it only runs the model scripts, and skips cooking them: run the script on a computer with Blender after changing that.
 
