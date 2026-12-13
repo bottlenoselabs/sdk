@@ -4,6 +4,7 @@
 namespace bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Allocators;
 
 [PublicAPI]
+[AllowCopy]
 public readonly unsafe struct MemoryBlock : IEquatable<MemoryBlock>
 {
     private readonly byte* _address;
@@ -77,7 +78,7 @@ public readonly unsafe struct MemoryBlock : IEquatable<MemoryBlock>
         var frame = Volatile.Read(ref MemoryRegistry.GetInstance(allocator.MemoryId).Frame);
         if (frame >= _expiresAtFrame)
         {
-            Checks.Fail($"A block of {_length} bytes of frame memory was used in frame {frame}, and it was only kept until frame {_expiresAtFrame - 1}.");
+            Checks.Fail("A block of {0} bytes of frame memory was used in frame {1}, and it was only kept until frame {2}."u8, _length, frame, _expiresAtFrame - 1);
         }
     }
 }

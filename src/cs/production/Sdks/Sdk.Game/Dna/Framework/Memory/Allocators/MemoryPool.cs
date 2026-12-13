@@ -67,7 +67,7 @@ public readonly unsafe struct MemoryPool : IEquatable<MemoryPool>, IDisposable
 
         if (Checks.IsEnabled && block.AllocatorId != _id)
         {
-            Checks.Fail($"A block of another allocator was given back to the pool '{State.Name}' at {callSite}.");
+            Checks.Fail("A block of another allocator was given back to the pool '{0}' at {1}."u8, State.Name, callSite);
             return;
         }
 
@@ -111,7 +111,7 @@ public readonly unsafe struct MemoryPool : IEquatable<MemoryPool>, IDisposable
     {
         if (blockSize <= 0 || !MemoryAllocators.IsPowerOfTwo(alignment) || alignment > MemoryPages.PageSize)
         {
-            Checks.Fail($"The pool '{name}' was asked for blocks of {blockSize} bytes aligned to {alignment}: sizes are positive, and alignments are powers of two up to a page.");
+            Checks.Fail("The pool '{0}' was asked for blocks of {1} bytes aligned to {2}: sizes are positive, and alignments are powers of two up to a page."u8, name, blockSize, alignment);
             return default;
         }
 
@@ -134,7 +134,7 @@ public readonly unsafe struct MemoryPool : IEquatable<MemoryPool>, IDisposable
         var address = MemoryPoolOperations.Allocate(ref state);
         if (address == null)
         {
-            Checks.Fail($"The pool '{state.Name}' couldn't get memory for a block of {state.BlockSize} bytes at {callSite}.");
+            Checks.Fail("The pool '{0}' couldn't get memory for a block of {1} bytes at {2}."u8, state.Name, state.BlockSize, callSite);
             return null;
         }
 
@@ -156,7 +156,7 @@ public readonly unsafe struct MemoryPool : IEquatable<MemoryPool>, IDisposable
         ref var state = ref State;
         if (Checks.IsEnabled && !MemoryAllocators.Untrack(_id, address))
         {
-            Checks.Fail($"A block was given back to the pool '{state.Name}' at {callSite} that it isn't lending: it was given back already, or it's from another allocator.");
+            Checks.Fail("A block was given back to the pool '{0}' at {1} that it isn't lending: it was given back already, or it's from another allocator."u8, state.Name, callSite);
             return;
         }
 
@@ -173,7 +173,7 @@ public readonly unsafe struct MemoryPool : IEquatable<MemoryPool>, IDisposable
 
         if (Checks.IsEnabled)
         {
-            Checks.Fail("A memory pool was used after it was disposed of, or before it was made.");
+            Checks.Fail("A memory pool was used after it was disposed of, or before it was made."u8);
         }
 
         return false;

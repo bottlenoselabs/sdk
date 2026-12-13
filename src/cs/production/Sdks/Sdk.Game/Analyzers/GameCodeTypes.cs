@@ -2,6 +2,8 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace bottlenoselabs.Sdk.Game.Analyzers;
 
@@ -29,14 +31,20 @@ internal static class GameCodeTypes
             return GameCodeDescriptors.Delegate;
         }
 
+        var space = type.ContainingNamespace?.ToDisplayString() ?? string.Empty;
+        if (space == "System.Collections.Immutable")
+        {
+            return GameCodeDescriptors.Collection;
+        }
+
         if (type.IsValueType)
         {
             return null;
         }
 
-        var space = type.ContainingNamespace?.ToDisplayString() ?? string.Empty;
-        if (space == "System.Collections" || space.StartsWith("System.Collections.", System.StringComparison.Ordinal) ||
-            (space == "System.Text" && type.Name == "StringBuilder"))
+        var isComparer = space == "System.Collections.Generic" && type.Name is "EqualityComparer" or "Comparer";
+        if ((space == "System.Collections" || space.StartsWith("System.Collections.", System.StringComparison.Ordinal) ||
+            (space == "System.Text" && type.Name == "StringBuilder")) && !isComparer)
         {
             return GameCodeDescriptors.Collection;
         }
@@ -57,11 +65,48 @@ internal static class GameCodeTypes
         return false;
     }
 
+    public static bool IsInObjectOverrideSignature(SyntaxNode node)
+    {
+        for (var current = node.Parent; current != null; current = current.Parent)
+        {
+            if (current is BlockSyntax or ArrowExpressionClauseSyntax or TypeDeclarationSyntax)
+            {
+                return false;
+            }
+
+            if (current is MethodDeclarationSyntax method)
+            {
+                return method.Modifiers.Any(SyntaxKind.OverrideKeyword) &&
+                       method.Identifier.ValueText is "Equals" or "GetHashCode";
+            }
+        }
+
+        return false;
+    }
+
+    public static bool IsConstantDeclaration(SyntaxNode node)
+    {
+        for (var current = node.Parent; current != null; current = current.Parent)
+        {
+            switch (current)
+            {
+                case FieldDeclarationSyntax field:
+                    return field.Modifiers.Any(SyntaxKind.ConstKeyword);
+                case LocalDeclarationStatementSyntax local:
+                    return local.IsConst;
+                case BlockSyntax or TypeDeclarationSyntax or ArrowExpressionClauseSyntax:
+                    return false;
+            }
+        }
+
+        return false;
+    }
+
     public static bool IsInAttribute(SyntaxNode node)
     {
         for (SyntaxNode? current = node; current != null; current = current.Parent)
         {
-            if (current is Microsoft.CodeAnalysis.CSharp.Syntax.AttributeSyntax)
+            if (current is AttributeSyntax)
             {
                 return true;
             }

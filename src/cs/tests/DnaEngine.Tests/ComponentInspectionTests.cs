@@ -54,7 +54,7 @@ public sealed class ComponentInspectionTests
 
         Assert.Equal(["Burning", "Health", "Name", "Position"], types.Select(x => x.Name).Order(StringComparer.Ordinal));
         Assert.Equal(4, Unsafe.As<byte, float>(ref world.GetComponentData(entity, ComponentType.Of<WorldTests.Burning>())));
-        Assert.Equal("Torch", Unsafe.As<byte, Name>(ref world.GetComponentData(entity, ComponentType.Of<Name>())).ToString());
+        Assert.Equal("Torch", Utf8Strings.ToString(Unsafe.As<byte, Name>(ref world.GetComponentData(entity, ComponentType.Of<Name>()))));
         Assert.True(Unsafe.IsNullRef(ref world.GetComponentData(entity, ComponentType.Of<WorldTests.Velocity>())));
         Assert.Empty(test.Problems);
     }
@@ -97,7 +97,7 @@ public sealed class ComponentInspectionTests
     {
         var name = new Name("Player"u8);
 
-        Assert.Equal("Player", name.ToString());
+        Assert.Equal("Player", Utf8Strings.ToString(name));
         Assert.Equal(6, name.Length);
         Assert.True(name.AsUtf8().SequenceEqual("Player"u8));
         Assert.Equal(new Name("Player"u8), name);
@@ -113,7 +113,7 @@ public sealed class ComponentInspectionTests
 
         var name = new Name(text);
 
-        Assert.Equal(new string('é', 15), name.ToString());
+        Assert.Equal(new string('é', 15), Utf8Strings.ToString(name));
         Assert.Equal(30, name.Length);
     }
 
@@ -143,7 +143,7 @@ public sealed class ComponentInspectionTests
         world.Set(entity, new Name("Crate"u8));
 
         Assert.Equal(tableCount, world.TableCount);
-        Assert.Equal("Crate", world.Get<Name>(entity).ToString());
+        Assert.Equal("Crate", Utf8Strings.ToString(world.Get<Name>(entity)));
         Assert.Empty(test.Problems);
     }
 

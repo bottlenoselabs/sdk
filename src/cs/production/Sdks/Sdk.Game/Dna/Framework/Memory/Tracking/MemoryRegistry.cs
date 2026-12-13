@@ -9,6 +9,8 @@ internal unsafe struct MemoryRegistry
     public const int MaximumBudgetCount = 4096;
     public const int MaximumAllocatorCount = 65536;
 
+    private const string NoMemoryForRecords = "The engine couldn't reserve memory for its memory module's own records.";
+
     private static readonly MemoryRegistry* Instance = Create();
 
     private MemoryLock _lock;
@@ -197,7 +199,7 @@ internal unsafe struct MemoryRegistry
         return isRemoved;
     }
 
-    public static int CountLiveBlocks(int allocatorId, Dictionary<int, int> callSites)
+    public static int CountLiveBlocks(int allocatorId, MemoryCallSiteCounts callSites)
     {
         var registry = Instance;
         if (Volatile.Read(ref registry->_allocators[allocatorId].TrackedCount) == 0)
@@ -215,7 +217,7 @@ internal unsafe struct MemoryRegistry
                 var entry = shard.Entries + n;
                 if (entry->Address is not MemoryLiveBlock.Empty and not MemoryLiveBlock.Removed && entry->AllocatorId == allocatorId)
                 {
-                    callSites[entry->CallSite] = callSites.GetValueOrDefault(entry->CallSite) + 1;
+                    callSites.Add(entry->CallSite);
                     count++;
                 }
             }
@@ -261,7 +263,7 @@ internal unsafe struct MemoryRegistry
         var address = MemoryPages.Reserve(pageSize);
         if (address == null || !MemoryPages.Commit(address, pageSize))
         {
-            Environment.FailFast("The engine couldn't reserve memory for its memory module's own records.");
+            Environment.FailFast(NoMemoryForRecords);
         }
 
         return address;

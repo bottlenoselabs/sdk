@@ -4,7 +4,7 @@
 namespace bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Budgets;
 
 [PublicAPI]
-public readonly unsafe struct MemoryBudget : IEquatable<MemoryBudget>
+public readonly unsafe struct MemoryBudget : IEquatable<MemoryBudget>, IUtf8SpanFormattable
 {
     private const nuint MinimumRegionSize = 64 * 1024 * 1024;
 
@@ -62,9 +62,13 @@ public readonly unsafe struct MemoryBudget : IEquatable<MemoryBudget>
         return HashCode.Combine(_id, _generation);
     }
 
-    public override string ToString()
+    public bool TryFormat(
+        Span<byte> utf8Destination,
+        out int bytesWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider)
     {
-        return Name.ToString();
+        return Name.TryFormat(utf8Destination, out bytesWritten, format, provider);
     }
 
     internal static MemoryBudget Create(

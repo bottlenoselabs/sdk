@@ -1,17 +1,15 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Globalization;
-
 namespace bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Cpu;
 
 [PublicAPI]
-public partial record struct CpuMemoryInfo
+public partial struct CpuMemoryInfo : IEquatable<CpuMemoryInfo>, IUtf8SpanFormattable
 {
     private const int DefaultCacheLineSize = 64;
     private const long Megabyte = 1024 * 1024;
 
-    private CpuMemoryInfo(CpuInfo cpu)
+    private CpuMemoryInfo(in CpuInfo cpu)
     {
         CacheLineSize = cpu.CacheLineSize > 0 ? cpu.CacheLineSize : DefaultCacheLineSize;
         L1DataCacheSize = cpu.L1DataCacheSize;
@@ -20,7 +18,7 @@ public partial record struct CpuMemoryInfo
         PageSize = Environment.SystemPageSize;
         if (OperatingSystem.IsMacOS())
         {
-            TotalRam = CpuInfo.GetSysctlNumber("hw.memsize");
+            TotalRam = CpuInfo.GetSysctlNumber("hw.memsize\0"u8);
         }
         else if (OperatingSystem.IsWindows())
         {
@@ -37,7 +35,7 @@ public partial record struct CpuMemoryInfo
         }
     }
 
-    public static CpuMemoryInfo Current { get; } = new(CpuInfo.Current);
+    public static CpuMemoryInfo Current { get; } = new(in CpuInfo.Current);
 
     public int CacheLineSize { get; }
 
@@ -53,7 +51,7 @@ public partial record struct CpuMemoryInfo
 
     public long TotalRam { get; private set; }
 
-    public long GetAvailableRam()
+    public readonly long GetAvailableRam()
     {
         long available = 0;
         if (OperatingSystem.IsMacOS())
@@ -72,10 +70,62 @@ public partial record struct CpuMemoryInfo
         return available > 0 ? Math.Min(available, TotalRam) : TotalRam;
     }
 
-    public override string ToString()
+    public readonly bool TryFormat(
+        Span<byte> utf8Destination,
+        out int bytesWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider)
     {
-        return string.Create(
-            CultureInfo.InvariantCulture,
-            $"CPU memory: {TotalRam / Megabyte} MB of RAM, {GetAvailableRam() / Megabyte} MB available; pages of {PageSize / 1024} KB{(LargePageSize > 0 ? $" and large pages of {LargePageSize / 1024} KB" : string.Empty)}; cache lines of {CacheLineSize} bytes");
+        var template = LargePageSize > 0
+            ? "CPU memory: {0} MB of RAM, {1} MB available; pages of {2} KB and large pages of {4} KB; cache lines of {3} bytes"u8
+            : "CPU memory: {0} MB of RAM, {1} MB available; pages of {2} KB; cache lines of {3} bytes"u8;
+        bytesWritten = MemoryUtf8.Format(
+            utf8Destination,
+            template,
+            5,
+            TotalRam / Megabyte,
+            GetAvailableRam() / Megabyte,
+            PageSize / 1024,
+            CacheLineSize,
+            LargePageSize / 1024,
+            default(MemoryUtf8NoValue),
+            out var isWhole);
+        return isWhole;
+    }
+
+    public static bool operator ==(in CpuMemoryInfo left, in CpuMemoryInfo right)
+    {
+        return left.IsEqualTo(in right);
+    }
+
+    public static bool operator !=(in CpuMemoryInfo left, in CpuMemoryInfo right)
+    {
+        return !left.IsEqualTo(in right);
+    }
+
+    public readonly bool Equals(CpuMemoryInfo other)
+    {
+        return IsEqualTo(in other);
+    }
+
+    public override readonly bool Equals(object? obj)
+    {
+        return obj is CpuMemoryInfo other && IsEqualTo(in other);
+    }
+
+    public override readonly int GetHashCode()
+    {
+        return HashCode.Combine(CacheLineSize, L1DataCacheSize, L2CacheSize, L3CacheSize, PageSize, LargePageSize, TotalRam);
+    }
+
+    private readonly bool IsEqualTo(in CpuMemoryInfo other)
+    {
+        return CacheLineSize == other.CacheLineSize
+            && L1DataCacheSize == other.L1DataCacheSize
+            && L2CacheSize == other.L2CacheSize
+            && L3CacheSize == other.L3CacheSize
+            && PageSize == other.PageSize
+            && LargePageSize == other.LargePageSize
+            && TotalRam == other.TotalRam;
     }
 }

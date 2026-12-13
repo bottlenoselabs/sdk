@@ -1,149 +1,187 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Globalization;
+using System.Buffers.Text;
 using System.Runtime.Versioning;
 
 namespace bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Cpu;
 
 internal partial struct CpuInfo
 {
-    private const string LinuxCpuDirectory = "/sys/devices/system/cpu";
-
-    private const string LinuxIntelPerformanceCpus = "/sys/devices/cpu_core/cpus";
+    private const int LinuxPathLength = 128;
+    private const int LinuxValueLength = 256;
+    private const int LinuxCpuInfoLength = 16384;
+    private const int LinuxMaximumCacheCount = 16;
 
     [SupportedOSPlatform("linux")]
     private void GetOnLinux()
     {
-        Name = GetLinuxCpuName();
+        GetLinuxName();
 
-        var intelPerformanceCpus = ReadLinuxFile(LinuxIntelPerformanceCpus);
-        var coreCapacities = new Dictionary<string, int>(StringComparer.Ordinal);
+        Span<byte> path = stackalloc byte[LinuxPathLength];
+        Span<byte> value = stackalloc byte[LinuxValueLength];
+        Span<byte> intelPerformanceCpus = stackalloc byte[LinuxValueLength];
+        var intelLength = LinuxFile.Read("/sys/devices/cpu_core/cpus\0"u8, intelPerformanceCpus);
+        var hasIntelPerformanceCpus = intelLength > 0;
+        intelPerformanceCpus = intelPerformanceCpus[..Math.Max(intelLength, 0)].TrimEnd("\n "u8);
+
+        var possible = ReadLinuxText("/sys/devices/system/cpu/possible\0"u8, value);
+        var lastCpu = possible.IsEmpty ? Environment.ProcessorCount - 1 : GetLastInLinuxList(possible);
+
         var performanceCpu = 0;
         var highestCapacity = int.MinValue;
-        foreach (var directory in EnumerateLinuxCpuDirectories())
+        var lowestCapacity = int.MaxValue;
+        var highestCapacityCount = 0;
+        for (var cpu = 0; cpu <= lastCpu; cpu++)
         {
-            var cpu = int.Parse(Path.GetFileName(directory).AsSpan(3), NumberStyles.None, CultureInfo.InvariantCulture);
-            var coreCpus = ReadLinuxFile(Path.Combine(directory, "topology", "core_cpus_list")) ??
-                ReadLinuxFile(Path.Combine(directory, "topology", "thread_siblings_list"));
-            if (coreCpus == null)
+            var coreCpus = ReadLinuxCpuText(path, "/sys/devices/system/cpu/cpu{0}/topology/core_cpus_list\0"u8, cpu, 0, value);
+            if (coreCpus.IsEmpty)
+            {
+                coreCpus = ReadLinuxCpuText(path, "/sys/devices/system/cpu/cpu{0}/topology/thread_siblings_list\0"u8, cpu, 0, value);
+            }
+
+            if (coreCpus.IsEmpty || GetFirstInLinuxList(coreCpus) != cpu)
             {
                 continue;
             }
 
-            var capacity = intelPerformanceCpus != null
+            var capacity = hasIntelPerformanceCpus
                 ? (IsInLinuxList(intelPerformanceCpus, cpu) ? 1 : 0)
-                : int.TryParse(ReadLinuxFile(Path.Combine(directory, "cpu_capacity")), NumberStyles.None, CultureInfo.InvariantCulture, out var value)
-                    ? value
-                    : 0;
-            coreCapacities[coreCpus] = capacity;
+                : ParseLinuxNumber(ReadLinuxCpuText(path, "/sys/devices/system/cpu/cpu{0}/cpu_capacity\0"u8, cpu, 0, value));
+            CoreCount++;
+            lowestCapacity = Math.Min(lowestCapacity, capacity);
             if (capacity > highestCapacity)
             {
                 highestCapacity = capacity;
+                highestCapacityCount = 0;
                 performanceCpu = cpu;
             }
-        }
 
-        CoreCount = coreCapacities.Count;
-        if (CoreCount > 0 && coreCapacities.Values.Min() < highestCapacity)
-        {
-            PerformanceCoreCount = coreCapacities.Values.Count(capacity => capacity == highestCapacity);
-        }
-
-        GetLinuxCaches(Path.Combine(LinuxCpuDirectory, string.Create(CultureInfo.InvariantCulture, $"cpu{performanceCpu}"), "cache"));
-    }
-
-    private static IEnumerable<string> EnumerateLinuxCpuDirectories()
-    {
-        try
-        {
-            return Directory.GetDirectories(LinuxCpuDirectory, "cpu*")
-                .Where(static directory => Path.GetFileName(directory).AsSpan(3) is { Length: > 0 } number && int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out _));
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return [];
-        }
-    }
-
-    private void GetLinuxCaches(string directory)
-    {
-        string[] cacheDirectories;
-        try
-        {
-            cacheDirectories = Directory.GetDirectories(directory, "index*");
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return;
-        }
-
-        foreach (var cacheDirectory in cacheDirectories)
-        {
-            var level = ReadLinuxFile(Path.Combine(cacheDirectory, "level"));
-            var type = ReadLinuxFile(Path.Combine(cacheDirectory, "type"));
-            var size = ParseLinuxSize(ReadLinuxFile(Path.Combine(cacheDirectory, "size")));
-            if (int.TryParse(ReadLinuxFile(Path.Combine(cacheDirectory, "coherency_line_size")), NumberStyles.None, CultureInfo.InvariantCulture, out var lineSize))
+            if (capacity == highestCapacity)
             {
-                CacheLineSize = Math.Max(CacheLineSize, lineSize);
+                highestCapacityCount++;
+            }
+        }
+
+        PerformanceCoreCount = highestCapacity > lowestCapacity ? highestCapacityCount : 0;
+        GetLinuxCaches(performanceCpu, path, value);
+    }
+
+    [SupportedOSPlatform("linux")]
+    private void GetLinuxCaches(
+        int cpu,
+        Span<byte> path,
+        Span<byte> value)
+    {
+        for (var index = 0; index < LinuxMaximumCacheCount; index++)
+        {
+            var level = ParseLinuxNumber(ReadLinuxCpuText(path, "/sys/devices/system/cpu/cpu{0}/cache/index{1}/level\0"u8, cpu, index, value));
+            if (level == 0)
+            {
+                break;
             }
 
-            if (level == "1" && type == "Data")
+            var lineSize = ParseLinuxNumber(ReadLinuxCpuText(path, "/sys/devices/system/cpu/cpu{0}/cache/index{1}/coherency_line_size\0"u8, cpu, index, value));
+            CacheLineSize = Math.Max(CacheLineSize, lineSize);
+            var size = ParseLinuxSize(ReadLinuxCpuText(path, "/sys/devices/system/cpu/cpu{0}/cache/index{1}/size\0"u8, cpu, index, value));
+            var type = ReadLinuxCpuText(path, "/sys/devices/system/cpu/cpu{0}/cache/index{1}/type\0"u8, cpu, index, value);
+            var isData = type.SequenceEqual("Data"u8);
+            var isDataOrUnified = isData || type.SequenceEqual("Unified"u8);
+            if (level == 1 && isData)
             {
                 L1DataCacheSize = size;
             }
-            else if (level == "2" && type is "Data" or "Unified")
+            else if (level == 2 && isDataOrUnified)
             {
                 L2CacheSize = size;
             }
-            else if (level == "3" && type is "Data" or "Unified")
+            else if (level == 3 && isDataOrUnified)
             {
                 L3CacheSize = size;
             }
         }
     }
 
-    private static string? GetLinuxCpuName()
+    [SupportedOSPlatform("linux")]
+    private void GetLinuxName()
     {
-        var cpuInfo = ReadLinuxFile("/proc/cpuinfo");
-        if (cpuInfo == null)
+        Span<byte> text = stackalloc byte[LinuxCpuInfoLength];
+        text = ReadLinuxText("/proc/cpuinfo\0"u8, text);
+        scoped ReadOnlySpan<byte> model = default;
+        while (!text.IsEmpty)
         {
-            return null;
-        }
-
-        string? model = null;
-        foreach (var line in cpuInfo.Split('\n'))
-        {
-            var colon = line.IndexOf(':', StringComparison.Ordinal);
+            var end = text.IndexOf((byte)'\n');
+            var line = end < 0 ? text : text[..end];
+            text = end < 0 ? default : text[(end + 1)..];
+            var colon = line.IndexOf((byte)':');
             if (colon < 0)
             {
                 continue;
             }
 
-            var key = line.AsSpan(0, colon).Trim();
-            if (key.SequenceEqual("model name"))
+            var key = line[..colon].Trim(" \t"u8);
+            if (key.SequenceEqual("model name"u8))
             {
-                return line[(colon + 1)..].Trim();
+                SetName(line[(colon + 1)..]);
+                return;
             }
 
-            if (key.SequenceEqual("Model"))
+            if (key.SequenceEqual("Model"u8) && model.IsEmpty)
             {
-                model ??= line[(colon + 1)..].Trim();
+                model = line[(colon + 1)..];
             }
         }
 
-        return model;
+        SetName(model);
     }
 
-    private static bool IsInLinuxList(string list, int cpu)
+    [SupportedOSPlatform("linux")]
+    private static Span<byte> ReadLinuxCpuText(
+        Span<byte> path,
+        ReadOnlySpan<byte> template,
+        int cpu,
+        int index,
+        Span<byte> destination)
     {
-        foreach (var range in list.Split(','))
+        var noValue = default(MemoryUtf8NoValue);
+        var length = MemoryUtf8.Format(path, template, 2, cpu, index, noValue, noValue, out var isWhole);
+        return isWhole ? ReadLinuxText(path[..length], destination) : default;
+    }
+
+    [SupportedOSPlatform("linux")]
+    private static Span<byte> ReadLinuxText(
+        ReadOnlySpan<byte> path,
+        Span<byte> destination)
+    {
+        var length = LinuxFile.Read(path, destination);
+        return length <= 0 ? default : destination[..length].Trim(" \t\r\n"u8);
+    }
+
+    private static int GetFirstInLinuxList(ReadOnlySpan<byte> list)
+    {
+        return Utf8Parser.TryParse(list, out int first, out _) ? first : -1;
+    }
+
+    private static int GetLastInLinuxList(ReadOnlySpan<byte> list)
+    {
+        var start = list.LastIndexOfAny((byte)',', (byte)'-') + 1;
+        return Utf8Parser.TryParse(list[start..], out int last, out _) ? last : Environment.ProcessorCount - 1;
+    }
+
+    private static bool IsInLinuxList(
+        ReadOnlySpan<byte> list,
+        int cpu)
+    {
+        while (!list.IsEmpty)
         {
-            var dash = range.IndexOf('-', StringComparison.Ordinal);
+            var comma = list.IndexOf((byte)',');
+            var range = comma < 0 ? list : list[..comma];
+            list = comma < 0 ? default : list[(comma + 1)..];
+            var dash = range.IndexOf((byte)'-');
             var first = dash < 0 ? range : range[..dash];
             var last = dash < 0 ? range : range[(dash + 1)..];
-            if (int.TryParse(first, NumberStyles.None, CultureInfo.InvariantCulture, out var start) &&
-                int.TryParse(last, NumberStyles.None, CultureInfo.InvariantCulture, out var end) &&
+            if (Utf8Parser.TryParse(first, out int start, out _) &&
+                Utf8Parser.TryParse(last, out int end, out _) &&
                 cpu >= start &&
                 cpu <= end)
             {
@@ -154,34 +192,27 @@ internal partial struct CpuInfo
         return false;
     }
 
-    private static long ParseLinuxSize(string? text)
+    private static int ParseLinuxNumber(ReadOnlySpan<byte> text)
     {
-        if (string.IsNullOrEmpty(text))
+        return Utf8Parser.TryParse(text, out int number, out var length) && length == text.Length ? number : 0;
+    }
+
+    private static long ParseLinuxSize(ReadOnlySpan<byte> text)
+    {
+        if (text.IsEmpty)
         {
             return 0;
         }
 
         var multiplier = text[^1] switch
         {
-            'K' => 1024L,
-            'M' => 1024L * 1024,
-            'G' => 1024L * 1024 * 1024,
-            _ => 1L
+            (byte)'K' => 1024L,
+            (byte)'M' => 1024L * 1024,
+            (byte)'G' => 1024L * 1024 * 1024,
+            _ => 1L,
         };
 
         var number = multiplier == 1 ? text : text[..^1];
-        return long.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var size) ? size * multiplier : 0;
-    }
-
-    private static string? ReadLinuxFile(string path)
-    {
-        try
-        {
-            return File.Exists(path) ? File.ReadAllText(path).Trim() : null;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
+        return Utf8Parser.TryParse(number, out long size, out var length) && length == number.Length ? size * multiplier : 0;
     }
 }

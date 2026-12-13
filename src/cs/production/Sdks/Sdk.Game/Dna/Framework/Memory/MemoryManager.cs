@@ -1,19 +1,15 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Globalization;
-using Microsoft.Extensions.Logging.Abstractions;
-
 namespace bottlenoselabs.Sdk.Game.Dna.Framework.Memory;
 
 [PublicAPI]
-public readonly unsafe partial struct MemoryManager : IEquatable<MemoryManager>, IDisposable
+public readonly unsafe partial struct MemoryManager : IEquatable<MemoryManager>, IDisposable, IUtf8SpanFormattable
 {
     private const int GpuMeasureFrames = 30;
-    private const int DefaultBudgetCount = 5;
+    internal const int DefaultBudgetCount = 5;
     private const long Megabyte = MemoryOptions.Megabyte;
-
-    private static readonly ILogger?[] Loggers = new ILogger?[MemoryRegistry.MaximumMemoryCount];
+    private const string TooManyMemories = "The engine has no room for more memory modules.";
 
     private readonly int _id;
     private readonly int _generation;
@@ -72,8 +68,6 @@ public readonly unsafe partial struct MemoryManager : IEquatable<MemoryManager>,
 
     private ref MemoryInstanceState Instance => ref MemoryRegistry.GetInstance(_id);
 
-    private ILogger Logger => Loggers[_id] ?? NullLogger.Instance;
-
     public static bool operator ==(MemoryManager left, MemoryManager right)
     {
         return left.Equals(right);
@@ -84,12 +78,12 @@ public readonly unsafe partial struct MemoryManager : IEquatable<MemoryManager>,
         return !left.Equals(right);
     }
 
-    public static Result<MemoryManager> Create(MemoryOptions options, ILogger logger)
+    public static Result<MemoryManager> Create(in MemoryOptions options)
     {
         var totalRam = CpuMemoryInfo.Current.TotalRam;
         var isUnified = GpuMemoryInfo.Current.IsUnified;
         var recommended = options.EngineBudget + options.EntitiesBudget + options.JobsBudget + options.FramesBudget + (isUnified ? options.GpuBudget : 0);
-        foreach (var budget in options.Budgets)
+        foreach (ref readonly var budget in options.Budgets)
         {
             recommended += budget.Size;
         }
@@ -97,11 +91,6 @@ public readonly unsafe partial struct MemoryManager : IEquatable<MemoryManager>,
         if (recommended <= 0 || options.MinimumSize < 0)
         {
             return Error.Create(ErrorCode.OutOfRange, "The memory budgets add up to {0} bytes and the minimum is {1}: both need to be more than nothing."u8, recommended, options.MinimumSize);
-        }
-
-        if (DefaultBudgetCount + options.Budgets.Length > MemoryInstanceBudgets.MaximumCount)
-        {
-            return Error.Create(ErrorCode.OutOfRange, "A game has at most {0} memory budgets of its own, and {1} were asked for."u8, MemoryInstanceBudgets.MaximumCount - DefaultBudgetCount, options.Budgets.Length);
         }
 
         if (options.MinimumSize > totalRam)
@@ -112,16 +101,16 @@ public readonly unsafe partial struct MemoryManager : IEquatable<MemoryManager>,
         var size = options.Size ?? recommended;
         if (size < options.MinimumSize)
         {
-            MemoryLog.SizeRaised(logger, size / Megabyte, options.MinimumSize / Megabyte);
+            MemoryLog.SizeRaised(size / Megabyte, options.MinimumSize / Megabyte);
             size = options.MinimumSize;
         }
         else if (size > totalRam)
         {
-            MemoryLog.SizeLowered(logger, size / Megabyte, totalRam / Megabyte);
+            MemoryLog.SizeLowered(size / Megabyte, totalRam / Megabyte);
             size = totalRam;
         }
 
-        return Create(options, size, recommended, logger);
+        return Create(options, size, recommended);
     }
 
     public MemoryBudget FindBudget(Name name)
@@ -164,6 +153,24 @@ public readonly unsafe partial struct MemoryManager : IEquatable<MemoryManager>,
         return new MemoryCallSite(callSite);
     }
 
+    public bool TryFormat(
+        Span<byte> utf8Destination,
+        out int bytesWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider)
+    {
+        bytesWritten = MemoryUtf8.Format(
+            utf8Destination,
+            "Memory budgets: {0} MB in {1} budgets (recommended {2} MB, at least {3} MB)"u8,
+            4,
+            Size / Megabyte,
+            Budgets.Length,
+            RecommendedSize / Megabyte,
+            MinimumSize / Megabyte,
+            out var isWhole);
+        return isWhole;
+    }
+
     public bool Equals(MemoryManager other)
     {
         return _id == other._id && _generation == other._generation;
@@ -177,13 +184,6 @@ public readonly unsafe partial struct MemoryManager : IEquatable<MemoryManager>,
     public override int GetHashCode()
     {
         return HashCode.Combine(_id, _generation);
-    }
-
-    public override string ToString()
-    {
-        return string.Create(
-            CultureInfo.InvariantCulture,
-            $"Memory budgets: {Size / Megabyte} MB in {Budgets.Length} budgets (recommended {RecommendedSize / Megabyte} MB, at least {MinimumSize / Megabyte} MB)");
     }
 
     public void Dispose()
@@ -211,15 +211,14 @@ public readonly unsafe partial struct MemoryManager : IEquatable<MemoryManager>,
             instance.Budgets[i].Destroy();
         }
 
-        Loggers[_id] = null;
         MemoryRegistry.RemoveMemory(_id);
     }
 
     internal static MemoryManager CreateDefault()
     {
         var options = new MemoryOptions { Size = null };
-        var result = Create(options, NullLogger.Instance);
-        return result.IsError ? Create(options, options.MinimumSize, options.MinimumSize, NullLogger.Instance) : result.Value;
+        var result = Create(options);
+        return result.IsError ? Create(options, options.MinimumSize, options.MinimumSize) : result.Value;
     }
 
     internal static MemoryManager FromId(int id)
@@ -316,26 +315,24 @@ public readonly unsafe partial struct MemoryManager : IEquatable<MemoryManager>,
         var limit = budget.Limit;
         if (Checks.IsEnabled && !budget.IsMeasured)
         {
-            Checks.Fail($"The memory budget '{budget.Name}' went over its {limit / Megabyte} MB: {committed / Megabyte} MB are in use. The memory command lists what uses it.");
+            Checks.Fail("The memory budget '{0}' went over its {1} MB: {2} MB are in use. The memory command lists what uses it."u8, budget.Name, limit / Megabyte, committed / Megabyte);
             return;
         }
 
-        MemoryLog.OverBudget(Logger, budget.Name.ToString(), committed / Megabyte, limit / Megabyte);
+        MemoryLog.OverBudget(budget.Name, committed / Megabyte, limit / Megabyte);
     }
 
     private static MemoryManager Create(
-        MemoryOptions options,
+        in MemoryOptions options,
         long size,
-        long recommendedSize,
-        ILogger logger)
+        long recommendedSize)
     {
         var id = MemoryRegistry.AddMemory();
         if (id == 0)
         {
-            Environment.FailFast($"The engine has {MemoryRegistry.MaximumMemoryCount} memory modules at most.");
+            Environment.FailFast(TooManyMemories);
         }
 
-        Loggers[id] = logger;
         var memory = FromId(id);
         ref var instance = ref memory.Instance;
         instance.Size = size;
@@ -351,7 +348,7 @@ public readonly unsafe partial struct MemoryManager : IEquatable<MemoryManager>,
         memory.AddBudget(CreateBudget(id, "Jobs"u8, options.JobsBudget, scale));
         memory.AddBudget(CreateBudget(id, "Frames"u8, options.FramesBudget, scale));
         memory.AddBudget(MemoryBudget.Create(id, "GPU"u8, (long)(options.GpuBudget * (isUnified ? scale : 1)), isMeasured: true));
-        foreach (var budget in options.Budgets)
+        foreach (ref readonly var budget in options.Budgets)
         {
             memory.AddBudget(CreateBudget(id, budget.Name, budget.Size, scale));
         }
@@ -435,7 +432,7 @@ public readonly unsafe partial struct MemoryManager : IEquatable<MemoryManager>,
             return true;
         }
 
-        Checks.Fail("An allocator was asked of a memory budget that isn't one of this memory's own, or that the engine only measures.");
+        Checks.Fail("An allocator was asked of a memory budget that isn't one of this memory's own, or that the engine only measures."u8);
         return false;
     }
 }

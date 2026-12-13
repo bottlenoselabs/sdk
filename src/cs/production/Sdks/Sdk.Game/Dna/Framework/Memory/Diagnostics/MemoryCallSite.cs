@@ -87,11 +87,4 @@ public readonly struct MemoryCallSite : IEquatable<MemoryCallSite>, IUtf8SpanFor
     {
         return Id;
     }
-
-    public override string ToString()
-    {
-        Span<byte> text = stackalloc byte[MemoryCallSites.MaximumFileLength + 16];
-        _ = TryFormat(text, out var length, default, null);
-        return MemoryUtf8.ToString(text[..length]);
-    }
 }

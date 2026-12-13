@@ -9,6 +9,8 @@ internal static unsafe class MemoryAllocators
 {
     public const byte FreedPattern = 0xDD;
 
+    private const int LeakTextLength = 2048;
+
     public static int Create(
         int memoryId,
         MemoryBudget budget,
@@ -19,7 +21,7 @@ internal static unsafe class MemoryAllocators
         var id = MemoryRegistry.AddAllocator();
         if (id == 0)
         {
-            Checks.Fail($"The engine has {MemoryRegistry.MaximumAllocatorCount} memory allocators at most, and making '{name}' would be one more.");
+            Checks.Fail("The engine has {0} memory allocators at most, and making '{1}' would be one more."u8, MemoryRegistry.MaximumAllocatorCount, name);
             return 0;
         }
 
@@ -113,11 +115,11 @@ internal static unsafe class MemoryAllocators
             return;
         }
 
-        var callSites = new Dictionary<int, int>();
-        var count = CountLeaks(allocatorId, callSites);
+        using var callSites = MemoryCallSiteCounts.Create();
+        var count = MemoryRegistry.CountLiveBlocks(allocatorId, callSites);
         foreach (var childId in childIds)
         {
-            count += CountLeaks(childId, callSites);
+            count += MemoryRegistry.CountLiveBlocks(childId, callSites);
         }
 
         if (count == 0)
@@ -125,19 +127,24 @@ internal static unsafe class MemoryAllocators
             return;
         }
 
-        ref var state = ref MemoryRegistry.GetAllocator(allocatorId);
-        var text = new System.Text.StringBuilder();
-        foreach (var (callSite, blockCount) in callSites.OrderByDescending(static pair => pair.Value))
+        Span<byte> text = stackalloc byte[LeakTextLength];
+        var length = 0;
+        var isWhole = true;
+        for (var blockCount = callSites.TakeLargest(out var callSite); blockCount > 0 && isWhole; blockCount = callSites.TakeLargest(out callSite))
         {
-            _ = text.Append(System.Globalization.CultureInfo.InvariantCulture, $"\n  {blockCount} from {new MemoryCallSite(callSite)}");
+            length += MemoryUtf8.Format(
+                text[length..],
+                "\n  {0} from {1}"u8,
+                2,
+                blockCount,
+                new MemoryCallSite(callSite),
+                default(MemoryUtf8NoValue),
+                default(MemoryUtf8NoValue),
+                out isWhole);
         }
 
-        Checks.Fail($"The allocator '{state.Name}' was disposed of with {count} blocks that were never given back:{text}");
-    }
-
-    private static int CountLeaks(int allocatorId, Dictionary<int, int> callSites)
-    {
-        return MemoryRegistry.CountLiveBlocks(allocatorId, callSites);
+        ref var state = ref MemoryRegistry.GetAllocator(allocatorId);
+        Checks.Fail("The allocator '{0}' was disposed of with {1} blocks that were never given back:{2}"u8, state.Name, count, new MemoryUtf8Text(text[..length]));
     }
 
     public static int GetSize<T>(int count)

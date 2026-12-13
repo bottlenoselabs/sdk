@@ -34,16 +34,19 @@ public abstract unsafe partial class Application
     private MemoryManager CreateMemory(ApplicationOptions options)
     {
         var logger = _loggerFactory.CreateLogger<MemoryManager>();
-        var result = MemoryManager.Create(options.Memory, logger);
+        FrameworkLog.Logger = logger;
+        var memoryOptions = options.Memory;
+        memoryOptions.Size ??= MemoryCommandLine.GetSize(Environment.GetCommandLineArgs());
+        var result = MemoryManager.Create(memoryOptions);
         if (!result.TryGetValue(out var memory))
         {
             Checks.Fail(logger, result.Error.Message);
             memory = MemoryManager.CreateDefault();
         }
 
-        WriteToLogFile(memory.ToString());
-        WriteToLogFile(memory.Cpu.ToString());
-        WriteToLogFile(memory.Gpu.ToString());
+        WriteToLogFile(Utf8Strings.ToString(memory));
+        WriteToLogFile(Utf8Strings.ToString(memory.Cpu));
+        WriteToLogFile(Utf8Strings.ToString(memory.Gpu));
         return memory;
     }
 

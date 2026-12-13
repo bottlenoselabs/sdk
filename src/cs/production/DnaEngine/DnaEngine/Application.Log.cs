@@ -117,7 +117,7 @@ public unsafe partial class Application
             string.Create(
                 CultureInfo.InvariantCulture,
                 $"Operating system: {RuntimeInformation.OSDescription} ({RuntimeInformation.RuntimeIdentifier})"),
-            $"Processor: {CpuInfo.Current}",
+            $"Processor: {Utf8Strings.ToString(CpuInfo.Current)}",
             string.Create(CultureInfo.InvariantCulture, $"Memory: {memoryMegabytes} MB")
         ];
 

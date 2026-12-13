@@ -81,7 +81,7 @@ public readonly unsafe struct MemoryHeap : IEquatable<MemoryHeap>, IDisposable
         {
             if (Checks.IsEnabled)
             {
-                Checks.Fail($"A block of another allocator was given back to the heap '{State.Name}' at {callSite}.");
+                Checks.Fail("A block of another allocator was given back to the heap '{0}' at {1}."u8, State.Name, callSite);
             }
 
             return;
@@ -163,7 +163,7 @@ public readonly unsafe struct MemoryHeap : IEquatable<MemoryHeap>, IDisposable
         {
             if (Checks.IsEnabled)
             {
-                Checks.Fail($"The heap '{State.Name}' was asked for {size} bytes aligned to {alignment} at {callSite}: sizes can't be negative, and alignments are powers of two up to a page.");
+                Checks.Fail("The heap '{0}' was asked for {1} bytes aligned to {2} at {3}: sizes can't be negative, and alignments are powers of two up to a page."u8, State.Name, size, alignment, callSite);
             }
 
             return default;
@@ -212,7 +212,7 @@ public readonly unsafe struct MemoryHeap : IEquatable<MemoryHeap>, IDisposable
                 budget.ReturnSpan(address, spanSize);
             }
 
-            Checks.Fail($"The heap '{state.Name}' couldn't get {size} bytes at {callSite}.");
+            Checks.Fail("The heap '{0}' couldn't get {1} bytes at {2}."u8, state.Name, size, callSite);
             return default;
         }
 
@@ -234,7 +234,7 @@ public readonly unsafe struct MemoryHeap : IEquatable<MemoryHeap>, IDisposable
         ref var state = ref State;
         if (Checks.IsEnabled && !MemoryAllocators.Untrack(_id, block.Address))
         {
-            Checks.Fail($"A block was given back to the heap '{state.Name}' at {callSite} that it isn't lending: it was given back already, or it's from another allocator.");
+            Checks.Fail("A block was given back to the heap '{0}' at {1} that it isn't lending: it was given back already, or it's from another allocator."u8, state.Name, callSite);
             return;
         }
 
@@ -256,7 +256,7 @@ public readonly unsafe struct MemoryHeap : IEquatable<MemoryHeap>, IDisposable
 
         if (Checks.IsEnabled)
         {
-            Checks.Fail("A memory heap was used after it was disposed of, or before it was made.");
+            Checks.Fail("A memory heap was used after it was disposed of, or before it was made."u8);
         }
 
         return false;

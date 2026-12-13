@@ -2,7 +2,6 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace bottlenoselabs.DnaEngine.Tests;
 
@@ -119,7 +118,7 @@ public sealed unsafe class MemoryCheckTests : IDisposable
         var isWhole = text.Append("abcé"u8);
 
         Assert.False(isWhole);
-        Assert.Equal("abc", text.ToString());
+        Assert.Equal("abc", Utf8Strings.ToString(text));
         Assert.Contains("is full", Assert.Single(_failures.Messages), StringComparison.Ordinal);
     }
 
@@ -130,13 +129,13 @@ public sealed unsafe class MemoryCheckTests : IDisposable
 
         _ = name.AppendFormat("{0} and {1}"u8, 7);
 
-        Assert.Equal("7 and ", name.ToString());
+        Assert.Equal("7 and ", Utf8Strings.ToString(name));
         Assert.Contains("it was given 1 values", Assert.Single(_failures.Messages), StringComparison.Ordinal);
     }
 
-    private static MemoryManager CreateFrom(MemoryOptions options)
+    private static MemoryManager CreateFrom(in MemoryOptions options)
     {
-        var result = MemoryManager.Create(options, NullLogger.Instance);
+        var result = MemoryManager.Create(options);
         Assert.False(result.IsError, result.Error.Message);
         return result.Value!;
     }

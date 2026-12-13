@@ -4,7 +4,7 @@
 namespace bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Strings;
 
 [PublicAPI]
-public readonly unsafe struct MemoryAllocatedStringDynamicSize : IEquatable<MemoryAllocatedStringDynamicSize>, ISpanFormattable, IUtf8SpanFormattable, IDisposable
+public readonly unsafe struct MemoryAllocatedStringDynamicSize : IEquatable<MemoryAllocatedStringDynamicSize>, IUtf8SpanFormattable, IDisposable
 {
     public const int DefaultCapacity = 32;
 
@@ -27,14 +27,14 @@ public readonly unsafe struct MemoryAllocatedStringDynamicSize : IEquatable<Memo
 
     private ref MemoryAllocatedStringDynamicSizeState State => ref Unsafe.AsRef<MemoryAllocatedStringDynamicSizeState>(_header.Address);
 
-    public static bool operator ==(MemoryAllocatedStringDynamicSize left, MemoryAllocatedStringDynamicSize right)
+    public static bool operator ==(in MemoryAllocatedStringDynamicSize left, in MemoryAllocatedStringDynamicSize right)
     {
-        return left.Equals(right);
+        return left.AsUtf8().SequenceEqual(right.AsUtf8());
     }
 
-    public static bool operator !=(MemoryAllocatedStringDynamicSize left, MemoryAllocatedStringDynamicSize right)
+    public static bool operator !=(in MemoryAllocatedStringDynamicSize left, in MemoryAllocatedStringDynamicSize right)
     {
-        return !left.Equals(right);
+        return !left.AsUtf8().SequenceEqual(right.AsUtf8());
     }
 
     public static MemoryAllocatedStringDynamicSize Create(
@@ -44,7 +44,7 @@ public readonly unsafe struct MemoryAllocatedStringDynamicSize : IEquatable<Memo
     {
         if (capacity < 0)
         {
-            Checks.Fail($"A MemoryAllocatedStringDynamicSize was asked for a capacity of {capacity} bytes at {callSite}.");
+            Checks.Fail("A MemoryAllocatedStringDynamicSize was asked for a capacity of {0} bytes at {1}."u8, capacity, callSite);
             return default;
         }
 
@@ -143,7 +143,6 @@ public readonly unsafe struct MemoryAllocatedStringDynamicSize : IEquatable<Memo
         return AppendFormat(template, 4, value0, value1, value2, value3);
     }
 
-
     public bool Equals(MemoryAllocatedStringDynamicSize other)
     {
         return AsUtf8().SequenceEqual(other.AsUtf8());
@@ -151,22 +150,12 @@ public readonly unsafe struct MemoryAllocatedStringDynamicSize : IEquatable<Memo
 
     public override bool Equals(object? obj)
     {
-        return obj is MemoryAllocatedStringDynamicSize other && Equals(other);
+        return obj is MemoryAllocatedStringDynamicSize other && AsUtf8().SequenceEqual(other.AsUtf8());
     }
 
     public override int GetHashCode()
     {
         return MemoryUtf8.GetHashCode(AsUtf8());
-    }
-
-    public override string ToString()
-    {
-        return MemoryUtf8.ToString(AsUtf8());
-    }
-
-    public string ToString(string? format, IFormatProvider? formatProvider)
-    {
-        return ToString();
     }
 
     public bool TryFormat(
@@ -259,7 +248,7 @@ public readonly unsafe struct MemoryAllocatedStringDynamicSize : IEquatable<Memo
 
         if (!isWhole && Checks.IsEnabled)
         {
-            Checks.Fail($"A MemoryAllocatedStringDynamicSize of {Capacity} bytes couldn't grow, as its allocator had no more memory, so the end of what was added to it is left out.");
+            Checks.Fail("A MemoryAllocatedStringDynamicSize of {0} bytes couldn't grow, as its allocator had no more memory, so the end of what was added to it is left out."u8, Capacity);
         }
 
         return isWhole;

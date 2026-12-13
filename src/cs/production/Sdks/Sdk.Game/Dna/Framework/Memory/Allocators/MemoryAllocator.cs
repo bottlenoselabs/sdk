@@ -91,10 +91,10 @@ public readonly unsafe struct MemoryAllocator : IEquatable<MemoryAllocator>
             case MemoryAllocatorKind.Pool when size <= State.BlockSize && alignment <= State.Alignment:
                 return new MemoryPool(_id).Allocate(callSite);
             case MemoryAllocatorKind.Pool:
-                Checks.Fail($"The pool '{State.Name}' lends blocks of {State.BlockSize} bytes aligned to {State.Alignment}, and {size} bytes aligned to {alignment} were asked for at {callSite}.");
+                Checks.Fail("The pool '{0}' lends blocks of {1} bytes aligned to {2}, and {3} bytes aligned to {4} were asked for at {5}."u8, State.Name, State.BlockSize, State.Alignment, size, alignment, callSite);
                 return default;
             default:
-                Checks.Fail("A memory allocator was used after it was disposed of, or before it was made.");
+                Checks.Fail("A memory allocator was used after it was disposed of, or before it was made."u8);
                 return default;
         }
     }
@@ -122,7 +122,7 @@ public readonly unsafe struct MemoryAllocator : IEquatable<MemoryAllocator>
             case MemoryAllocatorKind.Frame:
                 break;
             default:
-                Checks.Fail("A memory allocator was used after it was disposed of, or before it was made.");
+                Checks.Fail("A memory allocator was used after it was disposed of, or before it was made."u8);
                 break;
         }
     }

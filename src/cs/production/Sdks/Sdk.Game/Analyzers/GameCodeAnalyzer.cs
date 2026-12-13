@@ -114,7 +114,9 @@ public sealed class GameCodeAnalyzer : DiagnosticAnalyzer
             node.Parent is MemberAccessExpressionSyntax access && access.Name == node ||
             IsInUsingDirective(node) ||
             GameCodeTypes.IsInAttribute(node) ||
-            node.Parent is NameEqualsSyntax or TypeConstraintSyntax or ArrayCreationExpressionSyntax)
+            node.Parent is NameEqualsSyntax or TypeConstraintSyntax or ArrayCreationExpressionSyntax ||
+            GameCodeTypes.IsInObjectOverrideSignature(node) ||
+            GameCodeTypes.IsConstantDeclaration(node))
         {
             return;
         }
@@ -136,7 +138,8 @@ public sealed class GameCodeAnalyzer : DiagnosticAnalyzer
     private static void AnalyzeLiteral(OperationAnalysisContext context)
     {
         var operation = context.Operation;
-        if (operation.Type?.SpecialType == SpecialType.System_String && !GameCodeTypes.IsInAttribute(operation.Syntax))
+        if (operation.Type?.SpecialType == SpecialType.System_String && !GameCodeTypes.IsInAttribute(operation.Syntax) &&
+            !GameCodeTypes.IsConstantDeclaration(operation.Syntax))
         {
             Report(context, operation.Syntax, GameCodeDescriptors.String, "This literal");
         }

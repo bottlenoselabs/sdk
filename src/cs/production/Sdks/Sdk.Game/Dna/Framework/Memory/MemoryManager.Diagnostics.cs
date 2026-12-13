@@ -10,8 +10,6 @@ public readonly unsafe partial struct MemoryManager
 {
     private const int MostUsedCallSiteCount = 8;
 
-    private static readonly Comparison<MemoryEvent> ByTimestamp = static (left, right) => left.Timestamp.CompareTo(right.Timestamp);
-
     public int AllocatorCount
     {
         get
@@ -33,7 +31,7 @@ public readonly unsafe partial struct MemoryManager
         {
             if (IsOwnRoot(id))
             {
-                destination[count++] = GetStatistics(id);
+                GetStatistics(id, out destination[count++]);
             }
         }
 
@@ -57,22 +55,34 @@ public readonly unsafe partial struct MemoryManager
         }
 
         var scratch = Heap.Allocate<MemoryEvent>((int)available);
+        var timestampsScratch = Heap.Allocate<long>((int)available);
         var events = scratch.AsSpan<MemoryEvent>();
+        var timestamps = timestampsScratch.AsSpan<long>();
         var count = 0;
         for (var i = 0; i < threadCount; i++)
         {
             ref var thread = ref instance.Threads[i];
             var written = Volatile.Read(ref thread.EventCount);
-            for (var n = Math.Max(0, written - capacity); n < written && count < events.Length; n++)
-            {
-                events[count++] = ((MemoryEvent*)thread.Events)[n % capacity];
-            }
+            var ring = new ReadOnlySpan<MemoryEvent>((void*)thread.Events, capacity);
+            var first = Math.Max(0, written - capacity);
+            var length = (int)Math.Min(written - first, events.Length - count);
+            var start = (int)(first % capacity);
+            var firstPart = Math.Min(length, capacity - start);
+            ring.Slice(start, firstPart).CopyTo(events[count..]);
+            ring[..(length - firstPart)].CopyTo(events[(count + firstPart)..]);
+            count += length;
         }
 
         events = events[..count];
-        events.Sort(ByTimestamp);
+        for (var i = 0; i < count; i++)
+        {
+            timestamps[i] = events[i].Timestamp;
+        }
+
+        timestamps[..count].Sort(events);
         var newest = events[Math.Max(0, count - destination.Length)..];
         newest.CopyTo(destination);
+        Heap.Free(timestampsScratch);
         Heap.Free(scratch);
         return newest.Length;
     }
@@ -119,12 +129,13 @@ public readonly unsafe partial struct MemoryManager
 
         writer.WriteEndArray();
         writer.WriteStartArray("allocators"u8);
-        Span<MemoryAllocatorStatistics> statistics = new MemoryAllocatorStatistics[AllocatorCount];
+        var statisticsScratch = Heap.Allocate<MemoryAllocatorStatistics>(Math.Max(AllocatorCount, 1));
+        var statistics = statisticsScratch.AsSpan<MemoryAllocatorStatistics>();
         foreach (ref readonly var allocator in statistics[..GetStatistics(statistics)])
         {
             writer.WriteStartObject();
             writer.WriteNumber("id"u8, allocator.Id);
-            writer.WriteString("kind"u8, allocator.Kind.ToString());
+            writer.WriteString("kind"u8, MemoryKindNames.Get(allocator.Kind));
             writer.WriteString("name"u8, allocator.Name.AsUtf8());
             writer.WriteString("budget"u8, allocator.Budget.AsUtf8());
             writer.WriteNumber("allocatedBytes"u8, allocator.AllocatedBytes);
@@ -138,6 +149,7 @@ public readonly unsafe partial struct MemoryManager
             writer.WriteEndObject();
         }
 
+        Heap.Free(statisticsScratch);
         writer.WriteEndArray();
         writer.WriteEndObject();
     }
@@ -145,19 +157,20 @@ public readonly unsafe partial struct MemoryManager
     public void WriteTrace(Utf8JsonWriter writer)
     {
         ref var instance = ref Instance;
-        var events = new MemoryEvent[(long)instance.EventCapacity * Math.Max(Volatile.Read(ref instance.ThreadCount), 1)];
+        var scratch = Heap.Allocate<MemoryEvent>(instance.EventCapacity * Math.Max(Volatile.Read(ref instance.ThreadCount), 1));
+        var events = scratch.AsSpan<MemoryEvent>();
         var count = ReadEvents(events);
         writer.WriteStartObject();
         writer.WriteNumber("timestampFrequency"u8, Stopwatch.Frequency);
         writer.WriteStartArray("events"u8);
-        foreach (ref readonly var e in events.AsSpan(0, count))
+        foreach (ref readonly var e in events[..count])
         {
             ref var allocator = ref MemoryRegistry.GetAllocator(e.AllocatorId);
             var isKnown = MemoryRegistry.TryFindCallSite(e.CallSite, out var file, out var line);
             writer.WriteStartObject();
             writer.WriteNumber("timestamp"u8, e.Timestamp);
             writer.WriteNumber("frame"u8, e.Frame);
-            writer.WriteString("kind"u8, e.Kind.ToString());
+            writer.WriteString("kind"u8, MemoryKindNames.Get(e.Kind));
             writer.WriteNumber("allocator"u8, e.AllocatorId);
             writer.WriteString("allocatorName"u8, allocator.Name.AsUtf8());
             writer.WriteNumber("size"u8, e.Size);
@@ -171,6 +184,7 @@ public readonly unsafe partial struct MemoryManager
             writer.WriteEndObject();
         }
 
+        Heap.Free(scratch);
         writer.WriteEndArray();
         writer.WriteEndObject();
     }
@@ -181,15 +195,16 @@ public readonly unsafe partial struct MemoryManager
         return state.IsAlive != 0 && state.MemoryId == _id && state.ParentId == 0;
     }
 
-    private MemoryAllocatorStatistics GetStatistics(int id)
+    private void GetStatistics(int id, out MemoryAllocatorStatistics statistics)
     {
         ref var state = ref MemoryRegistry.GetAllocator(id);
-        var statistics = Read(id);
+        var totals = default(MemoryAllocatorTotals);
+        totals.Add(id);
         if (state.Kind == MemoryAllocatorKind.Heap)
         {
             for (var i = 0; i < state.ChildCount; i++)
             {
-                statistics = Add(statistics, Read(state.ChildIds[i]));
+                totals.Add(state.ChildIds[i]);
             }
         }
         else if (state.Kind == MemoryAllocatorKind.Frame)
@@ -199,69 +214,50 @@ public readonly unsafe partial struct MemoryManager
             for (var i = 0; i < threadCount; i++)
             {
                 ref var thread = ref instance.Threads[i];
-                statistics = Add(statistics, Read(thread.SingleFrameStackId));
-                statistics = Add(statistics, Read(thread.EvenFrameStackId));
-                statistics = Add(statistics, Read(thread.OddFrameStackId));
+                totals.Add(thread.SingleFrameStackId);
+                totals.Add(thread.EvenFrameStackId);
+                totals.Add(thread.OddFrameStackId);
             }
         }
 
-        return statistics;
-    }
-
-    private static MemoryAllocatorStatistics Read(int id)
-    {
-        if (id == 0)
-        {
-            return default;
-        }
-
-        ref var state = ref MemoryRegistry.GetAllocator(id);
-        return new MemoryAllocatorStatistics(
+        statistics = new MemoryAllocatorStatistics(
             id,
             state.Kind,
-            state.Name,
-            MemoryRegistry.GetBudget(state.BudgetId).Name,
-            Volatile.Read(ref state.AllocatedBytes),
-            Volatile.Read(ref state.PeakBytes),
-            Volatile.Read(ref state.CommittedBytes),
-            Volatile.Read(ref state.AllocationCount),
-            Volatile.Read(ref state.FreeCount),
-            Volatile.Read(ref state.ResetCount),
-            Volatile.Read(ref state.LiveCount));
-    }
-
-    private static MemoryAllocatorStatistics Add(MemoryAllocatorStatistics total, MemoryAllocatorStatistics part)
-    {
-        return total with
-        {
-            AllocatedBytes = total.AllocatedBytes + part.AllocatedBytes,
-            PeakBytes = total.PeakBytes + part.PeakBytes,
-            CommittedBytes = total.CommittedBytes + part.CommittedBytes,
-            AllocationCount = total.AllocationCount + part.AllocationCount,
-            FreeCount = total.FreeCount + part.FreeCount,
-            ResetCount = total.ResetCount + part.ResetCount,
-            LiveCount = total.LiveCount + part.LiveCount
-        };
+            in state.Name,
+            in MemoryRegistry.GetBudget(state.BudgetId).Name,
+            totals.AllocatedBytes,
+            totals.PeakBytes,
+            totals.CommittedBytes,
+            totals.AllocationCount,
+            totals.FreeCount,
+            totals.ResetCount,
+            totals.LiveCount);
     }
 
     private static void WriteMostUsedCallSites(Utf8JsonWriter writer, int allocatorId)
     {
         ref var state = ref MemoryRegistry.GetAllocator(allocatorId);
-        var counts = new Dictionary<int, int>();
-        AddCallSites(counts, allocatorId);
+        using var counts = MemoryCallSiteCounts.Create();
+        var total = MemoryRegistry.CountLiveBlocks(allocatorId, counts);
         for (var i = 0; i < state.ChildCount; i++)
         {
-            AddCallSites(counts, state.ChildIds[i]);
+            total += MemoryRegistry.CountLiveBlocks(state.ChildIds[i], counts);
         }
 
-        if (counts.Count == 0)
+        if (total == 0)
         {
             return;
         }
 
         writer.WriteStartArray("liveBlocksFrom"u8);
-        foreach (var (callSite, count) in counts.OrderByDescending(static pair => pair.Value).Take(MostUsedCallSiteCount))
+        for (var n = 0; n < MostUsedCallSiteCount; n++)
         {
+            var count = counts.TakeLargest(out var callSite);
+            if (count == 0)
+            {
+                break;
+            }
+
             _ = MemoryRegistry.TryFindCallSite(callSite, out var file, out var line);
             writer.WriteStartObject();
             writer.WriteString("file"u8, file);
@@ -271,10 +267,5 @@ public readonly unsafe partial struct MemoryManager
         }
 
         writer.WriteEndArray();
-    }
-
-    private static void AddCallSites(Dictionary<int, int> counts, int allocatorId)
-    {
-        _ = MemoryRegistry.CountLiveBlocks(allocatorId, counts);
     }
 }

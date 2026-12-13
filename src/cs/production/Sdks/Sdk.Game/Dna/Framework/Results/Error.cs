@@ -1,11 +1,10 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-using System.Text;
-
 namespace bottlenoselabs.Sdk.Game.Dna.Framework.Results;
 
 [PublicAPI]
+[AllowCopy]
 public readonly unsafe struct Error : IEquatable<Error>, IUtf8SpanFormattable
 {
     private readonly ErrorThreadTexts* _texts;
@@ -19,11 +18,13 @@ public readonly unsafe struct Error : IEquatable<Error>, IUtf8SpanFormattable
         ErrorTexts.EndWrite(_texts, _sequence, length);
     }
 
-    internal Error(ErrorCode code, string message)
+    internal Error(
+        ErrorCode code,
+        ReadOnlySpan<char> message)
     {
         Code = code;
         _texts = ErrorTexts.BeginWrite(out _sequence, out var destination);
-        var length = MemoryUtf8.Write(message.AsSpan(), destination, out _);
+        var length = MemoryUtf8.Write(message, destination, out _);
         ErrorTexts.EndWrite(_texts, _sequence, length);
     }
 
@@ -38,16 +39,6 @@ public readonly unsafe struct Error : IEquatable<Error>, IUtf8SpanFormattable
     }
 
     public ErrorCode Code { get; }
-
-    public string Message
-    {
-        get
-        {
-            Span<byte> text = stackalloc byte[ErrorTextBytes.Length];
-            _ = TryFormat(text, out var length, default, null);
-            return Encoding.UTF8.GetString(text[..length]);
-        }
-    }
 
     public static bool operator ==(Error left, Error right)
     {
@@ -136,11 +127,6 @@ public readonly unsafe struct Error : IEquatable<Error>, IUtf8SpanFormattable
     public override int GetHashCode()
     {
         return HashCode.Combine(Code, (nint)_texts, _sequence);
-    }
-
-    public override string ToString()
-    {
-        return Message;
     }
 
     private static Error Create<T0, T1, T2, T3>(

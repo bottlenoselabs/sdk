@@ -5,6 +5,7 @@
     <RootNamespace>bottlenoselabs.Sdk.Game.Dna.Framework</RootNamespace>
     <IsAotCompatible>true</IsAotCompatible>
     <IsPackable>true</IsPackable>
+    <IsEnabledGameCodeRules>true</IsEnabledGameCodeRules>
     <PackageDescription>What every game made with bottlenoselabs.Sdk.Game is built on: its own memory, in budgets that the player sets, with allocators and diagnostics; UTF-8 text without C# strings; and results instead of exceptions.</PackageDescription>
     <PackageTags>game;memory;allocators;utf8</PackageTags>
   </PropertyGroup>
@@ -28,7 +29,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../Analyzers/Sdk.Game.Analyzers.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <ProjectReference Include="../../Analyzers/Sdk.Game.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>
 
   <Target Name="_PackSdkGameAnalyzers" BeforeTargets="_GetPackageFiles">

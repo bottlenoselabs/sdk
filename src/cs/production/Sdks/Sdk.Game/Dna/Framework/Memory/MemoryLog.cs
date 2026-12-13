@@ -3,24 +3,39 @@
 
 namespace bottlenoselabs.Sdk.Game.Dna.Framework.Memory;
 
-internal static partial class MemoryLog
+internal static class MemoryLog
 {
-    [LoggerMessage(LogEventId.MemorySizeRaised, LogLevel.Warning, "The memory size asked for, {Size} MB, is less than the game needs: it has {Minimum} MB")]
-    public static partial void SizeRaised(
-        ILogger logger,
-        long size,
-        long minimum);
+    public static void SizeRaised(long size, long minimum)
+    {
+        Log.Write(
+            LogLevel.Warning,
+            LogEventId.MemorySizeRaised,
+            "The memory size asked for, {0} MB, is less than the game needs: it has {1} MB"u8,
+            size,
+            minimum);
+    }
 
-    [LoggerMessage(LogEventId.MemorySizeLowered, LogLevel.Warning, "The memory size asked for, {Size} MB, is more than this computer's {Ram} MB: it has {Ram} MB")]
-    public static partial void SizeLowered(
-        ILogger logger,
-        long size,
-        long ram);
+    public static void SizeLowered(long size, long ram)
+    {
+        Log.Write(
+            LogLevel.Warning,
+            LogEventId.MemorySizeLowered,
+            "The memory size asked for, {0} MB, is more than this computer's {1} MB: it has {1} MB"u8,
+            size,
+            ram);
+    }
 
-    [LoggerMessage(LogEventId.MemoryOverBudget, LogLevel.Warning, "The memory budget '{Name}' went over its {Limit} MB: {Committed} MB are in use")]
-    public static partial void OverBudget(
-        ILogger logger,
-        string name,
+    public static void OverBudget(
+        in Name name,
         long committed,
-        long limit);
+        long limit)
+    {
+        Log.Write(
+            LogLevel.Warning,
+            LogEventId.MemoryOverBudget,
+            "The memory budget '{0}' went over its {1} MB: {2} MB are in use"u8,
+            name,
+            limit,
+            committed);
+    }
 }

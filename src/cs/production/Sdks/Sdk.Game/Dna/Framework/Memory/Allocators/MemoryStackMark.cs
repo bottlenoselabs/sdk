@@ -4,7 +4,47 @@
 namespace bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Allocators;
 
 [PublicAPI]
-public readonly record struct MemoryStackMark(
-    int AllocatorId,
-    long Offset,
-    bool IsUpper);
+[AllowCopy]
+public readonly struct MemoryStackMark(
+    int allocatorId,
+    long offset,
+    bool isUpper) : IEquatable<MemoryStackMark>
+{
+    public int AllocatorId { get; } = allocatorId;
+
+    public long Offset { get; } = offset;
+
+    public bool IsUpper { get; } = isUpper;
+
+    public static bool operator ==(MemoryStackMark left, MemoryStackMark right)
+    {
+        return left.IsEqualTo(right);
+    }
+
+    public static bool operator !=(MemoryStackMark left, MemoryStackMark right)
+    {
+        return !left.IsEqualTo(right);
+    }
+
+    public bool Equals(MemoryStackMark other)
+    {
+        return IsEqualTo(other);
+    }
+
+    public override bool Equals(object? obj)
+    {
+        return obj is MemoryStackMark other && IsEqualTo(other);
+    }
+
+    public override int GetHashCode()
+    {
+        return HashCode.Combine(AllocatorId, Offset, IsUpper);
+    }
+
+    private bool IsEqualTo(MemoryStackMark other)
+    {
+        return AllocatorId == other.AllocatorId
+            && Offset == other.Offset
+            && IsUpper == other.IsUpper;
+    }
+}

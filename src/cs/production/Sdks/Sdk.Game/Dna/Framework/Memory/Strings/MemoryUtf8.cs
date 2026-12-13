@@ -4,7 +4,6 @@
 using System.Buffers;
 using System.Buffers.Text;
 using System.Globalization;
-using System.Text;
 using System.Text.Unicode;
 
 namespace bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Strings;
@@ -44,7 +43,7 @@ internal static class MemoryUtf8
         ReadOnlySpan<char> format,
         Span<byte> destination,
         out bool isWhole)
-        where T : IUtf8SpanFormattable
+        where T : IUtf8SpanFormattable, allows ref struct
     {
         isWhole = value.TryFormat(destination, out var length, format, CultureInfo.InvariantCulture);
         return isWhole ? length : 0;
@@ -59,10 +58,31 @@ internal static class MemoryUtf8
         T2 value2,
         T3 value3,
         out bool isWhole)
-        where T0 : IUtf8SpanFormattable
-        where T1 : IUtf8SpanFormattable
-        where T2 : IUtf8SpanFormattable
-        where T3 : IUtf8SpanFormattable
+        where T0 : IUtf8SpanFormattable, allows ref struct
+        where T1 : IUtf8SpanFormattable, allows ref struct
+        where T2 : IUtf8SpanFormattable, allows ref struct
+        where T3 : IUtf8SpanFormattable, allows ref struct
+    {
+        return Format(destination, template, valueCount, value0, value1, value2, value3, default(MemoryUtf8NoValue), default(MemoryUtf8NoValue), out isWhole);
+    }
+
+    public static int Format<T0, T1, T2, T3, T4, T5>(
+        Span<byte> destination,
+        ReadOnlySpan<byte> template,
+        int valueCount,
+        T0 value0,
+        T1 value1,
+        T2 value2,
+        T3 value3,
+        T4 value4,
+        T5 value5,
+        out bool isWhole)
+        where T0 : IUtf8SpanFormattable, allows ref struct
+        where T1 : IUtf8SpanFormattable, allows ref struct
+        where T2 : IUtf8SpanFormattable, allows ref struct
+        where T3 : IUtf8SpanFormattable, allows ref struct
+        where T4 : IUtf8SpanFormattable, allows ref struct
+        where T5 : IUtf8SpanFormattable, allows ref struct
     {
         Span<char> format = stackalloc char[MaximumFormatLength];
         var written = 0;
@@ -91,7 +111,7 @@ internal static class MemoryUtf8
             var end = rest.IndexOf((byte)'}');
             if (end < 0)
             {
-                Checks.Fail($"The template '{ToString(template)}' has a '{{' without a '}}'.");
+                Checks.Fail("A template has a '{{' without a '}}': {0}"u8, new MemoryUtf8Text(template));
                 break;
             }
 
@@ -99,7 +119,7 @@ internal static class MemoryUtf8
             var placeholder = rest[1..end];
             if (!TryReadPlaceholder(placeholder, valueCount, format, out var valueIndex, out var formatLength))
             {
-                Checks.Fail($"The template '{ToString(template)}' has '{{{ToString(placeholder)}}}', but it was given {valueCount} values.");
+                Checks.Fail("A template has '{{{0}}}', but it was given {1} values: {2}"u8, new MemoryUtf8Text(placeholder), valueCount, new MemoryUtf8Text(template));
                 continue;
             }
 
@@ -110,7 +130,9 @@ internal static class MemoryUtf8
                 0 => Write(value0, valueFormat, free, out isWhole),
                 1 => Write(value1, valueFormat, free, out isWhole),
                 2 => Write(value2, valueFormat, free, out isWhole),
-                _ => Write(value3, valueFormat, free, out isWhole),
+                3 => Write(value3, valueFormat, free, out isWhole),
+                4 => Write(value4, valueFormat, free, out isWhole),
+                _ => Write(value5, valueFormat, free, out isWhole),
             };
         }
 
@@ -122,11 +144,6 @@ internal static class MemoryUtf8
         var hash = default(HashCode);
         hash.AddBytes(utf8);
         return hash.ToHashCode();
-    }
-
-    public static string ToString(ReadOnlySpan<byte> utf8)
-    {
-        return Encoding.UTF8.GetString(utf8);
     }
 
     private static bool TryReadPlaceholder(

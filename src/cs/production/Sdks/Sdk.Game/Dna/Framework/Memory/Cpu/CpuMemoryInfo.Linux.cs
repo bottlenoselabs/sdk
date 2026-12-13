@@ -3,15 +3,14 @@
 
 using System.Buffers.Text;
 using System.Runtime.Versioning;
-using Microsoft.Win32.SafeHandles;
 
 namespace bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Cpu;
 
-public partial record struct CpuMemoryInfo
+public partial struct CpuMemoryInfo
 {
     private const int LinuxMemoryInfoMaximumSize = 8192;
 
-    private static SafeFileHandle? _linuxMemoryInfo;
+    private static int _linuxMemoryInfo = LinuxFile.None;
 
     internal static long GetLinuxMemoryInfoValue(ReadOnlySpan<byte> text, ReadOnlySpan<byte> key)
     {
@@ -40,11 +39,8 @@ public partial record struct CpuMemoryInfo
     [SupportedOSPlatform("linux")]
     private void GetOnLinux()
     {
-        try
-        {
-            _linuxMemoryInfo = File.OpenHandle("/proc/meminfo");
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        _linuxMemoryInfo = LinuxFile.Open("/proc/meminfo\0"u8);
+        if (_linuxMemoryInfo == LinuxFile.None)
         {
             return;
         }
@@ -62,20 +58,9 @@ public partial record struct CpuMemoryInfo
         return GetLinuxMemoryInfoValue(text[..ReadLinuxMemoryInfo(text)], "MemAvailable:"u8);
     }
 
+    [SupportedOSPlatform("linux")]
     private static int ReadLinuxMemoryInfo(Span<byte> text)
     {
-        if (_linuxMemoryInfo == null)
-        {
-            return 0;
-        }
-
-        try
-        {
-            return RandomAccess.Read(_linuxMemoryInfo, text, fileOffset: 0);
-        }
-        catch (IOException)
-        {
-            return 0;
-        }
+        return Math.Max(LinuxFile.Read(_linuxMemoryInfo, text), 0);
     }
 }

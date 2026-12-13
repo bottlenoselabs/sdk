@@ -6,7 +6,8 @@ using System.Diagnostics.CodeAnalysis;
 namespace bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Strings;
 
 [PublicAPI]
-public struct Name : IEquatable<Name>, ISpanFormattable, IUtf8SpanFormattable
+[AllowCopy]
+public struct Name : IEquatable<Name>, IUtf8SpanFormattable
 {
     public const int MaximumLength = 31;
 
@@ -112,7 +113,6 @@ public struct Name : IEquatable<Name>, ISpanFormattable, IUtf8SpanFormattable
         return AppendFormat(template, 4, value0, value1, value2, value3);
     }
 
-
     public readonly bool Equals(Name other)
     {
         return AsUtf8().SequenceEqual(other.AsUtf8());
@@ -126,16 +126,6 @@ public struct Name : IEquatable<Name>, ISpanFormattable, IUtf8SpanFormattable
     public override readonly int GetHashCode()
     {
         return MemoryUtf8.GetHashCode(AsUtf8());
-    }
-
-    public override readonly string ToString()
-    {
-        return MemoryUtf8.ToString(AsUtf8());
-    }
-
-    public readonly string ToString(string? format, IFormatProvider? formatProvider)
-    {
-        return ToString();
     }
 
     public readonly bool TryFormat(
@@ -183,7 +173,7 @@ public struct Name : IEquatable<Name>, ISpanFormattable, IUtf8SpanFormattable
         _length += (byte)length;
         if (!isWhole && Checks.IsEnabled)
         {
-            Checks.Fail($"A Name has at most {MaximumLength} bytes of UTF-8, so the end of what was added to it, after '{this}', is left out.");
+            Checks.Fail("A Name has at most {0} bytes of UTF-8, so the end of what was added to it, after '{1}', is left out."u8, MaximumLength, this);
         }
 
         return isWhole;

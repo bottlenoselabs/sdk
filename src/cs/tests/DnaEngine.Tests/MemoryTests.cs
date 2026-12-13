@@ -72,7 +72,7 @@ public sealed unsafe class MemoryTests
     public void BudgetsAreSplitByWhatTheGameAsksForAndThePlayersSize()
     {
         var options = new MemoryOptions { Size = null, EngineBudget = 8 * Megabyte, EntitiesBudget = 8 * Megabyte, JobsBudget = 8 * Megabyte, FramesBudget = 8 * Megabyte, GpuBudget = 32 * Megabyte, MinimumSize = 8 * Megabyte };
-        options.Budgets = [new MemoryBudgetOptions("Level"u8, 32 * Megabyte)];
+        options.AddBudget("Level"u8, 32 * Megabyte);
         var recommended = 64 * Megabyte + (GpuMemoryInfo.Current.IsUnified ? 32 * Megabyte : 0);
         options.Size = recommended / 2;
 
@@ -92,7 +92,7 @@ public sealed unsafe class MemoryTests
     {
         var options = new MemoryOptions { MinimumSize = CpuMemoryInfo.Current.TotalRam + Megabyte };
 
-        var result = MemoryManager.Create(options, NullLogger.Instance);
+        var result = MemoryManager.Create(options);
 
         Assert.True(result.IsError);
         Assert.Equal(ErrorCode.OutOfMemory, result.Error.Code);
@@ -119,7 +119,7 @@ public sealed unsafe class MemoryTests
     {
         string[] arguments = second == null ? ["game", first] : ["game", first, second];
 
-        Assert.Equal(size, MemoryOptions.GetSize(arguments));
+        Assert.Equal(size, MemoryCommandLine.GetSize(arguments));
     }
 
     [Fact]
@@ -391,7 +391,7 @@ public sealed unsafe class MemoryTests
         Assert.True(text.Append(42));
         Assert.True(text.Append(0.5f, "0.00"));
 
-        Assert.Equal("Héllo, 420.50", text.ToString());
+        Assert.Equal("Héllo, 420.50", Utf8Strings.ToString(text));
         Assert.Equal(14, text.Length);
         Assert.Equal(64, text.Capacity);
         text.Clear();
@@ -414,7 +414,7 @@ public sealed unsafe class MemoryTests
         }
 
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
-        Assert.Equal($"Frame {RepeatCount} took 1.250 ms", text.ToString());
+        Assert.Equal($"Frame {RepeatCount} took 1.250 ms", Utf8Strings.ToString(text));
     }
 
     [Fact]
@@ -441,11 +441,11 @@ public sealed unsafe class MemoryTests
         Assert.True(text.Append(1234567890L));
         Assert.True(text.AppendFormat(" and {0:0.00}"u8, 0.5f));
 
-        Assert.Equal("Héllo, 1234567890 and 0.50", text.ToString());
+        Assert.Equal("Héllo, 1234567890 and 0.50", Utf8Strings.ToString(text));
         Assert.InRange(text.Capacity, text.Length, int.MaxValue);
         text.Clear();
         Assert.True(text.IsEmpty);
-        Assert.Equal(string.Empty, text.ToString());
+        Assert.Equal(string.Empty, Utf8Strings.ToString(text));
     }
 
     [Fact]
@@ -463,7 +463,7 @@ public sealed unsafe class MemoryTests
         }
 
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
-        Assert.Equal($"Frame {RepeatCount} took 1.250 ms", text.ToString());
+        Assert.Equal($"Frame {RepeatCount} took 1.250 ms", Utf8Strings.ToString(text));
     }
 
     [Fact]
@@ -474,7 +474,7 @@ public sealed unsafe class MemoryTests
 
         Assert.True(text.AppendFormat("{3}-{2}-{1:0.0}-{0:X2} {{x}}"u8, 255, 1.25, new Name("ship"u8), 'z'));
 
-        Assert.Equal("z-ship-1.3-FF {x}", text.ToString());
+        Assert.Equal("z-ship-1.3-FF {x}", Utf8Strings.ToString(text));
     }
 
     [Fact]
@@ -485,7 +485,7 @@ public sealed unsafe class MemoryTests
 
         Assert.True(text.AppendFormat("Frame {0} of {1}"u8, 123456789, 987654321));
 
-        Assert.Equal("Frame 123456789 of 987654321", text.ToString());
+        Assert.Equal("Frame 123456789 of 987654321", Utf8Strings.ToString(text));
     }
 
     [Fact]
@@ -504,16 +504,16 @@ public sealed unsafe class MemoryTests
 
         Assert.True(name.AppendFormat(" {0}"u8, 7));
         Assert.True(name.Append(" of"u8));
-        Assert.Equal("Ship 7 of", name.ToString());
+        Assert.Equal("Ship 7 of", Utf8Strings.ToString(name));
         Assert.Equal(Name.MaximumLength, name.Capacity);
         name.Clear();
         Assert.True(name.IsEmpty);
         Assert.Equal(default, name);
     }
 
-    private static MemoryManager CreateFrom(MemoryOptions options)
+    private static MemoryManager CreateFrom(in MemoryOptions options)
     {
-        var result = MemoryManager.Create(options, NullLogger.Instance);
+        var result = MemoryManager.Create(options);
         Assert.False(result.IsError, result.Error.Message);
         return result.Value!;
     }

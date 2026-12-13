@@ -111,7 +111,7 @@ public readonly unsafe struct MemoryFrame : IEquatable<MemoryFrame>
         {
             if (Checks.IsEnabled)
             {
-                Checks.Fail("Frame memory was used after its memory was disposed of, or before it was made.");
+                Checks.Fail("Frame memory was used after its memory was disposed of, or before it was made."u8);
             }
 
             return default;
@@ -121,7 +121,7 @@ public readonly unsafe struct MemoryFrame : IEquatable<MemoryFrame>
         {
             if (Checks.IsEnabled)
             {
-                Checks.Fail($"Frame memory was asked for {size} bytes aligned to {alignment} at {callSite}: sizes can't be negative, and alignments are powers of two up to a page.");
+                Checks.Fail("Frame memory was asked for {0} bytes aligned to {1} at {2}: sizes can't be negative, and alignments are powers of two up to a page."u8, size, alignment, callSite);
             }
 
             return default;
@@ -132,7 +132,7 @@ public readonly unsafe struct MemoryFrame : IEquatable<MemoryFrame>
         ref var thread = ref MemoryThreads.Find(state.MemoryId);
         if (Unsafe.IsNullRef(ref thread))
         {
-            Checks.Fail($"Frame memory is for {MemoryInstanceState.MaximumThreadCount} threads at most.");
+            Checks.Fail("Frame memory is for {0} threads at most."u8, MemoryInstanceState.MaximumThreadCount);
             return default;
         }
 
@@ -148,7 +148,7 @@ public readonly unsafe struct MemoryFrame : IEquatable<MemoryFrame>
         var address = stackId == 0 ? null : MemoryStackOperations.Allocate(ref stack, (nuint)size, (nuint)alignment, isUpper: false);
         if (address == null)
         {
-            Checks.Fail($"Frame memory on this thread ran out: {size} more bytes were asked for at {callSite}.");
+            Checks.Fail("Frame memory on this thread ran out: {0} more bytes were asked for at {1}."u8, size, callSite);
             return default;
         }
 

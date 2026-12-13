@@ -6,6 +6,7 @@ namespace bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Tracking;
 internal unsafe struct MemoryLiveBlockShard
 {
     private const int FirstCapacity = 256;
+    private const string NoMemoryForBlocks = "The engine couldn't reserve memory for the blocks that its allocators lend.";
 
     public MemoryLock Lock;
     public MemoryLiveBlock* Entries;
@@ -121,7 +122,7 @@ internal unsafe struct MemoryLiveBlockShard
         var entries = (MemoryLiveBlock*)MemoryPages.Reserve(size);
         if (entries == null || !MemoryPages.Commit((byte*)entries, size))
         {
-            Environment.FailFast("The engine couldn't reserve memory for the blocks that its allocators lend.");
+            Environment.FailFast(NoMemoryForBlocks);
         }
 
         var old = Entries;

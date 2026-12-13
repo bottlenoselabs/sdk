@@ -25,9 +25,9 @@ public readonly unsafe struct MemoryStack : IEquatable<MemoryStack>, IDisposable
 
     public long Used => IsAlive ? (long)(State.Lower + State.Upper) : 0;
 
-    public MemoryStackMark Mark => new(_id, (long)State.Lower, IsUpper: false);
+    public MemoryStackMark Mark => new(_id, (long)State.Lower, isUpper: false);
 
-    public MemoryStackMark UpperMark => new(_id, (long)State.Upper, IsUpper: true);
+    public MemoryStackMark UpperMark => new(_id, (long)State.Upper, isUpper: true);
 
     internal int Id => _id;
 
@@ -84,7 +84,7 @@ public readonly unsafe struct MemoryStack : IEquatable<MemoryStack>, IDisposable
 
         if (Checks.IsEnabled && mark.AllocatorId != _id)
         {
-            Checks.Fail($"A mark of another allocator was given to the stack '{State.Name}'.");
+            Checks.Fail("A mark of another allocator was given to the stack '{0}'."u8, State.Name);
             return;
         }
 
@@ -145,7 +145,7 @@ public readonly unsafe struct MemoryStack : IEquatable<MemoryStack>, IDisposable
         if (!MemoryStackOperations.Initialize(ref MemoryRegistry.GetAllocator(id), capacity))
         {
             MemoryRegistry.RemoveAllocator(id);
-            Checks.Fail($"The stack '{name}' couldn't reserve {capacity} bytes of address space.");
+            Checks.Fail("The stack '{0}' couldn't reserve {1} bytes of address space."u8, name, capacity);
             return default;
         }
 
@@ -167,7 +167,7 @@ public readonly unsafe struct MemoryStack : IEquatable<MemoryStack>, IDisposable
         var address = MemoryStackOperations.Allocate(ref state, (nuint)size, (nuint)alignment, isUpper);
         if (address == null)
         {
-            Checks.Fail($"The stack '{state.Name}' has {(long)(state.Capacity - state.Lower - state.Upper)} bytes left of {(long)state.Capacity}, and {size} more were asked for at {callSite}.");
+            Checks.Fail("The stack '{0}' has {1} bytes left of {2}, and {3} more were asked for at {4}."u8, state.Name, (long)(state.Capacity - state.Lower - state.Upper), (long)state.Capacity, size, callSite);
             return default;
         }
 
@@ -185,7 +185,7 @@ public readonly unsafe struct MemoryStack : IEquatable<MemoryStack>, IDisposable
 
         if (Checks.IsEnabled)
         {
-            Checks.Fail("A memory stack was used after it was disposed of, or before it was made.");
+            Checks.Fail("A memory stack was used after it was disposed of, or before it was made."u8);
         }
 
         return false;
@@ -200,7 +200,7 @@ public readonly unsafe struct MemoryStack : IEquatable<MemoryStack>, IDisposable
 
         if (Checks.IsEnabled)
         {
-            Checks.Fail($"A memory stack was asked for {size} bytes aligned to {alignment}: sizes can't be negative, and alignments are powers of two up to a page.");
+            Checks.Fail("A memory stack was asked for {0} bytes aligned to {1}: sizes can't be negative, and alignments are powers of two up to a page."u8, size, alignment);
         }
 
         return false;

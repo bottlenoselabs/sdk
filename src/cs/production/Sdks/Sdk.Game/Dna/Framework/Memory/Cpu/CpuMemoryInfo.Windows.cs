@@ -5,7 +5,7 @@ using System.Runtime.Versioning;
 
 namespace bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Cpu;
 
-public unsafe partial record struct CpuMemoryInfo
+public unsafe partial struct CpuMemoryInfo
 {
     [SupportedOSPlatform("windows")]
     private void GetOnWindows()

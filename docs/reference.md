@@ -264,7 +264,7 @@ Wraps `Microsoft.NET.Sdk`. See [Games](games.md).
 
 ### Game code rules
 
-With `IsEnabledGameCodeRules` set to `true`, analyzers in `bottlenoselabs.Sdk.Game.Dna.Framework` keep a game's C# to what doesn't need the garbage collector: structs, ref structs and static classes, UTF-8 text, `Span<T>`, memory from the framework's allocators, and function pointers. Each rule is a warning, which `CI=true` makes an error. Generated code, and the arguments of attributes, aren't checked.
+With `IsEnabledGameCodeRules` set to `true`, analyzers in `bottlenoselabs.Sdk.Game.Dna.Framework` keep a game's C# to what doesn't need the garbage collector: structs, ref structs and static classes, UTF-8 text, `Span<T>`, memory from the framework's allocators, and function pointers. Each rule is a warning, which `CI=true` makes an error. Generated code, the arguments of attributes, constants such as `const string`, and the signatures of `Equals` and `GetHashCode` overrides aren't checked.
 
 | Rule | What it finds |
 | --- | --- |
@@ -272,7 +272,7 @@ With `IsEnabledGameCodeRules` set to `true`, analyzers in `bottlenoselabs.Sdk.Ga
 | `BLGAME0002` | `object` or `dynamic` |
 | `BLGAME0003` | A C# string: its type, a literal, an interpolated string, `nameof`, or what a method or property from another assembly gives |
 | `BLGAME0004` | An array: its type, `new T[]`, a collection expression that makes one, or a `params` array |
-| `BLGAME0005` | A class or interface from `System.Collections`, such as `List<T>` or `Dictionary<TKey, TValue>`, and `StringBuilder` |
+| `BLGAME0005` | A class or interface from `System.Collections`, such as `List<T>` or `Dictionary<TKey, TValue>`, a collection from `System.Collections.Immutable`, such as `ImmutableArray<T>`, and `StringBuilder`. `EqualityComparer<T>` and `Comparer<T>` are allowed |
 | `BLGAME0006` | LINQ |
 | `BLGAME0007` | A delegate, a lambda, or a method used as a delegate. Function pointers, `delegate*`, are allowed |
 | `BLGAME0008` | Boxing: a struct converted to `object` or an interface |

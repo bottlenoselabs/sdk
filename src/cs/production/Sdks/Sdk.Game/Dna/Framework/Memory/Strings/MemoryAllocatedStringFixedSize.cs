@@ -4,7 +4,7 @@
 namespace bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Strings;
 
 [PublicAPI]
-public readonly unsafe struct MemoryAllocatedStringFixedSize : IEquatable<MemoryAllocatedStringFixedSize>, ISpanFormattable, IUtf8SpanFormattable, IDisposable
+public readonly unsafe struct MemoryAllocatedStringFixedSize : IEquatable<MemoryAllocatedStringFixedSize>, IUtf8SpanFormattable, IDisposable
 {
     private readonly MemoryAllocator _allocator;
     private readonly MemoryBlock _block;
@@ -27,14 +27,14 @@ public readonly unsafe struct MemoryAllocatedStringFixedSize : IEquatable<Memory
 
     private byte* Bytes => _block.Address + sizeof(int);
 
-    public static bool operator ==(MemoryAllocatedStringFixedSize left, MemoryAllocatedStringFixedSize right)
+    public static bool operator ==(in MemoryAllocatedStringFixedSize left, in MemoryAllocatedStringFixedSize right)
     {
-        return left.Equals(right);
+        return left.AsUtf8().SequenceEqual(right.AsUtf8());
     }
 
-    public static bool operator !=(MemoryAllocatedStringFixedSize left, MemoryAllocatedStringFixedSize right)
+    public static bool operator !=(in MemoryAllocatedStringFixedSize left, in MemoryAllocatedStringFixedSize right)
     {
-        return !left.Equals(right);
+        return !left.AsUtf8().SequenceEqual(right.AsUtf8());
     }
 
     public static MemoryAllocatedStringFixedSize Create(
@@ -44,7 +44,7 @@ public readonly unsafe struct MemoryAllocatedStringFixedSize : IEquatable<Memory
     {
         if (capacity < 0 || capacity > int.MaxValue - sizeof(int))
         {
-            Checks.Fail($"A MemoryAllocatedStringFixedSize was asked for a capacity of {capacity} bytes at {callSite}.");
+            Checks.Fail("A MemoryAllocatedStringFixedSize was asked for a capacity of {0} bytes at {1}."u8, capacity, callSite);
             return default;
         }
 
@@ -122,7 +122,6 @@ public readonly unsafe struct MemoryAllocatedStringFixedSize : IEquatable<Memory
         return AppendFormat(template, 4, value0, value1, value2, value3);
     }
 
-
     public bool Equals(MemoryAllocatedStringFixedSize other)
     {
         return AsUtf8().SequenceEqual(other.AsUtf8());
@@ -130,22 +129,12 @@ public readonly unsafe struct MemoryAllocatedStringFixedSize : IEquatable<Memory
 
     public override bool Equals(object? obj)
     {
-        return obj is MemoryAllocatedStringFixedSize other && Equals(other);
+        return obj is MemoryAllocatedStringFixedSize other && AsUtf8().SequenceEqual(other.AsUtf8());
     }
 
     public override int GetHashCode()
     {
         return MemoryUtf8.GetHashCode(AsUtf8());
-    }
-
-    public override string ToString()
-    {
-        return MemoryUtf8.ToString(AsUtf8());
-    }
-
-    public string ToString(string? format, IFormatProvider? formatProvider)
-    {
-        return ToString();
     }
 
     public bool TryFormat(
@@ -204,7 +193,7 @@ public readonly unsafe struct MemoryAllocatedStringFixedSize : IEquatable<Memory
 
         if (!isWhole && Checks.IsEnabled)
         {
-            Checks.Fail($"A MemoryAllocatedStringFixedSize of {Capacity} bytes is full, so the end of what was added to it is left out.");
+            Checks.Fail("A MemoryAllocatedStringFixedSize of {0} bytes is full, so the end of what was added to it is left out."u8, Capacity);
         }
 
         return isWhole;

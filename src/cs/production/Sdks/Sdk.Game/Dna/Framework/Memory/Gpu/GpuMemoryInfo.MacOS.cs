@@ -5,12 +5,12 @@ using System.Runtime.Versioning;
 
 namespace bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Gpu;
 
-public readonly partial record struct GpuMemoryInfo
+public readonly unsafe partial struct GpuMemoryInfo
 {
     private const string MetalLibrary = "/System/Library/Frameworks/Metal.framework/Metal";
     private const string ObjectiveCLibrary = "/usr/lib/libobjc.A.dylib";
 
-    private static nint CurrentAllocatedSizeSelector { get; } = OperatingSystem.IsMacOS() ? RegisterSelector("currentAllocatedSize") : 0;
+    private static nint CurrentAllocatedSizeSelector { get; } = OperatingSystem.IsMacOS() ? RegisterSelector("currentAllocatedSize\0"u8) : 0;
 
     [SupportedOSPlatform("macos")]
     private static void ReadOnMacOS(ref GpuMemoryState state)
@@ -21,8 +21,8 @@ public readonly partial record struct GpuMemoryInfo
             return;
         }
 
-        state.IsUnified = SendBool(state.MetalDevice, RegisterSelector("hasUnifiedMemory")) ? 1 : 0;
-        state.Budget = (long)SendUInt64(state.MetalDevice, RegisterSelector("recommendedMaxWorkingSetSize"));
+        state.IsUnified = SendBool(state.MetalDevice, RegisterSelector("hasUnifiedMemory\0"u8)) ? 1 : 0;
+        state.Budget = (long)SendUInt64(state.MetalDevice, RegisterSelector("recommendedMaxWorkingSetSize\0"u8));
     }
 
     [SupportedOSPlatform("macos")]
@@ -35,8 +35,16 @@ public readonly partial record struct GpuMemoryInfo
     [LibraryImport(MetalLibrary, EntryPoint = "MTLCreateSystemDefaultDevice")]
     private static partial nint CreateSystemDefaultDevice();
 
-    [LibraryImport(ObjectiveCLibrary, EntryPoint = "sel_registerName", StringMarshalling = StringMarshalling.Utf8)]
-    private static partial nint RegisterSelector(string name);
+    private static nint RegisterSelector(ReadOnlySpan<byte> name)
+    {
+        fixed (byte* nameBytes = name)
+        {
+            return RegisterSelector(nameBytes);
+        }
+    }
+
+    [LibraryImport(ObjectiveCLibrary, EntryPoint = "sel_registerName")]
+    private static partial nint RegisterSelector(byte* name);
 
     [LibraryImport(ObjectiveCLibrary, EntryPoint = "objc_msgSend")]
     [return: MarshalAs(UnmanagedType.U1)]

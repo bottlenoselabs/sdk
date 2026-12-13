@@ -16,6 +16,10 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="DnaEngine.Editor" />
+    <InternalsVisibleTo Include="DnaEngine.ImGui" />
+    <InternalsVisibleTo Include="DnaEngine.Models3D.Gltf" />
+    <InternalsVisibleTo Include="DnaEngine.Text" />
+    <InternalsVisibleTo Include="DnaEngine.UI" />
     <InternalsVisibleTo Include="DnaEngine.Editor.Tests" />
     <InternalsVisibleTo Include="DnaEngine.Testing" />
     <InternalsVisibleTo Include="DnaEngine.Tests" />

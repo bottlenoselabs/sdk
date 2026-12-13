@@ -5,12 +5,12 @@ using System.Runtime.Versioning;
 
 namespace bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Cpu;
 
-public unsafe partial record struct CpuMemoryInfo
+public unsafe partial struct CpuMemoryInfo
 {
     private const int HostVmInfo64 = 4;
 
     [SupportedOSPlatform("macos")]
-    private long GetAvailableRamOnMacOS()
+    private readonly long GetAvailableRamOnMacOS()
     {
         VmStatistics64 statistics;
         var count = (uint)(sizeof(VmStatistics64) / sizeof(uint));
