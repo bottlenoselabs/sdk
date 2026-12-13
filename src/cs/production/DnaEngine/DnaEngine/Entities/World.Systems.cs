@@ -37,7 +37,7 @@ public sealed unsafe partial class World
         }
 
         var query = GetQuery(system);
-        if (!CheckSingletons(query, typeof(TSystem).Name))
+        if (!CheckSingletons<TSystem>(query))
         {
             return default;
         }
@@ -72,7 +72,7 @@ public sealed unsafe partial class World
         }
 
         var query = GetQuery(system);
-        if (!CheckSingletons(query, typeof(TSystem).Name))
+        if (!CheckSingletons<TSystem>(query))
         {
             return;
         }
@@ -396,7 +396,8 @@ public sealed unsafe partial class World
         }
     }
 
-    private bool CheckSingletons(SystemQuery query, string systemName)
+    private bool CheckSingletons<TSystem>(SystemQuery query)
+        where TSystem : struct, ISystem
     {
         foreach (var term in query.Terms)
         {
@@ -407,7 +408,7 @@ public sealed unsafe partial class World
 
             if (Checks.IsEnabled)
             {
-                Checks.Fail(_logger, $"The system {systemName} uses the singleton {term.Type.Name}, which isn't set. Set it with World.SetSingleton first.");
+                Checks.Fail(_logger, $"The system {typeof(TSystem).Name} uses the singleton {term.Type.Name}, which isn't set. Set it with World.SetSingleton first.");
             }
 
             return false;
