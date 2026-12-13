@@ -44,8 +44,8 @@ src/cs/
         Sdk.targets        Imported after Microsoft.NET.Sdk's targets
         CodeAnalysis/      Analyzers and code style rules
         Compilation/       NativeAOT for Release (trimming for WebAssembly)
-        GameApp/           Game settings and platform packaging (used by Sdk.GameApp only)
-        Publish/           Publish settings (used by Sdk.GameApp, Sdk.WebApi and Sdk.Tool)
+        Game/              Game settings and platform packaging (used by Sdk.Game only)
+        Publish/           Publish settings (used by Sdk.Game, Sdk.WebApi and Sdk.Tool)
         Tests/             xUnit and settings for tests (used by Sdk.Tests, and by this repository's own tests)
         Tool/              Settings for command line tools (used by Sdk.Tool only)
         WebApp/            Blazor WebAssembly and MudBlazor (used by Sdk.WebApp only)
@@ -55,7 +55,9 @@ src/cs/
       Sdk.Tests/Sdk/       The entry points for bottlenoselabs.Sdk.Tests
       Sdk.WebApi/Sdk/      The entry points for bottlenoselabs.Sdk.WebApi
       Sdk.WebApp/Sdk/      The entry points for bottlenoselabs.Sdk.WebApp
-      Sdk.GameApp/Sdk/     The entry points for bottlenoselabs.Sdk.GameApp
+      Sdk.Game/            bottlenoselabs.Sdk.Game: its entry points, Sdk.props and Sdk.targets, packed as Sdk/
+        Dna/Framework/     bottlenoselabs.Sdk.Game.Dna.Framework, DNA Framework: what every game is built on: memory, UTF-8 text, results and checks, one type to a file, in a namespace for each folder. Every game references it
+        Analyzers/         The source generator for memory call sites. In the Sdk.Game.Dna.Framework package
       Sdk.Analyzers/       Our own code style rules. In every SDK package
       Sdk.Analyzers.CodeFixes/  Their fixes, for editors and `dotnet format`. In every SDK package
       SdkPackage.targets   How the SDK packages are packed
@@ -68,16 +70,15 @@ src/cs/
       SDL.ShaderCross.Native/  bottlenoselabs.SDL.ShaderCross.Native: the native SDL_shadercross library for every platform
       ImGui/               bottlenoselabs.ImGui: Dear ImGui for C#: Gui has controls, and Interop the bindings. In the DnaEngine package
     DnaEngine/           DNA Engine, what games are made of, built on the bindings
-      DnaEngine.Core/      The core that the rest builds on: memory, results and checks, one type to a file, in a namespace for each folder
       DnaEngine/           Windows, input, audio, 2D rendering, the GPU, assets, jobs and entities ("safe" API)
       DnaEngine.Text/      Text drawn with the GPU, from fonts that Assetyard cooks, laid out by SDL_ttf
       DnaEngine.UI/        User interfaces for games, such as menus and HUDs, on the screen or in a 3D world, and the developer menu
       DnaEngine.ImGui/     Shows ImGui over a game, for development tools
       DnaEngine.Models3D.Gltf/  Loads 3D models from .glb files and draws them, with the engine's public API only
       DnaEngine.Testing/   Runs a game from a test or a script, with input and screenshots
-      DnaEngine.SourceGenerators/  Source generators that the package carries as analyzers: [GpuVertex], [DeveloperCommand], [GameCommand], a game's Texts and memory call sites
+      DnaEngine.SourceGenerators/  Source generators that the package carries as analyzers: [GpuVertex], [DeveloperCommand], [GameCommand], and a game's Texts
       DnaEngine.Editor/    bottlenoselabs.DnaEngine.Editor: tools for making a game, shown over it while it runs
-      Package/             bottlenoselabs.DnaEngine: the package with the assemblies of the projects above, except the editor, and ImGui's native library
+      Package/             bottlenoselabs.DnaEngine: the package with the assemblies of the projects above, except the editor, and ImGui's native library. It depends on bottlenoselabs.Sdk.Game.Dna.Framework
     Assetyard/           Cooks a game's assets, such as shaders and models
       Assetyard.Tool/      bottlenoselabs.Assetyard: the .NET tool, which is the assetyard command
       Assetyard.Models3D.Blender/  bottlenoselabs.Assetyard.Models3D.Blender: the library C# model scripts use; Generated/ is written by bindgen
@@ -86,7 +87,7 @@ src/cs/
   examples/SDL.Gpu/      Small examples of SDL's GPU API, with their shaders in C#. Its README has what each shows
   examples/SDL/          SDL's official examples in C#. Its README has what each shows
   examples/Shared/       What both have in common: the base class of an example, and the game that goes from one to the next
-  games/                 Small games for trying out the GameApp SDK and the engine from source: Paddles, Fireworks for entities, Metropolis for up to a million of them, Lava for shader hot reload, Diorama for 3D models, and Outpost for user interfaces and the developer menu
+  games/                 Small games for trying out the Game SDK and the engine from source: Paddles, Fireworks for entities, Metropolis for up to a million of them, Lava for shader hot reload, Diorama for 3D models, and Outpost for user interfaces and the developer menu
   tests/DnaEngine.Tests/  Unit tests for the engine's core and its source generators, from source: `dotnet test` in src/cs
   tests/DnaEngine.Text.Tests/  Unit tests for the engine's text layout; skipped without the native libraries in lib/
   tests/DnaEngine.UI.Tests/  Unit tests for DnaEngine.UI's placements; DnaEngine.Testing.Tests plays Outpost for the rest
@@ -110,24 +111,24 @@ docs/                    Documentation
 
 ## How the SDKs work
 
-Each package is an [MSBuild project SDK](https://learn.microsoft.com/visualstudio/msbuild/how-to-use-project-sdk). When a project says `<Project Sdk="bottlenoselabs.Sdk.GameApp">`, MSBuild finds the package version in `global.json`, downloads it from NuGet, and imports its `Sdk/Sdk.props` before the project file and its `Sdk/Sdk.targets` after it.
+Each package is an [MSBuild project SDK](https://learn.microsoft.com/visualstudio/msbuild/how-to-use-project-sdk). When a project says `<Project Sdk="bottlenoselabs.Sdk.Game">`, MSBuild finds the package version in `global.json`, downloads it from NuGet, and imports its `Sdk/Sdk.props` before the project file and its `Sdk/Sdk.targets` after it.
 
 Our entry points wrap a Microsoft SDK and add our files around it:
 
 ```mermaid
 flowchart TB
     subgraph props ["Sdk/Sdk.props: before the project file"]
-        A["content/Sdk.props<br/>shared settings"] --> B["content/GameApp/GameApp.props<br/>(GameApp only)"]
+        A["content/Sdk.props<br/>shared settings"] --> B["content/Game/Game.props<br/>(Game only)"]
         B --> C["Microsoft.NET.Sdk props"]
     end
     C --> P["Your .csproj"]
     P --> D
     subgraph targets ["Sdk/Sdk.targets: after the project file"]
-        D["content/GameApp/GameApp.Early.targets<br/>(GameApp only)"] --> D2["content/Publish/Publish.Early.targets<br/>(GameApp, WebApi and Tool)"]
+        D["content/Game/Game.Early.targets<br/>(Game only)"] --> D2["content/Publish/Publish.Early.targets<br/>(Game, WebApi and Tool)"]
         D2 --> E["content/Compilation/Compilation.targets"]
         E --> F["Microsoft.NET.Sdk targets"]
         F --> G["content/Sdk.targets"]
-        G --> H["content/GameApp/GameApp.targets<br/>(GameApp only)"]
+        G --> H["content/Game/Game.targets<br/>(Game only)"]
     end
 ```
 
@@ -136,8 +137,8 @@ Where a setting goes depends on what it needs:
 | Put it in | When the setting | Example |
 | --- | --- | --- |
 | `*.props` | Is a plain default the project can override | `Nullable`, `InvariantGlobalization` |
-| `Compilation.targets`, `GameApp.Early.targets`, `Publish.Early.targets` | Depends on the project file (`OutputType`, `Configuration`), and Microsoft's targets must see it | `PublishAot` for executables in Release |
-| `Sdk.targets`, `GameApp.targets` | Needs everything Microsoft's targets computed, or adds targets and items | Copying assets, packaging after publish |
+| `Compilation.targets`, `Game.Early.targets`, `Publish.Early.targets` | Depends on the project file (`OutputType`, `Configuration`), and Microsoft's targets must see it | `PublishAot` for executables in Release |
+| `Sdk.targets`, `Game.targets` | Needs everything Microsoft's targets computed, or adds targets and items | Copying assets, packaging after publish |
 
 In the early targets, only set a property when it's empty (`Condition=" '$(PublishAot)' == '' "`), so the project's own value still wins.
 
@@ -189,7 +190,7 @@ For a new major version, such as from .NET 11 to 12. These steps are for people 
 4. Check whether a new rule replaces one of [our own](#code-style-rules), and whether the reasons for the rules that are turned off still hold: `git log -S` with a rule's ID finds the pull request that turned it off.
 5. Look for settings in `Sdks/Content/` that are now .NET's default, and for workarounds that aren't needed anymore. Delete them.
 6. Update the version everywhere: `git grep -nE "net11\.0|11\.0\.|\.NET 11"` finds `global.json`, the projects, the bindings' configuration, the workflows and the docs. Some things follow from it:
-   - the oldest macOS and Linux that .NET supports: `GameAppMinimumMacOSVersion`, and where CI builds the native libraries;
+   - the oldest macOS and Linux that .NET supports: `GameMinimumMacOSVersion`, and where CI builds the native libraries;
    - Roslyn in the analyzer projects, which has to be one that the oldest supported compiler loads, and in `Assetyard.Tool`, which compiles shaders with the newest C#.
 7. Build, then run the unit tests and [the script below](#testing). Run the games' tests on a computer with a GPU, because CI skips them.
 8. In the pull request, list the new rules and what was decided for each, what was deleted, and what breaks for projects that use the SDKs.
@@ -225,7 +226,7 @@ To lint workflows, use [actionlint](https://github.com/rhysd/actionlint).
 
 ### Trying changes in a game
 
-`src/cs/games/Paddles` is a small game: two paddles and a ball, which are [entities](docs/games.md#entities). It uses `bottlenoselabs.Sdk.GameApp`, the engine and SDL from source, not from packages, so changes to either show up the next time you run it, without packing:
+`src/cs/games/Paddles` is a small game: two paddles and a ball, which are [entities](docs/games.md#entities). It uses `bottlenoselabs.Sdk.Game`, the engine and SDL from source, not from packages, so changes to either show up the next time you run it, without packing:
 
 ```bash
 ext/build-sdl.sh                          # Once: the native SDL library for this computer, in lib/
@@ -236,7 +237,7 @@ The left paddle is W and S; the right is the arrow keys, or the computer until s
 
 `--frames <count>` lets the computer play both sides for that many frames, then prints the score and quits: CI runs it for 600 frames with `SDL_VIDEODRIVER=dummy`. Add `--screenshot <file.bmp>` to save the last frame.
 
-Its project file imports `production/Sdks/Sdk.GameApp/Sdk/` by path instead of `<Project Sdk="...">`. `games/Directory.Build.props` and `Directory.Build.targets` swap the DnaEngine package for project references to what it has and copy the native libraries from `lib/`.
+Its project file imports `production/Sdks/Sdk.Game/Sdk.props` and `Sdk.targets` by path instead of `<Project Sdk="...">`. `games/Directory.Build.props` and `Directory.Build.targets` swap the DnaEngine package for project references to what it has and copy the native libraries from `lib/`.
 
 `src/cs/games/Fireworks` launches rockets that burst into thousands of sparks, for trying the engine's [entities](docs/games.md#entities) with many of them. Systems make and destroy the sparks, which are the children of their burst. Click to launch a rocket that bursts there, press Space for a finale, and Escape to quit:
 
@@ -428,7 +429,8 @@ dotnet run --project src/cs/games/Diorama -- --screenshot diorama.bmp   # Always
 
 DNA Engine is built on the bindings in `src/cs/production/Bindings`, and is what games are made of. It's two packages, so that there are few to release:
 
-- `src/cs/production/DnaEngine/Package` is the `bottlenoselabs.DnaEngine` package. It has no code: it packs the assemblies of other projects, listed in `Package.props`, which are always released together, and the source generators. They stay separate projects so each only uses what it should: `ImGui` doesn't know SDL, and `DnaEngine.Models3D.Gltf` only uses the engine's public API, for example. To add one, add it to `Package.props`, and to the check in `main.yml`. The `DnaEngine` project's package ID is `bottlenoselabs.DnaEngine.Main`, because NuGet tells projects apart by their package IDs, and `bottlenoselabs.DnaEngine` is the package's. Neither it nor `DnaEngine.Core` is packed on its own. Games have the core's namespaces without a `using`, from `buildTransitive/bottlenoselabs.DnaEngine.Usings.targets`, which the engine's projects and tests import too. `buildTransitive/bottlenoselabs.DnaEngine.CallSites.targets`, imported the same way, sets `IsEnabledChecks` and shows it and `ProjectDir` to the source generators, and allows interceptors in `bottlenoselabs.DnaEngine.Generated`: there, `MemoryCallSiteGenerator` intercepts each call that leaves out a last `MemoryCallSite callSite = default` parameter, and passes the file, relative to the project, and the line, only when checks are on.
+- `src/cs/production/DnaEngine/Package` is the `bottlenoselabs.DnaEngine` package. It has no code: it packs the assemblies of other projects, listed in `Package.props`, which are always released together, and the source generators. They stay separate projects so each only uses what it should: `ImGui` doesn't know SDL, and `DnaEngine.Models3D.Gltf` only uses the engine's public API, for example. To add one, add it to `Package.props`, and to the check in `main.yml`. The `DnaEngine` project's package ID is `bottlenoselabs.DnaEngine.Main`, because NuGet tells projects apart by their package IDs, and `bottlenoselabs.DnaEngine` is the package's. It isn't packed on its own.
+- `src/cs/production/Sdks/Sdk.Game/Dna/Framework` is the `bottlenoselabs.Sdk.Game.Dna.Framework` package, which `Sdk.Game` references in every game, and the `DnaEngine` package depends on. It carries `Sdk.Game.Analyzers` as an analyzer, and `buildTransitive/bottlenoselabs.Sdk.Game.Dna.Framework.targets`, which the engine's projects, tests and the games in this repository import too. That gives games the framework's namespaces without a `using`, sets `IsEnabledChecks` and shows it and `ProjectDir` to the analyzers, and allows interceptors in `bottlenoselabs.Sdk.Game.Generated`: there, `MemoryCallSiteGenerator` intercepts each call that leaves out a last `MemoryCallSite callSite = default` parameter, and passes the file, relative to the project, and the line, only when checks are on.
 - `DnaEngine.Editor` is the `bottlenoselabs.DnaEngine.Editor` package, which depends on `bottlenoselabs.DnaEngine`.
 
 The SDK adds both to every game. The bindings, `bottlenoselabs.SDL` and `bottlenoselabs.SDL.Ttf`, are packages of their own, for apps that don't need the engine. They only have what's generated from the C headers, and what loads the native libraries; anything that's easier to use goes in the engine.

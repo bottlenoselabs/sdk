@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="../../production/DnaEngine/DnaEngine/DnaEngine.csproj" />
     <ProjectReference Include="../../production/DnaEngine/DnaEngine.SourceGenerators/DnaEngine.SourceGenerators.csproj" OutputItemType="Analyzer" />
+    <ProjectReference Include="../../production/Sdks/Sdk.Game/Analyzers/Sdk.Game.Analyzers.csproj" OutputItemType="Analyzer" />
   </ItemGroup>
 
 </Project>

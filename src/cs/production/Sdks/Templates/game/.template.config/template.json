@@ -5,9 +5,9 @@
     "Game",
     "Console"
   ],
-  "identity": "bottlenoselabs.Templates.GameApp",
-  "name": "Game (bottlenoselabs.Sdk.GameApp)",
-  "description": "A repository for a C# game on bottlenoselabs.Sdk.GameApp: a window with SDL, NativeAOT in Release, assets cooked by Assetyard with hot reload, and CI that publishes the game per platform.",
+  "identity": "bottlenoselabs.Templates.Game",
+  "name": "Game (bottlenoselabs.Sdk.Game)",
+  "description": "A repository for a C# game on bottlenoselabs.Sdk.Game: a window with SDL, NativeAOT in Release, assets cooked by Assetyard with hot reload, and CI that publishes the game per platform.",
   "shortName": "bl-game",
   "sourceName": "MyGame",
   "preferNameDirectory": true,

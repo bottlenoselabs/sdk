@@ -1,0 +1,15 @@
+<Project>
+
+  <PropertyGroup>
+    <BottlenoseLabsSdkName>bottlenoselabs.Sdk.Game</BottlenoseLabsSdkName>
+    <_BottlenoseLabsSdkContentDirectoryPath Condition="Exists('$(MSBuildThisFileDirectory)Sdk.Game.csproj')">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../Content'))</_BottlenoseLabsSdkContentDirectoryPath>
+    <_BottlenoseLabsSdkContentDirectoryPath Condition=" '$(_BottlenoseLabsSdkContentDirectoryPath)' == '' ">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../content'))</_BottlenoseLabsSdkContentDirectoryPath>
+  </PropertyGroup>
+
+  <Import Project="$(_BottlenoseLabsSdkContentDirectoryPath)/Sdk.props" />
+
+  <Import Project="$(_BottlenoseLabsSdkContentDirectoryPath)/Game/Game.props" />
+
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+
+</Project>

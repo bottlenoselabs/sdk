@@ -12,6 +12,6 @@
     "bottlenoselabs.Sdk.Tests": "BOTTLENOSELABS_SDK_VERSION",
     "bottlenoselabs.Sdk.WebApi": "BOTTLENOSELABS_SDK_VERSION",
     "bottlenoselabs.Sdk.WebApp": "BOTTLENOSELABS_SDK_VERSION",
-    "bottlenoselabs.Sdk.GameApp": "BOTTLENOSELABS_SDK_VERSION"
+    "bottlenoselabs.Sdk.Game": "BOTTLENOSELABS_SDK_VERSION"
   }
 }

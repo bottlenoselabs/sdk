@@ -14,7 +14,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <None Include="$(MSBuildProjectDirectory)/Sdk/Sdk.props;$(MSBuildProjectDirectory)/Sdk/Sdk.targets" Pack="true" PackagePath="Sdk/" />
+    <None Include="$(MSBuildProjectDirectory)/Sdk/Sdk.props;$(MSBuildProjectDirectory)/Sdk/Sdk.targets" Pack="true" PackagePath="Sdk/" Condition="Exists('$(MSBuildProjectDirectory)/Sdk/Sdk.props')" />
+    <None Include="$(MSBuildProjectDirectory)/Sdk.props;$(MSBuildProjectDirectory)/Sdk.targets" Pack="true" PackagePath="Sdk/" Condition="!Exists('$(MSBuildProjectDirectory)/Sdk/Sdk.props')" />
     <None Include="$(MSBuildThisFileDirectory)Content/**/*.props;$(MSBuildThisFileDirectory)Content/**/*.targets;$(MSBuildThisFileDirectory)Content/**/*.globalconfig;$(MSBuildThisFileDirectory)Content/**/*.manifest;$(MSBuildThisFileDirectory)Content/**/*.ps1;$(MSBuildThisFileDirectory)Content/**/*.sh;$(MSBuildThisFileDirectory)Content/**/DefaultIcon.png"
           Pack="true" PackagePath="content/" Visible="false" />
   </ItemGroup>

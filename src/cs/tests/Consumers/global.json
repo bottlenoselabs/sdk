@@ -8,6 +8,6 @@
     "bottlenoselabs.Sdk.Tests": "0.0.0-pre",
     "bottlenoselabs.Sdk.WebApi": "0.0.0-pre",
     "bottlenoselabs.Sdk.WebApp": "0.0.0-pre",
-    "bottlenoselabs.Sdk.GameApp": "0.0.0-pre"
+    "bottlenoselabs.Sdk.Game": "0.0.0-pre"
   }
 }

@@ -30,7 +30,7 @@ dotnet run --project ./src/cs/MyGame
 
 | Template | Creates |
 | --- | --- |
-| `bl-game` | A game on `bottlenoselabs.Sdk.GameApp`. CI builds it, then publishes it for Windows, macOS and Linux |
+| `bl-game` | A game on `bottlenoselabs.Sdk.Game`. CI builds it, then publishes it for Windows, macOS and Linux |
 | `bl-webapp` | A web app: a Blazor WebAssembly front end with MudBlazor on `bottlenoselabs.Sdk.WebApp`, and an ASP.NET Core back end on `bottlenoselabs.Sdk.WebApi`, ready for NativeAOT |
 | `bl-lib` | A library on `bottlenoselabs.Sdk.Library`, with a workflow that releases it to NuGet.org |
 
@@ -54,7 +54,7 @@ The new repository pins the SDK and the reusable workflows to the same release t
        "bottlenoselabs.Sdk.Tests": "<version>",
        "bottlenoselabs.Sdk.WebApi": "<version>",
        "bottlenoselabs.Sdk.WebApp": "<version>",
-       "bottlenoselabs.Sdk.GameApp": "<version>"
+       "bottlenoselabs.Sdk.Game": "<version>"
      }
    }
    ```
@@ -68,7 +68,7 @@ The new repository pins the SDK and the reusable workflows to the same release t
    | Tests | `Microsoft.NET.Sdk` | `bottlenoselabs.Sdk.Tests`, which also needs [a line in `global.json`](reference.md#bottlenoselabssdktests) |
    | An ASP.NET Core back end | `Microsoft.NET.Sdk.Web` | `bottlenoselabs.Sdk.WebApi` |
    | A Blazor WebAssembly front end | `Microsoft.NET.Sdk.BlazorWebAssembly` | `bottlenoselabs.Sdk.WebApp` |
-   | A game | `Microsoft.NET.Sdk` | `bottlenoselabs.Sdk.GameApp` |
+   | A game | `Microsoft.NET.Sdk` | `bottlenoselabs.Sdk.Game` |
 
    ```xml
    <Project Sdk="bottlenoselabs.Sdk.Tool">

@@ -198,7 +198,7 @@ public sealed class ComponentInspectionGeneratorTests
                               using System;
                               using System.Numerics;
                               using bottlenoselabs.DnaEngine;
-                              using bottlenoselabs.DnaEngine.Memory.Strings;
+                              using bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Strings;
 
                               """;
         var compilation = CSharpCompilation.Create(

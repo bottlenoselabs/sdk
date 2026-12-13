@@ -1,0 +1,51 @@
+<Project>
+
+  <PropertyGroup Condition=" '$(GameAssetsDirectory)' != '' ">
+    <_GameAssetsRawDirectory>$(GameAssetsDirectory)/Raw</_GameAssetsRawDirectory>
+    <_GameAssetsCookedDirectory>$(GameAssetsDirectory)/Cooked</_GameAssetsCookedDirectory>
+  </PropertyGroup>
+  <ItemGroup Condition=" '$(GameAssetsDirectory)' != '' ">
+    <None Remove="$(GameAssetsDirectory)/**/*" />
+    <None Include="$(GameAssetsDirectory)/**/*" Exclude="$(_GameAssetsRawDirectory)/**/*;$(_GameAssetsCookedDirectory)/**/*;$(GameAssetsDirectory)/**/*.assetyard-tmp">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
+    <None Include="$(_GameAssetsCookedDirectory)/**/*" Exclude="$(_GameAssetsCookedDirectory)/**/*.assetyard-tmp">
+      <Link>$(GameAssetsDirectory)/%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
+    <None Include="$(_GameAssetsRawDirectory)/**/*" />
+    <Compile Remove="$(_GameAssetsRawDirectory)/**/*" />
+  </ItemGroup>
+
+  <ItemGroup Condition=" '$(GameAssetsDirectory)' != '' AND '$(Configuration)' == 'Debug' ">
+    <AssemblyMetadata Include="bottlenoselabs.Assets.CookedDirectory" Value="$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/$(_GameAssetsCookedDirectory)'))" />
+  </ItemGroup>
+
+  <Target Name="_CheckGameAssetsCooked" BeforeTargets="Build" Condition=" '$(GameAssetsDirectory)' != '' ">
+    <Message
+      Condition=" Exists('$(MSBuildProjectDirectory)/$(_GameAssetsRawDirectory)') AND !Exists('$(MSBuildProjectDirectory)/$(_GameAssetsCookedDirectory)') "
+      Importance="high"
+      Text="$(MSBuildProjectName): $(_GameAssetsRawDirectory) has never been cooked, so the game has none of those assets. Cook them with: dotnet assetyard cook (or assetyard watch while the game runs)" />
+  </Target>
+
+  <ItemGroup Condition=" '$(_BottlenoseLabsUseDnaEngineFromSource)' != 'true' ">
+    <PackageReference Include="bottlenoselabs.Sdk.Game.Dna.Framework" Version="$(DnaEnginePackageVersion)" IsImplicitlyDefined="true" />
+    <PackageReference Include="bottlenoselabs.DnaEngine" Version="$(DnaEnginePackageVersion)" IsImplicitlyDefined="true" />
+    <PackageReference Include="bottlenoselabs.DnaEngine.Editor" Version="$(DnaEnginePackageVersion)" IsImplicitlyDefined="true" />
+  </ItemGroup>
+
+  <Target Name="_CheckDnaEnginePackageVersion" BeforeTargets="CollectPackageReferences" Condition=" '$(DnaEnginePackageVersion)' == '' AND '$(_BottlenoseLabsUseDnaEngineFromSource)' != 'true' ">
+    <Error Text="DnaEnginePackageVersion is empty. The bottlenoselabs.Sdk.Game package sets it to its own version; set it in the project to use the SDK from source." />
+  </Target>
+
+  <ItemGroup Condition=" '$(IsEnabledRuntimeMarshalling)' != 'true' ">
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.DisableRuntimeMarshallingAttribute" />
+  </ItemGroup>
+
+  <Import Project="$(MSBuildThisFileDirectory)Licenses.targets" />
+
+  <Import Project="$(MSBuildThisFileDirectory)Packaging/Packaging.targets" />
+
+</Project>

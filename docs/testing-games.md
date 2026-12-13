@@ -4,7 +4,7 @@
 
 ## A test project
 
-Use `bottlenoselabs.Sdk.Tests`, and pin it in `global.json` with the same version as `bottlenoselabs.Sdk.GameApp`. The game is built with the tests, and the tests find it through an assembly attribute:
+Use `bottlenoselabs.Sdk.Tests`, and pin it in `global.json` with the same version as `bottlenoselabs.Sdk.Game`. The game is built with the tests, and the tests find it through an assembly attribute:
 
 ```xml
 <Project Sdk="bottlenoselabs.Sdk.Tests">

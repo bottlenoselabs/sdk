@@ -1,6 +1,6 @@
 # DnaEngine.UI
 
-Menus, HUDs and other user interfaces for games, drawn with DNA Engine's GPU API, in the `bottlenoselabs.DnaEngine.UI` namespace. It's in the [bottlenoselabs.DnaEngine](https://www.nuget.org/packages/bottlenoselabs.DnaEngine) package, which games that use `bottlenoselabs.Sdk.GameApp` already have. A panel can be on the screen, or anywhere in a 3D world, such as a hologram in front of the player, and is sharp at any size and angle. Text is drawn with the engine's [text](../DnaEngine.Text/README.md). For tools that only you see while you make the game, use ImGui instead.
+Menus, HUDs and other user interfaces for games, drawn with DNA Engine's GPU API, in the `bottlenoselabs.DnaEngine.UI` namespace. It's in the [bottlenoselabs.DnaEngine](https://www.nuget.org/packages/bottlenoselabs.DnaEngine) package, which games that use `bottlenoselabs.Sdk.Game` already have. A panel can be on the screen, or anywhere in a 3D world, such as a hologram in front of the player, and is sharp at any size and angle. Text is drawn with the engine's [text](../DnaEngine.Text/README.md). For tools that only you see while you make the game, use ImGui instead.
 
 It does each of the four types of game UI that Erik Fagerholt and Magnus Lorentzon named in "Beyond the HUD" (2009). They differ in whether the player's character knows of the UI, and whether it's in the world or on the screen:
 

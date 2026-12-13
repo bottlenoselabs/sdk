@@ -1,6 +1,6 @@
 # bottlenoselabs.DnaEngine
 
-DNA Engine: what games are made of, on top of [bottlenoselabs.SDL](https://www.nuget.org/packages/bottlenoselabs.SDL) and [bottlenoselabs.SDL.Ttf](https://www.nuget.org/packages/bottlenoselabs.SDL.Ttf), which this package depends on. Games that use `bottlenoselabs.Sdk.GameApp` already have it.
+DNA Engine: what games are made of, on top of [bottlenoselabs.SDL](https://www.nuget.org/packages/bottlenoselabs.SDL) and [bottlenoselabs.SDL.Ttf](https://www.nuget.org/packages/bottlenoselabs.SDL.Ttf), which this package depends on. Games that use `bottlenoselabs.Sdk.Game` already have it.
 
 | Namespace | What it's for |
 | --- | --- |

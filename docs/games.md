@@ -1,11 +1,11 @@
 # Games
 
-`bottlenoselabs.Sdk.GameApp` is the SDK for games. It does everything [every SDK](reference.md#every-sdk) does, plus what a game needs to run well and ship on Windows, macOS and Linux.
+`bottlenoselabs.Sdk.Game` is the SDK for games. It does everything [every SDK](reference.md#every-sdk) does, plus what a game needs to run well and ship on Windows, macOS and Linux.
 
 A game project can be a single line:
 
 ```xml
-<Project Sdk="bottlenoselabs.Sdk.GameApp" />
+<Project Sdk="bottlenoselabs.Sdk.Game" />
 ```
 
 The SDK picks the output type, the target framework (the .NET version of the SDK in `global.json`), the assets folder, the icon and the platform packaging, and adds [the engine](#the-engine). Every setting below can be changed in the project file.
@@ -15,7 +15,7 @@ The SDK picks the output type, the target framework (the .NET version of the SDK
 Every game gets DNA Engine, in the `bottlenoselabs.DnaEngine` package. It's built on [SDL 3](https://github.com/libsdl-org/SDL), and has:
 
 - windows, input, audio, 2D rendering, the GPU, [jobs](#jobs) that use all of the CPU's cores, and [entities](#entities) with systems that run as jobs, in the `bottlenoselabs.DnaEngine` namespace;
-- its core, [memory](#memory), [results](#results) and [checks](#checks), in namespaces of their own, such as `bottlenoselabs.DnaEngine.Memory`, which games have without a `using`;
+- DNA Framework, which it's built on: [memory](#memory), [results](#results) and [checks](#checks), from the `bottlenoselabs.Sdk.Game.Dna.Framework` package, in namespaces of their own, such as `bottlenoselabs.Sdk.Game.Dna.Framework.Memory`, which games have without a `using`;
 - [text](../src/cs/production/DnaEngine/DnaEngine.Text/README.md), drawn with the GPU, sharp at any size and angle (`bottlenoselabs.DnaEngine.Text`), and [texts in the player's language](../src/cs/production/DnaEngine/DnaEngine.Text/README.md#texts-in-the-players-language);
 - [user interfaces](../src/cs/production/DnaEngine/DnaEngine.UI/README.md) such as menus and HUDs, on the screen or in the world (`bottlenoselabs.DnaEngine.UI`);
 - [3D models](#3d-models) from `.glb` files (`bottlenoselabs.DnaEngine.Models3D.Gltf`);
@@ -642,7 +642,7 @@ Put a square `icon.png` next to the project file. One PNG is used for every plat
 
 Without one, the game gets a neutral game controller icon.
 
-To use a file somewhere else, set `GameAppIcon` to its path. To use a hand-made Windows `.ico` file, set `ApplicationIcon`.
+To use a file somewhere else, set `GameIcon` to its path. To use a hand-made Windows `.ico` file, set `ApplicationIcon`.
 
 ## Running and debugging
 
@@ -978,10 +978,10 @@ You can change these values:
 
 | Property | Default |
 | --- | --- |
-| `GameAppDisplayName` | The project's `Product`, which is the assembly name unless you set it |
-| `GameAppBundleIdentifier` | `com.<company>.<assembly name>` in lowercase, or `com.<assembly name>` when `Company` is not set |
-| `GameAppMinimumMacOSVersion` | `15.0`, the oldest macOS that .NET 11 supports |
-| `GameAppCameraUsageDescription` | Not set. A game that uses a camera needs it: what for, as macOS shows when it asks |
+| `GameDisplayName` | The project's `Product`, which is the assembly name unless you set it |
+| `GameBundleIdentifier` | `com.<company>.<assembly name>` in lowercase, or `com.<assembly name>` when `Company` is not set |
+| `GameMinimumMacOSVersion` | `15.0`, the oldest macOS that .NET 11 supports |
+| `GameCameraUsageDescription` | Not set. A game that uses a camera needs it: what for, as macOS shows when it asks |
 | `Version` | The version shown in Finder, without any pre-release suffix |
 
 The bundle has an ad-hoc code signature, which lets it run on your own Macs, Apple Silicon included. To give the game to other people, macOS also needs a Developer ID signature and Apple notarization, or Gatekeeper refuses to open it. That needs a paid Apple Developer account, and the SDK doesn't do it for you yet.

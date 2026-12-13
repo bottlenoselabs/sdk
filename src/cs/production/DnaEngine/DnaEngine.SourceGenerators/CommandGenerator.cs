@@ -731,8 +731,8 @@ public sealed class CommandGenerator : IIncrementalGenerator
         return (containingNamespace.ToDisplayString(), returnType.Name, returnType.Arity) switch
         {
             ("bottlenoselabs.DnaEngine", "CommandResult", 0) => ReturnKind.CommandResult,
-            ("bottlenoselabs.DnaEngine.Results", "Result", 0) => ReturnKind.Result,
-            ("bottlenoselabs.DnaEngine.Results", "Result", 1) => ReturnKind.ResultWithValue,
+            ("bottlenoselabs.Sdk.Game.Dna.Framework.Results", "Result", 0) => ReturnKind.Result,
+            ("bottlenoselabs.Sdk.Game.Dna.Framework.Results", "Result", 1) => ReturnKind.ResultWithValue,
             _ => ReturnKind.Value
         };
     }

@@ -2,7 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Collections.Immutable;
-using bottlenoselabs.DnaEngine.SourceGenerators;
+using bottlenoselabs.Sdk.Game.Analyzers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
@@ -12,8 +12,8 @@ namespace bottlenoselabs.DnaEngine.Tests;
 public sealed class MemoryCallSiteGeneratorTests
 {
     private const string Snippet = """
-        using bottlenoselabs.DnaEngine.Memory.Allocators;
-        using bottlenoselabs.DnaEngine.Memory.Diagnostics;
+        using bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Allocators;
+        using bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Diagnostics;
 
         namespace Game;
 

@@ -1,6 +1,6 @@
 # DnaEngine.Text
 
-Text for games: drawn with DNA Engine's GPU API, sharp at any size and angle, on the screen or in a 3D world, in the `bottlenoselabs.DnaEngine.Text` namespace. [SDL_ttf 3](https://github.com/libsdl-org/SDL_ttf) lays it out, with kerning and writing such as Arabic, through its bindings in [bottlenoselabs.SDL.Ttf](https://www.nuget.org/packages/bottlenoselabs.SDL.Ttf). It's in the [bottlenoselabs.DnaEngine](https://www.nuget.org/packages/bottlenoselabs.DnaEngine) package, which games that use `bottlenoselabs.Sdk.GameApp` already have, and needs no other setup.
+Text for games: drawn with DNA Engine's GPU API, sharp at any size and angle, on the screen or in a 3D world, in the `bottlenoselabs.DnaEngine.Text` namespace. [SDL_ttf 3](https://github.com/libsdl-org/SDL_ttf) lays it out, with kerning and writing such as Arabic, through its bindings in [bottlenoselabs.SDL.Ttf](https://www.nuget.org/packages/bottlenoselabs.SDL.Ttf). It's in the [bottlenoselabs.DnaEngine](https://www.nuget.org/packages/bottlenoselabs.DnaEngine) package, which games that use `bottlenoselabs.Sdk.Game` already have, and needs no other setup.
 
 ## Text with the GPU
 
@@ -176,8 +176,8 @@ translations.Changed += (_, _) => title.SetString(Texts.Menu.Title);
 
 ## Licenses
 
-SDL_ttf, and FreeType and HarfBuzz in it, come from the [bottlenoselabs.SDL.Ttf](https://www.nuget.org/packages/bottlenoselabs.SDL.Ttf) package, with their licenses. FreeType asks to be named in your game's documentation: `bottlenoselabs.Sdk.GameApp` puts the texts in the published game. Fonts have licenses of their own.
+SDL_ttf, and FreeType and HarfBuzz in it, come from the [bottlenoselabs.SDL.Ttf](https://www.nuget.org/packages/bottlenoselabs.SDL.Ttf) package, with their licenses. FreeType asks to be named in your game's documentation: `bottlenoselabs.Sdk.Game` puts the texts in the published game. Fonts have licenses of their own.
 
-Cooked texts have plural rules from CLDR, under the Unicode License. The `bottlenoselabs.DnaEngine` package has its text, in `Unicode-LICENSE.txt`, and `bottlenoselabs.Sdk.GameApp` puts it in the published game too.
+Cooked texts have plural rules from CLDR, under the Unicode License. The `bottlenoselabs.DnaEngine` package has its text, in `Unicode-LICENSE.txt`, and `bottlenoselabs.Sdk.Game` puts it in the published game too.
 
 Part of [bottlenoselabs/sdk](https://github.com/bottlenoselabs/sdk).

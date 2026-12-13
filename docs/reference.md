@@ -235,7 +235,7 @@ Wraps `Microsoft.NET.Sdk.BlazorWebAssembly`. See [Web apps](web-apps.md#the-fron
 | `MudBlazorPackageVersion` | The version of the `MudBlazor` package every web app references |
 | `OverrideHtmlAssetPlaceholders` | `true`: placeholders in `wwwroot/index.html` are filled in on build |
 
-## bottlenoselabs.Sdk.GameApp
+## bottlenoselabs.Sdk.Game
 
 Wraps `Microsoft.NET.Sdk`. See [Games](games.md).
 
@@ -249,14 +249,14 @@ Wraps `Microsoft.NET.Sdk`. See [Games](games.md).
 | `IsEnabledImGui` | `true`, but `false` in Release: whether the game has ImGui's native library and the C# of the [tools over the game](game-tools.md) |
 | `IsEnabledDeveloperCommands` | `true`, but `$(IsEnabledImGui)` in Release: whether the game has its [developer commands and the developer menu](games.md#builds-with-developer-commands) |
 | `IsEnabledChecks` | `true`, but `false` in Release: whether the engine [checks](games.md#checks) how the game uses it, and logs what's wrong |
-| `GameAppIcon` | `icon.png` next to the project, or a neutral game controller icon |
+| `GameIcon` | `icon.png` next to the project, or a neutral game controller icon |
 | `ApplicationManifest` | A Windows manifest: per-monitor DPI awareness, long paths, UTF-8 |
 | `IsEnabledPlatformPackaging` | `true`: publishing makes `MyGame.app` on macOS and `MyGame.AppDir` on Linux |
 | `IsEnabledPublishLicenses` | `true`: publishing puts the [license texts](licenses.md#shipping-a-game) of what's in the game in its `Licenses` folder |
-| `GameAppDisplayName` | `$(Product)` |
-| `GameAppBundleIdentifier` | `com.<company>.<assembly name>` in lowercase, or `com.<assembly name>` when `Company` is not set |
-| `GameAppMinimumMacOSVersion` | `15.0` |
-| `GameAppCameraUsageDescription` | Not set. A game that uses a camera needs it on macOS: what for, as macOS shows when it asks |
+| `GameDisplayName` | `$(Product)` |
+| `GameBundleIdentifier` | `com.<company>.<assembly name>` in lowercase, or `com.<assembly name>` when `Company` is not set |
+| `GameMinimumMacOSVersion` | `15.0` |
+| `GameCameraUsageDescription` | Not set. A game that uses a camera needs it on macOS: what for, as macOS shows when it asks |
 | `IsEnabledPublishDebugSymbols` | Not set: debug symbols are left out of the published game. Set to `true` to publish them |
 | `IsEnabledRuntimeMarshalling` | Not set: the assembly has `[DisableRuntimeMarshalling]`. Set to `true` to turn runtime marshalling back on |
 | `PublishDocumentationFile`, `PublishReferencesDocumentationFiles` | `false` |

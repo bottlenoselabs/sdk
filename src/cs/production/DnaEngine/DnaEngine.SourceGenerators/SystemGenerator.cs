@@ -19,7 +19,7 @@ public sealed class SystemGenerator : IIncrementalGenerator
     private const string ParentName = Engine + "Parent";
     private const string SingletonAttributeName = Engine + "SingletonAttribute";
     private const string DontFragmentAttributeName = Engine + "DontFragmentAttribute";
-    private const string NameTypeName = Engine + "Memory.Strings.Name";
+    private const string NameTypeName = "bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Strings.Name";
     private const string RelationshipAttributeName = Engine + "RelationshipAttribute";
     private const string WithAttributeName = Engine + "WithAttribute`1";
     private const string WithoutAttributeName = Engine + "WithoutAttribute`1";

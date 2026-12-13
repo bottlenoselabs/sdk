@@ -1,7 +1,6 @@
 <Project>
 
   <ItemGroup>
-    <EngineProject Include="$(MSBuildThisFileDirectory)../DnaEngine.Core/DnaEngine.Core.csproj" />
     <EngineProject Include="$(MSBuildThisFileDirectory)../DnaEngine/DnaEngine.csproj" />
     <EngineProject Include="$(MSBuildThisFileDirectory)../DnaEngine.Text/DnaEngine.Text.csproj" />
     <EngineProject Include="$(MSBuildThisFileDirectory)../DnaEngine.UI/DnaEngine.UI.csproj" />

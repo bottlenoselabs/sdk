@@ -22,8 +22,8 @@ export SDL_VIDEODRIVER=dummy
 rm -rf ../../../../nupkg .packages artifacts
 dotnet pack --disable-build-servers ../.. --nologo --configuration Release
 
-projects=(Tool WebApi GameApp)
-[[ "$test_scope" == all ]] && projects=(Tool WebApi WebApp GameApp)
+projects=(Tool WebApi Game)
+[[ "$test_scope" == all ]] && projects=(Tool WebApi WebApp Game)
 for project in "${projects[@]}"; do
     dotnet build --disable-build-servers "$project" --nologo --configuration Debug -p:IsEnabledCodeCoverage=false
 
@@ -48,8 +48,8 @@ if [[ "$test_scope" == all ]]; then
     echo "Published web app: $webapp"
 fi
 
-published_assets="$(find artifacts/publish/GameApp -type d -name Assets | head -n 1)"
-for assets in "$(echo artifacts/bin/GameApp/debug*/Assets)" "$published_assets"; do
+published_assets="$(find artifacts/publish/Game -type d -name Assets | head -n 1)"
+for assets in "$(echo artifacts/bin/Game/debug*/Assets)" "$published_assets"; do
     for file in Text/hello.txt Text/cooked.txt; do
         [[ -f "$assets/$file" ]] || { echo "Missing $assets/$file" >&2; exit 1; }
     done
@@ -58,16 +58,16 @@ for assets in "$(echo artifacts/bin/GameApp/debug*/Assets)" "$published_assets";
     done
 done
 
-published_licenses="$(find artifacts/publish/GameApp -type d -name Licenses | head -n 1)"
+published_licenses="$(find artifacts/publish/Game -type d -name Licenses | head -n 1)"
 for file in bottlenoselabs.DnaEngine/LICENSE bottlenoselabs.DnaEngine/ImGui-LICENSE.txt bottlenoselabs.DnaEngine.Editor/LICENSE bottlenoselabs.SDL/LICENSE bottlenoselabs.SDL.Native/SDL-LICENSE.txt bottlenoselabs.SDL.Ttf/LICENSE bottlenoselabs.SDL.Ttf/FreeType.txt dotnet/LICENSE.TXT dotnet/THIRD-PARTY-NOTICES.TXT Font.txt; do
     [[ "$file" == *SDL-LICENSE.txt && ! -f ../../../../ext/SDL/LICENSE.txt ]] && continue
     [[ -f "$published_licenses/$file" ]] || { echo "Missing in the published game's licenses: $file" >&2; exit 1; }
 done
 
-debug_game="$(echo artifacts/bin/GameApp/debug*/GameApp)"
+debug_game="$(echo artifacts/bin/Game/debug*/Game)"
 debug_output="$("$debug_game")"
-grep -qE 'Assets: .*GameApp[/\\]Assets[/\\]Cooked, hot reload: True' <<< "$debug_output" ||
-    { echo "The Debug game should load assets from GameApp/Assets/Cooked with hot reload:" >&2; echo "$debug_output" >&2; exit 1; }
+grep -qE 'Assets: .*Game[/\\]Assets[/\\]Cooked, hot reload: True' <<< "$debug_output" ||
+    { echo "The Debug game should load assets from Game/Assets/Cooked with hot reload:" >&2; echo "$debug_output" >&2; exit 1; }
 grep -q "ImGui: True" <<< "$debug_output" || { echo "The Debug game should have the native ImGui library:" >&2; echo "$debug_output" >&2; exit 1; }
 grep -q "Hello from a cooked asset." <<< "$debug_output" || { echo "The Debug game didn't read its cooked asset" >&2; exit 1; }
 grep -q "Game command: Hello from a game command." <<< "$debug_output" || { echo "The Debug game should have its game command:" >&2; echo "$debug_output" >&2; exit 1; }
@@ -83,7 +83,7 @@ check_no_developer_files() {
         exit 1
     fi
 }
-check_no_developer_files artifacts/publish/GameApp
+check_no_developer_files artifacts/publish/Game
 check_no_developer_files artifacts/publish/WebApi
 check_no_developer_files artifacts/publish/Tool
 
@@ -146,9 +146,9 @@ count_text() {
     LC_ALL=C tr -d '\0' < "$1" | LC_ALL=C grep -ac "$2" || true
 }
 
-check_game_package artifacts/publish/GameApp/release* GameApp assets
+check_game_package artifacts/publish/Game/release* Game assets
 "$(published_executable artifacts/publish/Tool/release* Tool)"
-release_output="$("$(published_executable artifacts/publish/GameApp/release* GameApp)")"
+release_output="$("$(published_executable artifacts/publish/Game/release* Game)")"
 echo "$release_output"
 grep -q "hot reload: False" <<< "$release_output" || { echo "The Release game should not reload assets" >&2; exit 1; }
 grep -q "Hello from a cooked asset." <<< "$release_output" || { echo "The Release game didn't read its cooked asset" >&2; exit 1; }
@@ -160,17 +160,17 @@ grep -q "Entities: speeds 3 12, burning: True, likes: True, child after the pare
 grep -q "ImGui: False" <<< "$release_output" || { echo "The Release game should not have ImGui" >&2; exit 1; }
 grep -q "Game command: Hello from a game command." <<< "$release_output" || { echo "The Release game should have its game command" >&2; exit 1; }
 grep -q "Developer commands: False, hello: False" <<< "$release_output" || { echo "The Release game should not have developer commands" >&2; exit 1; }
-release_binary="$(published_binary artifacts/publish/GameApp/release* GameApp)"
+release_binary="$(published_binary artifacts/publish/Game/release* Game)"
 [[ "$(count_text "$release_binary" "Hello from a game command")" != 0 ]] ||
     { echo "The Release game's binary should have the game command's text" >&2; exit 1; }
 [[ "$(count_text "$release_binary" "Hello from a developer command")" == 0 ]] ||
     { echo "NativeAOT should leave the developer command's code out of the Release game" >&2; exit 1; }
-grep -qE 'Log file: GameApp[/\\]Logs[/\\]GameApp_' <<< "$release_output" || { echo "The Release game didn't write its log file" >&2; exit 1; }
+grep -qE 'Log file: Game[/\\]Logs[/\\]Game_' <<< "$release_output" || { echo "The Release game didn't write its log file" >&2; exit 1; }
 
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*)
-        crash_logs="$(cygpath "$APPDATA")/GameApp/Logs"
-        BOTTLENOSELABS_DNAENGINE_HIDDEN=1 "$(published_executable artifacts/publish/GameApp/release* GameApp)" --crash > /dev/null 2>&1 || true
+        crash_logs="$(cygpath "$APPDATA")/Game/Logs"
+        BOTTLENOSELABS_DNAENGINE_HIDDEN=1 "$(published_executable artifacts/publish/Game/release* Game)" --crash > /dev/null 2>&1 || true
         crash_log=""
         for _ in $(seq 1 60); do
             crash_log="$(grep -l "The application crashed" "$crash_logs"/*.log 2> /dev/null | head -n 1 || true)"
@@ -187,14 +187,14 @@ case "$(uname -s)" in
         rmdir "$crash_logs" "$(dirname "$crash_logs")" 2> /dev/null || true
         grep -qF "An access violation (0xC0000005), executing address 0x0000000000000008." <<< "$crash_text" ||
             { echo "The Release game's log file should say how it crashed:" >&2; echo "$crash_text" >&2; exit 1; }
-        grep -A 1 -xF '    0x0000000000000008' <<< "$crash_text" | tail -n 1 | grep -qiE '^    GameApp\.exe\+0x[0-9A-F]+$' ||
-            { echo "The stack in the Release game's log file should start at the bad address, and then have what called it in GameApp.exe:" >&2; echo "$crash_text" >&2; exit 1; }
+        grep -A 1 -xF '    0x0000000000000008' <<< "$crash_text" | tail -n 1 | grep -qiE '^    Game\.exe\+0x[0-9A-F]+$' ||
+            { echo "The stack in the Release game's log file should start at the bad address, and then have what called it in Game.exe:" >&2; echo "$crash_text" >&2; exit 1; }
         ! grep -qi "kernelbase" <<< "$crash_text" ||
             { echo "The stack in the Release game's log file should start where it crashed:" >&2; echo "$crash_text" >&2; exit 1; }
         echo "Crash log: $(grep -c '+0x' <<< "$crash_text") stack lines with a module"
         ;;
 esac
-for folder in artifacts/publish/GameApp artifacts/bin/GameApp/release*; do
+for folder in artifacts/publish/Game artifacts/bin/Game/release*; do
     [[ -z "$(find "$folder" -name "*dcimgui*")" ]] || { echo "$folder should not have the native ImGui library" >&2; exit 1; }
 done
 
@@ -203,15 +203,15 @@ if [[ "$test_scope" != all ]]; then
     exit 0
 fi
 
-dotnet publish --disable-build-servers GameApp --nologo --configuration Release -p:IsEnabledImGui=true --output artifacts/publish-imgui
-imgui_output="$("$(published_executable artifacts/publish-imgui GameApp)")"
+dotnet publish --disable-build-servers Game --nologo --configuration Release -p:IsEnabledImGui=true --output artifacts/publish-imgui
+imgui_output="$("$(published_executable artifacts/publish-imgui Game)")"
 grep -q "ImGui: True" <<< "$imgui_output" || { echo "The Release game with IsEnabledImGui should have the native ImGui library:" >&2; echo "$imgui_output" >&2; exit 1; }
 grep -q "Developer commands: True, hello: True" <<< "$imgui_output" || { echo "The Release game with IsEnabledImGui should have developer commands:" >&2; echo "$imgui_output" >&2; exit 1; }
-imgui_binary="$(published_binary artifacts/publish-imgui GameApp)"
+imgui_binary="$(published_binary artifacts/publish-imgui Game)"
 [[ "$(count_text "$imgui_binary" "Hello from a developer command")" != 0 ]] ||
     { echo "The Release game with IsEnabledImGui should have the developer command's code" >&2; exit 1; }
 
-dotnet publish --disable-build-servers GameApp --nologo --configuration Debug --self-contained --runtime "$HOST_RID" --output artifacts/publish-self-contained
+dotnet publish --disable-build-servers Game --nologo --configuration Debug --self-contained --runtime "$HOST_RID" --output artifacts/publish-self-contained
 [[ -n "$(find artifacts/publish-self-contained -ipath "*/Licenses/dotnet/LICENSE.TXT")" ]] || { echo "The self-contained game should have .NET's license" >&2; exit 1; }
 
 work="$(cd "$(mktemp -d)" && pwd -P)"

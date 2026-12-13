@@ -28,7 +28,6 @@
   </Folder>
   <Folder Name="/production/DnaEngine/">
     <Project Path="production/DnaEngine/DnaEngine/DnaEngine.csproj" />
-    <Project Path="production/DnaEngine/DnaEngine.Core/DnaEngine.Core.csproj" />
     <Project Path="production/DnaEngine/DnaEngine.Editor/DnaEngine.Editor.csproj" />
     <Project Path="production/DnaEngine/DnaEngine.ImGui/DnaEngine.ImGui.csproj" />
     <Project Path="production/DnaEngine/DnaEngine.Models3D.Gltf/DnaEngine.Models3D.Gltf.csproj" />
@@ -41,7 +40,9 @@
   <Folder Name="/production/Sdks/">
     <Project Path="production/Sdks/Sdk.Analyzers/Sdk.Analyzers.csproj" />
     <Project Path="production/Sdks/Sdk.Analyzers.CodeFixes/Sdk.Analyzers.CodeFixes.csproj" />
-    <Project Path="production/Sdks/Sdk.GameApp/Sdk.GameApp.csproj" />
+    <Project Path="production/Sdks/Sdk.Game/Analyzers/Sdk.Game.Analyzers.csproj" />
+    <Project Path="production/Sdks/Sdk.Game/Dna/Framework/Sdk.Game.Dna.Framework.csproj" />
+    <Project Path="production/Sdks/Sdk.Game/Sdk.Game.csproj" />
     <Project Path="production/Sdks/Sdk.Library/Sdk.Library.csproj" />
     <Project Path="production/Sdks/Sdk.Tests/Sdk.Tests.csproj" />
     <Project Path="production/Sdks/Sdk.Tool/Sdk.Tool.csproj" />

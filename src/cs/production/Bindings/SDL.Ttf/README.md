@@ -28,6 +28,6 @@ var surface = TTF_RenderText_Blended(font, "Hello"u8, 0, white); // 0: until the
 
 ## Licenses
 
-This repository's code is under the MIT license, in `LICENSE`. The native library has SDL_ttf (zlib), [FreeType](https://freetype.org) (the FreeType License), [HarfBuzz](https://github.com/harfbuzz/harfbuzz), [PlutoSVG](https://github.com/sammycage/plutosvg) and [PlutoVG](https://github.com/sammycage/plutovg) (all MIT, HarfBuzz an older form of it), with their texts in `licenses/`. FreeType asks to be named in your app's documentation. The texts do that, and `bottlenoselabs.Sdk.GameApp` puts them in a published game. Fonts have licenses of their own.
+This repository's code is under the MIT license, in `LICENSE`. The native library has SDL_ttf (zlib), [FreeType](https://freetype.org) (the FreeType License), [HarfBuzz](https://github.com/harfbuzz/harfbuzz), [PlutoSVG](https://github.com/sammycage/plutosvg) and [PlutoVG](https://github.com/sammycage/plutovg) (all MIT, HarfBuzz an older form of it), with their texts in `licenses/`. FreeType asks to be named in your app's documentation. The texts do that, and `bottlenoselabs.Sdk.Game` puts them in a published game. Fonts have licenses of their own.
 
 Part of [bottlenoselabs/sdk](https://github.com/bottlenoselabs/sdk).

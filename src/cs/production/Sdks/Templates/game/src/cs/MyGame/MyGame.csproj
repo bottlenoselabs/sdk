@@ -1,4 +1,4 @@
-<Project Sdk="bottlenoselabs.Sdk.GameApp">
+<Project Sdk="bottlenoselabs.Sdk.Game">
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="11.0.0" />
