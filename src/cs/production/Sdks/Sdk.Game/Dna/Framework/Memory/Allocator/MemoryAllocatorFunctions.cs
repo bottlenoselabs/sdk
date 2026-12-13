@@ -293,7 +293,14 @@ internal static unsafe class MemoryAllocatorFunctions
     private static byte* AllocateAligned(nuint size, nuint alignment)
     {
         var raw = (byte*)NativeMemory.Alloc(GetUnalignedSize(size, alignment));
-        return raw == null ? null : Align(raw, alignment);
+        if (raw == null)
+        {
+            return null;
+        }
+
+        var aligned = Align(raw, alignment);
+        SetOffset(aligned, raw);
+        return aligned;
     }
 
     private static byte* ReallocateAligned(
@@ -316,6 +323,7 @@ internal static unsafe class MemoryAllocatorFunctions
             Buffer.MemoryCopy(raw + oldOffset, aligned, keptSize, keptSize);
         }
 
+        SetOffset(aligned, raw);
         return aligned;
     }
 
@@ -331,10 +339,12 @@ internal static unsafe class MemoryAllocatorFunctions
 
     private static byte* Align(byte* raw, nuint alignment)
     {
-        var aligned = AlignUp(raw + OffsetSize, alignment);
-        var offset = (uint)(aligned - raw);
-        Unsafe.WriteUnaligned(aligned - OffsetSize, offset);
-        return aligned;
+        return AlignUp(raw + OffsetSize, alignment);
+    }
+
+    private static void SetOffset(byte* aligned, byte* raw)
+    {
+        Unsafe.WriteUnaligned(aligned - OffsetSize, (uint)(aligned - raw));
     }
 
     private static nuint GetOffset(byte* address)

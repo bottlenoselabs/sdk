@@ -95,7 +95,7 @@ public sealed unsafe class MemoryCheckTests : IDisposable
     [Fact]
     public void GoingOverABudgetIsAProblemAndTheMemoryStruggles()
     {
-        var options = new MemoryOptions { Size = null, EngineBudget = 4 * Megabyte, EntitiesBudget = Megabyte, JobsBudget = Megabyte, FramesBudget = Megabyte };
+        var options = new MemoryOptions { Size = null, MinimumSize = 0, EngineBudget = 4 * Megabyte, EntitiesBudget = Megabyte, JobsBudget = Megabyte, FramesBudget = Megabyte };
         using var memory = CreateFrom(options);
         using var heap = Memory.CreateHeap(Memory.Allocator, "Game"u8);
 
