@@ -16,9 +16,15 @@ internal sealed class PerformancePanel : IDisposable
     private static readonly Vector4 ObjectsColor = new(0.4f, 0.9f, 0.4f, 1);
     private static readonly Vector4 NativeColor = new(1, 0.4f, 0.4f, 1);
     private static readonly Vector4 CollectionsColor = new(1, 0.85f, 0.2f, 1);
+    private static readonly Vector4 BudgetedColor = new(0.8f, 0.5f, 1, 1);
+    private static readonly Vector4 OverBudgetColor = new(1, 0.3f, 0.3f, 1);
     private static readonly string[] SystemHeaders = ["System", "ms", "Changes", "Chunks"];
 
+    private const int BudgetLineCapacity = 96;
+    private const float BudgetMegabyte = 1024 * 1024;
+
     private readonly World _world;
+    private readonly StringFixedSize[] _budgetLines;
     private readonly Window? _window;
     private readonly bool _isCollapsedAtFirst;
     private readonly FrameHistory _frames = new();
@@ -37,9 +43,16 @@ internal sealed class PerformancePanel : IDisposable
         _window = window;
         _isCollapsedAtFirst = isCollapsedAtFirst;
         _memory = new MemoryHistory(device);
+        _budgetLines = new StringFixedSize[Memory.Budgets.Length];
+        for (var i = 0; i < _budgetLines.Length; i++)
+        {
+            _budgetLines[i] = StringFixedSize.Create(Memory.Allocator, BudgetLineCapacity);
+        }
+
         _ramLines =
         [
             new GuiPlotLine(_memory.Total, TotalColor),
+            new GuiPlotLine(_memory.Budgeted, BudgetedColor),
             new GuiPlotLine(_memory.Collections, CollectionsColor with { W = 0.5f }, IsBars: true),
             new GuiPlotLine(_memory.Native, NativeColor),
             new GuiPlotLine(_memory.Objects, ObjectsColor)
@@ -62,6 +75,7 @@ internal sealed class PerformancePanel : IDisposable
             ShowFrames();
             ShowSystems();
             ShowMemory();
+            ShowBudgets();
         }
 
         Gui.End();
@@ -77,6 +91,10 @@ internal sealed class PerformancePanel : IDisposable
     public void Dispose()
     {
         _memory.Dispose();
+        foreach (var line in _budgetLines)
+        {
+            line.Dispose();
+        }
     }
 
     private void ShowFrames()
@@ -160,6 +178,7 @@ internal sealed class PerformancePanel : IDisposable
         Gui.Text($"RAM: {_memory.Total.Span[last]:N1} MB", TotalColor);
         Gui.Text($"C# (Managed): {_memory.Objects.Span[last]:N1} MB", ObjectsColor);
         Gui.Text($"Native (Unmanaged): {_memory.Native.Span[last]:N1} MB", NativeColor);
+        Gui.Text($"Budgets (the engine's own): {_memory.Budgeted.Span[last]:N1} MB", BudgetedColor);
         Gui.Text($"Garbage collections: {_memory.CollectionCount:N0}", CollectionsColor);
         Gui.Text($"Allocated: {_memory.AllocatedBytesPerSecond / 1000:N1} KB a second");
         ShowMemoryPlot("##RAM", _ramLines);
@@ -171,6 +190,25 @@ internal sealed class PerformancePanel : IDisposable
 
         Gui.Text($"VRAM: {_memory.Gpu.Span[last]:N1} MB", TotalColor);
         ShowMemoryPlot("##VRAM", _vramLines);
+    }
+
+    private void ShowBudgets()
+    {
+        Gui.SeparatorText("Memory budgets");
+        if (Memory.IsStruggling)
+        {
+            Gui.Text("Over budget: the game is short of memory"u8, OverBudgetColor);
+        }
+
+        var budgets = Memory.Budgets;
+        for (var i = 0; i < budgets.Length && i < _budgetLines.Length; i++)
+        {
+            var budget = budgets[i];
+            var line = _budgetLines[i];
+            line.Clear();
+            _ = line.AppendFormat("{0}: {1:N1} of {2:N0} MB, at most {3:N1}"u8, budget.Name, budget.Allocated / BudgetMegabyte, budget.Limit / BudgetMegabyte, budget.Peak / BudgetMegabyte);
+            Gui.Text(line.AsUtf8(), budget.IsOver ? OverBudgetColor : BudgetedColor);
+        }
     }
 
     private void ShowMemoryPlot(string label, ReadOnlySpan<GuiPlotLine> lines)

@@ -9,7 +9,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../GameApp/GameApp.csproj" ReferenceOutputAssembly="false" OutputItemType="_GameAssembly" />
+    <ProjectReference Include="../Game/Game.csproj" ReferenceOutputAssembly="false" OutputItemType="_GameAssembly" />
   </ItemGroup>
 
   <Target Name="_AddGamePath" AfterTargets="ResolveProjectReferences" BeforeTargets="GetAssemblyAttributes">

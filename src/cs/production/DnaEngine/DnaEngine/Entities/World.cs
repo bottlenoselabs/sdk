@@ -4,16 +4,22 @@
 namespace bottlenoselabs.DnaEngine;
 
 [PublicAPI]
-public sealed partial class World : IDisposable
+public sealed unsafe partial class World : IDisposable
 {
     private readonly Jobs _jobs;
     private readonly ILogger _logger;
-    private readonly ChunkMemory _memory = new();
+    private const int InitialRecordCount = 256;
+    private const int MaximumRecordCount = 1 << 27;
+
+    private readonly MemoryAllocator _allocator;
+    private readonly MemoryChunk _memory;
     private readonly List<Table> _tables = [];
     private readonly Dictionary<TableKey, Table> _tablesByKey = [];
     private readonly Table _emptyTable;
 
-    private EntityRecord[] _records = new EntityRecord[256];
+    private MemoryBlock _recordBlock;
+    private EntityRecord* _records;
+    private int _recordCapacity;
     private int _recordCount;
     private int[] _freeIndices = new int[64];
     private int _freeCount;
@@ -33,6 +39,11 @@ public sealed partial class World : IDisposable
     {
         _jobs = jobs;
         _logger = logger;
+        _allocator = Memory.CreateAllocator(Memory.EntitiesBudget, "Entities"u8);
+        _memory = new MemoryChunk(_allocator);
+        _recordBlock = _allocator.Allocate(InitialRecordCount * sizeof(EntityRecord), sizeof(long));
+        _records = (EntityRecord*)_recordBlock.Address;
+        _recordCapacity = InitialRecordCount;
         _emptyTable = AddTable([]);
     }
 
@@ -141,7 +152,7 @@ public sealed partial class World : IDisposable
     public bool IsAlive(Entity entity)
     {
         return entity.IsValid && entity.Index < _recordCount && _records[entity.Index].Version == entity.Version &&
-               _records[entity.Index].Table != null;
+               _records[entity.Index].TableId != 0;
     }
 
     public void Dispose()
@@ -166,6 +177,13 @@ public sealed partial class World : IDisposable
         {
             store.Clear();
         }
+
+        _memory.Dispose();
+        _allocator.Free(_recordBlock);
+        _allocator.Dispose();
+        _recordBlock = default;
+        _records = null;
+        _recordCapacity = 0;
     }
 
     internal long NextChangeTick()
@@ -296,8 +314,28 @@ public sealed partial class World : IDisposable
         }
 
         ref var record = ref _records[entity.Index];
-        var column = record.Table!.FindColumn(type.Id);
-        return ref column < 0 ? ref Unsafe.NullRef<T>() : ref Unsafe.AsRef<T>(record.Table.GetComponent(record.Row, column));
+        var column = TableOf(record).FindColumn(type.Id);
+        return ref column < 0 ? ref Unsafe.NullRef<T>() : ref Unsafe.AsRef<T>(TableOf(record).GetComponent(record.Row, column));
+    }
+
+    private Table TableOf(in EntityRecord record)
+    {
+        return _tables[record.TableId - 1];
+    }
+
+    private bool GrowRecords()
+    {
+        var more = _recordCapacity < MaximumRecordCount ? _allocator.Reallocate(_recordBlock, _recordCapacity * 2 * sizeof(EntityRecord), sizeof(long)) : default;
+        if (more.IsEmpty)
+        {
+            Checks.Fail(_logger, $"The world has room for {_recordCapacity} entities, and couldn't make more.");
+            return false;
+        }
+
+        _recordBlock = more;
+        _records = (EntityRecord*)more.Address;
+        _recordCapacity *= 2;
+        return true;
     }
 
     private Entity CreateIn(Table table)
@@ -309,9 +347,9 @@ public sealed partial class World : IDisposable
         }
         else
         {
-            if (_recordCount == _records.Length)
+            if (_recordCount == _recordCapacity && !GrowRecords())
             {
-                Array.Resize(ref _records, _records.Length * 2);
+                return default;
             }
 
             index = _recordCount++;
@@ -320,7 +358,7 @@ public sealed partial class World : IDisposable
 
         ref var record = ref _records[index];
         var entity = new Entity(index, record.Version);
-        record.Table = table;
+        record.TableId = table.Index + 1;
         record.Row = table.Add(entity, NextChangeTick());
         record.Depth = 0;
         record.FirstChild = NoIndex;
@@ -377,8 +415,8 @@ public sealed partial class World : IDisposable
         }
 
         ref var record = ref _records[entity.Index];
-        RemoveRow(record.Table!, record.Row, NextChangeTick());
-        record.Table = null;
+        RemoveRow(TableOf(record), record.Row, NextChangeTick());
+        record.TableId = 0;
         record.Row = 0;
         record.Depth = 0;
         record.Version = record.Version == int.MaxValue ? 1 : record.Version + 1;
@@ -465,7 +503,7 @@ public sealed partial class World : IDisposable
         var table = new Table(_tables.Count, componentIds, _memory);
         if (Checks.IsEnabled && table.RowsPerChunk == 0)
         {
-            Checks.Fail(_logger, $"An entity's components take {table.RowSize} bytes together, and they can't take more than {ChunkMemory.ChunkSize - 8}.");
+            Checks.Fail(_logger, $"An entity's components take {table.RowSize} bytes together, and they can't take more than {MemoryChunk.Size - 8}.");
         }
 
         _tables.Add(table);
@@ -477,7 +515,7 @@ public sealed partial class World : IDisposable
     private void MoveTo(Entity entity, Table to)
     {
         ref var record = ref _records[entity.Index];
-        var from = record.Table!;
+        var from = TableOf(record);
         if (from == to)
         {
             return;
@@ -488,7 +526,7 @@ public sealed partial class World : IDisposable
         var toRow = to.Add(entity, tick);
         from.CopyRowTo(row, to, toRow);
         RemoveRow(from, row, tick);
-        record.Table = to;
+        record.TableId = to.Index + 1;
         record.Row = toRow;
         if (record.FirstChild != NoIndex && !HasSameWorldTransforms(from, to))
         {
@@ -516,10 +554,10 @@ public sealed partial class World : IDisposable
         }
 
         ref var record = ref _records[entity.Index];
-        var column = record.Table!.FindColumn(type.Id);
+        var column = TableOf(record).FindColumn(type.Id);
         if (column >= 0)
         {
-            record.Table.SetChangeTickOfRow(record.Row, column, NextChangeTick());
+            TableOf(record).SetChangeTickOfRow(record.Row, column, NextChangeTick());
         }
     }
 
@@ -590,7 +628,7 @@ public sealed partial class World : IDisposable
     private struct EntityRecord
     {
         public int Version;
-        public Table? Table;
+        public int TableId;
         public int Row;
         public int Depth;
         public int FirstChild;

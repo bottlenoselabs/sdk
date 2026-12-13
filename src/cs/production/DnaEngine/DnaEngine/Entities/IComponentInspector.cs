@@ -73,7 +73,7 @@ public interface IComponentInspector
 
     bool Edit(
         ReadOnlySpan<char> name,
-        ref Name value,
+        ref StringName value,
         bool isReadOnly);
 
     bool Edit(

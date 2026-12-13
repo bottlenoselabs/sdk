@@ -235,7 +235,7 @@ Wraps `Microsoft.NET.Sdk.BlazorWebAssembly`. See [Web apps](web-apps.md#the-fron
 | `MudBlazorPackageVersion` | The version of the `MudBlazor` package every web app references |
 | `OverrideHtmlAssetPlaceholders` | `true`: placeholders in `wwwroot/index.html` are filled in on build |
 
-## bottlenoselabs.Sdk.GameApp
+## bottlenoselabs.Sdk.Game
 
 Wraps `Microsoft.NET.Sdk`. See [Games](games.md).
 
@@ -249,14 +249,38 @@ Wraps `Microsoft.NET.Sdk`. See [Games](games.md).
 | `IsEnabledImGui` | `true`, but `false` in Release: whether the game has ImGui's native library and the C# of the [tools over the game](game-tools.md) |
 | `IsEnabledDeveloperCommands` | `true`, but `$(IsEnabledImGui)` in Release: whether the game has its [developer commands and the developer menu](games.md#builds-with-developer-commands) |
 | `IsEnabledChecks` | `true`, but `false` in Release: whether the engine [checks](games.md#checks) how the game uses it, and logs what's wrong |
-| `GameAppIcon` | `icon.png` next to the project, or a neutral game controller icon |
+| `IsEnabledGameCodeRules` | Not set: whether the [game code rules](#game-code-rules) check the project |
+| `GameIcon` | `icon.png` next to the project, or a neutral game controller icon |
 | `ApplicationManifest` | A Windows manifest: per-monitor DPI awareness, long paths, UTF-8 |
 | `IsEnabledPlatformPackaging` | `true`: publishing makes `MyGame.app` on macOS and `MyGame.AppDir` on Linux |
 | `IsEnabledPublishLicenses` | `true`: publishing puts the [license texts](licenses.md#shipping-a-game) of what's in the game in its `Licenses` folder |
-| `GameAppDisplayName` | `$(Product)` |
-| `GameAppBundleIdentifier` | `com.<company>.<assembly name>` in lowercase, or `com.<assembly name>` when `Company` is not set |
-| `GameAppMinimumMacOSVersion` | `15.0` |
-| `GameAppCameraUsageDescription` | Not set. A game that uses a camera needs it on macOS: what for, as macOS shows when it asks |
+| `GameDisplayName` | `$(Product)` |
+| `GameBundleIdentifier` | `com.<company>.<assembly name>` in lowercase, or `com.<assembly name>` when `Company` is not set |
+| `GameMinimumMacOSVersion` | `15.0` |
+| `GameCameraUsageDescription` | Not set. A game that uses a camera needs it on macOS: what for, as macOS shows when it asks |
 | `IsEnabledPublishDebugSymbols` | Not set: debug symbols are left out of the published game. Set to `true` to publish them |
 | `IsEnabledRuntimeMarshalling` | Not set: the assembly has `[DisableRuntimeMarshalling]`. Set to `true` to turn runtime marshalling back on |
 | `PublishDocumentationFile`, `PublishReferencesDocumentationFiles` | `false` |
+
+### Game code rules
+
+With `IsEnabledGameCodeRules` set to `true`, analyzers in `bottlenoselabs.Sdk.Game` keep a game's C# to what doesn't need the garbage collector: structs, ref structs and static classes, UTF-8 text, `Span<T>`, memory from the framework's allocators, and function pointers. Each rule is a warning, which `CI=true` makes an error. Generated code, the arguments of attributes, constants such as `const string`, and the signatures of `Equals` and `GetHashCode` overrides aren't checked.
+
+| Rule | What it finds |
+| --- | --- |
+| `BLGAME0001` | A class that isn't static. Attributes are allowed |
+| `BLGAME0002` | `object` or `dynamic` |
+| `BLGAME0003` | A C# string: its type, a literal, an interpolated string, `nameof`, or what a method or property from another assembly gives |
+| `BLGAME0004` | An array: its type, `new T[]`, a collection expression that makes one, or a `params` array |
+| `BLGAME0005` | A class or interface from `System.Collections`, such as `List<T>` or `Dictionary<TKey, TValue>`, a collection from `System.Collections.Immutable`, such as `ImmutableArray<T>`, and `StringBuilder`. `EqualityComparer<T>` and `Comparer<T>` are allowed |
+| `BLGAME0006` | LINQ |
+| `BLGAME0007` | A delegate, a lambda, or a method used as a delegate. Function pointers, `delegate*`, are allowed |
+| `BLGAME0008` | Boxing: a struct converted to `object` or an interface |
+| `BLGAME0009` | `async`, `await`, an iterator with `yield`, or a task |
+| `BLGAME0010` | `throw` |
+| `BLGAME0011` | `new` of a class |
+| `BLGAME0012` | A copy of a struct larger than 16 bytes |
+
+`BLGAME0012` finds copies of structs larger than 16 bytes, the most that x64 Linux and macOS, and every arm64 platform, pass in registers. A copy is a struct that's already somewhere, such as a local, a parameter or a field, being assigned, passed to a parameter without `ref`, `in` or `ref readonly`, returned, or used in `foreach` without `ref`. Making a struct, with `new` or `default`, isn't a copy.
+
+To allow copies of a struct, mark it `[AllowCopy]`, from `bottlenoselabs.Sdk.Game.Dna.Framework`. For a struct from another assembly, such as `Matrix4x4`, add `[assembly: AllowCopy(typeof(Matrix4x4))]`.

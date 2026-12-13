@@ -1,6 +1,6 @@
 # MyGame
 
-A C# game on [`bottlenoselabs.Sdk.GameApp`](https://github.com/bottlenoselabs/sdk).
+A C# game on [`bottlenoselabs.Sdk.Game`](https://github.com/bottlenoselabs/sdk).
 
 ## Develop
 

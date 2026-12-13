@@ -28,6 +28,7 @@
 
   <ItemGroup>
     <ProjectReference Include="@(EngineProject)" PrivateAssets="all" />
+    <ProjectReference Include="../../Sdks/Sdk.Game/Dna/Framework/Sdk.Game.Dna.Framework.csproj" PrivateAssets="none" />
     <ProjectReference Include="../../Bindings/SDL/SDL.csproj" PrivateAssets="none" />
     <ProjectReference Include="../../Bindings/SDL.Ttf/SDL.Ttf.csproj" PrivateAssets="none" />
   </ItemGroup>

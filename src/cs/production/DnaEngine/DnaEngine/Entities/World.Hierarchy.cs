@@ -3,7 +3,7 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-public sealed partial class World
+public sealed unsafe partial class World
 {
     internal const int NoIndex = -1;
 
@@ -74,8 +74,8 @@ public sealed partial class World
     internal unsafe Entity GetParentNow(Entity child)
     {
         ref var record = ref _records[child.Index];
-        var column = record.Table!.FindColumn(ComponentType.Of<Parent>().Id);
-        return column < 0 ? default : ((Parent*)record.Table.GetComponent(record.Row, column))->Value;
+        var column = TableOf(record).FindColumn(ComponentType.Of<Parent>().Id);
+        return column < 0 ? default : ((Parent*)TableOf(record).GetComponent(record.Row, column))->Value;
     }
 
     internal int GetDepthNow(Entity entity)
@@ -98,11 +98,11 @@ public sealed partial class World
 
         RemoveFromParent(child);
         var parentType = ComponentType.Of<Parent>();
-        MoveTo(child, GetTableWith(_records[child.Index].Table!, parentType.Id));
+        MoveTo(child, GetTableWith(TableOf(_records[child.Index]), parentType.Id));
         ref var record = ref _records[child.Index];
-        var parentColumn = record.Table!.FindColumn(parentType.Id);
-        *(Parent*)record.Table.GetComponent(record.Row, parentColumn) = new Parent(parent);
-        record.Table.SetChangeTickOfRow(record.Row, parentColumn, NextChangeTick());
+        var parentColumn = TableOf(record).FindColumn(parentType.Id);
+        *(Parent*)TableOf(record).GetComponent(record.Row, parentColumn) = new Parent(parent);
+        TableOf(record).SetChangeTickOfRow(record.Row, parentColumn, NextChangeTick());
         AddToChildren(child.Index, parent.Index);
         SetDepth(child.Index, _records[parent.Index].Depth + 1);
     }
@@ -115,7 +115,7 @@ public sealed partial class World
         }
 
         RemoveFromParent(child);
-        MoveTo(child, GetTableWithout(_records[child.Index].Table!, ComponentType.Of<Parent>().Id));
+        MoveTo(child, GetTableWithout(TableOf(_records[child.Index]), ComponentType.Of<Parent>().Id));
         SetDepth(child.Index, 0);
     }
 
@@ -132,10 +132,10 @@ public sealed partial class World
         for (var child = firstChild; child != NoIndex; child = _records[child].NextSibling)
         {
             ref var record = ref _records[child];
-            var column = record.Table!.FindColumn(parentId);
+            var column = TableOf(record).FindColumn(parentId);
             if (column >= 0)
             {
-                record.Table.SetChangeTickOfRow(record.Row, column, tick);
+                TableOf(record).SetChangeTickOfRow(record.Row, column, tick);
             }
         }
     }

@@ -19,6 +19,8 @@ public sealed partial class Jobs : IDisposable
         int? backgroundThreadCount = null)
     {
         _logger = logger;
+        ListAllocator = Memory.CreateAllocator(Memory.JobsBudget, "Jobs"u8);
+        ListHeap = Memory.CreateHeap(ListAllocator, "Job lists"u8);
         var cpu = CpuInfo.Current;
         WorkerThreadCount = Math.Max(workerThreadCount ?? (cpu.LogicalProcessorCount - 1), 1);
         BackgroundThreadCount = Math.Max(backgroundThreadCount ?? Math.Clamp(cpu.CoreCount / 4, 1, 4), 1);
@@ -38,6 +40,10 @@ public sealed partial class Jobs : IDisposable
     internal int MainThreadId { get; set; }
 
     internal bool IsDrawing { get; set; }
+
+    internal MemoryAllocator ListAllocator { get; }
+
+    internal MemoryHeap ListHeap { get; }
 
     internal Action<string, Exception>? JobFailed { get; set; }
 
@@ -129,6 +135,8 @@ public sealed partial class Jobs : IDisposable
 
         _isDisposed = true;
         StopThreads();
+        ListHeap.Dispose();
+        ListAllocator.Dispose();
     }
 
     internal bool IsDone(JobHandle handle)

@@ -1,5 +1,6 @@
 <Project>
 
+
   <PropertyGroup Condition=" '$(IsEnabledImGui)' == '' ">
     <IsEnabledImGui>true</IsEnabledImGui>
     <IsEnabledImGui Condition=" '$(Configuration)' == 'Release' ">false</IsEnabledImGui>
@@ -10,14 +11,9 @@
     <IsEnabledDeveloperCommands Condition=" '$(Configuration)' == 'Release' ">$(IsEnabledImGui)</IsEnabledDeveloperCommands>
   </PropertyGroup>
 
-  <PropertyGroup Condition=" '$(IsEnabledChecks)' == '' ">
-    <IsEnabledChecks>true</IsEnabledChecks>
-    <IsEnabledChecks Condition=" '$(Configuration)' == 'Release' ">false</IsEnabledChecks>
-  </PropertyGroup>
-
   <ItemGroup>
     <RuntimeHostConfigurationOption Include="bottlenoselabs.DnaEngine.IsEnabledDeveloperCommands" Value="$(IsEnabledDeveloperCommands)" Trim="true" />
-    <RuntimeHostConfigurationOption Include="bottlenoselabs.DnaEngine.IsEnabledChecks" Value="$(IsEnabledChecks)" Trim="true" />
+    <RuntimeHostConfigurationOption Include="bottlenoselabs.Sdk.Game.Dna.Framework.IsEnabledChecks" Value="$(IsEnabledChecks)" Trim="true" />
     <RuntimeHostConfigurationOption Include="bottlenoselabs.DnaEngine.IsEnabledImGui" Value="$(IsEnabledImGui)" Trim="true" />
     <RuntimeHostConfigurationOption Include="bottlenoselabs.DnaEngine.IsEnabledComponentInspections" Value="$(IsEnabledImGui)" Trim="true" />
   </ItemGroup>

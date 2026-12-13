@@ -1,6 +1,6 @@
 # bottlenoselabs.DnaEngine.Editor
 
-An editor for games made with [DNA Engine](https://www.nuget.org/packages/bottlenoselabs.DnaEngine), shown over the game while it runs. Games that use `bottlenoselabs.Sdk.GameApp` already have it.
+An editor for games made with [DNA Engine](https://www.nuget.org/packages/bottlenoselabs.DnaEngine), shown over the game while it runs. Games that use `bottlenoselabs.Sdk.Game` already have it.
 
 - **Assets:** which are cooking, the errors of those that can't be cooked, and a button to cook one again. In Debug, once it's open, it runs `assetyard watch` for the game's project, so assets are cooked again when they're saved.
 - **Models:** any of the game's cooked models, to turn with the mouse and zoom with its wheel, with its animations and shape keys. Only for games that draw with the GPU API.

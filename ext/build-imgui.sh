@@ -12,7 +12,7 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-# The oldest macOS that .NET 11 supports; matches GameAppMinimumMacOSVersion
+# The oldest macOS that .NET 11 supports; matches GameMinimumMacOSVersion
 macos_minimum_version="15.0"
 
 # HOST_RID, HOST_RID_OS: this computer's runtime identifier and its operating system part

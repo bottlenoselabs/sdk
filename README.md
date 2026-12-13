@@ -16,7 +16,7 @@ Configures your `.csproj` with settings and libraries. Any setting can still be 
 Use one in your `.csproj`:
 
 ```xml
-<Project Sdk="bottlenoselabs.Sdk.GameApp" />
+<Project Sdk="bottlenoselabs.Sdk.Game" />
 ```
 
 | SDK | For | Wraps |
@@ -26,12 +26,12 @@ Use one in your `.csproj`:
 | `bottlenoselabs.Sdk.Tests` | Tests using xUnit | `Microsoft.NET.Sdk` |
 | `bottlenoselabs.Sdk.WebApp` | Web apps using WebAssembly | `Microsoft.NET.Sdk.BlazorWebAssembly` |
 | `bottlenoselabs.Sdk.WebApi` | Web APIs using ASP.NET Core | `Microsoft.NET.Sdk.Web` |
-| `bottlenoselabs.Sdk.GameApp` | Games using DNA Engine | `Microsoft.NET.Sdk` |
+| `bottlenoselabs.Sdk.Game` | Games using DNA Engine | `Microsoft.NET.Sdk` |
 
 | Library | What it is | Added by |
 | --- | --- | --- |
-| `bottlenoselabs.DnaEngine` | DNA Engine, what games are made of, on top of SDL: [windows, input, audio and the GPU](src/cs/production/DnaEngine/DnaEngine/README.md), [text](src/cs/production/DnaEngine/DnaEngine.Text/README.md) [in the player's language](src/cs/production/DnaEngine/DnaEngine.Text/README.md#texts-in-the-players-language), [user interfaces](src/cs/production/DnaEngine/DnaEngine.UI/README.md), [3D models](src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/README.md), [commands and a developer menu](docs/games.md#commands-and-the-developer-menu), [tools over the game](docs/game-tools.md) with [Dear ImGui](https://github.com/ocornut/imgui), and [tests that play it](docs/testing-games.md) | `bottlenoselabs.Sdk.GameApp` |
-| `bottlenoselabs.DnaEngine.Editor` | [An editor](docs/game-tools.md#the-editor) shown over the game while it runs, for its assets and models | `bottlenoselabs.Sdk.GameApp` |
+| `bottlenoselabs.DnaEngine` | DNA Engine, what games are made of, on top of SDL: [windows, input, audio and the GPU](src/cs/production/DnaEngine/DnaEngine/README.md), [text](src/cs/production/DnaEngine/DnaEngine.Text/README.md) [in the player's language](src/cs/production/DnaEngine/DnaEngine.Text/README.md#texts-in-the-players-language), [user interfaces](src/cs/production/DnaEngine/DnaEngine.UI/README.md), [3D models](src/cs/production/DnaEngine/DnaEngine.Models3D.Gltf/README.md), [commands and a developer menu](docs/games.md#commands-and-the-developer-menu), [tools over the game](docs/game-tools.md) with [Dear ImGui](https://github.com/ocornut/imgui), and [tests that play it](docs/testing-games.md) | `bottlenoselabs.Sdk.Game` |
+| `bottlenoselabs.DnaEngine.Editor` | [An editor](docs/game-tools.md#the-editor) shown over the game while it runs, for its assets and models | `bottlenoselabs.Sdk.Game` |
 | `bottlenoselabs.SDL` | [SDL 3](https://github.com/libsdl-org/SDL)'s 1:1 bindings for C# | `bottlenoselabs.DnaEngine` |
 | `bottlenoselabs.SDL.Native` | SDL's native library for Windows, macOS and Linux | `bottlenoselabs.SDL` |
 | `bottlenoselabs.SDL.Ttf` | [SDL_ttf 3](https://github.com/libsdl-org/SDL_ttf)'s 1:1 bindings for C#, and its native library | `bottlenoselabs.DnaEngine` |

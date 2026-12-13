@@ -1,0 +1,29 @@
+<Project>
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <GameAssetsDirectory>Assets</GameAssetsDirectory>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <IsEnabledPlatformPackaging>true</IsEnabledPlatformPackaging>
+    <GameMinimumMacOSVersion>15.0</GameMinimumMacOSVersion>
+    <ApplicationManifest>$(_BottlenoseLabsSdkContentDirectoryPath)/Game/Packaging/app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <IsEnabledPublishLicenses>true</IsEnabledPublishLicenses>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <DnaEnginePackageVersion>$(BottlenoseLabsSdkVersion)</DnaEnginePackageVersion>
+  </PropertyGroup>
+
+</Project>

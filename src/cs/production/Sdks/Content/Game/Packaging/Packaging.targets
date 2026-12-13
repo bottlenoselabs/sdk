@@ -1,0 +1,42 @@
+<Project>
+
+  <PropertyGroup>
+    <GameIcon Condition=" '$(GameIcon)' == '' AND Exists('$(MSBuildProjectDirectory)/icon.png') ">$(MSBuildProjectDirectory)/icon.png</GameIcon>
+    <GameIcon Condition=" '$(GameIcon)' == '' ">$(_BottlenoseLabsSdkContentDirectoryPath)/Game/Packaging/DefaultIcon.png</GameIcon>
+    <GameIcon>$([System.IO.Path]::GetFullPath('$(GameIcon)'))</GameIcon>
+    <GameDisplayName Condition=" '$(GameDisplayName)' == '' ">$(Product)</GameDisplayName>
+    <_GameBundleIdentifierCompany Condition=" '$(Company)' != '' AND '$(Company)' != '$(AssemblyName)' ">$(Company).</_GameBundleIdentifierCompany>
+    <GameBundleIdentifier Condition=" '$(GameBundleIdentifier)' == '' ">$([System.Text.RegularExpressions.Regex]::Replace('com.$(_GameBundleIdentifierCompany)$(AssemblyName)', '[^A-Za-z0-9.-]', '-').ToLowerInvariant())</GameBundleIdentifier>
+    <_GameBundleVersion>$([System.Text.RegularExpressions.Regex]::Replace('$(Version)', '-.*$', ''))</_GameBundleVersion>
+    <_GamePackagingDirectory>$(_BottlenoseLabsSdkContentDirectoryPath)/Game/Packaging</_GamePackagingDirectory>
+    <_GameWindowsIconPath>$(IntermediateOutputPath)$(AssemblyName).ico</_GameWindowsIconPath>
+  </PropertyGroup>
+
+  <Target Name="_GameWindowsIcon"
+          BeforeTargets="CoreCompile"
+          Condition=" '$(ApplicationIcon)' == '' AND '$(IsWindows)' == 'true' "
+          Inputs="$(GameIcon);$(_GamePackagingDirectory)/WindowsIcon.ps1"
+          Outputs="$(_GameWindowsIconPath)">
+    <Exec Command="powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(_GamePackagingDirectory)/WindowsIcon.ps1&quot; -Source &quot;$(GameIcon)&quot; -Destination &quot;$(_GameWindowsIconPath)&quot;" />
+    <PropertyGroup>
+      <ApplicationIcon>$(_GameWindowsIconPath)</ApplicationIcon>
+    </PropertyGroup>
+    <ItemGroup>
+      <FileWrites Include="$(_GameWindowsIconPath)" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="_GamePlatformPackage" AfterTargets="Publish" Condition=" '$(IsEnabledPlatformPackaging)' == 'true' ">
+    <PropertyGroup>
+      <_GameRuntimeIdentifier>$(RuntimeIdentifier)</_GameRuntimeIdentifier>
+      <_GameRuntimeIdentifier Condition=" '$(_GameRuntimeIdentifier)' == '' ">$(NETCoreSdkPortableRuntimeIdentifier)</_GameRuntimeIdentifier>
+      <_GamePackageOS Condition=" $(_GameRuntimeIdentifier.StartsWith('osx')) ">osx</_GamePackageOS>
+      <_GamePackageOS Condition=" $(_GameRuntimeIdentifier.StartsWith('linux')) ">linux</_GamePackageOS>
+    </PropertyGroup>
+    <Exec Condition=" '$(_GamePackageOS)' != '' "
+          Command="bash &quot;$(_GamePackagingDirectory)/Package.sh&quot; $(_GamePackageOS) &quot;$(PublishDir)&quot; &quot;$(AssemblyName)&quot; &quot;$(GameDisplayName)&quot; &quot;$(GameBundleIdentifier)&quot; &quot;$(_GameBundleVersion)&quot; &quot;$(GameMinimumMacOSVersion)&quot; &quot;$(GameIcon)&quot; &quot;$(GameCameraUsageDescription)&quot;" />
+    <Message Condition=" '$(_GamePackageOS)' == 'osx' " Importance="high" Text="$(MSBuildProjectName) -> $(PublishDir)$(AssemblyName).app" />
+    <Message Condition=" '$(_GamePackageOS)' == 'linux' " Importance="high" Text="$(MSBuildProjectName) -> $(PublishDir)$(AssemblyName).AppDir" />
+  </Target>
+
+</Project>

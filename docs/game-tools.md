@@ -33,7 +33,7 @@ F1 shows and hides the editor; set `IsShown` for how it starts. `HandleEvent` re
 
 The window's title has how many entities the world has, such as **Entities (1,204)**, also when the window is collapsed. An entity is listed by its [name](games.md#names), or by its number, such as `#12`, with its components after it. Type in the filter to find entities by name or component, at any depth. Choose one to see its components below the list, each with its fields:
 
-- numbers, `bool`s, vectors, `TimeSpan`s (in seconds), enums, colors and `Name`s, to change;
+- numbers, `bool`s, vectors, `TimeSpan`s (in seconds), enums, colors and `StringName`s, to change;
 - a `Transform3D` as a position, a rotation in degrees and a scale, and a `Transform2D` as a position, an angle and a scale;
 - an `Entity`, as a button that chooses it, and the entity's parent and relationships the same way.
 
@@ -47,7 +47,7 @@ The fields come from a source generator in `bottlenoselabs.DnaEngine`, so the to
 
 - **Frames:** how long a frame takes, as the average of the last 240, how many that is a second, and the slowest of them, with a plot. For a game that draws with the GPU API, it also has the time without the wait for the screen, and **Wait for the screen (vsync)** turns that wait off, to see how fast the game is when the screen doesn't hold it back.
 - **Systems:** each [system](games.md#entities) that ran, the world's own too, such as the one that works out the transforms. For each, it has the milliseconds a frame that the system took on all threads together, the milliseconds that applying its changes took on the main thread, and how many chunks of entities it went through. **All** is their sum.
-- **Memory:** the game's RAM, how much of it is C# objects and how much is native, when garbage was collected, how many bytes a second the game allocates in C#, and how much of the GPU's memory it uses, each over the last minute.
+- **Memory:** the game's RAM, how much of it is C# objects and how much is native, when garbage was collected, how many bytes a second the game allocates in C#, and how much of the GPU's memory it uses, each over the last minute. **Budgets** is how much of the engine's own [memory](games.md#memory) is used, over the last minute too, and **Memory budgets** has how much of each budget is used, the most it used, and its limit, with a warning when the game is over budget.
 
 A system's time is what its threads took together, so with four threads at work it's up to four times what the frame waited for it. The times are smoothed over the last frames, and a system leaves the list 120 frames after it last ran. A system that asks for [what changed](games.md#entities) goes through fewer chunks when less changed, which shows here.
 

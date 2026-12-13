@@ -3,7 +3,7 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-public sealed partial class World
+public sealed unsafe partial class World
 {
     public void Add<T>(Entity source, Entity target)
         where T : unmanaged

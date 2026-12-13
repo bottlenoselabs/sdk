@@ -3,7 +3,7 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-public sealed partial class World
+public sealed unsafe partial class World
 {
     internal ref T GetFromLookup<T>(Entity entity, bool isWrite)
         where T : unmanaged

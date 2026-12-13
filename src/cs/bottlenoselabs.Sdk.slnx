@@ -40,7 +40,10 @@
   <Folder Name="/production/Sdks/">
     <Project Path="production/Sdks/Sdk.Analyzers/Sdk.Analyzers.csproj" />
     <Project Path="production/Sdks/Sdk.Analyzers.CodeFixes/Sdk.Analyzers.CodeFixes.csproj" />
-    <Project Path="production/Sdks/Sdk.GameApp/Sdk.GameApp.csproj" />
+    <Project Path="production/Sdks/Sdk.Game/Analyzers/Sdk.Game.Analyzers.csproj" />
+    <Project Path="production/Sdks/Sdk.Game/Dna/Generators/Sdk.Game.Dna.Framework.Generators.csproj" />
+    <Project Path="production/Sdks/Sdk.Game/Dna/Framework/Sdk.Game.Dna.Framework.csproj" />
+    <Project Path="production/Sdks/Sdk.Game/Sdk.Game.csproj" />
     <Project Path="production/Sdks/Sdk.Library/Sdk.Library.csproj" />
     <Project Path="production/Sdks/Sdk.Tests/Sdk.Tests.csproj" />
     <Project Path="production/Sdks/Sdk.Tool/Sdk.Tool.csproj" />
@@ -61,6 +64,8 @@
     <Project Path="tests/DnaEngine.UI.Tests/DnaEngine.UI.Tests.csproj" />
     <Project Path="tests/ImGui.Tests/ImGui.Tests.csproj" />
     <Project Path="tests/Sdk.Analyzers.Tests/Sdk.Analyzers.Tests.csproj" />
+    <Project Path="tests/Sdk.Game.Analyzers.Tests/Sdk.Game.Analyzers.Tests.csproj" />
+    <Project Path="tests/Sdk.Game.Dna.Framework.Generators.Tests/Sdk.Game.Dna.Framework.Generators.Tests.csproj" />
     <Project Path="tests/SDL.Tests/SDL.Tests.csproj" />
     <Project Path="tests/SDL.Ttf.Tests/SDL.Ttf.Tests.csproj" />
   </Folder>

@@ -15,6 +15,8 @@
     <ProjectReference Include="@(EngineProject)" />
     <ProjectReference Include="$(MSBuildThisFileDirectory)../production/DnaEngine/DnaEngine.Editor/DnaEngine.Editor.csproj" />
     <ProjectReference Include="$(MSBuildThisFileDirectory)../production/DnaEngine/DnaEngine.SourceGenerators/DnaEngine.SourceGenerators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../production/Sdks/Sdk.Game/Analyzers/Sdk.Game.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../production/Sdks/Sdk.Game/Dna/Generators/Sdk.Game.Dna.Framework.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <ItemGroup Condition=" '$(FileBasedProgram)' != 'true' AND '$(Configuration)' == 'Debug' AND Exists('$(MSBuildProjectDirectory)/Assets/Raw') ">
@@ -36,6 +38,7 @@
     <IsEnabledImGui Condition=" '$(IsEnabledImGui)' == '' ">true</IsEnabledImGui>
   </PropertyGroup>
 
+  <Import Project="$(MSBuildThisFileDirectory)../production/Sdks/Sdk.Game/Dna/Framework/buildTransitive/bottlenoselabs.Sdk.Game.Dna.Framework.targets" Condition=" '$(_SdkGameDnaFrameworkTargetsImported)' != 'true' " />
   <Import Project="$(MSBuildThisFileDirectory)../production/DnaEngine/Package/buildTransitive/bottlenoselabs.DnaEngine.targets" />
 
   <Target Name="_CopySdlNativeLibraryFromSource" BeforeTargets="AssignTargetPaths" Condition=" '$(FileBasedProgram)' != 'true' ">

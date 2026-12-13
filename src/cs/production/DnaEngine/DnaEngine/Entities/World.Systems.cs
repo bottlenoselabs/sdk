@@ -5,7 +5,7 @@ using System.Diagnostics;
 
 namespace bottlenoselabs.DnaEngine;
 
-public sealed partial class World
+public sealed unsafe partial class World
 {
     private readonly List<SystemQuery> _queries = [];
     private readonly List<SystemEntry>[] _phases = [[], []];
@@ -37,7 +37,7 @@ public sealed partial class World
         }
 
         var query = GetQuery(system);
-        if (!CheckSingletons(query, typeof(TSystem).Name))
+        if (!CheckSingletons<TSystem>(query))
         {
             return default;
         }
@@ -72,7 +72,7 @@ public sealed partial class World
         }
 
         var query = GetQuery(system);
-        if (!CheckSingletons(query, typeof(TSystem).Name))
+        if (!CheckSingletons<TSystem>(query))
         {
             return;
         }
@@ -396,7 +396,8 @@ public sealed partial class World
         }
     }
 
-    private bool CheckSingletons(SystemQuery query, string systemName)
+    private bool CheckSingletons<TSystem>(SystemQuery query)
+        where TSystem : struct, ISystem
     {
         foreach (var term in query.Terms)
         {
@@ -407,7 +408,7 @@ public sealed partial class World
 
             if (Checks.IsEnabled)
             {
-                Checks.Fail(_logger, $"The system {systemName} uses the singleton {term.Type.Name}, which isn't set. Set it with World.SetSingleton first.");
+                Checks.Fail(_logger, $"The system {typeof(TSystem).Name} uses the singleton {term.Type.Name}, which isn't set. Set it with World.SetSingleton first.");
             }
 
             return false;

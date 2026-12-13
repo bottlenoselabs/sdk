@@ -1,11 +1,11 @@
 # Games
 
-`bottlenoselabs.Sdk.GameApp` is the SDK for games. It does everything [every SDK](reference.md#every-sdk) does, plus what a game needs to run well and ship on Windows, macOS and Linux.
+`bottlenoselabs.Sdk.Game` is the SDK for games. It does everything [every SDK](reference.md#every-sdk) does, plus what a game needs to run well and ship on Windows, macOS and Linux.
 
 A game project can be a single line:
 
 ```xml
-<Project Sdk="bottlenoselabs.Sdk.GameApp" />
+<Project Sdk="bottlenoselabs.Sdk.Game" />
 ```
 
 The SDK picks the output type, the target framework (the .NET version of the SDK in `global.json`), the assets folder, the icon and the platform packaging, and adds [the engine](#the-engine). Every setting below can be changed in the project file.
@@ -15,6 +15,7 @@ The SDK picks the output type, the target framework (the .NET version of the SDK
 Every game gets DNA Engine, in the `bottlenoselabs.DnaEngine` package. It's built on [SDL 3](https://github.com/libsdl-org/SDL), and has:
 
 - windows, input, audio, 2D rendering, the GPU, [jobs](#jobs) that use all of the CPU's cores, and [entities](#entities) with systems that run as jobs, in the `bottlenoselabs.DnaEngine` namespace;
+- DNA Framework, which it's built on: [memory](#memory), [results](#results) and [checks](#checks), from the `bottlenoselabs.Sdk.Game.Dna.Framework` package, in the namespace `bottlenoselabs.Sdk.Game.Dna.Framework` and namespaces of their own, such as `bottlenoselabs.Sdk.Game.Dna.Framework`, which games have without a `using`;
 - [text](../src/cs/production/DnaEngine/DnaEngine.Text/README.md), drawn with the GPU, sharp at any size and angle (`bottlenoselabs.DnaEngine.Text`), and [texts in the player's language](../src/cs/production/DnaEngine/DnaEngine.Text/README.md#texts-in-the-players-language);
 - [user interfaces](../src/cs/production/DnaEngine/DnaEngine.UI/README.md) such as menus and HUDs, on the screen or in the world (`bottlenoselabs.DnaEngine.UI`);
 - [3D models](#3d-models) from `.glb` files (`bottlenoselabs.DnaEngine.Models3D.Gltf`);
@@ -110,19 +111,21 @@ On macOS, a game run from a terminal (`dotnet run`) is brought to the front when
 
 ## Results
 
-What can go wrong as a game runs, such as a file that's missing or a GPU that can't do something, gives a `Result<T>`: what was made, or an `Error` that says why. A method that makes nothing gives a `Result`. The engine never throws an exception for it, and never gives null. `TryGetValue` gives what was made, and `IsError` and `Error` say whether it failed and why, with an `ErrorCode` and a message:
+What can go wrong as a game runs, such as a file that's missing or a GPU that can't do something, gives a `Result<T>`: what was made, or an `Error` that says why. A method that makes nothing gives a `Result`. The engine never throws an exception for it, and never gives null. `TryGetValue` gives what was made, and `IsError` and `Error` say whether it failed and why, with an `ErrorCode` and text in UTF-8:
 
 ```csharp
 var modelResult = device.LoadModel("Models/Crate.glb");
 if (!modelResult.TryGetValue(out var model))
 {
-    _status = $"The crate isn't there: {modelResult.Error.Message}";
+    _status.Clear();
+    _ = _status.AppendFormat("The crate isn't there: {0}"u8, modelResult.Error);
     return;
 }
 ```
 
 - **`Value` is what was made,** once `IsError` says it isn't an error. Reading it from an error fails a [check](#checks).
 - **A method of the game that gives a result returns what it made or an `Error`,** as both become one. To pass on an error that it got, it returns `result.Error`.
+- **The game makes an error with its text in UTF-8:** `new Error(ErrorCode.NotFound, "There's no level 9."u8)`, or, with values, `Error.Create(ErrorCode.OutOfRange, "{0} players, at most {1}."u8, count, maximum)`, a [template](#memory) like the strings'. An error's text is kept for the thread that made it, without allocating: the 8 newest errors of a thread keep their whole text, and an older one says what its code means. `TryFormat` writes the text, and an error can be a value of a template.
 - **A result that isn't read is a warning (`BLDNA0015`),** so that no error goes unnoticed. To ignore one on purpose, such as when the game goes on without a sound, write `_ =` before the call.
 - **What looks something up still starts with `Try` and gives a `bool`,** such as `Commands.TryGet` and `TryGetSwapchainTexture`: that it isn't there isn't an error.
 - **A mistake in the game's code fails a [check](#checks).** A method that gives a result gives an error then too.
@@ -224,7 +227,7 @@ partial struct FindFastParticles : IJobForEach
 }
 
 // Once, such as in OnStart
-_fast = new JobList<int>("Fast particles");
+_fast = new JobList<int>(Jobs, "Fast particles");
 
 // In OnUpdate
 _fast.Clear();
@@ -238,7 +241,7 @@ foreach (ref readonly var index in _fast)
 - **`Count` and `CopyTo`** are for the main thread too, once the job is done: `CopyTo` copies as many items as fit, such as into a GPU buffer, and returns how many.
 - **A job that adds to a list waits for those scheduled before it that add to the same one,** so their items come one job after the other. The main thread can add between jobs, with `Add`.
 - **The list is a field of the job,** not of an object that the job has, as that's how a batch's items are told apart from another's. Adding to one that isn't fails a check, and leaves the item out.
-- **`Clear` keeps the list's memory,** so a list that's filled each frame makes no garbage once it has grown.
+- **`Clear` keeps the list's memory,** so a list that's filled each frame makes no garbage once it has grown. The memory is the engine's own, from the [Jobs budget](#memory), so dispose of the list when the game is done with it, such as in `OnExit`.
 
 What a job does:
 
@@ -253,6 +256,62 @@ The threads start with the first job, and sleep when there are none, so that the
 In Debug builds, the engine [checks](#checks) how the game uses jobs, such as that the main thread doesn't write `JobData<T>` that a job may still read, and that a job doesn't schedule another one.
 
 A job struct that isn't `partial` is a compile error (`BLDNA0014`): the package's source generator adds what lists its `JobData<T>` to it.
+
+## Memory
+
+The engine keeps its own memory, not the .NET garbage collector's: entities, the lists of jobs and what a frame needs come from memory that it allocates itself, with `NativeMemory`, so that nothing has to collect it. `Memory` has it: there's one, which the application initializes when it starts and shuts down when it ends, and the game can use it too, for unmanaged structs.
+
+The memory has budgets, each an upper bound that's known when the game starts: `Engine`, `Entities`, `Jobs`, `Frames` and, where the GPU shares the computer's memory, as on Apple silicon, `Gpu`. Together they're the game's size, which is the player's to choose: `--memory <MB>` on the command line sets it, and each budget grows or shrinks with it. Without it, the size is what the budgets add up to. A size below `MemoryOptions.MinimumSize` is raised to it, and one above the computer's memory is lowered to that, and the [log file](#log-files) says so. To change the budgets, or to add the game's own, set `ApplicationOptions.Memory`:
+
+```csharp
+var options = new ApplicationOptions
+{
+    Memory = new MemoryOptions { EntitiesBudget = 768 * MemoryOptions.Megabyte, Budgets = [new MemoryBudgetOptions("Levels", 128 * MemoryOptions.Megabyte)] },
+};
+```
+
+When a budget runs out, `Memory.IsStruggling` becomes true and the log says which one, so the game can tell the player that it needs more. In Debug builds, it fails a [check](#checks) too. A budget counts what its allocators have taken.
+
+What lends memory is an allocator:
+
+- **`MemoryAllocator`** takes memory from the computer, with `NativeMemory`, and counts it against its budget. It's made from a budget with `Memory.CreateAllocator`, and lends any size, which it can grow with `Reallocate`. Calls to the computer are slow, so the others take big pieces from an allocator once and lend from those. `Memory.Allocator` is the engine's own.
+- **`MemoryStack`** takes its capacity from an allocator once, lends from one end, or both, and takes back everything after a `Mark` at once: for what's made and dropped together, such as a level.
+- **`MemoryPool`** lends blocks of one size, and takes each one back: for many things of the same kind. It takes memory for the number of blocks you give it once, when it's made, and lends nothing more when they're all lent: `IsFull` says so. Its blocks start at a cache line, unless you give another alignment. Neither a stack nor a pool can fragment.
+- **`MemoryHeap`** lends any size. Blocks up to 256 KB come from regions of 1 MB that it takes from its allocator, where blocks that are given back merge with free neighbors so that bigger ones fit again. Bigger blocks come from the allocator itself. `Memory.Heap` is the engine's own.
+- **`Memory.Frame`** lends for this frame, or this one and the next, and takes it all back by itself, so there's nothing to free: for what a frame works out, such as the text it draws. Each thread has its own, of `MemoryOptions.FrameSizePerThread`.
+
+What they lend is a `MemoryBlock`, or a `Span<T>` of unmanaged structs, so the game never has a pointer:
+
+```csharp
+// Once, such as in OnStart
+_levelMemory = Memory.CreateAllocator(Memory.FindBudget("Levels"), "Levels");
+_levels = Memory.CreateStack(_levelMemory, "Level", 64 * MemoryOptions.Megabyte);
+
+// When the player starts a level
+_levels.Clear();
+var tiles = _levels.Allocate<Tile>(width * height);
+
+// In OnUpdate
+var nearby = Memory.Frame.Allocate<int>(64);
+```
+
+`StringFixedSize` is text in UTF-8, of a size that's set when it's made, in an allocator's memory: for text that changes, such as a score, without making garbage. Text that doesn't fit is cut short at a whole character, and fails a check:
+
+```csharp
+_score = StringFixedSize.Create(Memory.Allocator, 64);
+
+// In OnUpdate
+_score.Clear();
+_score.AppendFormat("Score: {0}"u8, score);
+```
+
+`AppendFormat` takes a template in UTF-8 and up to four values, as C#'s strings aren't used. `{0}` to `{3}` are the values, in any order, a format can follow a colon, as in `{1:N1}`, and `{{` and `}}` are braces. A value is anything that writes itself as UTF-8 (`IUtf8SpanFormattable`): numbers, a `StringName`, these strings and an `Error`. `Append` adds UTF-8 text or one value.
+
+`StringDynamicSize` is the same, but grows when text doesn't fit: to twice its size, or more if the text needs it. It's made with `StringDynamicSize.Create(Memory.Allocator)`, and once it's big enough for the game's text, it makes no garbage either.
+
+Dispose of what the game made when it's done with it. In Debug builds, the engine checks how the game uses memory: a block that's freed twice, or by the wrong allocator, a frame's memory that's used after its frame, and blocks that are still lent when their allocator is disposed, with the file and line that each one came from. A source generator gives each call that allocates or frees the file, relative to the project, and the line that it's in, when checks are on. Release builds have none, so a published game has no paths in it. A method of the game that allocates for its callers can take `MemoryCallSite callSite = default` last, and pass it on: its own callers then get theirs. Freed memory is filled with `0xDD`, so that what still uses it shows.
+
+To see the memory, the [developer commands](#commands-and-the-developer-menu) `memory` and `memory-trace <path>` write it as JSON: the CPU's caches, the computer's and the GPU's memory, each budget, and each allocator with what it lends and where from, and the latest allocations and frees of each thread. The editor's [performance tool](game-tools.md#the-performance-tool) shows the budgets. The log file starts with the hardware and the budgets.
 
 ## Entities
 
@@ -427,7 +486,7 @@ World.SetSingleton(new SkyLight(new Rgba32F(0.45f, 0.55f, 0.7f, 1), new Rgba32F(
 
 ### Names
 
-A `Name` component names an entity for [the editor's entities tool](game-tools.md#the-entities-tool): `World.Set(player, new Name("Player"))`. It has at most 31 bytes of UTF-8, so it's kept in the entity's memory and makes no garbage, and in Debug builds a longer one fails a [check](#checks) and keeps the characters that fit. It's `[DontFragment]`, so naming an entity doesn't move it between tables. `ToString` gives the text, and `TryFormat` writes it to a span.
+A `StringName` component names an entity for [the editor's entities tool](game-tools.md#the-entities-tool): `World.Set(player, new StringName("Player"u8))`, and a UTF-8 literal is a `StringName` too: `StringName name = "Player"u8;`. It's text of at most 31 bytes of UTF-8, kept in the entity's memory, so it makes no garbage. It has [`StringFixedSize`](#memory)'s `Append`, `AppendFormat` and `Clear`, and in Debug builds text that doesn't fit fails a [check](#checks) and keeps the characters that fit. It's stored apart from the entity's other components, as if it were `[DontFragment]`, so naming an entity doesn't move it between tables. `ToString` gives the text, and `TryFormat` writes it to a span.
 
 A system reads other entities, such as the target that it follows, through fields: `ReadOnlyComponents<T>` from `World.GetReadOnlyComponents<T>()`, `Components<T>` to write them, `ReadOnlyRelationships<T>` from `World.GetRelationships<T>()`, and `World.Hierarchy` for parents and children.
 
@@ -584,7 +643,7 @@ Put a square `icon.png` next to the project file. One PNG is used for every plat
 
 Without one, the game gets a neutral game controller icon.
 
-To use a file somewhere else, set `GameAppIcon` to its path. To use a hand-made Windows `.ico` file, set `ApplicationIcon`.
+To use a file somewhere else, set `GameIcon` to its path. To use a hand-made Windows `.ico` file, set `ApplicationIcon`.
 
 ## Running and debugging
 
@@ -920,10 +979,10 @@ You can change these values:
 
 | Property | Default |
 | --- | --- |
-| `GameAppDisplayName` | The project's `Product`, which is the assembly name unless you set it |
-| `GameAppBundleIdentifier` | `com.<company>.<assembly name>` in lowercase, or `com.<assembly name>` when `Company` is not set |
-| `GameAppMinimumMacOSVersion` | `15.0`, the oldest macOS that .NET 11 supports |
-| `GameAppCameraUsageDescription` | Not set. A game that uses a camera needs it: what for, as macOS shows when it asks |
+| `GameDisplayName` | The project's `Product`, which is the assembly name unless you set it |
+| `GameBundleIdentifier` | `com.<company>.<assembly name>` in lowercase, or `com.<assembly name>` when `Company` is not set |
+| `GameMinimumMacOSVersion` | `15.0`, the oldest macOS that .NET 11 supports |
+| `GameCameraUsageDescription` | Not set. A game that uses a camera needs it: what for, as macOS shows when it asks |
 | `Version` | The version shown in Finder, without any pre-release suffix |
 
 The bundle has an ad-hoc code signature, which lets it run on your own Macs, Apple Silicon included. To give the game to other people, macOS also needs a Developer ID signature and Apple notarization, or Gatekeeper refuses to open it. That needs a paid Apple Developer account, and the SDK doesn't do it for you yet.

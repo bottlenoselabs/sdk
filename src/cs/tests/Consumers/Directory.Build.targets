@@ -17,9 +17,9 @@
       <_ExpectedSdkName Condition=" '$(MSBuildProjectName)' == 'GameTests' ">bottlenoselabs.Sdk.Tests</_ExpectedSdkName>
       <_ExpectedSdkName Condition=" '$(MSBuildProjectName)' == 'WebApi' ">bottlenoselabs.Sdk.WebApi</_ExpectedSdkName>
       <_ExpectedSdkName Condition=" '$(MSBuildProjectName)' == 'WebApp' ">bottlenoselabs.Sdk.WebApp</_ExpectedSdkName>
-      <_IsNativeConsumer Condition=" '$(MSBuildProjectName)' == 'Tool' OR '$(MSBuildProjectName)' == 'WebApi' OR '$(MSBuildProjectName)' == 'GameApp' ">true</_IsNativeConsumer>
+      <_IsNativeConsumer Condition=" '$(MSBuildProjectName)' == 'Tool' OR '$(MSBuildProjectName)' == 'WebApi' OR '$(MSBuildProjectName)' == 'Game' ">true</_IsNativeConsumer>
       <_IsWebAssemblyConsumer Condition=" '$(MSBuildProjectName)' == 'WebApp' ">true</_IsWebAssemblyConsumer>
-      <_ExpectedSdkName Condition=" '$(MSBuildProjectName)' == 'GameApp' ">bottlenoselabs.Sdk.GameApp</_ExpectedSdkName>
+      <_ExpectedSdkName Condition=" '$(MSBuildProjectName)' == 'Game' ">bottlenoselabs.Sdk.Game</_ExpectedSdkName>
     </PropertyGroup>
 
     <ItemGroup>
@@ -58,7 +58,7 @@
     <Error Condition=" $(Copyright.ToLowerInvariant().Contains('bottlenose')) " Text="Copyright is '$(Copyright)'; the SDK must not set it." />
     <Error Condition=" $(PackageId.ToLowerInvariant().Contains('bottlenose')) " Text="PackageId is '$(PackageId)'; the SDK must not prefix it." />
     <Error Condition=" '$(PackageIcon)' != '' " Text="PackageIcon is '$(PackageIcon)'; the SDK must not set it." />
-    <Error Condition=" '$(GameAppBundleIdentifier)' != '' AND $(GameAppBundleIdentifier.Contains('bottlenose')) " Text="GameAppBundleIdentifier is '$(GameAppBundleIdentifier)'; it must not name Bottlenose Labs." />
+    <Error Condition=" '$(GameBundleIdentifier)' != '' AND $(GameBundleIdentifier.Contains('bottlenose')) " Text="GameBundleIdentifier is '$(GameBundleIdentifier)'; it must not name Bottlenose Labs." />
     <Error Condition=" '$(Nullable)' != 'enable' " Text="Nullable is '$(Nullable)', expected 'enable'." />
     <Error Condition=" '$(CI)' == 'true' AND '$(TreatWarningsAsErrors)' != 'true' " Text="TreatWarningsAsErrors is '$(TreatWarningsAsErrors)' in CI, expected 'true'." />
     <Error Condition=" '$(CI)' == '' AND '$(TreatWarningsAsErrors)' != 'false' " Text="TreatWarningsAsErrors is '$(TreatWarningsAsErrors)' outside CI, expected 'false'." />
@@ -77,20 +77,20 @@
     <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.WebApp' AND '@(_MudBlazorPackageReference->'%(Version)')' != '$(MudBlazorPackageVersion)' " Text="Web app references MudBlazor '@(_MudBlazorPackageReference->'%(Version)')', expected '$(MudBlazorPackageVersion)'." />
     <Error Condition=" '$(BottlenoseLabsSdkName)' != 'bottlenoselabs.Sdk.WebApp' AND '@(_MudBlazorPackageReference)' != '' " Text="MudBlazor is referenced outside bottlenoselabs.Sdk.WebApp." />
 
-    <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.GameApp' AND '$(TargetFramework)' != 'net$(BundledNETCoreAppTargetFrameworkVersion)' " Text="Game TargetFramework is '$(TargetFramework)', expected 'net$(BundledNETCoreAppTargetFrameworkVersion)'." />
-    <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.GameApp' AND '$(Configuration)' == 'Release' AND '$(OutputType)' != 'WinExe' " Text="Game OutputType is '$(OutputType)' in Release, expected 'WinExe'." />
-    <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.GameApp' AND '$(Configuration)' != 'Release' AND '$(OutputType)' != 'Exe' " Text="Game OutputType is '$(OutputType)' in $(Configuration), expected 'Exe'." />
-    <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.GameApp' AND '$(InvariantGlobalization)' != 'true' " Text="Game InvariantGlobalization is '$(InvariantGlobalization)', expected 'true'." />
-    <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.GameApp' AND !Exists('$(OutDir)Assets/Text/hello.txt') " Text="Game asset was not copied to '$(OutDir)Assets/Text/hello.txt'." />
+    <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.Game' AND '$(TargetFramework)' != 'net$(BundledNETCoreAppTargetFrameworkVersion)' " Text="Game TargetFramework is '$(TargetFramework)', expected 'net$(BundledNETCoreAppTargetFrameworkVersion)'." />
+    <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.Game' AND '$(Configuration)' == 'Release' AND '$(OutputType)' != 'WinExe' " Text="Game OutputType is '$(OutputType)' in Release, expected 'WinExe'." />
+    <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.Game' AND '$(Configuration)' != 'Release' AND '$(OutputType)' != 'Exe' " Text="Game OutputType is '$(OutputType)' in $(Configuration), expected 'Exe'." />
+    <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.Game' AND '$(InvariantGlobalization)' != 'true' " Text="Game InvariantGlobalization is '$(InvariantGlobalization)', expected 'true'." />
+    <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.Game' AND !Exists('$(OutDir)Assets/Text/hello.txt') " Text="Game asset was not copied to '$(OutDir)Assets/Text/hello.txt'." />
 
-    <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.GameApp' AND '@(_DisableRuntimeMarshalling)' == '' " Text="Game runtime marshalling is not disabled." />
-    <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.GameApp' AND '$(CopyOutputSymbolsToPublishDirectory)' != 'false' " Text="Game CopyOutputSymbolsToPublishDirectory is '$(CopyOutputSymbolsToPublishDirectory)', expected 'false'." />
-    <Error Condition=" '$(BottlenoseLabsSdkName)' != 'bottlenoselabs.Sdk.GameApp' AND '@(_DisableRuntimeMarshalling)' != '' " Text="Runtime marshalling is disabled outside bottlenoselabs.Sdk.GameApp." />
+    <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.Game' AND '@(_DisableRuntimeMarshalling)' == '' " Text="Game runtime marshalling is not disabled." />
+    <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.Game' AND '$(CopyOutputSymbolsToPublishDirectory)' != 'false' " Text="Game CopyOutputSymbolsToPublishDirectory is '$(CopyOutputSymbolsToPublishDirectory)', expected 'false'." />
+    <Error Condition=" '$(BottlenoseLabsSdkName)' != 'bottlenoselabs.Sdk.Game' AND '@(_DisableRuntimeMarshalling)' != '' " Text="Runtime marshalling is disabled outside bottlenoselabs.Sdk.Game." />
 
-    <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.GameApp' AND '@(_DnaEnginePackageReference->'%(Version)')' != '$(BottlenoseLabsSdkVersion)' " Text="Game references bottlenoselabs.DnaEngine '@(_DnaEnginePackageReference->'%(Version)')', expected the SDK's version '$(BottlenoseLabsSdkVersion)'." />
-    <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.GameApp' AND '@(_DnaEngineEditorPackageReference->'%(Version)')' != '$(BottlenoseLabsSdkVersion)' " Text="Game references bottlenoselabs.DnaEngine.Editor '@(_DnaEngineEditorPackageReference->'%(Version)')', expected the SDK's version '$(BottlenoseLabsSdkVersion)'." />
+    <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.Game' AND '@(_DnaEnginePackageReference->'%(Version)')' != '$(BottlenoseLabsSdkVersion)' " Text="Game references bottlenoselabs.DnaEngine '@(_DnaEnginePackageReference->'%(Version)')', expected the SDK's version '$(BottlenoseLabsSdkVersion)'." />
+    <Error Condition=" '$(BottlenoseLabsSdkName)' == 'bottlenoselabs.Sdk.Game' AND '@(_DnaEngineEditorPackageReference->'%(Version)')' != '$(BottlenoseLabsSdkVersion)' " Text="Game references bottlenoselabs.DnaEngine.Editor '@(_DnaEngineEditorPackageReference->'%(Version)')', expected the SDK's version '$(BottlenoseLabsSdkVersion)'." />
     <Error Condition=" '$(BottlenoseLabsSdkVersion)' == '' " Text="BottlenoseLabsSdkVersion is empty; the packed SDK should set it." />
-    <Error Condition=" '$(BottlenoseLabsSdkName)' != 'bottlenoselabs.Sdk.GameApp' AND '$(MSBuildProjectName)' != 'GameTests' AND '@(_DnaEnginePackageReference)@(_DnaEngineEditorPackageReference)' != '' " Text="bottlenoselabs.DnaEngine is referenced outside bottlenoselabs.Sdk.GameApp." />
+    <Error Condition=" '$(BottlenoseLabsSdkName)' != 'bottlenoselabs.Sdk.Game' AND '$(MSBuildProjectName)' != 'GameTests' AND '@(_DnaEnginePackageReference)@(_DnaEngineEditorPackageReference)' != '' " Text="bottlenoselabs.DnaEngine is referenced outside bottlenoselabs.Sdk.Game." />
 
     <Message Importance="high" Text="$(BottlenoseLabsSdkName) checks passed ($(MSBuildProjectName), Configuration='$(Configuration)', IsEnabledCodeCoverage='$(IsEnabledCodeCoverage)')." />
   </Target>

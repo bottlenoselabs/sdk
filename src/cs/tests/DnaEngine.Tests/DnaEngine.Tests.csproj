@@ -3,6 +3,7 @@
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>bottlenoselabs.DnaEngine.Tests</RootNamespace>
+    <IsEnabledChecks>true</IsEnabledChecks>
   </PropertyGroup>
 
   <ItemGroup>
@@ -17,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="../../production/DnaEngine/DnaEngine/DnaEngine.csproj" />
     <ProjectReference Include="../../production/DnaEngine/DnaEngine.SourceGenerators/DnaEngine.SourceGenerators.csproj" OutputItemType="Analyzer" />
+    <ProjectReference Include="../../production/Sdks/Sdk.Game/Dna/Generators/Sdk.Game.Dna.Framework.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
 </Project>

@@ -6,6 +6,7 @@ global using System.Numerics;
 global using System.Runtime.CompilerServices;
 global using System.Runtime.InteropServices;
 global using bottlenoselabs.Bindings.Runtime;
+global using bottlenoselabs.Sdk.Game.Dna.Framework;
 global using JetBrains.Annotations;
 global using Microsoft.Extensions.Logging;
 global using static bottlenoselabs.SDL.Interop;

@@ -24,7 +24,7 @@ Every package on NuGet.org has the license texts of what's in it.
 
 ## Shipping a game
 
-Most licenses ask you to include their text with every copy. With `bottlenoselabs.Sdk.GameApp`, `dotnet publish` does that: the published game has a `Licenses` folder next to its executable, with:
+Most licenses ask you to include their text with every copy. With `bottlenoselabs.Sdk.Game`, `dotnet publish` does that: the published game has a `Licenses` folder next to its executable, with:
 
 | In `Licenses/` | What it's for |
 | --- | --- |

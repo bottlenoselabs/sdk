@@ -74,6 +74,21 @@ public static unsafe class Gui
         }
     }
 
+    public static void Text(ReadOnlySpan<byte> utf8)
+    {
+        fixed (byte* textPointer = utf8)
+        {
+            ImGui_TextUnformattedEx(textPointer, textPointer + utf8.Length);
+        }
+    }
+
+    public static void Text(ReadOnlySpan<byte> utf8, Vector4 color)
+    {
+        ImGui_PushStyleColorImVec4(ImGuiCol.ImGuiCol_Text, color);
+        Text(utf8);
+        ImGui_PopStyleColor();
+    }
+
     public static void Text(ref DefaultInterpolatedStringHandler text)
     {
         Text(text.Text);

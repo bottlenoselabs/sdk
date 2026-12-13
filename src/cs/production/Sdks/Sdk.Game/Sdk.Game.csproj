@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <PackageDescription>The MSBuild SDK for C# games at Bottlenose Labs. Wraps Microsoft.NET.Sdk.</PackageDescription>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Dna/**;Analyzers/**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <Import Project="../SdkPackage.targets" />
+
+  <ItemGroup>
+    <ProjectReference Include="Analyzers/Sdk.Game.Analyzers.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
+
+  <Target Name="_PackSdkGameAnalyzers" BeforeTargets="_GetPackageFiles">
+    <MSBuild Projects="Analyzers/Sdk.Game.Analyzers.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_SdkGameAnalyzersAssembly" />
+    </MSBuild>
+    <ItemGroup>
+      <None Include="@(_SdkGameAnalyzersAssembly)" Pack="true" PackagePath="content/CodeAnalysis/Analyzers/" Visible="false" />
+    </ItemGroup>
+  </Target>
+
+</Project>

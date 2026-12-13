@@ -1,6 +1,6 @@
 <Project>
 
-  <Import Project="../../production/Sdks/Sdk.GameApp/Sdk/Sdk.props" />
+  <Import Project="../../production/Sdks/Sdk.Game/Sdk.props" />
 
   <PropertyGroup>
     <Product>Paddles</Product>
@@ -10,6 +10,6 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="11.0.0" />
   </ItemGroup>
 
-  <Import Project="../../production/Sdks/Sdk.GameApp/Sdk/Sdk.targets" />
+  <Import Project="../../production/Sdks/Sdk.Game/Sdk.targets" />
 
 </Project>

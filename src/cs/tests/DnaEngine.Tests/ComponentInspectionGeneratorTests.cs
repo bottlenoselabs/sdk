@@ -15,7 +15,8 @@ public sealed class ComponentInspectionGeneratorTests
         .. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
         .Split(Path.PathSeparator)
         .Select(x => MetadataReference.CreateFromFile(x)),
-        MetadataReference.CreateFromFile(typeof(ISystem).Assembly.Location)
+        MetadataReference.CreateFromFile(typeof(ISystem).Assembly.Location),
+        MetadataReference.CreateFromFile(typeof(StringName).Assembly.Location)
     ];
 
     [Fact]
@@ -107,7 +108,7 @@ public sealed class ComponentInspectionGeneratorTests
                 public Team Team;
                 public readonly int Id;
                 public Entity Target;
-                public Name Callsign;
+                public StringName Callsign;
                 public Seed Seed;
                 private float _fuel;
 
@@ -179,7 +180,7 @@ public sealed class ComponentInspectionGeneratorTests
                 {
                     world.Set(entity, new Secret(1));
                     world.Add<T>(entity);
-                    world.Set(entity, new Name("Spawner"));
+                    world.Set(entity, new StringName("Spawner"u8));
                     world.SetParent(entity, entity);
                 }
 
@@ -197,6 +198,7 @@ public sealed class ComponentInspectionGeneratorTests
                               using System;
                               using System.Numerics;
                               using bottlenoselabs.DnaEngine;
+                              using bottlenoselabs.Sdk.Game.Dna.Framework;
 
                               """;
         var compilation = CSharpCompilation.Create(

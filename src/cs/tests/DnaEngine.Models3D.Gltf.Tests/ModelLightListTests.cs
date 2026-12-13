@@ -119,7 +119,7 @@ public sealed class ModelLightListTests
     {
         using var jobs = new Jobs(NullLogger.Instance, workerThreadCount: 1, backgroundThreadCount: 1);
         using var world = new World(jobs, NullLogger.Instance);
-        var lamp = world.Create(new Transform3D(Matrix4x4.CreateTranslation(0, 3, 0)), new Name("Lamp"));
+        var lamp = world.Create(new Transform3D(Matrix4x4.CreateTranslation(0, 3, 0)), new StringName("Lamp"u8));
         var bulb = world.Create(new Transform3D(Matrix4x4.CreateTranslation(1, 0, 0)), new PointLight(Warm, 1, 5));
         world.SetParent(bulb, lamp);
         _ = world.Create(new Transform3D(TurnedAndScaled), new DirectionalLight(Warm, 1));

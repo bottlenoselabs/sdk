@@ -1,0 +1,13 @@
+<Project>
+
+  <Import Project="$(_BottlenoseLabsSdkContentDirectoryPath)/Game/Game.Early.targets" />
+  <Import Project="$(_BottlenoseLabsSdkContentDirectoryPath)/Publish/Publish.Early.targets" />
+  <Import Project="$(_BottlenoseLabsSdkContentDirectoryPath)/Compilation/Compilation.targets" />
+
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+
+  <Import Project="$(_BottlenoseLabsSdkContentDirectoryPath)/Sdk.targets" />
+
+  <Import Project="$(_BottlenoseLabsSdkContentDirectoryPath)/Game/Game.targets" />
+
+</Project>

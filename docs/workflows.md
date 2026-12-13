@@ -84,7 +84,7 @@ The default runners:
 
 Each artifact is named `<artifact-name>-<runtime identifier>` and holds one archive, so macOS and Linux executables keep their executable permission:
 
-| Platform | Archive | Contains, with `bottlenoselabs.Sdk.GameApp` |
+| Platform | Archive | Contains, with `bottlenoselabs.Sdk.Game` |
 | --- | --- | --- |
 | Windows | `.zip` | `MyGame.exe` and the assets |
 | macOS | `.tar.gz` | `MyGame.app` |

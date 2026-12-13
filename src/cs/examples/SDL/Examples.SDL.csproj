@@ -1,6 +1,6 @@
 <Project>
 
-  <Import Project="../../production/Sdks/Sdk.GameApp/Sdk/Sdk.props" />
+  <Import Project="../../production/Sdks/Sdk.Game/Sdk.props" />
 
   <PropertyGroup>
     <Product>SDL Examples</Product>
@@ -11,7 +11,7 @@
   </ItemGroup>
 
   <PropertyGroup>
-    <GameAppCameraUsageDescription>An example shows what the camera sees.</GameAppCameraUsageDescription>
+    <GameCameraUsageDescription>An example shows what the camera sees.</GameCameraUsageDescription>
     <_SdlTestDirectory>$(MSBuildThisFileDirectory)../../../../ext/SDL/test/</_SdlTestDirectory>
   </PropertyGroup>
 
@@ -20,6 +20,6 @@
     <Content Include="$(_SdlTestDirectory)sample.wav;$(_SdlTestDirectory)sword.wav" Condition="Exists('$(_SdlTestDirectory)')" Link="Sounds/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <Import Project="../../production/Sdks/Sdk.GameApp/Sdk/Sdk.targets" />
+  <Import Project="../../production/Sdks/Sdk.Game/Sdk.targets" />
 
 </Project>

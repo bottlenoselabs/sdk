@@ -28,11 +28,11 @@ nuspec() {
 dependencies() {
     local text
     text="$(nuspec "$1")"
-    grep -o '<dependency id="[^"]*"' <<< "$text" | sed -E 's/<dependency id="([^"]*)"/\1/' | sort | tr '\n' ' '
+    grep -o '<dependency id="[^"]*"' <<< "$text" | sed -E 's/<dependency id="([^"]*)"/\1/' | LC_ALL=C sort | tr '\n' ' '
 }
 
 for id in bottlenoselabs.Sdk.Library bottlenoselabs.Sdk.Tool bottlenoselabs.Sdk.Tests bottlenoselabs.Sdk.WebApi bottlenoselabs.Sdk.WebApp \
-    bottlenoselabs.Sdk.GameApp bottlenoselabs.Templates bottlenoselabs.DnaEngine bottlenoselabs.DnaEngine.Editor bottlenoselabs.SDL \
+    bottlenoselabs.Sdk.Game bottlenoselabs.Templates bottlenoselabs.Sdk.Game.Dna.Framework bottlenoselabs.DnaEngine bottlenoselabs.DnaEngine.Editor bottlenoselabs.SDL \
     bottlenoselabs.SDL.Native bottlenoselabs.SDL.ShaderCross.Native bottlenoselabs.SDL.Ttf bottlenoselabs.Assetyard \
     bottlenoselabs.Assetyard.linux-x64 bottlenoselabs.Assetyard.Models3D.Blender bottlenoselabs.Assetyard.Shaders; do
     file="$(package "$id")"
@@ -65,6 +65,17 @@ for license in LICENSE licenses/SDL_ttf.txt licenses/FreeType.txt licenses/HarfB
 done
 [[ "$(dependencies "$file")" == "bottlenoselabs.SDL " ]] || fail "$file should depend on bottlenoselabs.SDL only"
 
+file="$(package bottlenoselabs.Sdk.Game)"
+files="$(files "$file")"
+grep -qx "content/CodeAnalysis/Analyzers/Sdk.Game.Analyzers.dll" <<< "$files" || fail "$file is missing the game code rules"
+
+file="$(package bottlenoselabs.Sdk.Game.Dna.Framework)"
+files="$(files "$file")"
+[[ "$(grep "^lib/.*\.dll$" <<< "$files")" == "lib/net11.0/Sdk.Game.Dna.Framework.dll" ]] || fail "$file should only have Sdk.Game.Dna.Framework.dll"
+grep -qx "analyzers/dotnet/cs/Sdk.Game.Dna.Framework.Generators.dll" <<< "$files" || fail "$file is missing its source generator"
+grep -q "Sdk.Game.Analyzers" <<< "$files" && fail "$file should leave the game code rules to bottlenoselabs.Sdk.Game"
+grep -qx "buildTransitive/bottlenoselabs.Sdk.Game.Dna.Framework.targets" <<< "$files" || fail "$file is missing its build targets"
+
 file="$(package bottlenoselabs.DnaEngine)"
 files="$(files "$file")"
 for pair in win-x64:dcimgui.dll win-arm64:dcimgui.dll osx-x64:libdcimgui.dylib osx-arm64:libdcimgui.dylib linux-x64:libdcimgui.so linux-arm64:libdcimgui.so; do
@@ -76,7 +87,7 @@ for assembly in DnaEngine DnaEngine.Text DnaEngine.UI DnaEngine.ImGui DnaEngine.
     done
 done
 [[ "$(grep -c "^lib/.*\.dll$" <<< "$files")" == "7" ]] || fail "$file should have 7 assemblies"
-[[ "$(dependencies "$file")" == "bottlenoselabs.SDL bottlenoselabs.SDL.Ttf " ]] || fail "$file should depend on bottlenoselabs.SDL and bottlenoselabs.SDL.Ttf only"
+[[ "$(dependencies "$file")" == "bottlenoselabs.SDL bottlenoselabs.SDL.Ttf bottlenoselabs.Sdk.Game.Dna.Framework " ]] || fail "$file should depend on bottlenoselabs.SDL, bottlenoselabs.SDL.Ttf and bottlenoselabs.Sdk.Game.Dna.Framework only"
 grep -qx "analyzers/dotnet/cs/DnaEngine.SourceGenerators.dll" <<< "$files" || fail "$file is missing its source generators"
 grep -qx "ImGui-LICENSE.txt" <<< "$files" || fail "$file is missing ImGui-LICENSE.txt"
 

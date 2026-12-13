@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>bottlenoselabs.Sdk.Game.Dna.Framework</RootNamespace>
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsPackable>true</IsPackable>
+    <IsEnabledGameCodeRules>true</IsEnabledGameCodeRules>
+    <PackageDescription>What every game made with bottlenoselabs.Sdk.Game is built on: its own memory, in budgets that the player sets, with allocators and diagnostics; UTF-8 text without C# strings; and results instead of exceptions.</PackageDescription>
+    <PackageTags>game;memory;allocators;utf8</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="JetBrains.Annotations" Version="2026.2.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DnaEngine" />
+    <InternalsVisibleTo Include="DnaEngine.Editor" />
+    <InternalsVisibleTo Include="DnaEngine.ImGui" />
+    <InternalsVisibleTo Include="DnaEngine.Models3D.Gltf" />
+    <InternalsVisibleTo Include="DnaEngine.Text" />
+    <InternalsVisibleTo Include="DnaEngine.UI" />
+    <InternalsVisibleTo Include="DnaEngine.Editor.Tests" />
+    <InternalsVisibleTo Include="DnaEngine.Testing" />
+    <InternalsVisibleTo Include="DnaEngine.Tests" />
+    <InternalsVisibleTo Include="DnaEngine.Models3D.Gltf.Tests" />
+    <InternalsVisibleTo Include="DnaEngine.Testing.Tests.Game" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../Analyzers/Sdk.Game.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <ProjectReference Include="../Generators/Sdk.Game.Dna.Framework.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
+
+  <Target Name="_PackSdkGameDnaGenerators" BeforeTargets="_GetPackageFiles">
+    <MSBuild Projects="../Generators/Sdk.Game.Dna.Framework.Generators.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_SdkGameDnaGeneratorsAssembly" />
+    </MSBuild>
+    <ItemGroup>
+      <None Include="@(_SdkGameDnaGeneratorsAssembly)" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup>
+    <CompilerVisibleProperty Include="IsEnabledGameCodeRules" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="buildTransitive/bottlenoselabs.Sdk.Game.Dna.Framework.targets" Pack="true" PackagePath="buildTransitive/" />
+  </ItemGroup>
+
+</Project>

@@ -298,10 +298,13 @@ public sealed partial class LogFileTests : IDisposable
         string[] header = ["Application: DnaEngine.Tests ", "Started: ", "Engine: DNA Engine ", "Operating system: ", "Processor: ", "Memory: "];
         Assert.All(header.Zip(lines), static pair => Assert.StartsWith(pair.First, pair.Second, StringComparison.Ordinal));
         Assert.Equal(string.Empty, lines[header.Length]);
-        Assert.Contains(" info DnaEngine: Jobs: ", lines[header.Length + 1], StringComparison.Ordinal);
-        Assert.EndsWith(" warn bottlenoselabs.DnaEngine.Application: The door is stuck.", lines[header.Length + 2], StringComparison.Ordinal);
-        Assert.EndsWith(" info DnaEngine: The application exited.", lines[header.Length + 3], StringComparison.Ordinal);
-        Assert.Equal(header.Length + 4, lines.Length);
+        Assert.Contains(" info DnaEngine: Memory budgets: ", lines[header.Length + 1], StringComparison.Ordinal);
+        Assert.Contains(" info DnaEngine: CPU memory: ", lines[header.Length + 2], StringComparison.Ordinal);
+        Assert.Contains(" info DnaEngine: GPU memory: ", lines[header.Length + 3], StringComparison.Ordinal);
+        Assert.Contains(" info DnaEngine: Jobs: ", lines[header.Length + 4], StringComparison.Ordinal);
+        Assert.EndsWith(" warn bottlenoselabs.DnaEngine.Application: The door is stuck.", lines[header.Length + 5], StringComparison.Ordinal);
+        Assert.EndsWith(" info DnaEngine: The application exited.", lines[header.Length + 6], StringComparison.Ordinal);
+        Assert.Equal(header.Length + 7, lines.Length);
     }
 
     [Fact]

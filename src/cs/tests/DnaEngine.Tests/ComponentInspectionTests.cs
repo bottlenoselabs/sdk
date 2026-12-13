@@ -47,14 +47,14 @@ public sealed class ComponentInspectionTests
         var world = test.World;
         var entity = world.Create(new WorldTests.Position(1, 2), new WorldTests.Health(3));
         world.Set(entity, new WorldTests.Burning(4));
-        world.Set(entity, new Name("Torch"));
+        world.Set(entity, new StringName("Torch"u8));
         var types = new List<ComponentType>();
 
         world.GetComponentTypes(entity, types);
 
-        Assert.Equal(["Burning", "Health", "Name", "Position"], types.Select(x => x.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(["Burning", "Health", "Position", "StringName"], types.Select(x => x.Name).Order(StringComparer.Ordinal));
         Assert.Equal(4, Unsafe.As<byte, float>(ref world.GetComponentData(entity, ComponentType.Of<WorldTests.Burning>())));
-        Assert.Equal("Torch", Unsafe.As<byte, Name>(ref world.GetComponentData(entity, ComponentType.Of<Name>())).ToString());
+        Assert.Equal("Torch", Utf8Strings.ToString(Unsafe.As<byte, StringName>(ref world.GetComponentData(entity, ComponentType.Of<StringName>()))));
         Assert.True(Unsafe.IsNullRef(ref world.GetComponentData(entity, ComponentType.Of<WorldTests.Velocity>())));
         Assert.Empty(test.Problems);
     }
@@ -95,34 +95,32 @@ public sealed class ComponentInspectionTests
     [Fact]
     public void ANameKeepsItsTextAsUtf8()
     {
-        var name = new Name("Player");
+        var name = new StringName("Player"u8);
 
-        Assert.Equal("Player", name.ToString());
+        Assert.Equal("Player", Utf8Strings.ToString(name));
         Assert.Equal(6, name.Length);
         Assert.True(name.AsUtf8().SequenceEqual("Player"u8));
-        Assert.Equal(new Name("Player"u8), name);
-        Assert.NotEqual(new Name("Players"), name);
-        Assert.True(new Name(string.Empty).IsEmpty);
-        Assert.True(default(Name).IsEmpty);
+        Assert.Equal(new StringName("Player"u8), name);
+        Assert.NotEqual(new StringName("Players"u8), name);
+        Assert.True(new StringName(""u8).IsEmpty);
+        Assert.True(default(StringName).IsEmpty);
     }
 
     [Fact]
     public void ANameThatIsTooLongKeepsWholeCharacters()
     {
-        var text = new string('é', 20);
+        var text = System.Text.Encoding.UTF8.GetBytes(new string('é', 20));
 
-        var fromText = new Name(text);
-        var fromUtf8 = new Name(System.Text.Encoding.UTF8.GetBytes(text));
+        var name = new StringName(text);
 
-        Assert.Equal(new string('é', 15), fromText.ToString());
-        Assert.Equal(30, fromText.Length);
-        Assert.Equal(fromText, fromUtf8);
+        Assert.Equal(new string('é', 15), Utf8Strings.ToString(name));
+        Assert.Equal(30, name.Length);
     }
 
     [Fact]
     public void ANameIsFormattedWithoutMakingAString()
     {
-        var name = new Name("Crate");
+        var name = new StringName("Crate"u8);
         Span<char> chars = stackalloc char[8];
         Span<byte> bytes = stackalloc byte[8];
 
@@ -142,10 +140,10 @@ public sealed class ComponentInspectionTests
         var entity = world.Create(new WorldTests.Position(1, 2));
         var tableCount = world.TableCount;
 
-        world.Set(entity, new Name("Crate"));
+        world.Set(entity, new StringName("Crate"u8));
 
         Assert.Equal(tableCount, world.TableCount);
-        Assert.Equal("Crate", world.Get<Name>(entity).ToString());
+        Assert.Equal("Crate", Utf8Strings.ToString(world.Get<StringName>(entity)));
         Assert.Empty(test.Problems);
     }
 
@@ -268,7 +266,7 @@ public sealed class ComponentInspectionTests
 
         public bool Edit(
             ReadOnlySpan<char> name,
-            ref Name value,
+            ref StringName value,
             bool isReadOnly)
         {
             return Record(name);

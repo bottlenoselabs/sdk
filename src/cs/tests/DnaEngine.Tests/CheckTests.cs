@@ -106,7 +106,7 @@ public sealed partial class CheckTests : IDisposable
     {
         var logger = new ProblemLogger();
         using var jobs = new Jobs(logger, workerThreadCount: 2, backgroundThreadCount: 1);
-        var numbers = new JobList<int>("Numbers");
+        using var numbers = new JobList<int>(jobs, "Numbers");
 
         jobs.Schedule(new AddToHiddenListJob { Holder = new ListHolder(numbers) }).Wait();
 

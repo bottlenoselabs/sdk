@@ -22,7 +22,7 @@ internal sealed class EntityList
         Entity entity,
         Span<char> destination)
     {
-        if (world.TryGet<Name>(entity, out var name) && !name.IsEmpty && name.TryFormat(destination, out var nameLength, default, null))
+        if (world.TryGet<StringName>(entity, out var name) && !name.IsEmpty && name.TryFormat(destination, out var nameLength, default, null))
         {
             return nameLength;
         }
@@ -71,7 +71,7 @@ internal sealed class EntityList
         var length = 0;
         foreach (var type in _types)
         {
-            if (type.IsParent || type.Type == typeof(Name))
+            if (type.IsParent || type.Type == typeof(StringName))
             {
                 continue;
             }

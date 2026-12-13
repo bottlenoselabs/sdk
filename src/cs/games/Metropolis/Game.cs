@@ -43,7 +43,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
     private Window _window = null!;
     private GpuDevice? _device;
     private BoxRenderer? _boxes;
-    private readonly JobList<BoxInstance> _visibleBoxes = new("Visible boxes");
+    private JobList<BoxInstance> _visibleBoxes = null!;
     private int _drawnCount;
     private int _leftOutCount;
     private GameEditor? _editor;
@@ -95,6 +95,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
 
     protected override void OnStart()
     {
+        _visibleBoxes = new JobList<BoxInstance>(Jobs, "Visible boxes");
         using var windowOptions = new WindowOptions { Title = "Metropolis", Width = 1280, Height = 720 };
         var windowResult = CreateWindow(windowOptions);
         if (!windowResult.TryGetValue(out var window))
@@ -126,8 +127,8 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         _camera = World.Create(
             new Transform3D(GetCameraPlacement()),
             new Camera3D(MathF.PI / 3, NearDistance, FarDistance),
-            new Name("Camera"));
-        _sun = World.Create(new Transform3D(), new DirectionalLight(), new Name("Sun"));
+            new StringName("Camera"u8));
+        _sun = World.Create(new Transform3D(), new DirectionalLight(), new StringName("Sun"u8));
         SetHour(NoonHour);
         World.SetSingleton(default(City));
 
@@ -271,6 +272,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
     protected override void OnExit()
     {
         _editor?.Dispose();
+        _visibleBoxes.Dispose();
         _depthTexture?.Dispose();
         _boxes?.Dispose();
         _device?.ReleaseWindow(_window);
@@ -345,7 +347,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
             _planet = World.Create(
                 new Transform3D(),
                 new Planet(MathF.Tau / PlanetSecondsPerTurn, Angle: 0),
-                new Name("Planet"));
+                new StringName("Planet"u8));
             World.Run(new JoinPlanetSystem { Planet = _planet });
         }
         else

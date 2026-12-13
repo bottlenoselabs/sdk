@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
 using System.Buffers.Binary;
+using System.Text;
 
 namespace bottlenoselabs.DnaEngine;
 
@@ -268,7 +269,7 @@ internal static class TextureDecoder
             default:
                 if (Checks.IsEnabled)
                 {
-                    Checks.Fail($"TextureDecoder decompresses a compressed format, and {format} isn't one.");
+                    Checks.Fail("TextureDecoder decompresses a compressed format, and {0} isn't one."u8, new bottlenoselabs.Sdk.Game.Dna.Framework.StringFormatValue(Encoding.UTF8.GetBytes(format.ToString())));
                 }
 
                 break;

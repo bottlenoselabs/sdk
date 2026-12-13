@@ -5,16 +5,21 @@
     <RootNamespace>bottlenoselabs.DnaEngine</RootNamespace>
     <IsAotCompatible>true</IsAotCompatible>
     <IsPackable>false</IsPackable>
-    <PackageId>bottlenoselabs.DnaEngine.Core</PackageId>
+    <PackageId>bottlenoselabs.DnaEngine.Main</PackageId>
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../Sdks/Sdk.Game/Dna/Framework/Sdk.Game.Dna.Framework.csproj" />
     <ProjectReference Include="../../Bindings/SDL/SDL.csproj" />
     <PackageReference Include="JetBrains.Annotations" Version="2026.2.0" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="DnaEngine.Editor" />
+    <InternalsVisibleTo Include="DnaEngine.ImGui" />
+    <InternalsVisibleTo Include="DnaEngine.Models3D.Gltf" />
+    <InternalsVisibleTo Include="DnaEngine.Text" />
+    <InternalsVisibleTo Include="DnaEngine.UI" />
     <InternalsVisibleTo Include="DnaEngine.Editor.Tests" />
     <InternalsVisibleTo Include="DnaEngine.Testing" />
     <InternalsVisibleTo Include="DnaEngine.Tests" />
