@@ -4,7 +4,7 @@
 namespace bottlenoselabs.Sdk.Game.Dna.Framework;
 
 [PublicAPI]
-public readonly ref struct MemoryUtf8Text(ReadOnlySpan<byte> utf8) : IUtf8SpanFormattable
+public readonly ref struct StringFormatValue(ReadOnlySpan<byte> utf8) : IUtf8SpanFormattable
 {
     private readonly ReadOnlySpan<byte> _utf8 = utf8;
 
@@ -14,6 +14,6 @@ public readonly ref struct MemoryUtf8Text(ReadOnlySpan<byte> utf8) : IUtf8SpanFo
         ReadOnlySpan<char> format,
         IFormatProvider? provider)
     {
-        return MemoryUtf8.TryFormat(_utf8, utf8Destination, out bytesWritten);
+        return StringUtf8.TryFormat(_utf8, utf8Destination, out bytesWritten);
     }
 }

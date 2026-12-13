@@ -57,26 +57,26 @@ public readonly partial struct GpuMemoryInfo : IEquatable<GpuMemoryInfo>, IUtf8S
         if (!IsKnown)
         {
             var kind = IsUnified ? "unified with RAM"u8 : "unknown"u8;
-            bytesWritten = MemoryUtf8.Format(
+            bytesWritten = StringUtf8.Format(
                 utf8Destination,
                 "GPU memory: {0}, and its budget is read once the game has a GPU device"u8,
                 1,
-                new MemoryUtf8Text(kind),
-                default(MemoryUtf8NoValue),
-                default(MemoryUtf8NoValue),
-                default(MemoryUtf8NoValue),
+                new StringFormatValue(kind),
+                default(StringNoValue),
+                default(StringNoValue),
+                default(StringNoValue),
                 out var isWhole);
             return isWhole;
         }
 
-        bytesWritten = MemoryUtf8.Format(
+        bytesWritten = StringUtf8.Format(
             utf8Destination,
             "GPU memory: {0}, a budget of {1} MB, {2} MB used"u8,
             3,
-            new MemoryUtf8Text(IsUnified ? "unified with RAM"u8 : "its own"u8),
+            new StringFormatValue(IsUnified ? "unified with RAM"u8 : "its own"u8),
             Budget / Megabyte,
             GetUsed() / Megabyte,
-            default(MemoryUtf8NoValue),
+            default(StringNoValue),
             out var isFormatted);
         return isFormatted;
     }

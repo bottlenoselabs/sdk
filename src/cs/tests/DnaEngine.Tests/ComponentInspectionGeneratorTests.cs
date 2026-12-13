@@ -16,7 +16,7 @@ public sealed class ComponentInspectionGeneratorTests
         .Split(Path.PathSeparator)
         .Select(x => MetadataReference.CreateFromFile(x)),
         MetadataReference.CreateFromFile(typeof(ISystem).Assembly.Location),
-        MetadataReference.CreateFromFile(typeof(Name).Assembly.Location)
+        MetadataReference.CreateFromFile(typeof(StringName).Assembly.Location)
     ];
 
     [Fact]
@@ -108,7 +108,7 @@ public sealed class ComponentInspectionGeneratorTests
                 public Team Team;
                 public readonly int Id;
                 public Entity Target;
-                public Name Callsign;
+                public StringName Callsign;
                 public Seed Seed;
                 private float _fuel;
 
@@ -180,7 +180,7 @@ public sealed class ComponentInspectionGeneratorTests
                 {
                     world.Set(entity, new Secret(1));
                     world.Add<T>(entity);
-                    world.Set(entity, new Name("Spawner"u8));
+                    world.Set(entity, new StringName("Spawner"u8));
                     world.SetParent(entity, entity);
                 }
 

@@ -14,7 +14,7 @@ public readonly unsafe struct Error : IEquatable<Error>, IUtf8SpanFormattable
     {
         Code = code;
         _texts = ErrorTexts.BeginWrite(out _sequence, out var destination);
-        var length = MemoryUtf8.Write(message, destination, out _);
+        var length = StringUtf8.Write(message, destination, out _);
         ErrorTexts.EndWrite(_texts, _sequence, length);
     }
 
@@ -24,7 +24,7 @@ public readonly unsafe struct Error : IEquatable<Error>, IUtf8SpanFormattable
     {
         Code = code;
         _texts = ErrorTexts.BeginWrite(out _sequence, out var destination);
-        var length = MemoryUtf8.Write(message, destination, out _);
+        var length = StringUtf8.Write(message, destination, out _);
         ErrorTexts.EndWrite(_texts, _sequence, length);
     }
 
@@ -56,7 +56,7 @@ public readonly unsafe struct Error : IEquatable<Error>, IUtf8SpanFormattable
         T0 value0)
         where T0 : IUtf8SpanFormattable
     {
-        return Create(code, template, 1, value0, default(MemoryUtf8NoValue), default(MemoryUtf8NoValue), default(MemoryUtf8NoValue));
+        return Create(code, template, 1, value0, default(StringNoValue), default(StringNoValue), default(StringNoValue));
     }
 
     public static Error Create<T0, T1>(
@@ -67,7 +67,7 @@ public readonly unsafe struct Error : IEquatable<Error>, IUtf8SpanFormattable
         where T0 : IUtf8SpanFormattable
         where T1 : IUtf8SpanFormattable
     {
-        return Create(code, template, 2, value0, value1, default(MemoryUtf8NoValue), default(MemoryUtf8NoValue));
+        return Create(code, template, 2, value0, value1, default(StringNoValue), default(StringNoValue));
     }
 
     public static Error Create<T0, T1, T2>(
@@ -80,7 +80,7 @@ public readonly unsafe struct Error : IEquatable<Error>, IUtf8SpanFormattable
         where T1 : IUtf8SpanFormattable
         where T2 : IUtf8SpanFormattable
     {
-        return Create(code, template, 3, value0, value1, value2, default(MemoryUtf8NoValue));
+        return Create(code, template, 3, value0, value1, value2, default(StringNoValue));
     }
 
     public static Error Create<T0, T1, T2, T3>(
@@ -143,7 +143,7 @@ public readonly unsafe struct Error : IEquatable<Error>, IUtf8SpanFormattable
         where T3 : IUtf8SpanFormattable
     {
         var texts = ErrorTexts.BeginWrite(out var sequence, out var destination);
-        var length = MemoryUtf8.Format(destination, template, valueCount, value0, value1, value2, value3, out _);
+        var length = StringUtf8.Format(destination, template, valueCount, value0, value1, value2, value3, out _);
         ErrorTexts.EndWrite(texts, sequence, length);
         return new Error(code, texts, sequence);
     }

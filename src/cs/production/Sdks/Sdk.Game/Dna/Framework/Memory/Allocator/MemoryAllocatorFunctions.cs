@@ -18,7 +18,7 @@ internal static unsafe class MemoryAllocatorFunctions
     public static int Create(
         MemoryBudget budget,
         int sourceId,
-        Name name,
+        StringName name,
         int parentId)
     {
         var id = MemoryRegistryFunctions.AddAllocator();
@@ -253,19 +253,19 @@ internal static unsafe class MemoryAllocatorFunctions
         var isWhole = true;
         for (var blockCount = callSites.TakeLargest(out var callSite); blockCount > 0 && isWhole; blockCount = callSites.TakeLargest(out callSite))
         {
-            length += MemoryUtf8.Format(
+            length += StringUtf8.Format(
                 text[length..],
                 "\n  {0} from {1}"u8,
                 2,
                 blockCount,
                 new MemoryCallSite(callSite),
-                default(MemoryUtf8NoValue),
-                default(MemoryUtf8NoValue),
+                default(StringNoValue),
+                default(StringNoValue),
                 out isWhole);
         }
 
         ref var state = ref MemoryRegistryFunctions.GetAllocator(allocatorId);
-        Checks.Fail("The allocator '{0}' was disposed of with {1} blocks that were never given back:{2}"u8, state.Name, count, new MemoryUtf8Text(text[..length]));
+        Checks.Fail("The allocator '{0}' was disposed of with {1} blocks that were never given back:{2}"u8, state.Name, count, new StringFormatValue(text[..length]));
     }
 
     public static int GetSize<T>(int count)

@@ -8,7 +8,7 @@ internal struct MemoryBudgetState
     public int Generation;
     public int IsAlive;
     public int IsMeasured;
-    public Name Name;
+    public StringName Name;
     public long Limit;
     public long Allocated;
     public long Peak;

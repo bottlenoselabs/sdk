@@ -79,7 +79,7 @@ public partial struct CpuMemoryInfo : IEquatable<CpuMemoryInfo>, IUtf8SpanFormat
         var template = LargePageSize > 0
             ? "CPU memory: {0} MB of RAM, {1} MB available; pages of {2} KB and large pages of {4} KB; cache lines of {3} bytes"u8
             : "CPU memory: {0} MB of RAM, {1} MB available; pages of {2} KB; cache lines of {3} bytes"u8;
-        bytesWritten = MemoryUtf8.Format(
+        bytesWritten = StringUtf8.Format(
             utf8Destination,
             template,
             5,
@@ -88,7 +88,7 @@ public partial struct CpuMemoryInfo : IEquatable<CpuMemoryInfo>, IUtf8SpanFormat
             PageSize / 1024,
             CacheLineSize,
             LargePageSize / 1024,
-            default(MemoryUtf8NoValue),
+            default(StringNoValue),
             out var isWhole);
         return isWhole;
     }

@@ -185,7 +185,7 @@ internal sealed class EntitiesPanel
         EntityList.GetComponentTypes(_world, entity, _types);
         foreach (var type in _types)
         {
-            if (!type.IsParent && type.Type != typeof(Name))
+            if (!type.IsParent && type.Type != typeof(StringName))
             {
                 ShowComponent(type, ref _world.GetComponentData(entity, type));
             }
@@ -197,9 +197,9 @@ internal sealed class EntitiesPanel
 
     private void ShowName(Entity entity)
     {
-        Span<byte> text = stackalloc byte[Name.MaximumLength + 1];
+        Span<byte> text = stackalloc byte[StringName.MaximumLength + 1];
         text.Clear();
-        var hasName = _world.TryGet<Name>(entity, out var name);
+        var hasName = _world.TryGet<StringName>(entity, out var name);
         name.AsUtf8().CopyTo(text);
         Gui.SetNextItemWidth(-80);
         if (Gui.InputText("##Name", "Name", text))
@@ -207,11 +207,11 @@ internal sealed class EntitiesPanel
             var length = text.IndexOf((byte)0);
             if (length > 0)
             {
-                _world.Set(entity, new Name(text[..length]));
+                _world.Set(entity, new StringName(text[..length]));
             }
             else if (hasName)
             {
-                _world.Remove<Name>(entity);
+                _world.Remove<StringName>(entity);
             }
         }
     }

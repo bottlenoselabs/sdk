@@ -6,8 +6,8 @@ namespace bottlenoselabs.Sdk.Game.Dna.Framework;
 [PublicAPI]
 public readonly struct MemoryAllocatorStatistics(
     int id,
-    in Name name,
-    in Name budget,
+    in StringName name,
+    in StringName budget,
     long allocatedBytes,
     long peakBytes,
     long capacityBytes,
@@ -18,9 +18,9 @@ public readonly struct MemoryAllocatorStatistics(
 {
     public int Id { get; } = id;
 
-    public Name Name { get; } = name;
+    public StringName Name { get; } = name;
 
-    public Name Budget { get; } = budget;
+    public StringName Budget { get; } = budget;
 
     public long AllocatedBytes { get; } = allocatedBytes;
 

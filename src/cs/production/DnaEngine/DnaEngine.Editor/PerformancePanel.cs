@@ -24,7 +24,7 @@ internal sealed class PerformancePanel : IDisposable
     private const float BudgetMegabyte = 1024 * 1024;
 
     private readonly World _world;
-    private readonly MemoryAllocatedStringFixedSize[] _budgetLines;
+    private readonly StringFixedSize[] _budgetLines;
     private readonly Window? _window;
     private readonly bool _isCollapsedAtFirst;
     private readonly FrameHistory _frames = new();
@@ -43,10 +43,10 @@ internal sealed class PerformancePanel : IDisposable
         _window = window;
         _isCollapsedAtFirst = isCollapsedAtFirst;
         _memory = new MemoryHistory(device);
-        _budgetLines = new MemoryAllocatedStringFixedSize[Memory.Budgets.Length];
+        _budgetLines = new StringFixedSize[Memory.Budgets.Length];
         for (var i = 0; i < _budgetLines.Length; i++)
         {
-            _budgetLines[i] = MemoryAllocatedStringFixedSize.Create(Memory.Allocator, BudgetLineCapacity);
+            _budgetLines[i] = StringFixedSize.Create(Memory.Allocator, BudgetLineCapacity);
         }
 
         _ramLines =

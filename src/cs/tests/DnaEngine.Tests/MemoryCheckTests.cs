@@ -127,7 +127,7 @@ public sealed unsafe class MemoryCheckTests : IDisposable
     public void AFullMemoryStringKeepsWholeCharacters()
     {
         using var memory = CreateMemory();
-        using var text = MemoryAllocatedStringFixedSize.Create(Memory.Allocator, 4);
+        using var text = StringFixedSize.Create(Memory.Allocator, 4);
 
         var isWhole = text.Append("abcé"u8);
 
@@ -139,7 +139,7 @@ public sealed unsafe class MemoryCheckTests : IDisposable
     [Fact]
     public void ATemplateThatAsksForAValueItWasNotGivenFailsACheck()
     {
-        var name = default(Name);
+        var name = default(StringName);
 
         _ = name.AppendFormat("{0} and {1}"u8, 7);
 

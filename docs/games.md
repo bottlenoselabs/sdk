@@ -295,19 +295,19 @@ var tiles = _levels.Allocate<Tile>(width * height);
 var nearby = Memory.Frame.Allocate<int>(64);
 ```
 
-`MemoryAllocatedStringFixedSize` is text in UTF-8, of a size that's set when it's made, in an allocator's memory: for text that changes, such as a score, without making garbage. Text that doesn't fit is cut short at a whole character, and fails a check:
+`StringFixedSize` is text in UTF-8, of a size that's set when it's made, in an allocator's memory: for text that changes, such as a score, without making garbage. Text that doesn't fit is cut short at a whole character, and fails a check:
 
 ```csharp
-_score = MemoryAllocatedStringFixedSize.Create(Memory.Allocator, 64);
+_score = StringFixedSize.Create(Memory.Allocator, 64);
 
 // In OnUpdate
 _score.Clear();
 _score.AppendFormat("Score: {0}"u8, score);
 ```
 
-`AppendFormat` takes a template in UTF-8 and up to four values, as C#'s strings aren't used. `{0}` to `{3}` are the values, in any order, a format can follow a colon, as in `{1:N1}`, and `{{` and `}}` are braces. A value is anything that writes itself as UTF-8 (`IUtf8SpanFormattable`): numbers, a `Name`, these strings and an `Error`. `Append` adds UTF-8 text or one value.
+`AppendFormat` takes a template in UTF-8 and up to four values, as C#'s strings aren't used. `{0}` to `{3}` are the values, in any order, a format can follow a colon, as in `{1:N1}`, and `{{` and `}}` are braces. A value is anything that writes itself as UTF-8 (`IUtf8SpanFormattable`): numbers, a `StringName`, these strings and an `Error`. `Append` adds UTF-8 text or one value.
 
-`MemoryAllocatedStringDynamicSize` is the same, but grows when text doesn't fit: to twice its size, or more if the text needs it. It's made with `MemoryAllocatedStringDynamicSize.Create(Memory.Allocator)`, and once it's big enough for the game's text, it makes no garbage either.
+`StringDynamicSize` is the same, but grows when text doesn't fit: to twice its size, or more if the text needs it. It's made with `StringDynamicSize.Create(Memory.Allocator)`, and once it's big enough for the game's text, it makes no garbage either.
 
 Dispose of what the game made when it's done with it. In Debug builds, the engine checks how the game uses memory: a block that's freed twice, or by the wrong allocator, a frame's memory that's used after its frame, and blocks that are still lent when their allocator is disposed, with the file and line that each one came from. A source generator gives each call that allocates or frees the file, relative to the project, and the line that it's in, when checks are on. Release builds have none, so a published game has no paths in it. A method of the game that allocates for its callers can take `MemoryCallSite callSite = default` last, and pass it on: its own callers then get theirs. Freed memory is filled with `0xDD`, so that what still uses it shows.
 
@@ -486,7 +486,7 @@ World.SetSingleton(new SkyLight(new Rgba32F(0.45f, 0.55f, 0.7f, 1), new Rgba32F(
 
 ### Names
 
-A `Name` component names an entity for [the editor's entities tool](game-tools.md#the-entities-tool): `World.Set(player, new Name("Player"u8))`, and a UTF-8 literal is a `Name` too: `Name name = "Player"u8;`. It's text of at most 31 bytes of UTF-8, kept in the entity's memory, so it makes no garbage. It has [`MemoryAllocatedStringFixedSize`](#memory)'s `Append`, `AppendFormat` and `Clear`, and in Debug builds text that doesn't fit fails a [check](#checks) and keeps the characters that fit. It's stored apart from the entity's other components, as if it were `[DontFragment]`, so naming an entity doesn't move it between tables. `ToString` gives the text, and `TryFormat` writes it to a span.
+A `StringName` component names an entity for [the editor's entities tool](game-tools.md#the-entities-tool): `World.Set(player, new StringName("Player"u8))`, and a UTF-8 literal is a `StringName` too: `StringName name = "Player"u8;`. It's text of at most 31 bytes of UTF-8, kept in the entity's memory, so it makes no garbage. It has [`StringFixedSize`](#memory)'s `Append`, `AppendFormat` and `Clear`, and in Debug builds text that doesn't fit fails a [check](#checks) and keeps the characters that fit. It's stored apart from the entity's other components, as if it were `[DontFragment]`, so naming an entity doesn't move it between tables. `ToString` gives the text, and `TryFormat` writes it to a span.
 
 A system reads other entities, such as the target that it follows, through fields: `ReadOnlyComponents<T>` from `World.GetReadOnlyComponents<T>()`, `Components<T>` to write them, `ReadOnlyRelationships<T>` from `World.GetRelationships<T>()`, and `World.Hierarchy` for parents and children.
 

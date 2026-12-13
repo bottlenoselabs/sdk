@@ -30,7 +30,7 @@ public sealed class ComponentInspectionGenerator : IIncrementalGenerator
 
     private static readonly string[] FilterAttributeNames = [Engine + "WithAttribute`1", Engine + "WithoutAttribute`1"];
 
-    private static readonly string[] SkippedTypeNames = [Engine + "Entity", Engine + "Parent", "bottlenoselabs.Sdk.Game.Dna.Framework.Name"];
+    private static readonly string[] SkippedTypeNames = [Engine + "Entity", Engine + "Parent", "bottlenoselabs.Sdk.Game.Dna.Framework.StringName"];
 
     private static readonly (string Component, string Companion)[] Companions =
     [
@@ -47,7 +47,7 @@ public sealed class ComponentInspectionGenerator : IIncrementalGenerator
     private static readonly string[] EditedTypeNames =
     [
         "System.Numerics.Vector2", "System.Numerics.Vector3", "System.Numerics.Vector4", "System.Numerics.Quaternion",
-        "System.Numerics.Matrix3x2", "System.Numerics.Matrix4x4", "System.TimeSpan", Engine + "Entity", "bottlenoselabs.Sdk.Game.Dna.Framework.Name",
+        "System.Numerics.Matrix3x2", "System.Numerics.Matrix4x4", "System.TimeSpan", Engine + "Entity", "bottlenoselabs.Sdk.Game.Dna.Framework.StringName",
         Engine + "Rgba32F", Engine + "Rgba8U"
     ];
 

@@ -19,7 +19,7 @@ public readonly unsafe struct MemoryAllocator : IEquatable<MemoryAllocator>, IDi
 
     public bool IsAlive => MemoryRegistryFunctions.IsAllocatorAlive(_id, _generation);
 
-    public Name Name => IsAlive ? State.Name : default;
+    public StringName Name => IsAlive ? State.Name : default;
 
     public MemoryBudget Budget => IsAlive ? new MemoryBudget(State.BudgetId) : default;
 
@@ -136,7 +136,7 @@ public readonly unsafe struct MemoryAllocator : IEquatable<MemoryAllocator>, IDi
         return HashCode.Combine(_id, _generation);
     }
 
-    internal static MemoryAllocator Create(MemoryBudget budget, Name name)
+    internal static MemoryAllocator Create(MemoryBudget budget, StringName name)
     {
         var id = MemoryAllocatorFunctions.Create(budget, 0, name, 0);
         return id == 0 ? default : new MemoryAllocator(id);

@@ -51,7 +51,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         for (var i = 0; i < LauncherCount; i++)
         {
             var x = Sky.Width * (i + 0.5f) / LauncherCount;
-            var name = default(Name);
+            var name = default(StringName);
             _ = name.AppendFormat("Launcher {0}"u8, i + 1);
             var launcher = World.Create(
                 new Launcher(x, Countdown: 0.3f + (i * 0.17f), VolleyLeft: 0, RandomNumbers.FromSeed((uint)i + 1)),

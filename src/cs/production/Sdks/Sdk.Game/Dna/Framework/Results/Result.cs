@@ -38,7 +38,7 @@ public readonly struct Result : IEquatable<Result>, IUtf8SpanFormattable
     {
         return IsError
             ? _error.TryFormat(utf8Destination, out bytesWritten, format, provider)
-            : MemoryUtf8.TryFormat("Success"u8, utf8Destination, out bytesWritten);
+            : StringUtf8.TryFormat("Success"u8, utf8Destination, out bytesWritten);
     }
 
     public static bool operator ==(in Result left, in Result right)

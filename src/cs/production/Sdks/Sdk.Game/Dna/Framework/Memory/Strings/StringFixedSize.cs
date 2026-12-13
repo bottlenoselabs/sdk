@@ -4,12 +4,12 @@
 namespace bottlenoselabs.Sdk.Game.Dna.Framework;
 
 [PublicAPI]
-public readonly unsafe struct MemoryAllocatedStringFixedSize : IEquatable<MemoryAllocatedStringFixedSize>, IUtf8SpanFormattable, IDisposable
+public readonly unsafe struct StringFixedSize : IEquatable<StringFixedSize>, IUtf8SpanFormattable, IDisposable
 {
     private readonly MemoryAllocator _allocator;
     private readonly MemoryBlock _block;
 
-    private MemoryAllocatedStringFixedSize(MemoryAllocator allocator, MemoryBlock block)
+    private StringFixedSize(MemoryAllocator allocator, MemoryBlock block)
     {
         _allocator = allocator;
         _block = block;
@@ -27,29 +27,29 @@ public readonly unsafe struct MemoryAllocatedStringFixedSize : IEquatable<Memory
 
     private byte* Bytes => _block.Address + sizeof(int);
 
-    public static bool operator ==(in MemoryAllocatedStringFixedSize left, in MemoryAllocatedStringFixedSize right)
+    public static bool operator ==(in StringFixedSize left, in StringFixedSize right)
     {
         return left.AsUtf8().SequenceEqual(right.AsUtf8());
     }
 
-    public static bool operator !=(in MemoryAllocatedStringFixedSize left, in MemoryAllocatedStringFixedSize right)
+    public static bool operator !=(in StringFixedSize left, in StringFixedSize right)
     {
         return !left.AsUtf8().SequenceEqual(right.AsUtf8());
     }
 
-    public static MemoryAllocatedStringFixedSize Create(
+    public static StringFixedSize Create(
         MemoryAllocator allocator,
         int capacity,
         MemoryCallSite callSite = default)
     {
         if (capacity < 0 || capacity > int.MaxValue - sizeof(int))
         {
-            Checks.Fail("A MemoryAllocatedStringFixedSize was asked for a capacity of {0} bytes at {1}."u8, capacity, callSite);
+            Checks.Fail("A StringFixedSize was asked for a capacity of {0} bytes at {1}."u8, capacity, callSite);
             return default;
         }
 
         var block = allocator.Allocate(capacity + sizeof(int), sizeof(int), callSite);
-        return block.IsEmpty ? default : new MemoryAllocatedStringFixedSize(allocator, block);
+        return block.IsEmpty ? default : new StringFixedSize(allocator, block);
     }
 
     public ReadOnlySpan<byte> AsUtf8()
@@ -67,14 +67,14 @@ public readonly unsafe struct MemoryAllocatedStringFixedSize : IEquatable<Memory
 
     public bool Append(ReadOnlySpan<byte> utf8)
     {
-        var length = MemoryUtf8.Write(utf8, GetFree(), out var isWhole);
+        var length = StringUtf8.Write(utf8, GetFree(), out var isWhole);
         return Advance(length, isWhole);
     }
 
     public bool Append<T>(T value, ReadOnlySpan<char> format = default)
         where T : IUtf8SpanFormattable
     {
-        var length = MemoryUtf8.Write(value, format, GetFree(), out var isWhole);
+        var length = StringUtf8.Write(value, format, GetFree(), out var isWhole);
         return Advance(length, isWhole);
     }
 
@@ -83,7 +83,7 @@ public readonly unsafe struct MemoryAllocatedStringFixedSize : IEquatable<Memory
         T0 value0)
         where T0 : IUtf8SpanFormattable
     {
-        return AppendFormat(template, 1, value0, default(MemoryUtf8NoValue), default(MemoryUtf8NoValue), default(MemoryUtf8NoValue));
+        return AppendFormat(template, 1, value0, default(StringNoValue), default(StringNoValue), default(StringNoValue));
     }
 
     public bool AppendFormat<T0, T1>(
@@ -93,7 +93,7 @@ public readonly unsafe struct MemoryAllocatedStringFixedSize : IEquatable<Memory
         where T0 : IUtf8SpanFormattable
         where T1 : IUtf8SpanFormattable
     {
-        return AppendFormat(template, 2, value0, value1, default(MemoryUtf8NoValue), default(MemoryUtf8NoValue));
+        return AppendFormat(template, 2, value0, value1, default(StringNoValue), default(StringNoValue));
     }
 
     public bool AppendFormat<T0, T1, T2>(
@@ -105,7 +105,7 @@ public readonly unsafe struct MemoryAllocatedStringFixedSize : IEquatable<Memory
         where T1 : IUtf8SpanFormattable
         where T2 : IUtf8SpanFormattable
     {
-        return AppendFormat(template, 3, value0, value1, value2, default(MemoryUtf8NoValue));
+        return AppendFormat(template, 3, value0, value1, value2, default(StringNoValue));
     }
 
     public bool AppendFormat<T0, T1, T2, T3>(
@@ -122,19 +122,19 @@ public readonly unsafe struct MemoryAllocatedStringFixedSize : IEquatable<Memory
         return AppendFormat(template, 4, value0, value1, value2, value3);
     }
 
-    public bool Equals(MemoryAllocatedStringFixedSize other)
+    public bool Equals(StringFixedSize other)
     {
         return AsUtf8().SequenceEqual(other.AsUtf8());
     }
 
     public override bool Equals(object? obj)
     {
-        return obj is MemoryAllocatedStringFixedSize other && AsUtf8().SequenceEqual(other.AsUtf8());
+        return obj is StringFixedSize other && AsUtf8().SequenceEqual(other.AsUtf8());
     }
 
     public override int GetHashCode()
     {
-        return MemoryUtf8.GetHashCode(AsUtf8());
+        return StringUtf8.GetHashCode(AsUtf8());
     }
 
     public bool TryFormat(
@@ -143,7 +143,7 @@ public readonly unsafe struct MemoryAllocatedStringFixedSize : IEquatable<Memory
         ReadOnlySpan<char> format,
         IFormatProvider? provider)
     {
-        return MemoryUtf8.TryFormat(AsUtf8(), destination, out charsWritten);
+        return StringUtf8.TryFormat(AsUtf8(), destination, out charsWritten);
     }
 
     public bool TryFormat(
@@ -152,7 +152,7 @@ public readonly unsafe struct MemoryAllocatedStringFixedSize : IEquatable<Memory
         ReadOnlySpan<char> format,
         IFormatProvider? provider)
     {
-        return MemoryUtf8.TryFormat(AsUtf8(), utf8Destination, out bytesWritten);
+        return StringUtf8.TryFormat(AsUtf8(), utf8Destination, out bytesWritten);
     }
 
     public void Dispose()
@@ -175,7 +175,7 @@ public readonly unsafe struct MemoryAllocatedStringFixedSize : IEquatable<Memory
         where T2 : IUtf8SpanFormattable
         where T3 : IUtf8SpanFormattable
     {
-        var length = MemoryUtf8.Format(GetFree(), template, valueCount, value0, value1, value2, value3, out var isWhole);
+        var length = StringUtf8.Format(GetFree(), template, valueCount, value0, value1, value2, value3, out var isWhole);
         return Advance(length, isWhole);
     }
 
@@ -193,7 +193,7 @@ public readonly unsafe struct MemoryAllocatedStringFixedSize : IEquatable<Memory
 
         if (!isWhole && Checks.IsEnabled)
         {
-            Checks.Fail("A MemoryAllocatedStringFixedSize of {0} bytes is full, so the end of what was added to it is left out."u8, Capacity);
+            Checks.Fail("A StringFixedSize of {0} bytes is full, so the end of what was added to it is left out."u8, Capacity);
         }
 
         return isWhole;

@@ -43,7 +43,7 @@ public struct MemoryOptions : IEquatable<MemoryOptions>
     public bool? IsRecordingEvents { get; set; }
 
     public void AddBudget(
-        in Name name,
+        in StringName name,
         long size)
     {
         if (_budgetCount == MaximumBudgetCount)

@@ -26,7 +26,7 @@ internal static class MemoryLog
     }
 
     public static void OverBudget(
-        in Name name,
+        in StringName name,
         long committed,
         long limit)
     {

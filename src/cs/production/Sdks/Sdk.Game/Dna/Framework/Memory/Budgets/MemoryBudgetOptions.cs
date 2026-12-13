@@ -5,10 +5,10 @@ namespace bottlenoselabs.Sdk.Game.Dna.Framework;
 
 [PublicAPI]
 public readonly struct MemoryBudgetOptions(
-    in Name name,
+    in StringName name,
     long size) : IEquatable<MemoryBudgetOptions>
 {
-    public Name Name { get; } = name;
+    public StringName Name { get; } = name;
 
     public long Size { get; } = size;
 

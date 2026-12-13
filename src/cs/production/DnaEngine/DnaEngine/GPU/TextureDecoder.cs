@@ -269,7 +269,7 @@ internal static class TextureDecoder
             default:
                 if (Checks.IsEnabled)
                 {
-                    Checks.Fail("TextureDecoder decompresses a compressed format, and {0} isn't one."u8, new bottlenoselabs.Sdk.Game.Dna.Framework.MemoryUtf8Text(Encoding.UTF8.GetBytes(format.ToString())));
+                    Checks.Fail("TextureDecoder decompresses a compressed format, and {0} isn't one."u8, new bottlenoselabs.Sdk.Game.Dna.Framework.StringFormatValue(Encoding.UTF8.GetBytes(format.ToString())));
                 }
 
                 break;

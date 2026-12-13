@@ -59,11 +59,11 @@ internal sealed partial class Game(
             new Velocity(Vector2.Zero),
             new Ball(Ball.ServeSpeed, PaddleHitCount: 0),
             new Box(new Vector2(Ball.Size), Rgba8U.White));
-        World.Set(_ball, new Name("Ball"u8));
+        World.Set(_ball, new StringName("Ball"u8));
         _left = CreatePaddle(PaddleMargin, LeftColor);
         _right = CreatePaddle(Court.Width - PaddleMargin - Paddle.Width, RightColor);
-        World.Set(_left, new Name("Left paddle"u8));
-        World.Set(_right, new Name("Right paddle"u8));
+        World.Set(_left, new StringName("Left paddle"u8));
+        World.Set(_right, new StringName("Right paddle"u8));
         World.Set(_right, new ComputerPlayer(_ball));
         if (IsAutoPlaying)
         {

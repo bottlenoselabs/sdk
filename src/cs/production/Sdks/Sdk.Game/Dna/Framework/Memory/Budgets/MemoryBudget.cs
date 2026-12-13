@@ -17,7 +17,7 @@ public readonly struct MemoryBudget : IEquatable<MemoryBudget>, IUtf8SpanFormatt
 
     public bool IsAlive => _id > 0 && State.IsAlive != 0 && State.Generation == _generation;
 
-    public Name Name => IsAlive ? State.Name : default;
+    public StringName Name => IsAlive ? State.Name : default;
 
     public long Limit => IsAlive ? Volatile.Read(ref State.Limit) : 0;
 
@@ -70,7 +70,7 @@ public readonly struct MemoryBudget : IEquatable<MemoryBudget>, IUtf8SpanFormatt
     }
 
     internal static MemoryBudget Create(
-        Name name,
+        StringName name,
         long limit,
         bool isMeasured)
     {

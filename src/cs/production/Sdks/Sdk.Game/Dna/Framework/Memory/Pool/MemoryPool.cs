@@ -17,7 +17,7 @@ public readonly unsafe struct MemoryPool : IEquatable<MemoryPool>, IDisposable
 
     public bool IsAlive => MemoryRegistryFunctions.IsAllocatorAlive(_id, _generation);
 
-    public Name Name => IsAlive ? State.Name : default;
+    public StringName Name => IsAlive ? State.Name : default;
 
     public int BlockSize => IsAlive ? State.BlockSize : 0;
 
@@ -106,7 +106,7 @@ public readonly unsafe struct MemoryPool : IEquatable<MemoryPool>, IDisposable
 
     internal static MemoryPool Create(
         MemoryAllocator source,
-        Name name,
+        StringName name,
         int blockSize,
         int blockCount,
         int alignment)

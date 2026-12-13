@@ -7,7 +7,7 @@ internal static unsafe class Log
 {
     private const int MaximumLength = 4096;
 
-    private static MemoryUtf8NoValue NoValue => default;
+    private static StringNoValue NoValue => default;
 
     public static delegate*<LogLevel, int, ReadOnlySpan<byte>, void> Writer { get; set; }
 
@@ -137,7 +137,7 @@ internal static unsafe class Log
         }
 
         Span<byte> message = stackalloc byte[MaximumLength];
-        var length = MemoryUtf8.Format(message, template, valueCount, value0, value1, value2, value3, value4, value5, out _);
+        var length = StringUtf8.Format(message, template, valueCount, value0, value1, value2, value3, value4, value5, out _);
         Write(level, eventId, message[..length]);
     }
 }

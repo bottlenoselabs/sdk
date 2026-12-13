@@ -13,7 +13,7 @@ public sealed class StringAnalyzer : DiagnosticAnalyzer
     public static readonly DiagnosticDescriptor Descriptor = GameCodeDescriptors.Create(
         "BLGAME0003",
         "Games don't use C# strings",
-        "{0} is a C# string, which the garbage collector keeps: use UTF-8, such as \"text\"u8, Name or a MemoryAllocatedString");
+        "{0} is a C# string, which the garbage collector keeps: use UTF-8, such as \"text\"u8, StringName, StringFixedSize or StringDynamicSize");
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => [Descriptor];
 

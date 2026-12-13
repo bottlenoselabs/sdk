@@ -23,7 +23,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
 
     protected override void OnStart()
     {
-        _lava = World.Create(new ShaderTime(TimeSpan.Zero), new Name("Lava"u8));
+        _lava = World.Create(new ShaderTime(TimeSpan.Zero), new StringName("Lava"u8));
         World.AddSystem(new AdvanceShaderTimeSystem());
 
         using var windowOptions = new WindowOptions { Title = "Lava", Width = 960, Height = 600 };

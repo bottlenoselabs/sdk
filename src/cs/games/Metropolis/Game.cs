@@ -127,8 +127,8 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
         _camera = World.Create(
             new Transform3D(GetCameraPlacement()),
             new Camera3D(MathF.PI / 3, NearDistance, FarDistance),
-            new Name("Camera"u8));
-        _sun = World.Create(new Transform3D(), new DirectionalLight(), new Name("Sun"u8));
+            new StringName("Camera"u8));
+        _sun = World.Create(new Transform3D(), new DirectionalLight(), new StringName("Sun"u8));
         SetHour(NoonHour);
         World.SetSingleton(default(City));
 
@@ -347,7 +347,7 @@ internal sealed partial class Game(ApplicationOptions options) : Application(opt
             _planet = World.Create(
                 new Transform3D(),
                 new Planet(MathF.Tau / PlanetSecondsPerTurn, Angle: 0),
-                new Name("Planet"u8));
+                new StringName("Planet"u8));
             World.Run(new JoinPlanetSystem { Planet = _planet });
         }
         else

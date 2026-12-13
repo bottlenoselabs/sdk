@@ -200,10 +200,10 @@ internal sealed class GuiComponentInspector(World world) : IComponentInspector
 
     public bool Edit(
         ReadOnlySpan<char> name,
-        ref Name value,
+        ref StringName value,
         bool isReadOnly)
     {
-        Span<byte> text = stackalloc byte[Name.MaximumLength + 1];
+        Span<byte> text = stackalloc byte[StringName.MaximumLength + 1];
         text.Clear();
         value.AsUtf8().CopyTo(text);
         Gui.BeginDisabled(IsReadOnly || isReadOnly);
@@ -212,7 +212,7 @@ internal sealed class GuiComponentInspector(World world) : IComponentInspector
         if (isChanged)
         {
             var length = text.IndexOf((byte)0);
-            value = new Name(text[..(length < 0 ? text.Length : length)]);
+            value = new StringName(text[..(length < 0 ? text.Length : length)]);
         }
 
         return isChanged;

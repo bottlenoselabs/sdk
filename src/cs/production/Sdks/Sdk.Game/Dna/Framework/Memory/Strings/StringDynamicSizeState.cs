@@ -3,7 +3,7 @@
 
 namespace bottlenoselabs.Sdk.Game.Dna.Framework;
 
-internal struct MemoryAllocatedStringDynamicSizeState
+internal struct StringDynamicSizeState
 {
     public MemoryBlock Data;
     public int Length;

@@ -122,7 +122,7 @@ public static unsafe partial class Memory
         }
     }
 
-    public static MemoryBudget FindBudget(Name name)
+    public static MemoryBudget FindBudget(StringName name)
     {
         foreach (var budget in Budgets)
         {
@@ -135,14 +135,14 @@ public static unsafe partial class Memory
         return default;
     }
 
-    public static MemoryAllocator CreateAllocator(MemoryBudget budget, Name name)
+    public static MemoryAllocator CreateAllocator(MemoryBudget budget, StringName name)
     {
         return CheckBudget(budget) ? MemoryAllocator.Create(budget, name) : default;
     }
 
     public static MemoryStack CreateStack(
         MemoryAllocator allocator,
-        Name name,
+        StringName name,
         long capacity)
     {
         return CheckAllocator(allocator) ? MemoryStack.Create(allocator, name, capacity, 0) : default;
@@ -150,7 +150,7 @@ public static unsafe partial class Memory
 
     public static MemoryPool CreatePool(
         MemoryAllocator allocator,
-        Name name,
+        StringName name,
         int blockSize,
         int blockCount,
         int alignment = 0)
@@ -158,7 +158,7 @@ public static unsafe partial class Memory
         return CheckAllocator(allocator) ? MemoryPool.Create(allocator, name, blockSize, blockCount, alignment == 0 ? Cpu.CacheLineSize : alignment) : default;
     }
 
-    public static MemoryHeap CreateHeap(MemoryAllocator allocator, Name name)
+    public static MemoryHeap CreateHeap(MemoryAllocator allocator, StringName name)
     {
         return CheckAllocator(allocator) ? MemoryHeap.Create(allocator, name) : default;
     }
@@ -170,7 +170,7 @@ public static unsafe partial class Memory
 
     public static bool TryFormat(Span<byte> utf8Destination, out int bytesWritten)
     {
-        bytesWritten = MemoryUtf8.Format(
+        bytesWritten = StringUtf8.Format(
             utf8Destination,
             "Memory budgets: {0} MB in {1} budgets (recommended {2} MB, at least {3} MB)"u8,
             4,
@@ -318,7 +318,7 @@ public static unsafe partial class Memory
     }
 
     private static MemoryBudget CreateBudget(
-        Name name,
+        StringName name,
         long size,
         double scale)
     {
@@ -326,9 +326,9 @@ public static unsafe partial class Memory
         return MemoryBudget.Create(name, limit, isMeasured: false);
     }
 
-    private static Name FormatName(ReadOnlySpan<byte> template, int index)
+    private static StringName FormatName(ReadOnlySpan<byte> template, int index)
     {
-        var name = default(Name);
+        var name = default(StringName);
         _ = name.AppendFormat(template, index);
         return name;
     }
@@ -352,7 +352,7 @@ public static unsafe partial class Memory
         return IsInitialized && index < State.BudgetCount ? State.Budgets[index] : default;
     }
 
-    private static int AddFrameStack(Name name, long capacity)
+    private static int AddFrameStack(StringName name, long capacity)
     {
         return MemoryStack.Create(State.FramesAllocator, name, capacity, Frame.Id).Id;
     }

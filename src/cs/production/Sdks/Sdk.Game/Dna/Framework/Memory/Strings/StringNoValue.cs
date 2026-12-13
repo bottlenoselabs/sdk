@@ -3,7 +3,7 @@
 
 namespace bottlenoselabs.Sdk.Game.Dna.Framework;
 
-internal readonly struct MemoryUtf8NoValue : IUtf8SpanFormattable
+internal readonly struct StringNoValue : IUtf8SpanFormattable
 {
     public bool TryFormat(
         Span<byte> utf8Destination,

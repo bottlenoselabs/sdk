@@ -64,7 +64,7 @@ internal unsafe partial struct CpuInfo
 
         var written = text[..(int)(size / sizeof(char))];
         var end = written.IndexOf('\0');
-        var length = MemoryUtf8.Write(end < 0 ? written : written[..end], name, out _);
+        var length = StringUtf8.Write(end < 0 ? written : written[..end], name, out _);
         SetName(name[..length]);
     }
 
@@ -72,7 +72,7 @@ internal unsafe partial struct CpuInfo
         ReadOnlySpan<byte> utf8,
         Span<char> destination)
     {
-        if (!MemoryUtf8.TryFormat(utf8, destination[..^1], out var length))
+        if (!StringUtf8.TryFormat(utf8, destination[..^1], out var length))
         {
             return false;
         }

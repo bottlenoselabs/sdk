@@ -10,7 +10,7 @@ internal unsafe struct MemoryAllocatorState
     public int BudgetId;
     public int SourceId;
     public int ParentId;
-    public Name Name;
+    public StringName Name;
     public MemoryLock Lock;
     public long AllocatedBytes;
     public long PeakBytes;

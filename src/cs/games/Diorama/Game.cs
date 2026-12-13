@@ -125,9 +125,9 @@ internal sealed partial class Game(
             return;
         }
 
-        _camera = World.Create(new Transform3D(), new Camera3D(), new Name("Camera"u8));
+        _camera = World.Create(new Transform3D(), new Camera3D(), new StringName("Camera"u8));
         var sunWorld = Matrix4x4.CreateWorld(Vector3.Zero, -DirectionToSun, Vector3.UnitY);
-        _sun = World.Create(new Transform3D(sunWorld), new DirectionalLight(SunColor, SunIntensity), new Name("Sun"u8));
+        _sun = World.Create(new Transform3D(sunWorld), new DirectionalLight(SunColor, SunIntensity), new StringName("Sun"u8));
         World.AddSystem(new AnimateSystem());
         if (!TryLoadModel(modelPath))
         {
@@ -381,11 +381,11 @@ internal sealed partial class Game(
         _tools.ResetModel();
     }
 
-    private static Name GetModelName(string path)
+    private static StringName GetModelName(string path)
     {
-        Span<byte> name = stackalloc byte[Name.MaximumLength];
+        Span<byte> name = stackalloc byte[StringName.MaximumLength];
         _ = Utf8.FromUtf16(Path.GetFileNameWithoutExtension(path.AsSpan()), name, out _, out var length);
-        return new Name(name[..length]);
+        return new StringName(name[..length]);
     }
 
     private static void CollectGarbage()

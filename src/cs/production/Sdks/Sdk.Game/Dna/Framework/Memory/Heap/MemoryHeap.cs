@@ -21,7 +21,7 @@ public readonly unsafe struct MemoryHeap : IEquatable<MemoryHeap>, IDisposable
 
     public bool IsAlive => MemoryRegistryFunctions.IsAllocatorAlive(_id, _generation);
 
-    public Name Name => IsAlive ? State.Name : default;
+    public StringName Name => IsAlive ? State.Name : default;
 
     internal int Id => _id;
 
@@ -122,7 +122,7 @@ public readonly unsafe struct MemoryHeap : IEquatable<MemoryHeap>, IDisposable
 
     internal static MemoryHeap Create(
         MemoryAllocator source,
-        Name name)
+        StringName name)
     {
         var id = MemoryAllocatorFunctions.Create(source.Budget, source.Id, name, 0);
         return id == 0 ? default : new MemoryHeap(id);

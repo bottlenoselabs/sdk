@@ -19,7 +19,7 @@ public readonly unsafe struct MemoryFrame : IEquatable<MemoryFrame>
 
     public bool IsAlive => MemoryRegistryFunctions.IsAllocatorAlive(_id, _generation);
 
-    public Name Name => IsAlive ? State.Name : default;
+    public StringName Name => IsAlive ? State.Name : default;
 
     public long FrameNumber => IsAlive ? Volatile.Read(ref MemoryRegistryFunctions.GetState().Frame) : 0;
 
@@ -86,7 +86,7 @@ public readonly unsafe struct MemoryFrame : IEquatable<MemoryFrame>
 
     internal static MemoryFrame Create(
         MemoryAllocator source,
-        Name name)
+        StringName name)
     {
         var id = MemoryAllocatorFunctions.Create(source.Budget, source.Id, name, 0);
         return id == 0 ? default : new MemoryFrame(id);

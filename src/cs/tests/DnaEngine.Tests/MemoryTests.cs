@@ -349,7 +349,7 @@ public sealed unsafe class MemoryTests
 
         var statistics = new MemoryAllocatorStatistics[Memory.AllocatorCount];
         var count = Memory.GetStatistics(statistics);
-        var game = statistics.Take(count).Single(static allocator => allocator.Name == new Name("Game"u8));
+        var game = statistics.Take(count).Single(static allocator => allocator.Name == new StringName("Game"u8));
         var events = new MemoryEvent[64];
         var eventCount = Memory.ReadEvents(events);
         var allocated = events.Take(eventCount).Last(e => e.Kind == MemoryEventKind.Allocate && e.Size == 100);
@@ -357,7 +357,7 @@ public sealed unsafe class MemoryTests
         Assert.Equal(1, game.AllocationCount);
         Assert.Equal(1, game.FreeCount);
         Assert.Equal(0, game.LiveCount);
-        Assert.Equal(new Name("Engine"u8), game.Budget);
+        Assert.Equal(new StringName("Engine"u8), game.Budget);
         var callSite = Memory.FindCallSite(allocated.CallSite);
         Assert.Equal(nameof(MemoryTests) + ".cs", System.Text.Encoding.UTF8.GetString(callSite.File));
         Assert.True(callSite.Line > 0);
@@ -447,7 +447,7 @@ public sealed unsafe class MemoryTests
     public void AMemoryStringHoldsUtf8()
     {
         using var memory = CreateMemory();
-        using var text = MemoryAllocatedStringFixedSize.Create(Memory.Allocator, 64);
+        using var text = StringFixedSize.Create(Memory.Allocator, 64);
 
         Assert.True(text.Append("Héllo"u8));
         Assert.True(text.Append(", "u8));
@@ -465,7 +465,7 @@ public sealed unsafe class MemoryTests
     public void AMemoryStringFormatsNumbersWithoutGarbage()
     {
         using var memory = CreateMemory();
-        using var text = MemoryAllocatedStringFixedSize.Create(Memory.Allocator, 128);
+        using var text = StringFixedSize.Create(Memory.Allocator, 128);
         var frame = 0L;
         var milliseconds = 1.25;
         Format(text, frame, milliseconds);
@@ -484,8 +484,8 @@ public sealed unsafe class MemoryTests
     public void MemoryStringsWithTheSameTextAreEqual()
     {
         using var memory = CreateMemory();
-        using var first = MemoryAllocatedStringFixedSize.Create(Memory.Allocator, 16);
-        using var second = MemoryAllocatedStringFixedSize.Create(Memory.Allocator, 32);
+        using var first = StringFixedSize.Create(Memory.Allocator, 16);
+        using var second = StringFixedSize.Create(Memory.Allocator, 32);
         _ = first.Append("Level 1"u8);
         _ = second.AppendFormat("Level {0}"u8, 1);
 
@@ -494,10 +494,10 @@ public sealed unsafe class MemoryTests
     }
 
     [Fact]
-    public void AMemoryAllocatedStringDynamicSizeGrowsAndKeepsItsText()
+    public void AStringDynamicSizeGrowsAndKeepsItsText()
     {
         using var memory = CreateMemory();
-        using var text = MemoryAllocatedStringDynamicSize.Create(Memory.Allocator, 4);
+        using var text = StringDynamicSize.Create(Memory.Allocator, 4);
 
         Assert.True(text.Append("Héllo"u8));
         Assert.True(text.Append(", "u8));
@@ -512,10 +512,10 @@ public sealed unsafe class MemoryTests
     }
 
     [Fact]
-    public void AMemoryAllocatedStringDynamicSizeMakesNoGarbageOnceItHasGrown()
+    public void AStringDynamicSizeMakesNoGarbageOnceItHasGrown()
     {
         using var memory = CreateMemory();
-        using var text = MemoryAllocatedStringDynamicSize.Create(Memory.Allocator);
+        using var text = StringDynamicSize.Create(Memory.Allocator);
         var frame = 0L;
         Format(text, frame, 1.25);
 
@@ -533,9 +533,9 @@ public sealed unsafe class MemoryTests
     public void ATemplateWritesItsValuesInAnyOrderWithTheirFormats()
     {
         using var memory = CreateMemory();
-        using var text = MemoryAllocatedStringFixedSize.Create(Memory.Allocator, 64);
+        using var text = StringFixedSize.Create(Memory.Allocator, 64);
 
-        Assert.True(text.AppendFormat("{3}-{2}-{1:0.0}-{0:X2} {{x}}"u8, 255, 1.25, new Name("ship"u8), 'z'));
+        Assert.True(text.AppendFormat("{3}-{2}-{1:0.0}-{0:X2} {{x}}"u8, 255, 1.25, new StringName("ship"u8), 'z'));
 
         Assert.Equal("z-ship-1.3-FF {x}", Utf8Strings.ToString(text));
     }
@@ -544,7 +544,7 @@ public sealed unsafe class MemoryTests
     public void ADynamicSizeStringGrowsForATemplate()
     {
         using var memory = CreateMemory();
-        using var text = MemoryAllocatedStringDynamicSize.Create(Memory.Allocator, 4);
+        using var text = StringDynamicSize.Create(Memory.Allocator, 4);
 
         Assert.True(text.AppendFormat("Frame {0} of {1}"u8, 123456789, 987654321));
 
@@ -554,21 +554,21 @@ public sealed unsafe class MemoryTests
     [Fact]
     public void AU8LiteralIsAName()
     {
-        Name name = "Ship"u8;
+        StringName name = "Ship"u8;
 
-        Assert.Equal(new Name("Ship"u8), name);
-        Assert.Equal(name, Name.FromReadOnlySpan("Ship"u8));
+        Assert.Equal(new StringName("Ship"u8), name);
+        Assert.Equal(name, StringName.FromReadOnlySpan("Ship"u8));
     }
 
     [Fact]
     public void ANameIsAppendedToAndCleared()
     {
-        var name = new Name("Ship"u8);
+        var name = new StringName("Ship"u8);
 
         Assert.True(name.AppendFormat(" {0}"u8, 7));
         Assert.True(name.Append(" of"u8));
         Assert.Equal("Ship 7 of", Utf8Strings.ToString(name));
-        Assert.Equal(Name.MaximumLength, name.Capacity);
+        Assert.Equal(StringName.MaximumLength, name.Capacity);
         name.Clear();
         Assert.True(name.IsEmpty);
         Assert.Equal(default, name);
@@ -608,7 +608,7 @@ public sealed unsafe class MemoryTests
     }
 
     private static void Format(
-        MemoryAllocatedStringFixedSize text,
+        StringFixedSize text,
         long frame,
         double milliseconds)
     {
@@ -617,7 +617,7 @@ public sealed unsafe class MemoryTests
     }
 
     private static void Format(
-        MemoryAllocatedStringDynamicSize text,
+        StringDynamicSize text,
         long frame,
         double milliseconds)
     {

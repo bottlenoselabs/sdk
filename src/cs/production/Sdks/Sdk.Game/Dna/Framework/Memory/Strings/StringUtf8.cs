@@ -8,7 +8,7 @@ using System.Text.Unicode;
 
 namespace bottlenoselabs.Sdk.Game.Dna.Framework;
 
-internal static class MemoryUtf8
+internal static class StringUtf8
 {
     private const int MaximumFormatLength = 32;
 
@@ -63,7 +63,7 @@ internal static class MemoryUtf8
         where T2 : IUtf8SpanFormattable, allows ref struct
         where T3 : IUtf8SpanFormattable, allows ref struct
     {
-        return Format(destination, template, valueCount, value0, value1, value2, value3, default(MemoryUtf8NoValue), default(MemoryUtf8NoValue), out isWhole);
+        return Format(destination, template, valueCount, value0, value1, value2, value3, default(StringNoValue), default(StringNoValue), out isWhole);
     }
 
     public static int Format<T0, T1, T2, T3, T4, T5>(
@@ -111,7 +111,7 @@ internal static class MemoryUtf8
             var end = rest.IndexOf((byte)'}');
             if (end < 0)
             {
-                Checks.Fail("A template has a '{{' without a '}}': {0}"u8, new MemoryUtf8Text(template));
+                Checks.Fail("A template has a '{{' without a '}}': {0}"u8, new StringFormatValue(template));
                 break;
             }
 
@@ -119,7 +119,7 @@ internal static class MemoryUtf8
             var placeholder = rest[1..end];
             if (!TryReadPlaceholder(placeholder, valueCount, format, out var valueIndex, out var formatLength))
             {
-                Checks.Fail("A template has '{{{0}}}', but it was given {1} values: {2}"u8, new MemoryUtf8Text(placeholder), valueCount, new MemoryUtf8Text(template));
+                Checks.Fail("A template has '{{{0}}}', but it was given {1} values: {2}"u8, new StringFormatValue(placeholder), valueCount, new StringFormatValue(template));
                 continue;
             }
 

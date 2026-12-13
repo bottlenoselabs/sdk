@@ -19,7 +19,7 @@ public readonly unsafe struct MemoryStack : IEquatable<MemoryStack>, IDisposable
 
     public bool IsAlive => MemoryRegistryFunctions.IsAllocatorAlive(_id, _generation);
 
-    public Name Name => IsAlive ? State.Name : default;
+    public StringName Name => IsAlive ? State.Name : default;
 
     public long Capacity => IsAlive ? (long)State.Capacity : 0;
 
@@ -130,7 +130,7 @@ public readonly unsafe struct MemoryStack : IEquatable<MemoryStack>, IDisposable
 
     internal static MemoryStack Create(
         MemoryAllocator source,
-        Name name,
+        StringName name,
         long capacity,
         int parentId)
     {
