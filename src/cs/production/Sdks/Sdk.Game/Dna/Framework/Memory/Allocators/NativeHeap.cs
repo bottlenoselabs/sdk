@@ -4,7 +4,7 @@
 namespace bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Allocators;
 
 [PublicAPI]
-public readonly unsafe struct MemoryHeap : IEquatable<MemoryHeap>, IDisposable
+public readonly unsafe struct NativeHeap : IEquatable<NativeHeap>, IDisposable
 {
     public const int DefaultAlignment = 16;
     public const int SmallestClassSize = 16;
@@ -15,7 +15,7 @@ public readonly unsafe struct MemoryHeap : IEquatable<MemoryHeap>, IDisposable
     private readonly int _id;
     private readonly int _generation;
 
-    internal MemoryHeap(int id)
+    internal NativeHeap(int id)
     {
         _id = id;
         _generation = id == 0 ? 0 : MemoryRegistry.GetAllocator(id).Generation;
@@ -27,19 +27,19 @@ public readonly unsafe struct MemoryHeap : IEquatable<MemoryHeap>, IDisposable
 
     internal int Id => _id;
 
-    private ref MemoryAllocatorState State => ref MemoryRegistry.GetAllocator(_id);
+    private ref NativeAllocatorState State => ref MemoryRegistry.GetAllocator(_id);
 
-    public static bool operator ==(MemoryHeap left, MemoryHeap right)
+    public static bool operator ==(NativeHeap left, NativeHeap right)
     {
         return left.Equals(right);
     }
 
-    public static bool operator !=(MemoryHeap left, MemoryHeap right)
+    public static bool operator !=(NativeHeap left, NativeHeap right)
     {
         return !left.Equals(right);
     }
 
-    public MemoryBlock Allocate(
+    public NativeBlock Allocate(
         int size,
         int alignment = DefaultAlignment,
         MemoryCallSite callSite = default)
@@ -53,16 +53,16 @@ public readonly unsafe struct MemoryHeap : IEquatable<MemoryHeap>, IDisposable
         return block;
     }
 
-    public MemoryBlock Allocate<T>(
+    public NativeBlock Allocate<T>(
         int count,
         MemoryCallSite callSite = default)
         where T : unmanaged
     {
-        return Allocate(MemoryAllocators.GetSize<T>(count), DefaultAlignment, callSite);
+        return Allocate(NativeAllocators.GetSize<T>(count), DefaultAlignment, callSite);
     }
 
     public void Free(
-        in MemoryBlock block,
+        in NativeBlock block,
         MemoryCallSite callSite = default)
     {
         if (block.IsEmpty || !CheckAlive())
@@ -87,7 +87,7 @@ public readonly unsafe struct MemoryHeap : IEquatable<MemoryHeap>, IDisposable
             return;
         }
 
-        new MemoryPool(block.AllocatorId).Free(block.Address, callSite, _id, block.Length);
+        new NativePool(block.AllocatorId).Free(block.Address, callSite, _id, block.Length);
     }
 
     public void Dispose()
@@ -98,25 +98,25 @@ public readonly unsafe struct MemoryHeap : IEquatable<MemoryHeap>, IDisposable
         }
 
         ref var state = ref State;
-        MemoryAllocators.ReportLeaks(_id, state.ChildIds[..state.ChildCount]);
+        NativeAllocators.ReportLeaks(_id, state.ChildIds[..state.ChildCount]);
         for (var i = 0; i < state.ChildCount; i++)
         {
             var child = state.ChildIds[i];
-            MemoryPoolOperations.Destroy(ref MemoryRegistry.GetAllocator(child));
+            NativePoolOperations.Destroy(ref MemoryRegistry.GetAllocator(child));
             MemoryRegistry.RemoveAllocator(child);
         }
 
         MemoryRegistry.RemoveAllocator(_id);
     }
 
-    public bool Equals(MemoryHeap other)
+    public bool Equals(NativeHeap other)
     {
         return _id == other._id && _generation == other._generation;
     }
 
     public override bool Equals(object? obj)
     {
-        return obj is MemoryHeap other && Equals(other);
+        return obj is NativeHeap other && Equals(other);
     }
 
     public override int GetHashCode()
@@ -124,13 +124,13 @@ public readonly unsafe struct MemoryHeap : IEquatable<MemoryHeap>, IDisposable
         return HashCode.Combine(_id, _generation);
     }
 
-    internal static MemoryHeap Create(
+    internal static NativeHeap Create(
         int memoryId,
         MemoryBudget budget,
         Name name,
         int cacheLineSize)
     {
-        var id = MemoryAllocators.Create(memoryId, budget, MemoryAllocatorKind.Heap, name, 0);
+        var id = NativeAllocators.Create(memoryId, budget, NativeAllocatorKind.Heap, name, 0);
         if (id == 0)
         {
             return default;
@@ -142,14 +142,14 @@ public readonly unsafe struct MemoryHeap : IEquatable<MemoryHeap>, IDisposable
             var classSize = SmallestClassSize << i;
             var className = default(Name);
             _ = className.Append(classSize);
-            state.ChildIds[i] = MemoryPool.Create(memoryId, budget, className, classSize, Math.Min(classSize, cacheLineSize), id).Id;
+            state.ChildIds[i] = NativePool.Create(memoryId, budget, className, classSize, Math.Min(classSize, cacheLineSize), id).Id;
         }
 
         state.ChildCount = ClassCount;
-        return new MemoryHeap(id);
+        return new NativeHeap(id);
     }
 
-    internal MemoryBlock AllocateUninitialized(
+    internal NativeBlock AllocateUninitialized(
         int size,
         int alignment,
         MemoryCallSite callSite)
@@ -159,7 +159,7 @@ public readonly unsafe struct MemoryHeap : IEquatable<MemoryHeap>, IDisposable
             return default;
         }
 
-        if (size < 0 || !MemoryAllocators.IsPowerOfTwo(alignment) || alignment > MemoryPages.PageSize)
+        if (size < 0 || !NativeAllocators.IsPowerOfTwo(alignment) || alignment > MemoryPages.PageSize)
         {
             if (Checks.IsEnabled)
             {
@@ -176,14 +176,14 @@ public readonly unsafe struct MemoryHeap : IEquatable<MemoryHeap>, IDisposable
             return AllocateLarge(size, callSite);
         }
 
-        var pool = new MemoryPool(state.ChildIds[classIndex]);
+        var pool = new NativePool(state.ChildIds[classIndex]);
         if (MemoryRegistry.GetAllocator(pool.Id).Alignment < alignment)
         {
             return AllocateLarge(size, callSite);
         }
 
         var address = pool.AllocateUninitialized(callSite, _id, size);
-        return address == null ? default : new MemoryBlock(address, size, pool.Id, 0);
+        return address == null ? default : new NativeBlock(address, size, pool.Id, 0);
     }
 
     private static int GetClassIndex(int size, int alignment)
@@ -197,12 +197,12 @@ public readonly unsafe struct MemoryHeap : IEquatable<MemoryHeap>, IDisposable
         return BitOperations.Log2(BitOperations.RoundUpToPowerOf2((uint)classSize)) - BitOperations.Log2(SmallestClassSize);
     }
 
-    private MemoryBlock AllocateLarge(
+    private NativeBlock AllocateLarge(
         int size,
         MemoryCallSite callSite)
     {
         ref var state = ref State;
-        var budget = MemoryAllocators.GetBudget(ref state);
+        var budget = NativeAllocators.GetBudget(ref state);
         var spanSize = MemoryPages.RoundUp((nuint)Math.Max(size, 1));
         var address = budget.TakeSpan(spanSize);
         if (address == null || !budget.Commit(address, spanSize))
@@ -217,34 +217,34 @@ public readonly unsafe struct MemoryHeap : IEquatable<MemoryHeap>, IDisposable
         }
 
         _ = Interlocked.Add(ref state.CommittedBytes, (long)spanSize);
-        MemoryAllocators.AddAllocated(ref state, size);
+        NativeAllocators.AddAllocated(ref state, size);
         if (Checks.IsEnabled)
         {
-            MemoryAllocators.Track(_id, address, callSite.Id);
+            NativeAllocators.Track(_id, address, callSite.Id);
         }
 
-        MemoryAllocators.Record(ref state, _id, MemoryEventKind.Allocate, size, callSite.Id);
-        return new MemoryBlock(address, size, _id, 0);
+        NativeAllocators.Record(ref state, _id, MemoryEventKind.Allocate, size, callSite.Id);
+        return new NativeBlock(address, size, _id, 0);
     }
 
     private void FreeLarge(
-        in MemoryBlock block,
+        in NativeBlock block,
         MemoryCallSite callSite)
     {
         ref var state = ref State;
-        if (Checks.IsEnabled && !MemoryAllocators.Untrack(_id, block.Address))
+        if (Checks.IsEnabled && !NativeAllocators.Untrack(_id, block.Address))
         {
             Checks.Fail("A block was given back to the heap '{0}' at {1} that it isn't lending: it was given back already, or it's from another allocator."u8, state.Name, callSite);
             return;
         }
 
-        var budget = MemoryAllocators.GetBudget(ref state);
+        var budget = NativeAllocators.GetBudget(ref state);
         var spanSize = MemoryPages.RoundUp((nuint)Math.Max(block.Length, 1));
         budget.Decommit(block.Address, spanSize);
         budget.ReturnSpan(block.Address, spanSize);
         _ = Interlocked.Add(ref state.CommittedBytes, -(long)spanSize);
-        MemoryAllocators.AddFreed(ref state, block.Length);
-        MemoryAllocators.Record(ref state, _id, MemoryEventKind.Free, block.Length, callSite.Id);
+        NativeAllocators.AddFreed(ref state, block.Length);
+        NativeAllocators.Record(ref state, _id, MemoryEventKind.Free, block.Length, callSite.Id);
     }
 
     private bool CheckAlive()

@@ -3,7 +3,7 @@
 
 namespace bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Allocators;
 
-internal unsafe struct MemoryPoolSpanHeader
+internal unsafe struct NativePoolSpanHeader
 {
     public byte* Next;
     public nuint Size;

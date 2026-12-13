@@ -5,14 +5,14 @@ namespace bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Diagnostics;
 
 internal static class MemoryKindNames
 {
-    public static ReadOnlySpan<byte> Get(MemoryAllocatorKind kind)
+    public static ReadOnlySpan<byte> Get(NativeAllocatorKind kind)
     {
         return kind switch
         {
-            MemoryAllocatorKind.Stack => "Stack"u8,
-            MemoryAllocatorKind.Pool => "Pool"u8,
-            MemoryAllocatorKind.Heap => "Heap"u8,
-            MemoryAllocatorKind.Frame => "Frame"u8,
+            NativeAllocatorKind.Stack => "Stack"u8,
+            NativeAllocatorKind.Pool => "Pool"u8,
+            NativeAllocatorKind.Heap => "Heap"u8,
+            NativeAllocatorKind.Frame => "Frame"u8,
             _ => "None"u8
         };
     }

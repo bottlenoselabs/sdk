@@ -274,13 +274,13 @@ When a budget runs out, `Memory.IsStruggling` becomes true and the log says whic
 
 What lends memory is an allocator, made from a budget:
 
-- **`MemoryStack`** lends from one end, or both, and takes back everything after a `Mark` at once: for what's made and dropped together, such as a level.
-- **`MemoryPool`** lends blocks of one size, and takes each one back: for many things of the same kind. Its blocks start at a cache line.
-- **`MemoryHeap`** lends any size, from pools of sizes from 16 bytes to 64 KB, and bigger ones from the budget. `Memory.Heap` is the engine's own.
+- **`NativeStack`** lends from one end, or both, and takes back everything after a `Mark` at once: for what's made and dropped together, such as a level.
+- **`NativePool`** lends blocks of one size, and takes each one back: for many things of the same kind. Its blocks start at a cache line.
+- **`NativeHeap`** lends any size, from pools of sizes from 16 bytes to 64 KB, and bigger ones from the budget. `Memory.Heap` is the engine's own.
 - **`Memory.Frame`** lends for this frame, or this one and the next, and takes it all back by itself, so there's nothing to free: for what a frame works out, such as the text it draws. Each thread has its own.
-- **`MemoryAllocator`** is any of those, for code that doesn't mind which.
+- **`NativeAllocator`** is any of those, for code that doesn't mind which.
 
-What they lend is a `MemoryBlock`, or a `Span<T>` of unmanaged structs, so the game never has a pointer:
+What they lend is a `NativeBlock`, or a `Span<T>` of unmanaged structs, so the game never has a pointer:
 
 ```csharp
 // Once, such as in OnStart

@@ -19,7 +19,7 @@ internal unsafe struct MemoryRegistry
     private MemoryIdStack _allocatorIds;
     private MemoryInstanceState* _instances;
     private MemoryBudgetState* _budgets;
-    private MemoryAllocatorState* _allocators;
+    private NativeAllocatorState* _allocators;
     private MemoryCallSites _callSites;
     private MemoryLiveBlockShards _liveBlocks;
 
@@ -33,7 +33,7 @@ internal unsafe struct MemoryRegistry
         return ref Instance->_budgets[id];
     }
 
-    public static ref MemoryAllocatorState GetAllocator(int id)
+    public static ref NativeAllocatorState GetAllocator(int id)
     {
         return ref Instance->_allocators[id];
     }
@@ -242,7 +242,7 @@ internal unsafe struct MemoryRegistry
         registry->_allocatorIds = CreateIdStack(MaximumAllocatorCount);
         registry->_instances = (MemoryInstanceState*)ReserveMetadata((nuint)(sizeof(MemoryInstanceState) * MaximumMemoryCount));
         registry->_budgets = (MemoryBudgetState*)ReserveMetadata((nuint)(sizeof(MemoryBudgetState) * MaximumBudgetCount));
-        registry->_allocators = (MemoryAllocatorState*)ReserveMetadata((nuint)(sizeof(MemoryAllocatorState) * MaximumAllocatorCount));
+        registry->_allocators = (NativeAllocatorState*)ReserveMetadata((nuint)(sizeof(NativeAllocatorState) * MaximumAllocatorCount));
         registry->_callSites.Initialize(ReserveMetadata(MemoryCallSites.GetSize()));
         return registry;
     }

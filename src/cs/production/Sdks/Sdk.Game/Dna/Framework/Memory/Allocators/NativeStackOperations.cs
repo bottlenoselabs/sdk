@@ -3,11 +3,11 @@
 
 namespace bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Allocators;
 
-internal static unsafe class MemoryStackOperations
+internal static unsafe class NativeStackOperations
 {
     private const nuint CommitStep = 64 * 1024;
 
-    public static bool Initialize(ref MemoryAllocatorState state, long capacity)
+    public static bool Initialize(ref NativeAllocatorState state, long capacity)
     {
         var size = MemoryPages.RoundUp((nuint)Math.Max(capacity, 1));
         var start = MemoryPages.Reserve(size);
@@ -21,19 +21,19 @@ internal static unsafe class MemoryStackOperations
         return true;
     }
 
-    public static void Destroy(ref MemoryAllocatorState state)
+    public static void Destroy(ref NativeAllocatorState state)
     {
         if (state.Start == null)
         {
             return;
         }
 
-        MemoryAllocators.GetBudget(ref state).Release(state.Start, state.Capacity, state.CommittedLower + state.CommittedUpper);
+        NativeAllocators.GetBudget(ref state).Release(state.Start, state.Capacity, state.CommittedLower + state.CommittedUpper);
         state.Start = null;
     }
 
     public static byte* Allocate(
-        ref MemoryAllocatorState state,
+        ref NativeAllocatorState state,
         nuint size,
         nuint alignment,
         bool isUpper)
@@ -51,7 +51,7 @@ internal static unsafe class MemoryStackOperations
     }
 
     public static void FreeTo(
-        ref MemoryAllocatorState state,
+        ref NativeAllocatorState state,
         nuint offset,
         bool isUpper)
     {
@@ -73,7 +73,7 @@ internal static unsafe class MemoryStackOperations
         Volatile.Write(ref state.AllocatedBytes, (long)(state.Lower + state.Upper));
     }
 
-    public static void Clear(ref MemoryAllocatorState state)
+    public static void Clear(ref NativeAllocatorState state)
     {
         Fill(state.Start, state.Lower);
         Fill(state.Start + state.Capacity - state.Upper, state.Upper);
@@ -84,11 +84,11 @@ internal static unsafe class MemoryStackOperations
     }
 
     private static byte* AllocateLower(
-        ref MemoryAllocatorState state,
+        ref NativeAllocatorState state,
         nuint size,
         nuint alignment)
     {
-        var start = MemoryAllocators.AlignUp(state.Lower, alignment);
+        var start = NativeAllocators.AlignUp(state.Lower, alignment);
         var end = start + size;
         if (end < start || end + state.Upper > state.Capacity)
         {
@@ -100,7 +100,7 @@ internal static unsafe class MemoryStackOperations
             var target = Math.Min(MemoryPages.RoundUp(Math.Max(end, state.CommittedLower + CommitStep)), state.Capacity - state.CommittedUpper);
             if (target > state.CommittedLower)
             {
-                if (!MemoryAllocators.GetBudget(ref state).Commit(state.Start + state.CommittedLower, target - state.CommittedLower))
+                if (!NativeAllocators.GetBudget(ref state).Commit(state.Start + state.CommittedLower, target - state.CommittedLower))
                 {
                     return null;
                 }
@@ -115,7 +115,7 @@ internal static unsafe class MemoryStackOperations
     }
 
     private static byte* AllocateUpper(
-        ref MemoryAllocatorState state,
+        ref NativeAllocatorState state,
         nuint size,
         nuint alignment)
     {
@@ -137,7 +137,7 @@ internal static unsafe class MemoryStackOperations
             var target = Math.Min(MemoryPages.RoundUp(Math.Max(used, state.CommittedUpper + CommitStep)), state.Capacity - state.CommittedLower);
             if (target > state.CommittedUpper)
             {
-                if (!MemoryAllocators.GetBudget(ref state).Commit(state.Start + state.Capacity - target, target - state.CommittedUpper))
+                if (!NativeAllocators.GetBudget(ref state).Commit(state.Start + state.Capacity - target, target - state.CommittedUpper))
                 {
                     return null;
                 }
@@ -155,7 +155,7 @@ internal static unsafe class MemoryStackOperations
     {
         if (Checks.IsEnabled && length > 0)
         {
-            NativeMemory.Fill(start, length, MemoryAllocators.FreedPattern);
+            NativeMemory.Fill(start, length, NativeAllocators.FreedPattern);
         }
     }
 }

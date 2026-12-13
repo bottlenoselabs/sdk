@@ -12,7 +12,7 @@ public sealed unsafe partial class World : IDisposable
     private const long MaximumRecordCount = 1L << 27;
 
     private readonly MemoryChunk _memory;
-    private readonly MemoryStack _recordMemory;
+    private readonly NativeStack _recordMemory;
     private readonly List<Table> _tables = [];
     private readonly Dictionary<TableKey, Table> _tablesByKey = [];
     private readonly Table _emptyTable;

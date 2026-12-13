@@ -3,7 +3,7 @@
 
 namespace bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Diagnostics;
 
-internal struct MemoryAllocatorTotals
+internal struct NativeAllocatorTotals
 {
     public long AllocatedBytes;
     public long PeakBytes;

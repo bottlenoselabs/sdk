@@ -16,7 +16,7 @@ public sealed class JobList<T> : IJobList, IDisposable
     private static readonly int BlockItemCount = Math.Max(BlockSizeInBytes / Unsafe.SizeOf<T>(), SmallestBlockItemCount);
 
     private readonly Lock _blocksLock = new();
-    private readonly MemoryHeap _heap;
+    private readonly NativeHeap _heap;
     private JobListThread[] _threads = new JobListThread[1];
     private JobListBlock<T>[] _blocks = [];
     private int _usedBlockCount;

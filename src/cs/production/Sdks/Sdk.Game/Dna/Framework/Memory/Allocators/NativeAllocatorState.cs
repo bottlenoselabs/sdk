@@ -3,11 +3,11 @@
 
 namespace bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Allocators;
 
-internal unsafe struct MemoryAllocatorState
+internal unsafe struct NativeAllocatorState
 {
     public int Generation;
     public int IsAlive;
-    public MemoryAllocatorKind Kind;
+    public NativeAllocatorKind Kind;
     public int MemoryId;
     public int BudgetId;
     public int ParentId;
@@ -34,5 +34,5 @@ internal unsafe struct MemoryAllocatorState
     public byte* Next;
     public byte* End;
     public int ChildCount;
-    public MemoryChildIds ChildIds;
+    public NativeChildIds ChildIds;
 }

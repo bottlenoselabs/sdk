@@ -4,7 +4,7 @@
 namespace bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Allocators;
 
 [PublicAPI]
-public enum MemoryAllocatorKind
+public enum NativeAllocatorKind
 {
     None,
 

@@ -4,12 +4,12 @@
 namespace bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Allocators;
 
 [PublicAPI]
-public readonly unsafe struct MemoryPool : IEquatable<MemoryPool>, IDisposable
+public readonly unsafe struct NativePool : IEquatable<NativePool>, IDisposable
 {
     private readonly int _id;
     private readonly int _generation;
 
-    internal MemoryPool(int id)
+    internal NativePool(int id)
     {
         _id = id;
         _generation = id == 0 ? 0 : MemoryRegistry.GetAllocator(id).Generation;
@@ -25,19 +25,19 @@ public readonly unsafe struct MemoryPool : IEquatable<MemoryPool>, IDisposable
 
     internal int Id => _id;
 
-    private ref MemoryAllocatorState State => ref MemoryRegistry.GetAllocator(_id);
+    private ref NativeAllocatorState State => ref MemoryRegistry.GetAllocator(_id);
 
-    public static bool operator ==(MemoryPool left, MemoryPool right)
+    public static bool operator ==(NativePool left, NativePool right)
     {
         return left.Equals(right);
     }
 
-    public static bool operator !=(MemoryPool left, MemoryPool right)
+    public static bool operator !=(NativePool left, NativePool right)
     {
         return !left.Equals(right);
     }
 
-    public MemoryBlock Allocate(
+    public NativeBlock Allocate(
         MemoryCallSite callSite = default)
     {
         if (!CheckAlive())
@@ -53,11 +53,11 @@ public readonly unsafe struct MemoryPool : IEquatable<MemoryPool>, IDisposable
 
         var size = State.BlockSize;
         NativeMemory.Clear(address, (nuint)size);
-        return new MemoryBlock(address, size, _id, 0);
+        return new NativeBlock(address, size, _id, 0);
     }
 
     public void Free(
-        in MemoryBlock block,
+        in NativeBlock block,
         MemoryCallSite callSite = default)
     {
         if (block.IsEmpty || !CheckAlive())
@@ -81,19 +81,19 @@ public readonly unsafe struct MemoryPool : IEquatable<MemoryPool>, IDisposable
             return;
         }
 
-        MemoryAllocators.ReportLeaks(_id);
-        MemoryPoolOperations.Destroy(ref State);
+        NativeAllocators.ReportLeaks(_id);
+        NativePoolOperations.Destroy(ref State);
         MemoryRegistry.RemoveAllocator(_id);
     }
 
-    public bool Equals(MemoryPool other)
+    public bool Equals(NativePool other)
     {
         return _id == other._id && _generation == other._generation;
     }
 
     public override bool Equals(object? obj)
     {
-        return obj is MemoryPool other && Equals(other);
+        return obj is NativePool other && Equals(other);
     }
 
     public override int GetHashCode()
@@ -101,7 +101,7 @@ public readonly unsafe struct MemoryPool : IEquatable<MemoryPool>, IDisposable
         return HashCode.Combine(_id, _generation);
     }
 
-    internal static MemoryPool Create(
+    internal static NativePool Create(
         int memoryId,
         MemoryBudget budget,
         Name name,
@@ -109,20 +109,20 @@ public readonly unsafe struct MemoryPool : IEquatable<MemoryPool>, IDisposable
         int alignment,
         int parentId)
     {
-        if (blockSize <= 0 || !MemoryAllocators.IsPowerOfTwo(alignment) || alignment > MemoryPages.PageSize)
+        if (blockSize <= 0 || !NativeAllocators.IsPowerOfTwo(alignment) || alignment > MemoryPages.PageSize)
         {
             Checks.Fail("The pool '{0}' was asked for blocks of {1} bytes aligned to {2}: sizes are positive, and alignments are powers of two up to a page."u8, name, blockSize, alignment);
             return default;
         }
 
-        var id = MemoryAllocators.Create(memoryId, budget, MemoryAllocatorKind.Pool, name, parentId);
+        var id = NativeAllocators.Create(memoryId, budget, NativeAllocatorKind.Pool, name, parentId);
         if (id == 0)
         {
             return default;
         }
 
-        MemoryPoolOperations.Initialize(ref MemoryRegistry.GetAllocator(id), blockSize, alignment);
-        return new MemoryPool(id);
+        NativePoolOperations.Initialize(ref MemoryRegistry.GetAllocator(id), blockSize, alignment);
+        return new NativePool(id);
     }
 
     internal byte* AllocateUninitialized(
@@ -131,7 +131,7 @@ public readonly unsafe struct MemoryPool : IEquatable<MemoryPool>, IDisposable
         int eventSize = 0)
     {
         ref var state = ref State;
-        var address = MemoryPoolOperations.Allocate(ref state);
+        var address = NativePoolOperations.Allocate(ref state);
         if (address == null)
         {
             Checks.Fail("The pool '{0}' couldn't get memory for a block of {1} bytes at {2}."u8, state.Name, state.BlockSize, callSite);
@@ -140,10 +140,10 @@ public readonly unsafe struct MemoryPool : IEquatable<MemoryPool>, IDisposable
 
         if (Checks.IsEnabled)
         {
-            MemoryAllocators.Track(_id, address, callSite.Id);
+            NativeAllocators.Track(_id, address, callSite.Id);
         }
 
-        MemoryAllocators.Record(ref state, eventAllocatorId == 0 ? _id : eventAllocatorId, MemoryEventKind.Allocate, eventAllocatorId == 0 ? state.BlockSize : eventSize, callSite.Id);
+        NativeAllocators.Record(ref state, eventAllocatorId == 0 ? _id : eventAllocatorId, MemoryEventKind.Allocate, eventAllocatorId == 0 ? state.BlockSize : eventSize, callSite.Id);
         return address;
     }
 
@@ -154,14 +154,14 @@ public readonly unsafe struct MemoryPool : IEquatable<MemoryPool>, IDisposable
         int eventSize = 0)
     {
         ref var state = ref State;
-        if (Checks.IsEnabled && !MemoryAllocators.Untrack(_id, address))
+        if (Checks.IsEnabled && !NativeAllocators.Untrack(_id, address))
         {
             Checks.Fail("A block was given back to the pool '{0}' at {1} that it isn't lending: it was given back already, or it's from another allocator."u8, state.Name, callSite);
             return;
         }
 
-        MemoryPoolOperations.Free(ref state, address);
-        MemoryAllocators.Record(ref state, eventAllocatorId == 0 ? _id : eventAllocatorId, MemoryEventKind.Free, eventAllocatorId == 0 ? state.BlockSize : eventSize, callSite.Id);
+        NativePoolOperations.Free(ref state, address);
+        NativeAllocators.Record(ref state, eventAllocatorId == 0 ? _id : eventAllocatorId, MemoryEventKind.Free, eventAllocatorId == 0 ? state.BlockSize : eventSize, callSite.Id);
     }
 
     private bool CheckAlive()

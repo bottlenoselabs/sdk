@@ -5,7 +5,7 @@ using System.Diagnostics;
 
 namespace bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Allocators;
 
-internal static unsafe class MemoryAllocators
+internal static unsafe class NativeAllocators
 {
     public const byte FreedPattern = 0xDD;
 
@@ -14,7 +14,7 @@ internal static unsafe class MemoryAllocators
     public static int Create(
         int memoryId,
         MemoryBudget budget,
-        MemoryAllocatorKind kind,
+        NativeAllocatorKind kind,
         Name name,
         int parentId)
     {
@@ -34,12 +34,12 @@ internal static unsafe class MemoryAllocators
         return id;
     }
 
-    public static MemoryBudget GetBudget(ref MemoryAllocatorState state)
+    public static MemoryBudget GetBudget(ref NativeAllocatorState state)
     {
         return new MemoryBudget(state.BudgetId);
     }
 
-    public static void AddAllocated(ref MemoryAllocatorState state, long size)
+    public static void AddAllocated(ref NativeAllocatorState state, long size)
     {
         var allocated = Interlocked.Add(ref state.AllocatedBytes, size);
         _ = Interlocked.Increment(ref state.AllocationCount);
@@ -57,7 +57,7 @@ internal static unsafe class MemoryAllocators
         }
     }
 
-    public static void AddFreed(ref MemoryAllocatorState state, long size)
+    public static void AddFreed(ref NativeAllocatorState state, long size)
     {
         _ = Interlocked.Add(ref state.AllocatedBytes, -size);
         _ = Interlocked.Increment(ref state.FreeCount);
@@ -65,7 +65,7 @@ internal static unsafe class MemoryAllocators
     }
 
     public static void Record(
-        ref MemoryAllocatorState state,
+        ref NativeAllocatorState state,
         int allocatorId,
         MemoryEventKind kind,
         long size,
@@ -77,7 +77,7 @@ internal static unsafe class MemoryAllocators
             return;
         }
 
-        ref var thread = ref MemoryThreads.Find(state.MemoryId);
+        ref var thread = ref NativeThreads.Find(state.MemoryId);
         if (Unsafe.IsNullRef(ref thread) || thread.Events == 0)
         {
             return;

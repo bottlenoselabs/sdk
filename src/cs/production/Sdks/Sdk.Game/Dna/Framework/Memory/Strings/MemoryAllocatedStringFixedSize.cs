@@ -6,10 +6,10 @@ namespace bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Strings;
 [PublicAPI]
 public readonly unsafe struct MemoryAllocatedStringFixedSize : IEquatable<MemoryAllocatedStringFixedSize>, IUtf8SpanFormattable, IDisposable
 {
-    private readonly MemoryAllocator _allocator;
-    private readonly MemoryBlock _block;
+    private readonly NativeAllocator _allocator;
+    private readonly NativeBlock _block;
 
-    private MemoryAllocatedStringFixedSize(MemoryAllocator allocator, MemoryBlock block)
+    private MemoryAllocatedStringFixedSize(NativeAllocator allocator, NativeBlock block)
     {
         _allocator = allocator;
         _block = block;
@@ -38,7 +38,7 @@ public readonly unsafe struct MemoryAllocatedStringFixedSize : IEquatable<Memory
     }
 
     public static MemoryAllocatedStringFixedSize Create(
-        MemoryAllocator allocator,
+        NativeAllocator allocator,
         int capacity,
         MemoryCallSite callSite = default)
     {

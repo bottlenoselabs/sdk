@@ -192,7 +192,7 @@ public sealed unsafe class MemoryTests
         var other = heap.Allocate(size);
 
         Assert.Equal(size, block.Length);
-        Assert.Equal(0, (nint)block.Address % MemoryHeap.DefaultAlignment);
+        Assert.Equal(0, (nint)block.Address % NativeHeap.DefaultAlignment);
         Assert.True(block.Address + size <= other.Address || other.Address + size <= block.Address);
         heap.Free(block);
         heap.Free(other);
@@ -237,13 +237,13 @@ public sealed unsafe class MemoryTests
     }
 
     [Fact]
-    public void EveryKindIsAMemoryAllocator()
+    public void EveryKindIsANativeAllocator()
     {
         using var memory = CreateMemory();
         using var stack = memory.CreateStack(memory.EngineBudget, "Stack"u8, Megabyte);
         using var pool = memory.CreatePool(memory.EngineBudget, "Pool"u8, 64);
         using var heap = memory.CreateHeap(memory.EngineBudget, "Heap"u8);
-        MemoryAllocator[] allocators = [stack, pool, heap, memory.Frame];
+        NativeAllocator[] allocators = [stack, pool, heap, memory.Frame];
 
         foreach (var allocator in allocators)
         {
@@ -252,7 +252,7 @@ public sealed unsafe class MemoryTests
             allocator.Free(block);
         }
 
-        Assert.Equal([MemoryAllocatorKind.Stack, MemoryAllocatorKind.Pool, MemoryAllocatorKind.Heap, MemoryAllocatorKind.Frame], allocators.Select(static allocator => allocator.Kind));
+        Assert.Equal([NativeAllocatorKind.Stack, NativeAllocatorKind.Pool, NativeAllocatorKind.Heap, NativeAllocatorKind.Frame], allocators.Select(static allocator => allocator.Kind));
         Assert.Equal(0, stack.Used);
         Assert.Equal(0, pool.LiveCount);
     }
@@ -284,7 +284,7 @@ public sealed unsafe class MemoryTests
         var block = heap.Allocate(100);
         heap.Free(block);
 
-        var statistics = new MemoryAllocatorStatistics[memory.AllocatorCount];
+        var statistics = new NativeAllocatorStatistics[memory.AllocatorCount];
         var count = memory.GetStatistics(statistics);
         var game = statistics.Take(count).Single(static allocator => allocator.Name == new Name("Game"u8));
         var events = new MemoryEvent[64];
@@ -526,16 +526,16 @@ public sealed unsafe class MemoryTests
 
     private static long GetFrameBytes(MemoryManager memory)
     {
-        var statistics = new MemoryAllocatorStatistics[memory.AllocatorCount];
+        var statistics = new NativeAllocatorStatistics[memory.AllocatorCount];
         var count = memory.GetStatistics(statistics);
-        return statistics.Take(count).Single(static allocator => allocator.Kind == MemoryAllocatorKind.Frame).AllocatedBytes;
+        return statistics.Take(count).Single(static allocator => allocator.Kind == NativeAllocatorKind.Frame).AllocatedBytes;
     }
 
     private static void AllocateAndFree(
         MemoryManager memory,
-        MemoryStack stack,
-        MemoryPool pool,
-        MemoryHeap heap)
+        NativeStack stack,
+        NativePool pool,
+        NativeHeap heap)
     {
         var mark = stack.Mark;
         _ = stack.Allocate<int>(16);

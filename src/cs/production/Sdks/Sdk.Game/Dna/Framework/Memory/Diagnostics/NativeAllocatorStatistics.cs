@@ -4,9 +4,9 @@
 namespace bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Diagnostics;
 
 [PublicAPI]
-public readonly struct MemoryAllocatorStatistics(
+public readonly struct NativeAllocatorStatistics(
     int id,
-    MemoryAllocatorKind kind,
+    NativeAllocatorKind kind,
     in Name name,
     in Name budget,
     long allocatedBytes,
@@ -15,11 +15,11 @@ public readonly struct MemoryAllocatorStatistics(
     long allocationCount,
     long freeCount,
     long resetCount,
-    long liveCount) : IEquatable<MemoryAllocatorStatistics>
+    long liveCount) : IEquatable<NativeAllocatorStatistics>
 {
     public int Id { get; } = id;
 
-    public MemoryAllocatorKind Kind { get; } = kind;
+    public NativeAllocatorKind Kind { get; } = kind;
 
     public Name Name { get; } = name;
 
@@ -39,24 +39,24 @@ public readonly struct MemoryAllocatorStatistics(
 
     public long LiveCount { get; } = liveCount;
 
-    public static bool operator ==(in MemoryAllocatorStatistics left, in MemoryAllocatorStatistics right)
+    public static bool operator ==(in NativeAllocatorStatistics left, in NativeAllocatorStatistics right)
     {
         return left.IsEqualTo(in right);
     }
 
-    public static bool operator !=(in MemoryAllocatorStatistics left, in MemoryAllocatorStatistics right)
+    public static bool operator !=(in NativeAllocatorStatistics left, in NativeAllocatorStatistics right)
     {
         return !left.IsEqualTo(in right);
     }
 
-    public bool Equals(MemoryAllocatorStatistics other)
+    public bool Equals(NativeAllocatorStatistics other)
     {
         return IsEqualTo(in other);
     }
 
     public override bool Equals(object? obj)
     {
-        return obj is MemoryAllocatorStatistics other && IsEqualTo(in other);
+        return obj is NativeAllocatorStatistics other && IsEqualTo(in other);
     }
 
     public override int GetHashCode()
@@ -64,7 +64,7 @@ public readonly struct MemoryAllocatorStatistics(
         return HashCode.Combine(Id, Kind, Name, Budget, AllocatedBytes, PeakBytes, CommittedBytes, LiveCount);
     }
 
-    private bool IsEqualTo(in MemoryAllocatorStatistics other)
+    private bool IsEqualTo(in NativeAllocatorStatistics other)
     {
         return Id == other.Id
             && Kind == other.Kind

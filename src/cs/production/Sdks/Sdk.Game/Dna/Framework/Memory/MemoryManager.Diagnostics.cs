@@ -24,7 +24,7 @@ public readonly unsafe partial struct MemoryManager
         }
     }
 
-    public int GetStatistics(Span<MemoryAllocatorStatistics> destination)
+    public int GetStatistics(Span<NativeAllocatorStatistics> destination)
     {
         var count = 0;
         for (var id = 1; id <= MemoryRegistry.GetHighestAllocatorId() && count < destination.Length; id++)
@@ -129,8 +129,8 @@ public readonly unsafe partial struct MemoryManager
 
         writer.WriteEndArray();
         writer.WriteStartArray("allocators"u8);
-        var statisticsScratch = Heap.Allocate<MemoryAllocatorStatistics>(Math.Max(AllocatorCount, 1));
-        var statistics = statisticsScratch.AsSpan<MemoryAllocatorStatistics>();
+        var statisticsScratch = Heap.Allocate<NativeAllocatorStatistics>(Math.Max(AllocatorCount, 1));
+        var statistics = statisticsScratch.AsSpan<NativeAllocatorStatistics>();
         foreach (ref readonly var allocator in statistics[..GetStatistics(statistics)])
         {
             writer.WriteStartObject();
@@ -195,19 +195,19 @@ public readonly unsafe partial struct MemoryManager
         return state.IsAlive != 0 && state.MemoryId == _id && state.ParentId == 0;
     }
 
-    private void GetStatistics(int id, out MemoryAllocatorStatistics statistics)
+    private void GetStatistics(int id, out NativeAllocatorStatistics statistics)
     {
         ref var state = ref MemoryRegistry.GetAllocator(id);
-        var totals = default(MemoryAllocatorTotals);
+        var totals = default(NativeAllocatorTotals);
         totals.Add(id);
-        if (state.Kind == MemoryAllocatorKind.Heap)
+        if (state.Kind == NativeAllocatorKind.Heap)
         {
             for (var i = 0; i < state.ChildCount; i++)
             {
                 totals.Add(state.ChildIds[i]);
             }
         }
-        else if (state.Kind == MemoryAllocatorKind.Frame)
+        else if (state.Kind == NativeAllocatorKind.Frame)
         {
             ref var instance = ref Instance;
             var threadCount = Volatile.Read(ref instance.ThreadCount);
@@ -220,7 +220,7 @@ public readonly unsafe partial struct MemoryManager
             }
         }
 
-        statistics = new MemoryAllocatorStatistics(
+        statistics = new NativeAllocatorStatistics(
             id,
             state.Kind,
             in state.Name,

@@ -3,7 +3,7 @@
 
 namespace bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Allocators;
 
-internal static unsafe class MemoryThreads
+internal static unsafe class NativeThreads
 {
     [ThreadStatic]
     private static int _memoryId;

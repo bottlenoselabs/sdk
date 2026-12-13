@@ -25,7 +25,7 @@ public sealed class MemoryCallSiteGeneratorTests
 
         internal static class Program
         {
-            public static void Run(MemoryHeap heap, MemoryCallSite callSite)
+            public static void Run(NativeHeap heap, MemoryCallSite callSite)
             {
                 var block = heap.Allocate(16);
                 var numbers = heap.Allocate<long>(4);

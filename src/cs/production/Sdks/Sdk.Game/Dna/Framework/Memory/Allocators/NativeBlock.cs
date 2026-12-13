@@ -5,14 +5,14 @@ namespace bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Allocators;
 
 [PublicAPI]
 [AllowCopy]
-public readonly unsafe struct MemoryBlock : IEquatable<MemoryBlock>
+public readonly unsafe struct NativeBlock : IEquatable<NativeBlock>
 {
     private readonly byte* _address;
     private readonly int _length;
     private readonly int _allocatorId;
     private readonly long _expiresAtFrame;
 
-    internal MemoryBlock(
+    internal NativeBlock(
         byte* address,
         int length,
         int allocatorId,
@@ -36,12 +36,12 @@ public readonly unsafe struct MemoryBlock : IEquatable<MemoryBlock>
 
     internal long ExpiresAtFrame => _expiresAtFrame;
 
-    public static bool operator ==(MemoryBlock left, MemoryBlock right)
+    public static bool operator ==(NativeBlock left, NativeBlock right)
     {
         return left.Equals(right);
     }
 
-    public static bool operator !=(MemoryBlock left, MemoryBlock right)
+    public static bool operator !=(NativeBlock left, NativeBlock right)
     {
         return !left.Equals(right);
     }
@@ -57,14 +57,14 @@ public readonly unsafe struct MemoryBlock : IEquatable<MemoryBlock>
         return new Span<T>(_address, _length / sizeof(T));
     }
 
-    public bool Equals(MemoryBlock other)
+    public bool Equals(NativeBlock other)
     {
         return _address == other._address && _length == other._length;
     }
 
     public override bool Equals(object? obj)
     {
-        return obj is MemoryBlock other && Equals(other);
+        return obj is NativeBlock other && Equals(other);
     }
 
     public override int GetHashCode()

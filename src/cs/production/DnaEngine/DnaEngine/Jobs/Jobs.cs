@@ -46,7 +46,7 @@ public sealed partial class Jobs : IDisposable
 
     internal bool IsDrawing { get; set; }
 
-    internal MemoryHeap ListHeap { get; }
+    internal NativeHeap ListHeap { get; }
 
     internal Action<string, Exception>? JobFailed { get; set; }
 

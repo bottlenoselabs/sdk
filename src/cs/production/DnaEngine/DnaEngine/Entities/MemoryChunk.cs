@@ -3,7 +3,7 @@
 
 namespace bottlenoselabs.DnaEngine;
 
-internal sealed unsafe class MemoryChunk(MemoryPool pool) : IDisposable
+internal sealed unsafe class MemoryChunk(NativePool pool) : IDisposable
 {
     public const int Size = 16 * 1024;
     public const int Alignment = 128;

@@ -8,10 +8,10 @@ public readonly unsafe struct MemoryAllocatedStringDynamicSize : IEquatable<Memo
 {
     public const int DefaultCapacity = 32;
 
-    private readonly MemoryAllocator _allocator;
-    private readonly MemoryBlock _header;
+    private readonly NativeAllocator _allocator;
+    private readonly NativeBlock _header;
 
-    private MemoryAllocatedStringDynamicSize(MemoryAllocator allocator, MemoryBlock header)
+    private MemoryAllocatedStringDynamicSize(NativeAllocator allocator, NativeBlock header)
     {
         _allocator = allocator;
         _header = header;
@@ -38,7 +38,7 @@ public readonly unsafe struct MemoryAllocatedStringDynamicSize : IEquatable<Memo
     }
 
     public static MemoryAllocatedStringDynamicSize Create(
-        MemoryAllocator allocator,
+        NativeAllocator allocator,
         int capacity = DefaultCapacity,
         MemoryCallSite callSite = default)
     {
@@ -48,7 +48,7 @@ public readonly unsafe struct MemoryAllocatedStringDynamicSize : IEquatable<Memo
             return default;
         }
 
-        var header = allocator.Allocate(sizeof(MemoryAllocatedStringDynamicSizeState), MemoryAllocator.DefaultAlignment, callSite);
+        var header = allocator.Allocate(sizeof(MemoryAllocatedStringDynamicSizeState), NativeAllocator.DefaultAlignment, callSite);
         if (header.IsEmpty)
         {
             return default;

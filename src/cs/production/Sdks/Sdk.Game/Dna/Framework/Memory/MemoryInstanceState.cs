@@ -15,13 +15,13 @@ internal unsafe struct MemoryInstanceState
     public int ThreadCount;
     public int OverBudgetCount;
     public MemoryThreadState* Threads;
-    public MemoryBlock ThreadsBlock;
+    public NativeBlock ThreadsBlock;
     public MemoryLock ThreadsLock;
     public long Size;
     public long RecommendedSize;
     public long MinimumSize;
     public int BudgetCount;
     public MemoryInstanceBudgets Budgets;
-    public MemoryHeap Heap;
-    public MemoryFrame FrameAllocator;
+    public NativeHeap Heap;
+    public NativeFrame FrameAllocator;
 }

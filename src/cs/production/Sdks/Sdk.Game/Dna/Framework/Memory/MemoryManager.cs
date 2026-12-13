@@ -48,9 +48,9 @@ public readonly unsafe partial struct MemoryManager : IEquatable<MemoryManager>,
 
     public ReadOnlySpan<MemoryBudget> Budgets => IsAlive ? ((ReadOnlySpan<MemoryBudget>)Instance.Budgets)[..Instance.BudgetCount] : default;
 
-    public MemoryHeap Heap => IsAlive ? Instance.Heap : default;
+    public NativeHeap Heap => IsAlive ? Instance.Heap : default;
 
-    public MemoryFrame Frame => IsAlive ? Instance.FrameAllocator : default;
+    public NativeFrame Frame => IsAlive ? Instance.FrameAllocator : default;
 
     public bool IsRecordingEvents
     {
@@ -126,26 +126,26 @@ public readonly unsafe partial struct MemoryManager : IEquatable<MemoryManager>,
         return default;
     }
 
-    public MemoryStack CreateStack(
+    public NativeStack CreateStack(
         MemoryBudget budget,
         Name name,
         long capacity)
     {
-        return CheckBudget(budget) ? MemoryStack.Create(_id, budget, name, capacity, 0) : default;
+        return CheckBudget(budget) ? NativeStack.Create(_id, budget, name, capacity, 0) : default;
     }
 
-    public MemoryPool CreatePool(
+    public NativePool CreatePool(
         MemoryBudget budget,
         Name name,
         int blockSize,
         int alignment = 0)
     {
-        return CheckBudget(budget) ? MemoryPool.Create(_id, budget, name, blockSize, alignment == 0 ? Cpu.CacheLineSize : alignment, 0) : default;
+        return CheckBudget(budget) ? NativePool.Create(_id, budget, name, blockSize, alignment == 0 ? Cpu.CacheLineSize : alignment, 0) : default;
     }
 
-    public MemoryHeap CreateHeap(MemoryBudget budget, Name name)
+    public NativeHeap CreateHeap(MemoryBudget budget, Name name)
     {
-        return CheckBudget(budget) ? MemoryHeap.Create(_id, budget, name, Cpu.CacheLineSize) : default;
+        return CheckBudget(budget) ? NativeHeap.Create(_id, budget, name, Cpu.CacheLineSize) : default;
     }
 
     public MemoryCallSite FindCallSite(int callSite)
@@ -299,8 +299,8 @@ public readonly unsafe partial struct MemoryManager : IEquatable<MemoryManager>,
         for (var i = 0; i < threadCount; i++)
         {
             ref var thread = ref instance.Threads[i];
-            MemoryFrame.Clear(thread.SingleFrameStackId);
-            MemoryFrame.Clear((frame & 1) == 0 ? thread.EvenFrameStackId : thread.OddFrameStackId);
+            NativeFrame.Clear(thread.SingleFrameStackId);
+            NativeFrame.Clear((frame & 1) == 0 ? thread.EvenFrameStackId : thread.OddFrameStackId);
         }
 
         Volatile.Write(ref instance.Frame, frame);
@@ -354,7 +354,7 @@ public readonly unsafe partial struct MemoryManager : IEquatable<MemoryManager>,
         }
 
         instance.Heap = memory.CreateHeap(memory.EngineBudget, "Engine"u8);
-        instance.FrameAllocator = MemoryFrame.Create(id, memory.FramesBudget, "Frames"u8);
+        instance.FrameAllocator = NativeFrame.Create(id, memory.FramesBudget, "Frames"u8);
         instance.ThreadsBlock = instance.Heap.Allocate<MemoryThreadState>(MemoryInstanceState.MaximumThreadCount);
         instance.Threads = (MemoryThreadState*)instance.ThreadsBlock.Address;
         return memory;
@@ -387,13 +387,13 @@ public readonly unsafe partial struct MemoryManager : IEquatable<MemoryManager>,
 
         switch (state.Kind)
         {
-            case MemoryAllocatorKind.Stack:
-                MemoryStackOperations.Destroy(ref state);
+            case NativeAllocatorKind.Stack:
+                NativeStackOperations.Destroy(ref state);
                 break;
-            case MemoryAllocatorKind.Pool:
-                MemoryPoolOperations.Destroy(ref state);
+            case NativeAllocatorKind.Pool:
+                NativePoolOperations.Destroy(ref state);
                 break;
-            case MemoryAllocatorKind.Heap:
+            case NativeAllocatorKind.Heap:
                 for (var i = 0; i < state.ChildCount; i++)
                 {
                     var childId = state.ChildIds[i];
@@ -422,7 +422,7 @@ public readonly unsafe partial struct MemoryManager : IEquatable<MemoryManager>,
 
     private int AddFrameStack(Name name, long capacity)
     {
-        return MemoryStack.Create(_id, FramesBudget, name, capacity, Frame.Id).Id;
+        return NativeStack.Create(_id, FramesBudget, name, capacity, Frame.Id).Id;
     }
 
     private bool CheckBudget(MemoryBudget budget)

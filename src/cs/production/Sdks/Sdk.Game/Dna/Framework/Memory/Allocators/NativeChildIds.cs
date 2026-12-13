@@ -4,7 +4,7 @@
 namespace bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Allocators;
 
 [InlineArray(MaximumCount)]
-internal struct MemoryChildIds
+internal struct NativeChildIds
 {
     public const int MaximumCount = 16;
 

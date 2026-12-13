@@ -4,14 +4,14 @@
 namespace bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Allocators;
 
 [PublicAPI]
-public readonly unsafe struct MemoryStack : IEquatable<MemoryStack>, IDisposable
+public readonly unsafe struct NativeStack : IEquatable<NativeStack>, IDisposable
 {
     public const int DefaultAlignment = 16;
 
     private readonly int _id;
     private readonly int _generation;
 
-    internal MemoryStack(int id)
+    internal NativeStack(int id)
     {
         _id = id;
         _generation = id == 0 ? 0 : MemoryRegistry.GetAllocator(id).Generation;
@@ -25,25 +25,25 @@ public readonly unsafe struct MemoryStack : IEquatable<MemoryStack>, IDisposable
 
     public long Used => IsAlive ? (long)(State.Lower + State.Upper) : 0;
 
-    public MemoryStackMark Mark => new(_id, (long)State.Lower, isUpper: false);
+    public NativeStackMark Mark => new(_id, (long)State.Lower, isUpper: false);
 
-    public MemoryStackMark UpperMark => new(_id, (long)State.Upper, isUpper: true);
+    public NativeStackMark UpperMark => new(_id, (long)State.Upper, isUpper: true);
 
     internal int Id => _id;
 
-    private ref MemoryAllocatorState State => ref MemoryRegistry.GetAllocator(_id);
+    private ref NativeAllocatorState State => ref MemoryRegistry.GetAllocator(_id);
 
-    public static bool operator ==(MemoryStack left, MemoryStack right)
+    public static bool operator ==(NativeStack left, NativeStack right)
     {
         return left.Equals(right);
     }
 
-    public static bool operator !=(MemoryStack left, MemoryStack right)
+    public static bool operator !=(NativeStack left, NativeStack right)
     {
         return !left.Equals(right);
     }
 
-    public MemoryBlock Allocate(
+    public NativeBlock Allocate(
         int size,
         int alignment = DefaultAlignment,
         MemoryCallSite callSite = default)
@@ -51,7 +51,7 @@ public readonly unsafe struct MemoryStack : IEquatable<MemoryStack>, IDisposable
         return Allocate(size, alignment, isUpper: false, callSite);
     }
 
-    public MemoryBlock AllocateUpper(
+    public NativeBlock AllocateUpper(
         int size,
         int alignment = DefaultAlignment,
         MemoryCallSite callSite = default)
@@ -64,7 +64,7 @@ public readonly unsafe struct MemoryStack : IEquatable<MemoryStack>, IDisposable
         MemoryCallSite callSite = default)
         where T : unmanaged
     {
-        return Allocate(MemoryAllocators.GetSize<T>(count), DefaultAlignment, isUpper: false, callSite).AsSpan<T>();
+        return Allocate(NativeAllocators.GetSize<T>(count), DefaultAlignment, isUpper: false, callSite).AsSpan<T>();
     }
 
     public Span<T> AllocateUpper<T>(
@@ -72,10 +72,10 @@ public readonly unsafe struct MemoryStack : IEquatable<MemoryStack>, IDisposable
         MemoryCallSite callSite = default)
         where T : unmanaged
     {
-        return Allocate(MemoryAllocators.GetSize<T>(count), DefaultAlignment, isUpper: true, callSite).AsSpan<T>();
+        return Allocate(NativeAllocators.GetSize<T>(count), DefaultAlignment, isUpper: true, callSite).AsSpan<T>();
     }
 
-    public void FreeToMark(MemoryStackMark mark)
+    public void FreeToMark(NativeStackMark mark)
     {
         if (!CheckAlive())
         {
@@ -88,8 +88,8 @@ public readonly unsafe struct MemoryStack : IEquatable<MemoryStack>, IDisposable
             return;
         }
 
-        MemoryStackOperations.FreeTo(ref State, (nuint)mark.Offset, mark.IsUpper);
-        MemoryAllocators.Record(ref State, _id, MemoryEventKind.Reset, mark.Offset, 0);
+        NativeStackOperations.FreeTo(ref State, (nuint)mark.Offset, mark.IsUpper);
+        NativeAllocators.Record(ref State, _id, MemoryEventKind.Reset, mark.Offset, 0);
     }
 
     public void Clear()
@@ -99,8 +99,8 @@ public readonly unsafe struct MemoryStack : IEquatable<MemoryStack>, IDisposable
             return;
         }
 
-        MemoryStackOperations.Clear(ref State);
-        MemoryAllocators.Record(ref State, _id, MemoryEventKind.Reset, 0, 0);
+        NativeStackOperations.Clear(ref State);
+        NativeAllocators.Record(ref State, _id, MemoryEventKind.Reset, 0, 0);
     }
 
     public void Dispose()
@@ -110,18 +110,18 @@ public readonly unsafe struct MemoryStack : IEquatable<MemoryStack>, IDisposable
             return;
         }
 
-        MemoryStackOperations.Destroy(ref State);
+        NativeStackOperations.Destroy(ref State);
         MemoryRegistry.RemoveAllocator(_id);
     }
 
-    public bool Equals(MemoryStack other)
+    public bool Equals(NativeStack other)
     {
         return _id == other._id && _generation == other._generation;
     }
 
     public override bool Equals(object? obj)
     {
-        return obj is MemoryStack other && Equals(other);
+        return obj is NativeStack other && Equals(other);
     }
 
     public override int GetHashCode()
@@ -129,30 +129,30 @@ public readonly unsafe struct MemoryStack : IEquatable<MemoryStack>, IDisposable
         return HashCode.Combine(_id, _generation);
     }
 
-    internal static MemoryStack Create(
+    internal static NativeStack Create(
         int memoryId,
         MemoryBudget budget,
         Name name,
         long capacity,
         int parentId)
     {
-        var id = MemoryAllocators.Create(memoryId, budget, MemoryAllocatorKind.Stack, name, parentId);
+        var id = NativeAllocators.Create(memoryId, budget, NativeAllocatorKind.Stack, name, parentId);
         if (id == 0)
         {
             return default;
         }
 
-        if (!MemoryStackOperations.Initialize(ref MemoryRegistry.GetAllocator(id), capacity))
+        if (!NativeStackOperations.Initialize(ref MemoryRegistry.GetAllocator(id), capacity))
         {
             MemoryRegistry.RemoveAllocator(id);
             Checks.Fail("The stack '{0}' couldn't reserve {1} bytes of address space."u8, name, capacity);
             return default;
         }
 
-        return new MemoryStack(id);
+        return new NativeStack(id);
     }
 
-    private MemoryBlock Allocate(
+    private NativeBlock Allocate(
         int size,
         int alignment,
         bool isUpper,
@@ -164,7 +164,7 @@ public readonly unsafe struct MemoryStack : IEquatable<MemoryStack>, IDisposable
         }
 
         ref var state = ref State;
-        var address = MemoryStackOperations.Allocate(ref state, (nuint)size, (nuint)alignment, isUpper);
+        var address = NativeStackOperations.Allocate(ref state, (nuint)size, (nuint)alignment, isUpper);
         if (address == null)
         {
             Checks.Fail("The stack '{0}' has {1} bytes left of {2}, and {3} more were asked for at {4}."u8, state.Name, (long)(state.Capacity - state.Lower - state.Upper), (long)state.Capacity, size, callSite);
@@ -172,8 +172,8 @@ public readonly unsafe struct MemoryStack : IEquatable<MemoryStack>, IDisposable
         }
 
         NativeMemory.Clear(address, (nuint)size);
-        MemoryAllocators.Record(ref state, _id, MemoryEventKind.Allocate, size, callSite.Id);
-        return new MemoryBlock(address, size, _id, 0);
+        NativeAllocators.Record(ref state, _id, MemoryEventKind.Allocate, size, callSite.Id);
+        return new NativeBlock(address, size, _id, 0);
     }
 
     private bool CheckAlive()
@@ -193,7 +193,7 @@ public readonly unsafe struct MemoryStack : IEquatable<MemoryStack>, IDisposable
 
     private static bool CheckSize(int size, int alignment)
     {
-        if (size >= 0 && MemoryAllocators.IsPowerOfTwo(alignment) && alignment <= MemoryPages.PageSize)
+        if (size >= 0 && NativeAllocators.IsPowerOfTwo(alignment) && alignment <= MemoryPages.PageSize)
         {
             return true;
         }
