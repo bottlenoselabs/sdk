@@ -3,13 +3,20 @@
 
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
-using bottlenoselabs.Sdk.Game.Dna.Generators;
 using Microsoft.CodeAnalysis.CSharp;
 
-namespace bottlenoselabs.Sdk.Game.Analyzers.Tests;
+namespace bottlenoselabs.Sdk.Game.Dna.Generators.Tests;
 
 public sealed class MemoryCallSiteGeneratorTests
 {
+    private static readonly ImmutableArray<MetadataReference> References =
+    [
+        .. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+        .Split(Path.PathSeparator)
+        .Select(x => MetadataReference.CreateFromFile(x)),
+        MetadataReference.CreateFromFile(typeof(bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Diagnostics.MemoryCallSite).Assembly.Location)
+    ];
+
     private const string Snippet = """
         using bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Allocators;
         using bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Diagnostics;
@@ -57,7 +64,7 @@ public sealed class MemoryCallSiteGeneratorTests
         var compilation = CSharpCompilation.Create(
             "Snippet",
             [CSharpSyntaxTree.ParseText(Snippet, parseOptions, "/project/Systems/Game.cs", cancellationToken: TestContext.Current.CancellationToken)],
-            AnalyzerRunner.References,
+            References,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
         var options = new TestOptionsProvider(new Dictionary<string, string>
         {

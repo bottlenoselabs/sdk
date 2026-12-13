@@ -3,7 +3,7 @@
 
 namespace bottlenoselabs.Sdk.Game.Analyzers.Tests;
 
-public sealed class GameCodeAnalyzerTests
+public sealed class GameCodeRulesTests
 {
     [Theory]
     [InlineData("static class C { }")]
@@ -25,19 +25,7 @@ public sealed class GameCodeAnalyzerTests
     [InlineData("static class C { static bool M<T>(T a, T b) => System.Collections.Generic.EqualityComparer<T>.Default.Equals(a, b) || System.Collections.Generic.Comparer<T>.Default.Compare(a, b) == 0; }")]
     public async Task CodeWithoutWarnings(string code)
     {
-        Assert.Empty(await AnalyzerRunner.RunAsync(new GameCodeAnalyzer(), code));
-    }
-
-    [Fact]
-    public async Task TopLevelStatementsAreNotAClass()
-    {
-        Assert.Empty(await AnalyzerRunner.RunAsync(new GameCodeAnalyzer(), "return 0;", outputKind: Microsoft.CodeAnalysis.OutputKind.ConsoleApplication));
-    }
-
-    [Fact]
-    public async Task NothingWithoutTheProperty()
-    {
-        Assert.Empty(await AnalyzerRunner.RunAsync(new GameCodeAnalyzer(), "class C { string _s = \"\"; }", isEnabled: false));
+        Assert.Empty(await AnalyzerRunner.RunAsync(GameCodeAnalyzers.All, code));
     }
 
     [Theory]
@@ -65,20 +53,24 @@ public sealed class GameCodeAnalyzerTests
     [InlineData("static class C { static int M() { return F().Current; static System.Collections.Generic.IEnumerator<int> F() { yield return 1; } } }", "BLGAME0009 BLGAME0005")]
     [InlineData("static class C { static void M() => throw new System.InvalidOperationException(); }", "BLGAME0010 BLGAME0011")]
     [InlineData("struct S { static bool M() { var b = new System.Text.StringBuilder(); return b.Length > 0; } }", "BLGAME0005 BLGAME0011 BLGAME0005")]
-    public async Task CodeWithWarnings(
+    public async Task EachFindingIsReportedOnce(
         string code,
         string ids)
     {
-        var diagnostics = await AnalyzerRunner.RunAsync(new GameCodeAnalyzer(), code);
+        var diagnostics = await AnalyzerRunner.RunAsync(GameCodeAnalyzers.All, code);
 
         Assert.Equal(ids, string.Join(' ', diagnostics.Select(x => x.Id)));
     }
 
     [Fact]
-    public async Task TheMessageSaysWhatToUseInstead()
+    public async Task TopLevelStatementsAreNotAClass()
     {
-        var diagnostic = Assert.Single(await AnalyzerRunner.RunAsync(new GameCodeAnalyzer(), "class Player { }"));
+        Assert.Empty(await AnalyzerRunner.RunAsync(GameCodeAnalyzers.All, "return 0;", outputKind: Microsoft.CodeAnalysis.OutputKind.ConsoleApplication));
+    }
 
-        Assert.Equal("'Player' is a class, which the garbage collector keeps: make it a struct, a ref struct or a static class", diagnostic.GetMessage(null));
+    [Fact]
+    public async Task NothingWithoutTheProperty()
+    {
+        Assert.Empty(await AnalyzerRunner.RunAsync(GameCodeAnalyzers.All, "class C { string _s = \"\"; object _o = new object(); }", isEnabled: false));
     }
 }

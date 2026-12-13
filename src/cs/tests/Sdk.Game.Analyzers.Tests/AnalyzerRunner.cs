@@ -19,8 +19,17 @@ internal static class AnalyzerRunner
         MetadataReference.CreateFromFile(typeof(AllowCopyAttribute).Assembly.Location)
     ];
 
-    public static async Task<ImmutableArray<Diagnostic>> RunAsync(
+    public static Task<ImmutableArray<Diagnostic>> RunAsync(
         DiagnosticAnalyzer analyzer,
+        string code,
+        bool isEnabled = true,
+        OutputKind outputKind = OutputKind.DynamicallyLinkedLibrary)
+    {
+        return RunAsync([analyzer], code, isEnabled, outputKind);
+    }
+
+    public static async Task<ImmutableArray<Diagnostic>> RunAsync(
+        ImmutableArray<DiagnosticAnalyzer> analyzers,
         string code,
         bool isEnabled = true,
         OutputKind outputKind = OutputKind.DynamicallyLinkedLibrary)
@@ -37,7 +46,7 @@ internal static class AnalyzerRunner
 
         var values = new Dictionary<string, string> { ["build_property.IsEnabledGameCodeRules"] = isEnabled ? "true" : "false" };
         var options = new AnalyzerOptions([], new TestOptionsProvider(values));
-        var diagnostics = await compilation.WithAnalyzers([analyzer], options).GetAnalyzerDiagnosticsAsync(cancellationToken);
+        var diagnostics = await compilation.WithAnalyzers(analyzers, options).GetAnalyzerDiagnosticsAsync(cancellationToken);
         return [.. diagnostics.OrderBy(x => x.Location.SourceSpan.Start).ThenBy(x => x.Id, StringComparer.Ordinal)];
     }
 }

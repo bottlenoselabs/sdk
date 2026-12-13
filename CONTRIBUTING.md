@@ -58,7 +58,7 @@ src/cs/
       Sdk.Game/            bottlenoselabs.Sdk.Game: its entry points, Sdk.props and Sdk.targets, packed as Sdk/
         Dna/Framework/     bottlenoselabs.Sdk.Game.Dna.Framework, DNA Framework: what every game is built on: memory, UTF-8 text, results and checks, one type to a file, in a namespace for each folder. Every game references it
         Dna/Generators/    The source generator for memory call sites. In the Sdk.Game.Dna.Framework package, so it matches the framework it writes code for
-        Analyzers/         The game code rules, BLGAME0001 to BLGAME0012. In the Sdk.Game package
+        Analyzers/         The game code rules, in the Sdk.Game package: a folder for each rule, BLGAME0001/ to BLGAME0012/, with its analyzer. What several rules share is at the top
       Sdk.Analyzers/       Our own code style rules. In every SDK package
       Sdk.Analyzers.CodeFixes/  Their fixes, for editors and `dotnet format`. In every SDK package
       SdkPackage.targets   How the SDK packages are packed
@@ -103,7 +103,8 @@ src/cs/
   tests/Assetyard.Models3D.Blender.Tests/  Unit tests for Assetyard.Models3D.Blender; some need Blender, and are skipped without it
   tests/Assetyard.Tool.Tests/  Unit tests for Assetyard's translation of C# shaders, and for Assetyard.Shaders
   tests/Sdk.Analyzers.Tests/  Unit tests for the SDKs' own code style rules and their fixes
-  tests/Sdk.Game.Analyzers.Tests/  Unit tests for the game code rules and the memory call site generator
+  tests/Sdk.Game.Analyzers.Tests/  Unit tests for the game code rules: a folder for each rule, and tests of all of them together at the top
+  tests/Sdk.Game.Dna.Generators.Tests/  Unit tests for the memory call site generator
   tests/Consumers/       Test projects that use the packed SDKs, and test.sh
   tests/Assetyard/       Raw assets for Assetyard to cook, and test.sh, which installs the packed tool and runs it
   tests/ShaderCrossNative/  An app that compiles a shader with the packed SDL.ShaderCross.Native, and test.sh

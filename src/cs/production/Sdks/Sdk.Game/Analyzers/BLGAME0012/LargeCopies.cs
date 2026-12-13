@@ -6,7 +6,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
 
-namespace bottlenoselabs.Sdk.Game.Analyzers;
+namespace bottlenoselabs.Sdk.Game.Analyzers.BLGAME0012;
 
 internal sealed class LargeCopies(ImmutableHashSet<ITypeSymbol> allowedTypes)
 {
@@ -92,7 +92,7 @@ internal sealed class LargeCopies(ImmutableHashSet<ITypeSymbol> allowedTypes)
         }
 
         context.ReportDiagnostic(Diagnostic.Create(
-            GameCodeDescriptors.LargeCopy,
+            LargeCopyAnalyzer.Descriptor,
             node.GetLocation(),
             type.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat),
             layout.Size,

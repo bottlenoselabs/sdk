@@ -3,7 +3,7 @@
 
 using Microsoft.CodeAnalysis;
 
-namespace bottlenoselabs.Sdk.Game.Analyzers;
+namespace bottlenoselabs.Sdk.Game.Analyzers.BLGAME0012;
 
 internal static class TypeLayouts
 {

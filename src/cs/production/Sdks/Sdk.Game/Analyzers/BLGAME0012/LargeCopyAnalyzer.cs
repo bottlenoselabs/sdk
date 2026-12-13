@@ -5,12 +5,17 @@ using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 
-namespace bottlenoselabs.Sdk.Game.Analyzers;
+namespace bottlenoselabs.Sdk.Game.Analyzers.BLGAME0012;
 
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class LargeCopyAnalyzer : DiagnosticAnalyzer
 {
-    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => [GameCodeDescriptors.LargeCopy];
+    public static readonly DiagnosticDescriptor Descriptor = GameCodeDescriptors.Create(
+        "BLGAME0012",
+        "Games don't copy large structs",
+        "This copies '{0}', which is {1} bytes, more than the {2} that fit in registers: use ref, in or ref readonly, or mark it [AllowCopy]");
+
+    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => [Descriptor];
 
     public override void Initialize(AnalysisContext context)
     {

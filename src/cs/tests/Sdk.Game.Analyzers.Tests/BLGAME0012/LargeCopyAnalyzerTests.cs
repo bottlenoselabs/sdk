@@ -1,7 +1,9 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
-namespace bottlenoselabs.Sdk.Game.Analyzers.Tests;
+using bottlenoselabs.Sdk.Game.Analyzers.BLGAME0012;
+
+namespace bottlenoselabs.Sdk.Game.Analyzers.Tests.BLGAME0012;
 
 public sealed class LargeCopyAnalyzerTests
 {

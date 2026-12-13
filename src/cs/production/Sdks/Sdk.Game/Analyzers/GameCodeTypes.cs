@@ -1,6 +1,12 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using bottlenoselabs.Sdk.Game.Analyzers.BLGAME0002;
+using bottlenoselabs.Sdk.Game.Analyzers.BLGAME0003;
+using bottlenoselabs.Sdk.Game.Analyzers.BLGAME0004;
+using bottlenoselabs.Sdk.Game.Analyzers.BLGAME0005;
+using bottlenoselabs.Sdk.Game.Analyzers.BLGAME0007;
+using bottlenoselabs.Sdk.Game.Analyzers.BLGAME0009;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -13,28 +19,28 @@ internal static class GameCodeTypes
     {
         if (type is IArrayTypeSymbol)
         {
-            return GameCodeDescriptors.Array;
+            return ArrayAnalyzer.Descriptor;
         }
 
         if (type.SpecialType == SpecialType.System_String)
         {
-            return GameCodeDescriptors.String;
+            return StringAnalyzer.Descriptor;
         }
 
         if (type.SpecialType == SpecialType.System_Object || type.TypeKind == TypeKind.Dynamic)
         {
-            return GameCodeDescriptors.Object;
+            return ObjectAnalyzer.Descriptor;
         }
 
         if (type.TypeKind == TypeKind.Delegate)
         {
-            return GameCodeDescriptors.Delegate;
+            return DelegateAnalyzer.Descriptor;
         }
 
         var space = type.ContainingNamespace?.ToDisplayString() ?? string.Empty;
         if (space == "System.Collections.Immutable")
         {
-            return GameCodeDescriptors.Collection;
+            return CollectionAnalyzer.Descriptor;
         }
 
         if (type.IsValueType)
@@ -46,10 +52,33 @@ internal static class GameCodeTypes
         if ((space == "System.Collections" || space.StartsWith("System.Collections.", System.StringComparison.Ordinal) ||
             (space == "System.Text" && type.Name == "StringBuilder")) && !isComparer)
         {
-            return GameCodeDescriptors.Collection;
+            return CollectionAnalyzer.Descriptor;
         }
 
-        return space == "System.Threading.Tasks" ? GameCodeDescriptors.StateMachine : null;
+        return space == "System.Threading.Tasks" ? StateMachineAnalyzer.Descriptor : null;
+    }
+
+    public static bool IsLinq(IMethodSymbol method)
+    {
+        return method.ContainingNamespace?.ToDisplayString().StartsWith("System.Linq", System.StringComparison.Ordinal) == true;
+    }
+
+    public static bool IsDeclaredByCode(INamedTypeSymbol type)
+    {
+        if (type.IsImplicitlyDeclared)
+        {
+            return false;
+        }
+
+        foreach (var reference in type.DeclaringSyntaxReferences)
+        {
+            if (reference.GetSyntax() is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static bool IsAttribute(INamedTypeSymbol type)
