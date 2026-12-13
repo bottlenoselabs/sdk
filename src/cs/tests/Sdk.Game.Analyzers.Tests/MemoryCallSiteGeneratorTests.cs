@@ -3,6 +3,7 @@
 
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
+using bottlenoselabs.Sdk.Game.Dna.Generators;
 using Microsoft.CodeAnalysis.CSharp;
 
 namespace bottlenoselabs.Sdk.Game.Analyzers.Tests;

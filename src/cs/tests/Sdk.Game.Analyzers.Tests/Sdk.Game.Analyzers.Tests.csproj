@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../production/Sdks/Sdk.Game/Analyzers/Sdk.Game.Analyzers.csproj" />
+    <ProjectReference Include="../../production/Sdks/Sdk.Game/Dna/Generators/Sdk.Game.Dna.Generators.csproj" />
     <ProjectReference Include="../../production/Sdks/Sdk.Game/Dna/Framework/Sdk.Game.Dna.Framework.csproj" />
   </ItemGroup>
 

@@ -30,16 +30,21 @@
 
   <ItemGroup>
     <ProjectReference Include="../../Analyzers/Sdk.Game.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <ProjectReference Include="../Generators/Sdk.Game.Dna.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>
 
-  <Target Name="_PackSdkGameAnalyzers" BeforeTargets="_GetPackageFiles">
-    <MSBuild Projects="../../Analyzers/Sdk.Game.Analyzers.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
-      <Output TaskParameter="TargetOutputs" ItemName="_SdkGameAnalyzersAssembly" />
+  <Target Name="_PackSdkGameDnaGenerators" BeforeTargets="_GetPackageFiles">
+    <MSBuild Projects="../Generators/Sdk.Game.Dna.Generators.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_SdkGameDnaGeneratorsAssembly" />
     </MSBuild>
     <ItemGroup>
-      <None Include="@(_SdkGameAnalyzersAssembly)" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+      <None Include="@(_SdkGameDnaGeneratorsAssembly)" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
     </ItemGroup>
   </Target>
+
+  <ItemGroup>
+    <CompilerVisibleProperty Include="IsEnabledGameCodeRules" />
+  </ItemGroup>
 
   <ItemGroup>
     <None Include="buildTransitive/bottlenoselabs.Sdk.Game.Dna.Framework.targets" Pack="true" PackagePath="buildTransitive/" />

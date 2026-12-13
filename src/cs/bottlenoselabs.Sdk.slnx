@@ -41,6 +41,7 @@
     <Project Path="production/Sdks/Sdk.Analyzers/Sdk.Analyzers.csproj" />
     <Project Path="production/Sdks/Sdk.Analyzers.CodeFixes/Sdk.Analyzers.CodeFixes.csproj" />
     <Project Path="production/Sdks/Sdk.Game/Analyzers/Sdk.Game.Analyzers.csproj" />
+    <Project Path="production/Sdks/Sdk.Game/Dna/Generators/Sdk.Game.Dna.Generators.csproj" />
     <Project Path="production/Sdks/Sdk.Game/Dna/Framework/Sdk.Game.Dna.Framework.csproj" />
     <Project Path="production/Sdks/Sdk.Game/Sdk.Game.csproj" />
     <Project Path="production/Sdks/Sdk.Library/Sdk.Library.csproj" />

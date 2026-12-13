@@ -65,10 +65,15 @@ for license in LICENSE licenses/SDL_ttf.txt licenses/FreeType.txt licenses/HarfB
 done
 [[ "$(dependencies "$file")" == "bottlenoselabs.SDL " ]] || fail "$file should depend on bottlenoselabs.SDL only"
 
+file="$(package bottlenoselabs.Sdk.Game)"
+files="$(files "$file")"
+grep -qx "content/CodeAnalysis/Analyzers/Sdk.Game.Analyzers.dll" <<< "$files" || fail "$file is missing the game code rules"
+
 file="$(package bottlenoselabs.Sdk.Game.Dna.Framework)"
 files="$(files "$file")"
 [[ "$(grep "^lib/.*\.dll$" <<< "$files")" == "lib/net11.0/Sdk.Game.Dna.Framework.dll" ]] || fail "$file should only have Sdk.Game.Dna.Framework.dll"
-grep -qx "analyzers/dotnet/cs/Sdk.Game.Analyzers.dll" <<< "$files" || fail "$file is missing its analyzers"
+grep -qx "analyzers/dotnet/cs/Sdk.Game.Dna.Generators.dll" <<< "$files" || fail "$file is missing its source generator"
+grep -q "Sdk.Game.Analyzers" <<< "$files" && fail "$file should leave the game code rules to bottlenoselabs.Sdk.Game"
 grep -qx "buildTransitive/bottlenoselabs.Sdk.Game.Dna.Framework.targets" <<< "$files" || fail "$file is missing its build targets"
 
 file="$(package bottlenoselabs.DnaEngine)"

@@ -28,7 +28,6 @@
   <ItemGroup>
     <CompilerVisibleProperty Include="IsEnabledChecks" />
     <CompilerVisibleProperty Include="ProjectDir" />
-    <CompilerVisibleProperty Include="IsEnabledGameCodeRules" />
   </ItemGroup>
 
 </Project>

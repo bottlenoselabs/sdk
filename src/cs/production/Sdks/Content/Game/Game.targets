@@ -1,5 +1,9 @@
 <Project>
 
+  <ItemGroup>
+    <CompilerVisibleProperty Include="IsEnabledGameCodeRules" />
+  </ItemGroup>
+
   <PropertyGroup Condition=" '$(GameAssetsDirectory)' != '' ">
     <_GameAssetsRawDirectory>$(GameAssetsDirectory)/Raw</_GameAssetsRawDirectory>
     <_GameAssetsCookedDirectory>$(GameAssetsDirectory)/Cooked</_GameAssetsCookedDirectory>

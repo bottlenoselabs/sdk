@@ -57,7 +57,8 @@ src/cs/
       Sdk.WebApp/Sdk/      The entry points for bottlenoselabs.Sdk.WebApp
       Sdk.Game/            bottlenoselabs.Sdk.Game: its entry points, Sdk.props and Sdk.targets, packed as Sdk/
         Dna/Framework/     bottlenoselabs.Sdk.Game.Dna.Framework, DNA Framework: what every game is built on: memory, UTF-8 text, results and checks, one type to a file, in a namespace for each folder. Every game references it
-        Analyzers/         The game code rules, BLGAME0001 to BLGAME0012, and the source generator for memory call sites. In the Sdk.Game.Dna.Framework package
+        Dna/Generators/    The source generator for memory call sites. In the Sdk.Game.Dna.Framework package, so it matches the framework it writes code for
+        Analyzers/         The game code rules, BLGAME0001 to BLGAME0012. In the Sdk.Game package
       Sdk.Analyzers/       Our own code style rules. In every SDK package
       Sdk.Analyzers.CodeFixes/  Their fixes, for editors and `dotnet format`. In every SDK package
       SdkPackage.targets   How the SDK packages are packed

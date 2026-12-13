@@ -7,4 +7,13 @@
 
   <Import Project="../SdkPackage.targets" />
 
+  <Target Name="_PackSdkGameAnalyzers" BeforeTargets="_GetPackageFiles">
+    <MSBuild Projects="Analyzers/Sdk.Game.Analyzers.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_SdkGameAnalyzersAssembly" />
+    </MSBuild>
+    <ItemGroup>
+      <None Include="@(_SdkGameAnalyzersAssembly)" Pack="true" PackagePath="content/CodeAnalysis/Analyzers/" Visible="false" />
+    </ItemGroup>
+  </Target>
+
 </Project>
