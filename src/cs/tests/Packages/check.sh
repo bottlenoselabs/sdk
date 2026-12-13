@@ -72,7 +72,7 @@ grep -qx "content/CodeAnalysis/Analyzers/Sdk.Game.Analyzers.dll" <<< "$files" ||
 file="$(package bottlenoselabs.Sdk.Game.Dna.Framework)"
 files="$(files "$file")"
 [[ "$(grep "^lib/.*\.dll$" <<< "$files")" == "lib/net11.0/Sdk.Game.Dna.Framework.dll" ]] || fail "$file should only have Sdk.Game.Dna.Framework.dll"
-grep -qx "analyzers/dotnet/cs/Sdk.Game.Dna.Generators.dll" <<< "$files" || fail "$file is missing its source generator"
+grep -qx "analyzers/dotnet/cs/Sdk.Game.Dna.Framework.Generators.dll" <<< "$files" || fail "$file is missing its source generator"
 grep -q "Sdk.Game.Analyzers" <<< "$files" && fail "$file should leave the game code rules to bottlenoselabs.Sdk.Game"
 grep -qx "buildTransitive/bottlenoselabs.Sdk.Game.Dna.Framework.targets" <<< "$files" || fail "$file is missing its build targets"
 

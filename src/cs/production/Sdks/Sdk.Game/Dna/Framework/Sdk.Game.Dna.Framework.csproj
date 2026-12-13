@@ -30,11 +30,11 @@
 
   <ItemGroup>
     <ProjectReference Include="../../Analyzers/Sdk.Game.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
-    <ProjectReference Include="../Generators/Sdk.Game.Dna.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <ProjectReference Include="../Generators/Sdk.Game.Dna.Framework.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>
 
   <Target Name="_PackSdkGameDnaGenerators" BeforeTargets="_GetPackageFiles">
-    <MSBuild Projects="../Generators/Sdk.Game.Dna.Generators.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
+    <MSBuild Projects="../Generators/Sdk.Game.Dna.Framework.Generators.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
       <Output TaskParameter="TargetOutputs" ItemName="_SdkGameDnaGeneratorsAssembly" />
     </MSBuild>
     <ItemGroup>

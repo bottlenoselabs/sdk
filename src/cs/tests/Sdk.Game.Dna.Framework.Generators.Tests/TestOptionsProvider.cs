@@ -4,7 +4,7 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 
-namespace bottlenoselabs.Sdk.Game.Dna.Generators.Tests;
+namespace bottlenoselabs.Sdk.Game.Dna.Framework.Generators.Tests;
 
 internal sealed class TestOptionsProvider(Dictionary<string, string> values) : AnalyzerConfigOptionsProvider
 {

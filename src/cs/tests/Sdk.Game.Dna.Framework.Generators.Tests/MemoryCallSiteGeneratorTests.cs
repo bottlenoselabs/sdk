@@ -5,7 +5,7 @@ using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
-namespace bottlenoselabs.Sdk.Game.Dna.Generators.Tests;
+namespace bottlenoselabs.Sdk.Game.Dna.Framework.Generators.Tests;
 
 public sealed class MemoryCallSiteGeneratorTests
 {

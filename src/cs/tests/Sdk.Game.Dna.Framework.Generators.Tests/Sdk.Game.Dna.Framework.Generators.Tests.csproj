@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
-    <RootNamespace>bottlenoselabs.Sdk.Game.Dna.Generators.Tests</RootNamespace>
+    <RootNamespace>bottlenoselabs.Sdk.Game.Dna.Framework.Generators.Tests</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
@@ -10,7 +10,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../production/Sdks/Sdk.Game/Dna/Generators/Sdk.Game.Dna.Generators.csproj" />
+    <ProjectReference Include="../../production/Sdks/Sdk.Game/Dna/Generators/Sdk.Game.Dna.Framework.Generators.csproj" />
     <ProjectReference Include="../../production/Sdks/Sdk.Game/Dna/Framework/Sdk.Game.Dna.Framework.csproj" />
   </ItemGroup>
 
