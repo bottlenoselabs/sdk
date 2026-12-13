@@ -9,14 +9,15 @@ public sealed unsafe partial class World : IDisposable
     private readonly Jobs _jobs;
     private readonly ILogger _logger;
     private const int InitialRecordCount = 256;
-    private const long MaximumRecordCount = 1L << 27;
+    private const int MaximumRecordCount = 1 << 27;
 
+    private readonly MemoryAllocator _allocator;
     private readonly MemoryChunk _memory;
-    private readonly NativeStack _recordMemory;
     private readonly List<Table> _tables = [];
     private readonly Dictionary<TableKey, Table> _tablesByKey = [];
     private readonly Table _emptyTable;
 
+    private MemoryBlock _recordBlock;
     private EntityRecord* _records;
     private int _recordCapacity;
     private int _recordCount;
@@ -38,10 +39,10 @@ public sealed unsafe partial class World : IDisposable
     {
         _jobs = jobs;
         _logger = logger;
-        var memory = jobs.Memory;
-        _memory = new MemoryChunk(memory.CreatePool(memory.EntitiesBudget, "Entity chunks"u8, MemoryChunk.Size, MemoryChunk.Alignment));
-        _recordMemory = memory.CreateStack(memory.EntitiesBudget, "Entity records"u8, MaximumRecordCount * sizeof(EntityRecord));
-        _records = (EntityRecord*)_recordMemory.Allocate(InitialRecordCount * sizeof(EntityRecord), sizeof(long)).Address;
+        _allocator = Memory.CreateAllocator(Memory.EntitiesBudget, "Entities"u8);
+        _memory = new MemoryChunk(_allocator);
+        _recordBlock = _allocator.Allocate(InitialRecordCount * sizeof(EntityRecord), sizeof(long));
+        _records = (EntityRecord*)_recordBlock.Address;
         _recordCapacity = InitialRecordCount;
         _emptyTable = AddTable([]);
     }
@@ -178,7 +179,9 @@ public sealed unsafe partial class World : IDisposable
         }
 
         _memory.Dispose();
-        _recordMemory.Dispose();
+        _allocator.Free(_recordBlock);
+        _allocator.Dispose();
+        _recordBlock = default;
         _records = null;
         _recordCapacity = 0;
     }
@@ -322,13 +325,15 @@ public sealed unsafe partial class World : IDisposable
 
     private bool GrowRecords()
     {
-        var more = _recordMemory.Allocate(_recordCapacity * sizeof(EntityRecord), sizeof(long));
-        if (more.IsEmpty || more.Address != (byte*)(_records + _recordCapacity))
+        var more = _recordCapacity < MaximumRecordCount ? _allocator.Reallocate(_recordBlock, _recordCapacity * 2 * sizeof(EntityRecord), sizeof(long)) : default;
+        if (more.IsEmpty)
         {
             Checks.Fail(_logger, $"The world has room for {_recordCapacity} entities, and couldn't make more.");
             return false;
         }
 
+        _recordBlock = more;
+        _records = (EntityRecord*)more.Address;
         _recordCapacity *= 2;
         return true;
     }

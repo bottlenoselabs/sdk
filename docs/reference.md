@@ -283,4 +283,4 @@ With `IsEnabledGameCodeRules` set to `true`, analyzers in `bottlenoselabs.Sdk.Ga
 
 `BLGAME0012` finds copies of structs larger than 16 bytes, the most that x64 Linux and macOS, and every arm64 platform, pass in registers. A copy is a struct that's already somewhere, such as a local, a parameter or a field, being assigned, passed to a parameter without `ref`, `in` or `ref readonly`, returned, or used in `foreach` without `ref`. Making a struct, with `new` or `default`, isn't a copy.
 
-To allow copies of a struct, mark it `[AllowCopy]`, from `bottlenoselabs.Sdk.Game.Dna.Framework.Diagnostics`. For a struct from another assembly, such as `Matrix4x4`, add `[assembly: AllowCopy(typeof(Matrix4x4))]`.
+To allow copies of a struct, mark it `[AllowCopy]`, from `bottlenoselabs.Sdk.Game.Dna.Framework`. For a struct from another assembly, such as `Matrix4x4`, add `[assembly: AllowCopy(typeof(Matrix4x4))]`.

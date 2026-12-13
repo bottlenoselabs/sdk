@@ -11,19 +11,16 @@ public sealed partial class Jobs : IDisposable
     private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(2);
 
     private readonly ILogger _logger;
-    private readonly bool _isOwningMemory;
     private bool _isDisposed;
 
     internal Jobs(
         ILogger logger,
         int? workerThreadCount = null,
-        int? backgroundThreadCount = null,
-        MemoryManager memory = default)
+        int? backgroundThreadCount = null)
     {
         _logger = logger;
-        _isOwningMemory = !memory.IsAlive;
-        Memory = memory.IsAlive ? memory : MemoryManager.CreateDefault();
-        ListHeap = Memory.CreateHeap(Memory.JobsBudget, "Job lists"u8);
+        ListAllocator = Memory.CreateAllocator(Memory.JobsBudget, "Jobs"u8);
+        ListHeap = Memory.CreateHeap(ListAllocator, "Job lists"u8);
         var cpu = CpuInfo.Current;
         WorkerThreadCount = Math.Max(workerThreadCount ?? (cpu.LogicalProcessorCount - 1), 1);
         BackgroundThreadCount = Math.Max(backgroundThreadCount ?? Math.Clamp(cpu.CoreCount / 4, 1, 4), 1);
@@ -31,8 +28,6 @@ public sealed partial class Jobs : IDisposable
         Background = new JobPool(this, JobPoolKind.Background);
         MainThread = new JobPool(this, JobPoolKind.MainThread);
     }
-
-    public MemoryManager Memory { get; }
 
     public JobPool Background { get; }
 
@@ -46,7 +41,9 @@ public sealed partial class Jobs : IDisposable
 
     internal bool IsDrawing { get; set; }
 
-    internal NativeHeap ListHeap { get; }
+    internal MemoryAllocator ListAllocator { get; }
+
+    internal MemoryHeap ListHeap { get; }
 
     internal Action<string, Exception>? JobFailed { get; set; }
 
@@ -138,10 +135,8 @@ public sealed partial class Jobs : IDisposable
 
         _isDisposed = true;
         StopThreads();
-        if (_isOwningMemory)
-        {
-            Memory.Dispose();
-        }
+        ListHeap.Dispose();
+        ListAllocator.Dispose();
     }
 
     internal bool IsDone(JobHandle handle)

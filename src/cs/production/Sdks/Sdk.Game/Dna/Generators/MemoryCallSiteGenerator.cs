@@ -15,7 +15,7 @@ public sealed class MemoryCallSiteGenerator : IIncrementalGenerator
 {
     public const string GeneratedNamespace = "bottlenoselabs.Sdk.Game.Generated";
 
-    private const string CallSiteMetadataName = "bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Diagnostics.MemoryCallSite";
+    private const string CallSiteMetadataName = "bottlenoselabs.Sdk.Game.Dna.Framework.MemoryCallSite";
     private const string CallSiteTypeName = "global::" + CallSiteMetadataName;
     private const string IsEnabledProperty = "build_property.IsEnabledChecks";
     private const string ProjectDirectoryProperty = "build_property.ProjectDir";

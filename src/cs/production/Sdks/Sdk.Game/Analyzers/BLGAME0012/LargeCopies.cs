@@ -10,7 +10,7 @@ namespace bottlenoselabs.Sdk.Game.Analyzers.BLGAME0012;
 
 internal sealed class LargeCopies(ImmutableHashSet<ITypeSymbol> allowedTypes)
 {
-    public const string AllowCopyAttributeName = "bottlenoselabs.Sdk.Game.Dna.Framework.Diagnostics.AllowCopyAttribute";
+    public const string AllowCopyAttributeName = "bottlenoselabs.Sdk.Game.Dna.Framework.AllowCopyAttribute";
     public const int MaximumSize = 16;
 
     public void AnalyzeArgument(OperationAnalysisContext context)

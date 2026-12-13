@@ -10,7 +10,6 @@ internal sealed class MemoryHistory : IDisposable
     private static readonly TimeSpan AllocationInterval = TimeSpan.FromSeconds(1);
 
     private readonly GpuDevice? _device;
-    private readonly MemoryManager _memory;
     private readonly WorkingSet _workingSet = new();
     private readonly float[] _total = new float[Capacity];
     private readonly float[] _objects = new float[Capacity];
@@ -24,10 +23,9 @@ internal sealed class MemoryHistory : IDisposable
     private long _committed;
     private bool _isCountingAllocations;
 
-    public MemoryHistory(GpuDevice? device, MemoryManager memory)
+    public MemoryHistory(GpuDevice? device)
     {
         _device = device;
-        _memory = memory;
     }
 
     public ReadOnlyMemory<float> Total => _total;
@@ -113,9 +111,9 @@ internal sealed class MemoryHistory : IDisposable
     private long GetBudgeted()
     {
         long committed = 0;
-        foreach (var budget in _memory.Budgets)
+        foreach (var budget in Memory.Budgets)
         {
-            committed += budget.IsMeasured ? 0 : budget.Committed;
+            committed += budget.IsMeasured ? 0 : budget.Allocated;
         }
 
         return committed;

@@ -15,7 +15,7 @@ The SDK picks the output type, the target framework (the .NET version of the SDK
 Every game gets DNA Engine, in the `bottlenoselabs.DnaEngine` package. It's built on [SDL 3](https://github.com/libsdl-org/SDL), and has:
 
 - windows, input, audio, 2D rendering, the GPU, [jobs](#jobs) that use all of the CPU's cores, and [entities](#entities) with systems that run as jobs, in the `bottlenoselabs.DnaEngine` namespace;
-- DNA Framework, which it's built on: [memory](#memory), [results](#results) and [checks](#checks), from the `bottlenoselabs.Sdk.Game.Dna.Framework` package, in namespaces of their own, such as `bottlenoselabs.Sdk.Game.Dna.Framework.Memory`, which games have without a `using`;
+- DNA Framework, which it's built on: [memory](#memory), [results](#results) and [checks](#checks), from the `bottlenoselabs.Sdk.Game.Dna.Framework` package, in the namespace `bottlenoselabs.Sdk.Game.Dna.Framework` and namespaces of their own, such as `bottlenoselabs.Sdk.Game.Dna.Framework`, which games have without a `using`;
 - [text](../src/cs/production/DnaEngine/DnaEngine.Text/README.md), drawn with the GPU, sharp at any size and angle (`bottlenoselabs.DnaEngine.Text`), and [texts in the player's language](../src/cs/production/DnaEngine/DnaEngine.Text/README.md#texts-in-the-players-language);
 - [user interfaces](../src/cs/production/DnaEngine/DnaEngine.UI/README.md) such as menus and HUDs, on the screen or in the world (`bottlenoselabs.DnaEngine.UI`);
 - [3D models](#3d-models) from `.glb` files (`bottlenoselabs.DnaEngine.Models3D.Gltf`);
@@ -259,7 +259,7 @@ A job struct that isn't `partial` is a compile error (`BLDNA0014`): the package'
 
 ## Memory
 
-The engine keeps its own memory, not the .NET garbage collector's: entities, the lists of jobs and what a frame needs come from memory that it reserves from the operating system, so that it doesn't move and nothing has to collect it. `Application.Memory` has it, and the game can use it too, for unmanaged structs.
+The engine keeps its own memory, not the .NET garbage collector's: entities, the lists of jobs and what a frame needs come from memory that it allocates itself, with `NativeMemory`, so that nothing has to collect it. `Memory` has it: there's one, which the application initializes when it starts and shuts down when it ends, and the game can use it too, for unmanaged structs.
 
 The memory has budgets, each an upper bound that's known when the game starts: `Engine`, `Entities`, `Jobs`, `Frames` and, where the GPU shares the computer's memory, as on Apple silicon, `Gpu`. Together they're the game's size, which is the player's to choose: `--memory <MB>` on the command line sets it, and each budget grows or shrinks with it. Without it, the size is what the budgets add up to. A size below `MemoryOptions.MinimumSize` is raised to it, and one above the computer's memory is lowered to that, and the [log file](#log-files) says so. To change the budgets, or to add the game's own, set `ApplicationOptions.Memory`:
 
@@ -270,21 +270,22 @@ var options = new ApplicationOptions
 };
 ```
 
-When a budget runs out, `Memory.IsStruggling` becomes true and the log says which one, so the game can tell the player that it needs more. In Debug builds, it fails a [check](#checks) too. Memory is reserved for each budget, and only what's used is taken from the computer, in pages.
+When a budget runs out, `Memory.IsStruggling` becomes true and the log says which one, so the game can tell the player that it needs more. In Debug builds, it fails a [check](#checks) too. A budget counts what its allocators have taken.
 
-What lends memory is an allocator, made from a budget:
+What lends memory is an allocator:
 
-- **`NativeStack`** lends from one end, or both, and takes back everything after a `Mark` at once: for what's made and dropped together, such as a level.
-- **`NativePool`** lends blocks of one size, and takes each one back: for many things of the same kind. Its blocks start at a cache line.
-- **`NativeHeap`** lends any size, from pools of sizes from 16 bytes to 64 KB, and bigger ones from the budget. `Memory.Heap` is the engine's own.
-- **`Memory.Frame`** lends for this frame, or this one and the next, and takes it all back by itself, so there's nothing to free: for what a frame works out, such as the text it draws. Each thread has its own.
-- **`NativeAllocator`** is any of those, for code that doesn't mind which.
+- **`MemoryAllocator`** takes memory from the computer, with `NativeMemory`, and counts it against its budget. It's made from a budget with `Memory.CreateAllocator`, and lends any size, which it can grow with `Reallocate`. Calls to the computer are slow, so the others take big pieces from an allocator once and lend from those. `Memory.Allocator` is the engine's own.
+- **`MemoryStack`** takes its capacity from an allocator once, lends from one end, or both, and takes back everything after a `Mark` at once: for what's made and dropped together, such as a level.
+- **`MemoryPool`** lends blocks of one size, and takes each one back: for many things of the same kind. It takes memory for the number of blocks you give it once, when it's made, and lends nothing more when they're all lent: `IsFull` says so. Its blocks start at a cache line, unless you give another alignment. Neither a stack nor a pool can fragment.
+- **`MemoryHeap`** lends any size. Blocks up to 256 KB come from regions of 1 MB that it takes from its allocator, where blocks that are given back merge with free neighbors so that bigger ones fit again. Bigger blocks come from the allocator itself. `Memory.Heap` is the engine's own.
+- **`Memory.Frame`** lends for this frame, or this one and the next, and takes it all back by itself, so there's nothing to free: for what a frame works out, such as the text it draws. Each thread has its own, of `MemoryOptions.FrameSizePerThread`.
 
-What they lend is a `NativeBlock`, or a `Span<T>` of unmanaged structs, so the game never has a pointer:
+What they lend is a `MemoryBlock`, or a `Span<T>` of unmanaged structs, so the game never has a pointer:
 
 ```csharp
 // Once, such as in OnStart
-_levels = Memory.CreateStack(Memory.FindBudget("Levels"), "Levels", 128 * MemoryOptions.Megabyte);
+_levelMemory = Memory.CreateAllocator(Memory.FindBudget("Levels"), "Levels");
+_levels = Memory.CreateStack(_levelMemory, "Level", 64 * MemoryOptions.Megabyte);
 
 // When the player starts a level
 _levels.Clear();
@@ -297,7 +298,7 @@ var nearby = Memory.Frame.Allocate<int>(64);
 `MemoryAllocatedStringFixedSize` is text in UTF-8, of a size that's set when it's made, in an allocator's memory: for text that changes, such as a score, without making garbage. Text that doesn't fit is cut short at a whole character, and fails a check:
 
 ```csharp
-_score = MemoryAllocatedStringFixedSize.Create(Memory.Heap, 64);
+_score = MemoryAllocatedStringFixedSize.Create(Memory.Allocator, 64);
 
 // In OnUpdate
 _score.Clear();
@@ -306,7 +307,7 @@ _score.AppendFormat("Score: {0}"u8, score);
 
 `AppendFormat` takes a template in UTF-8 and up to four values, as C#'s strings aren't used. `{0}` to `{3}` are the values, in any order, a format can follow a colon, as in `{1:N1}`, and `{{` and `}}` are braces. A value is anything that writes itself as UTF-8 (`IUtf8SpanFormattable`): numbers, a `Name`, these strings and an `Error`. `Append` adds UTF-8 text or one value.
 
-`MemoryAllocatedStringDynamicSize` is the same, but grows when text doesn't fit: to twice its size, or more if the text needs it. It's made with `MemoryAllocatedStringDynamicSize.Create(Memory.Heap)`, and once it's big enough for the game's text, it makes no garbage either.
+`MemoryAllocatedStringDynamicSize` is the same, but grows when text doesn't fit: to twice its size, or more if the text needs it. It's made with `MemoryAllocatedStringDynamicSize.Create(Memory.Allocator)`, and once it's big enough for the game's text, it makes no garbage either.
 
 Dispose of what the game made when it's done with it. In Debug builds, the engine checks how the game uses memory: a block that's freed twice, or by the wrong allocator, a frame's memory that's used after its frame, and blocks that are still lent when their allocator is disposed, with the file and line that each one came from. A source generator gives each call that allocates or frees the file, relative to the project, and the line that it's in, when checks are on. Release builds have none, so a published game has no paths in it. A method of the game that allocates for its callers can take `MemoryCallSite callSite = default` last, and pass it on: its own callers then get theirs. Freed memory is filled with `0xDD`, so that what still uses it shows.
 

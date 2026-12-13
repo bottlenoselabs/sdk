@@ -19,7 +19,7 @@
 
   <ItemGroup>
     <Compile Include="../../production/DnaEngine/DnaEngine/GPU/TextureDecoder.cs" Link="TextureDecoder.cs" />
-    <Using Include="bottlenoselabs.Sdk.Game.Dna.Framework.Diagnostics" />
+    <Using Include="bottlenoselabs.Sdk.Game.Dna.Framework" />
   </ItemGroup>
 
   <ItemGroup>

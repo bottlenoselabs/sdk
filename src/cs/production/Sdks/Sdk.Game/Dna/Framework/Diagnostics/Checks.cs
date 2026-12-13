@@ -4,7 +4,7 @@
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 
-namespace bottlenoselabs.Sdk.Game.Dna.Framework.Diagnostics;
+namespace bottlenoselabs.Sdk.Game.Dna.Framework;
 
 [PublicAPI]
 public static class Checks

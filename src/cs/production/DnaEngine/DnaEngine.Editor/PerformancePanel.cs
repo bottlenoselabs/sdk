@@ -24,7 +24,6 @@ internal sealed class PerformancePanel : IDisposable
     private const float BudgetMegabyte = 1024 * 1024;
 
     private readonly World _world;
-    private readonly MemoryManager _memoryManager;
     private readonly MemoryAllocatedStringFixedSize[] _budgetLines;
     private readonly Window? _window;
     private readonly bool _isCollapsedAtFirst;
@@ -36,20 +35,18 @@ internal sealed class PerformancePanel : IDisposable
 
     public PerformancePanel(
         World world,
-        MemoryManager memory,
         GpuDevice? device,
         Window? window,
         bool isCollapsedAtFirst)
     {
         _world = world;
-        _memoryManager = memory;
         _window = window;
         _isCollapsedAtFirst = isCollapsedAtFirst;
-        _memory = new MemoryHistory(device, memory);
-        _budgetLines = new MemoryAllocatedStringFixedSize[memory.Budgets.Length];
+        _memory = new MemoryHistory(device);
+        _budgetLines = new MemoryAllocatedStringFixedSize[Memory.Budgets.Length];
         for (var i = 0; i < _budgetLines.Length; i++)
         {
-            _budgetLines[i] = MemoryAllocatedStringFixedSize.Create(memory.Heap, BudgetLineCapacity);
+            _budgetLines[i] = MemoryAllocatedStringFixedSize.Create(Memory.Allocator, BudgetLineCapacity);
         }
 
         _ramLines =
@@ -198,18 +195,18 @@ internal sealed class PerformancePanel : IDisposable
     private void ShowBudgets()
     {
         Gui.SeparatorText("Memory budgets");
-        if (_memoryManager.IsStruggling)
+        if (Memory.IsStruggling)
         {
             Gui.Text("Over budget: the game is short of memory"u8, OverBudgetColor);
         }
 
-        var budgets = _memoryManager.Budgets;
+        var budgets = Memory.Budgets;
         for (var i = 0; i < budgets.Length && i < _budgetLines.Length; i++)
         {
             var budget = budgets[i];
             var line = _budgetLines[i];
             line.Clear();
-            _ = line.AppendFormat("{0}: {1:N1} of {2:N0} MB, at most {3:N1}"u8, budget.Name, budget.Committed / BudgetMegabyte, budget.Limit / BudgetMegabyte, budget.Peak / BudgetMegabyte);
+            _ = line.AppendFormat("{0}: {1:N1} of {2:N0} MB, at most {3:N1}"u8, budget.Name, budget.Allocated / BudgetMegabyte, budget.Limit / BudgetMegabyte, budget.Peak / BudgetMegabyte);
             Gui.Text(line.AsUtf8(), budget.IsOver ? OverBudgetColor : BudgetedColor);
         }
     }

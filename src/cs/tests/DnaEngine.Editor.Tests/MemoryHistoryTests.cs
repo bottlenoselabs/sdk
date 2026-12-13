@@ -1,8 +1,12 @@
 // Copyright (c) Bottlenose Labs Inc. (https://github.com/bottlenoselabs). All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the Git repository root directory for full license information.
 
+using bottlenoselabs.DnaEngine.Tests;
+
 namespace bottlenoselabs.DnaEngine.Editor.Tests;
 
+[Collection(nameof(MemoryHistoryTests))]
+[CollectionDefinition(nameof(MemoryHistoryTests), DisableParallelization = true)]
 public sealed class MemoryHistoryTests
 {
     private const int MeasurementCount = 20;
@@ -11,8 +15,8 @@ public sealed class MemoryHistoryTests
     [Fact]
     public void MeasuringMakesNoGarbage()
     {
-        using var memory = MemoryManager.CreateDefault();
-        using var history = new MemoryHistory(device: null, memory);
+        using var memory = TestMemory.Use(new MemoryOptions { Size = null });
+        using var history = new MemoryHistory(device: null);
         var sizes = new List<long>(MeasurementCount);
         do
         {
@@ -32,8 +36,8 @@ public sealed class MemoryHistoryTests
     [Fact]
     public void TheRamIsWhatTheProcessUses()
     {
-        using var memory = MemoryManager.CreateDefault();
-        using var history = new MemoryHistory(device: null, memory);
+        using var memory = TestMemory.Use(new MemoryOptions { Size = null });
+        using var history = new MemoryHistory(device: null);
 
         history.Update(TimeSpan.FromSeconds(1));
 
@@ -44,14 +48,14 @@ public sealed class MemoryHistoryTests
     [Fact]
     public void TheEnginesOwnMemoryIsWhatItsBudgetsHaveInUse()
     {
-        using var memory = MemoryManager.CreateDefault();
-        using var history = new MemoryHistory(device: null, memory);
-        var block = memory.Heap.Allocate(10_000_000);
+        using var memory = TestMemory.Use(new MemoryOptions { Size = null });
+        using var history = new MemoryHistory(device: null);
+        var block = Memory.Heap.Allocate(10_000_000);
 
         history.Update(TimeSpan.FromSeconds(1));
 
         Assert.InRange(history.Budgeted.Span[history.LastIndex], 10, 20);
-        memory.Heap.Free(block);
+        Memory.Heap.Free(block);
     }
 
     [Theory]

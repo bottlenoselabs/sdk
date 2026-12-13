@@ -6,6 +6,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="../DnaEngine.Tests/TestMemory.cs" Link="TestMemory.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../../production/DnaEngine/DnaEngine.Editor/DnaEngine.Editor.csproj" />
     <ProjectReference Include="../../production/DnaEngine/DnaEngine/DnaEngine.csproj" />
   </ItemGroup>

@@ -14,18 +14,17 @@ public sealed class MemoryCallSiteGeneratorTests
         .. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
         .Split(Path.PathSeparator)
         .Select(x => MetadataReference.CreateFromFile(x)),
-        MetadataReference.CreateFromFile(typeof(bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Diagnostics.MemoryCallSite).Assembly.Location)
+        MetadataReference.CreateFromFile(typeof(bottlenoselabs.Sdk.Game.Dna.Framework.MemoryCallSite).Assembly.Location)
     ];
 
     private const string Snippet = """
-        using bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Allocators;
-        using bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Diagnostics;
+        using bottlenoselabs.Sdk.Game.Dna.Framework;
 
         namespace Game;
 
         internal static class Program
         {
-            public static void Run(NativeHeap heap, MemoryCallSite callSite)
+            public static void Run(MemoryHeap heap, MemoryCallSite callSite)
             {
                 var block = heap.Allocate(16);
                 var numbers = heap.Allocate<long>(4);
@@ -42,9 +41,9 @@ public sealed class MemoryCallSiteGeneratorTests
 
         Assert.Empty(diagnostics);
         Assert.Equal(3, source.Split("[global::System.Runtime.CompilerServices.InterceptsLocationAttribute(").Length - 1);
+        Assert.Contains("\"Systems/Game.cs\"u8, 9)", source, StringComparison.Ordinal);
         Assert.Contains("\"Systems/Game.cs\"u8, 10)", source, StringComparison.Ordinal);
-        Assert.Contains("\"Systems/Game.cs\"u8, 11)", source, StringComparison.Ordinal);
-        Assert.Contains("\"Systems/Game.cs\"u8, 13)", source, StringComparison.Ordinal);
+        Assert.Contains("\"Systems/Game.cs\"u8, 12)", source, StringComparison.Ordinal);
         Assert.DoesNotContain("/project", source, StringComparison.Ordinal);
     }
 

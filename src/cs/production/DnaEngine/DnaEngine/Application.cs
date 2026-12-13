@@ -135,7 +135,7 @@ public abstract unsafe partial class Application : Disposable
         Logger = _loggerFactory.CreateLogger<Application>();
         Error.LoggerNativeFunction = _loggerFactory.CreateLogger("Interop");
         Checks.Logger = _loggerFactory.CreateLogger(nameof(Checks));
-        Memory = CreateMemory(options);
+        InitializeMemory(options);
         Jobs = CreateJobs(options);
         World = new World(Jobs, _loggerFactory.CreateLogger<World>());
         FileSystem = new NativeFileSystem(_loggerFactory.CreateLogger<NativeFileSystem>(), options.IsEnabledPoolLeakTracking);
@@ -273,7 +273,7 @@ public abstract unsafe partial class Application : Disposable
         World.Dispose();
         Jobs.Dispose();
         Assets.Dispose();
-        Memory.Dispose();
+        ShutdownMemory();
         if (_isHandlingUnhandledExceptions)
         {
             AppDomain.CurrentDomain.UnhandledException -= OnUnhandledException;

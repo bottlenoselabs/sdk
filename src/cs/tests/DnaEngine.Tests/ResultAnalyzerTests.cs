@@ -91,7 +91,7 @@ public sealed class ResultAnalyzerTests
     {
         const string usings = """
                               using bottlenoselabs.DnaEngine;
-                              using bottlenoselabs.Sdk.Game.Dna.Framework.Results;
+                              using bottlenoselabs.Sdk.Game.Dna.Framework;
 
                               """;
         var compilation = CSharpCompilation.Create(

@@ -3,7 +3,7 @@
 
 using System.Diagnostics.CodeAnalysis;
 
-namespace bottlenoselabs.Sdk.Game.Dna.Framework.Results;
+namespace bottlenoselabs.Sdk.Game.Dna.Framework;
 
 [PublicAPI]
 public readonly struct Result<T> : IEquatable<Result<T>>

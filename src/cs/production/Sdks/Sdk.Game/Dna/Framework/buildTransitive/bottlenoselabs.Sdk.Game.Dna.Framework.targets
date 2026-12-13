@@ -5,15 +5,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Using Include="bottlenoselabs.Sdk.Game.Dna.Framework.Diagnostics" />
-    <Using Include="bottlenoselabs.Sdk.Game.Dna.Framework.Results" />
-    <Using Include="bottlenoselabs.Sdk.Game.Dna.Framework.Memory" />
-    <Using Include="bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Allocators" />
-    <Using Include="bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Budgets" />
-    <Using Include="bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Cpu" />
-    <Using Include="bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Diagnostics" />
-    <Using Include="bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Gpu" />
-    <Using Include="bottlenoselabs.Sdk.Game.Dna.Framework.Memory.Strings" />
+    <Using Include="bottlenoselabs.Sdk.Game.Dna.Framework" />
   </ItemGroup>
 
   <PropertyGroup Condition=" '$(IsEnabledChecks)' == '' ">

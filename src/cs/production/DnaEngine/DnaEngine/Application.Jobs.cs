@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using System.Runtime.ExceptionServices;
+using System.Text;
 
 namespace bottlenoselabs.DnaEngine;
 
@@ -12,7 +13,7 @@ public abstract unsafe partial class Application
 
     private long _recordedScheduledJobCount;
 
-    public MemoryManager Memory { get; }
+    private bool _isOwningMemory;
 
     public Jobs Jobs { get; }
 
@@ -20,7 +21,7 @@ public abstract unsafe partial class Application
 
     private Jobs CreateJobs(ApplicationOptions options)
     {
-        var jobs = new Jobs(_loggerFactory.CreateLogger<Jobs>(), options.JobWorkerThreadCount, options.BackgroundJobThreadCount, Memory)
+        var jobs = new Jobs(_loggerFactory.CreateLogger<Jobs>(), options.JobWorkerThreadCount, options.BackgroundJobThreadCount)
         {
             JobFailed = OnJobFailed
         };
@@ -31,23 +32,36 @@ public abstract unsafe partial class Application
         return jobs;
     }
 
-    private MemoryManager CreateMemory(ApplicationOptions options)
+    private void InitializeMemory(ApplicationOptions options)
     {
-        var logger = _loggerFactory.CreateLogger<MemoryManager>();
+        var logger = _loggerFactory.CreateLogger(nameof(Memory));
         FrameworkLog.Logger = logger;
-        var memoryOptions = options.Memory;
-        memoryOptions.Size ??= MemoryCommandLine.GetSize(Environment.GetCommandLineArgs());
-        var result = MemoryManager.Create(memoryOptions);
-        if (!result.TryGetValue(out var memory))
+        _isOwningMemory = !Memory.IsInitialized;
+        if (_isOwningMemory)
         {
-            Checks.Fail(logger, result.Error.Message);
-            memory = MemoryManager.CreateDefault();
+            var memoryOptions = options.Memory;
+            memoryOptions.Size ??= MemoryCommandLine.GetSize(Environment.GetCommandLineArgs());
+            var result = Memory.Initialize(memoryOptions);
+            if (result.IsError)
+            {
+                Checks.Fail(logger, result.Error.Message);
+                Memory.InitializeDefault();
+            }
         }
 
-        WriteToLogFile(Utf8Strings.ToString(memory));
-        WriteToLogFile(Utf8Strings.ToString(memory.Cpu));
-        WriteToLogFile(Utf8Strings.ToString(memory.Gpu));
-        return memory;
+        Span<byte> summary = stackalloc byte[256];
+        _ = Memory.TryFormat(summary, out var summaryLength);
+        WriteToLogFile(Encoding.UTF8.GetString(summary[..summaryLength]));
+        WriteToLogFile(Utf8Strings.ToString(Memory.Cpu));
+        WriteToLogFile(Utf8Strings.ToString(Memory.Gpu));
+    }
+
+    private void ShutdownMemory()
+    {
+        if (_isOwningMemory)
+        {
+            Memory.Shutdown();
+        }
     }
 
     private void BeginJobsFrame()
